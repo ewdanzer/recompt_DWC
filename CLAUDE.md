@@ -14,8 +14,8 @@ Plano e marcos: docs/plano-base.md. Pesquisa: docs/RESEARCH.md. Fatos da ROM: do
   Rode `python3 -I tools/check_no_game_data.py` antes de cada commit.
 - Scripts que leem dados derivados da ROM: `python3 -I`, nunca rodados de dentro de `extract/`.
 - Mudança em `engine/ntr/` só com entrada em `engine/ntr/UPSTREAM.md` (o quê e por quê).
-- Fonte da verdade de símbolos: `config/ydie/dsd/` (texto). O Ghidra é visualizador;
-  renomes feitos lá voltam via dsd-ghidra.
+- Fonte da verdade de símbolos: `config/ydie/dsd/` (texto). O Ghidra é só visualizador: a sincronização
+  vai do dsd para o Ghidra (`tools/ghidra/sync.sh`), nunca o contrário; renomeie nos `symbols.txt`.
 - Não declarar algo "funcionando" sem a verificação do marco (comando + saída esperada).
 
 ## Notação de endereços
@@ -62,7 +62,9 @@ Plano e marcos: docs/plano-base.md. Pesquisa: docs/RESEARCH.md. Fatos da ROM: do
 Os comandos acima passam a existir conforme os marcos (M0–M5) são concluídos.
 
 ## Ferramentas de análise
-- MCP Ghidra: pyghidra-mcp (headless). Alternativa: radare2-mcp (loader `bin_ninds`).
+- Decompilação: `tools/ghidra/decomp.sh <módulo:endereço>...` (Ghidra 11.2.1 headless, só leitura, ~3 s).
+  Depois de editar `symbols.txt`: `dsd dis` (valida) e `tools/ghidra/sync.sh`. Sem MCP do Ghidra por enquanto
+  (pyghidra-mcp exige Ghidra ≥ 11.3; ver docs/notes/ghidra.md). Alternativa leve: radare2 (loader `bin_ninds`).
 - Ao pedir o decompile de uma função, informe `módulo:endereço` e o modo; prefira ler os
   símbolos em `config/ydie/dsd/` antes de abrir o Ghidra.
 - Referência de hardware: GBATEK; comportamento: melonDS (o código-fonte é a referência de regra).

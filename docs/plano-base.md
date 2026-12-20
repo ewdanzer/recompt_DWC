@@ -99,10 +99,11 @@ Por quê:
 
 **Files:** `config/ydie/dsd/**`, `docs/rom-facts.md`
 
-- [ ] `dsd rom extract --rom rom/YDIE.nds --output-path extract/`
-- [ ] `dsd init --rom-config extract/config.yaml --output-path config/ydie/dsd --build-path build/dsd`, depois `dsd sig apply` (sintaxe exata conforme `dsd --help`).
-- [ ] Importar no Ghidra 11.2.1 com dsd-ghidra. Testar o pyghidra-mcp nesse projeto ou num projeto Ghidra separado e registrar a decisão em `docs/notes/ghidra.md`.
-- **Verificar:** existem `arm9.bin` (`0x101418` bytes), `arm7.bin` (`0x28D7C`) e 22 overlays com `ram=0x02112D80`. `dsd check modules` passa. `sig apply` identifica `OS_IrqHandler`, `OS_SaveContext`/`OS_LoadContext`, `FS_LoadOverlay` e as funções `SND_*` (se faltar alguma, anotar em rom-facts.md: é risco para o M4).
+- [x] `dsd rom extract --rom rom/YDIE.nds --output-path extract/`
+- [x] `dsd init --rom-config extract/config.yaml --output-path config/ydie/dsd --build-path build/dsd`, depois `dsd sig apply` (sintaxe exata conforme `dsd --help`).
+- [x] Importar no Ghidra 11.2.1 com dsd-ghidra. Testar o pyghidra-mcp nesse projeto ou num projeto Ghidra separado e registrar a decisão em `docs/notes/ghidra.md`.
+- **Verificar:** existem `arm9.bin` + `itcm.bin` + `dtcm.bin` (somando `0x101418` bytes), `arm7.bin` (`0x28D7C`) e 22 overlays com `ram=0x02112D80`. `dsd rom build` a partir de `extract/` reproduz a ROM, exceto os CRCs do cabeçalho (`0x6C`, `0x15E`). (`dsd check modules` compara módulos linkados e só se aplica a projetos de decomp.) `sig apply` identifica `OS_IrqHandler`, `OS_SaveContext`/`OS_LoadContext`, `FS_LoadOverlay` e as funções `SND_*` (se faltar alguma, anotar em rom-facts.md: é risco para o M4).
+- **Resultado (2026-12-20):** tudo confere; detalhes em [rom-facts.md](rom-facts.md). `FS_LoadOverlay` foi achado por decompilação (a assinatura do dsd não casa), `SND_*` não foi identificado (não bloqueia: o som roda no ARM7). O pyghidra-mcp exige Ghidra ≥ 11.3; foi trocado por `tools/ghidra/decomp.sh` ([notes/ghidra.md](notes/ghidra.md)).
 
 ### M2 — Baseline no melonDS e risco de overlays (1–2 dias)
 

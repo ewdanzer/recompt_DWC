@@ -1,8 +1,8 @@
 # Game data and anything derived from it: never commit
-rom/
-extract/
-build/
-golden/
+/rom/
+/extract/
+/build/
+/golden/
 *.nds
 *.srl
 *.sav
@@ -13,14 +13,14 @@ golden/
 *.bin
 
 # BIOS / firmware dumps
-bios/
+/bios/
 biosnds*.rom
 firmware*.bin
 
 # Ghidra projects (contain decompiled game code)
 *.gpr
 *.rep/
-ghidra/
+/ghidra/
 
 # Python / tooling
 __pycache__/
