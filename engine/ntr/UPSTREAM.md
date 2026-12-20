@@ -1,0 +1,87 @@
+# engine/ntr — origem e mudanças locais
+
+Núcleo de recompilação estática NDS (ntr-recomp, ntr-runtime, common), vendorizado do
+**[JonathanDC64/FFCCEOT-Recomp](https://github.com/JonathanDC64/FFCCEOT-Recomp)**, GPL-3.0-or-later.
+
+| | |
+|---|---|
+| Commit de origem | `34c9cab078a5e88ea5f6763152eb68643cac5941` (2026-12-16, "Merge PR #28 … version 0.3.2-alpha") |
+| melonDS que os patches esperam | `906e9ebb27da8c6a715cd7abab4abfe8a8d29427` (o mesmo pin do FFCC; submódulo em `third_party/melonDS`) |
+| Vendorizado em | 2026-12-20 (M3) |
+
+Regra do projeto: **toda mudança em `engine/ntr/` ganha uma entrada aqui** (o quê e por quê).
+
+## O que veio, e para onde
+
+| FFCC `34c9cab` | aqui | Estado |
+|---|---|---|
+| `recompiler/` | `recompiler/` | idêntico |
+| `runtime/` | `runtime/` | idêntico |
+| `common/` | `common/` | sem `aes.*` e `wii_disc.*`; `CMakeLists.txt` e `known_roms.cpp` mudados (abaixo) |
+| `tests/test_common.cpp`, `test_gx.cpp`, `test_input.cpp` | `tests/` | `test_common.cpp` mudado (abaixo) |
+| `tests/difftest/{difftest.py,stub.c}` | `tests/difftest/` | `stub.c` corrigido (abaixo) |
+| `tools/import_dsd.py`, `tools/rominfo/main.cpp` | `tools/` | idênticos |
+| `third_party/CMakeLists.txt` | `melonds/CMakeLists.txt` | só a parte do melonDS (abaixo) |
+| `third_party/{ffcc_stable_uv.inc,ffcc_smooth_tex.glsl,compat/dirent.h}` | `melonds/` | idênticos |
+
+`engine/ntr/CMakeLists.txt` e `tests/CMakeLists.txt` são nossos: substituem os trechos dos CMakeLists do FFCC
+(raiz, `tools/`, `tests/`) que constroem o núcleo.
+
+## O que ficou de fora (específico de FFCC)
+
+- `game/`: a camada do jogo FFCC (hooks, config `cfie`/`cfip`, frontend, UI RmlUi + FreeType, fontes, recursos).
+- `common/{aes,wii_disc}.{cpp,hpp}`: leitura do disco da versão Wii, usada só pelo FFCC.
+- Os testes do jogo, da UI e do disco Wii; `tools/scenario.py`, `tools/port_region.py`; empacotamento (AppImage,
+  instaladores), os presets CMake e os documentos do FFCC.
+- A parte SDL3/FreeType/RmlUi de `third_party/CMakeLists.txt`: o SDL3 vem do `CMakeLists.txt` da raiz
+  (FetchContent, `release-3.4.22`; o FFCC usa `release-3.4.18`).
+
+## Mudanças locais
+
+1. **`common/CMakeLists.txt`**: sem `aes.cpp` e `wii_disc.cpp`, que não foram trazidos.
+2. **`common/src/known_roms.cpp`**: a tabela `kKnownRoms` lista o dump YDIE (SHA-1 `6fe9ab53…0c931`, CRC32
+   `ab98d34d`) em vez dos dois do FFCC. As funções `crc32`/`crc32_hex` ficaram iguais.
+3. **`tests/test_common.cpp`**: `test_known_roms` confere a entrada YDIE (código, suporte, CRC32).
+4. **`melonds/CMakeLists.txt`** (era `third_party/CMakeLists.txt`):
+   - só a parte do melonDS: `melonds_core`, `melonds_net` (libslirp) e `melonds_teakra`;
+   - `MELONDS_DIR` aponta para `third_party/melonDS` da raiz (variável de cache);
+   - `MELONDS_VERSION_SUFFIX` vale `-ydie`;
+   - a seção SDL3/FreeType/RmlUi foi removida.
+   - **Os patches `ffcc_patch` ficaram sem mudança**, inclusive os nomes `Ffcc*` (`FfccGxCommandHook`,
+     `FfccWideExtra`, `FfccHudEdges`, `FfccStableUV`, `FfccSmoothTex`, `FfccFastCart`…). O runtime referencia esses
+     símbolos (`runtime/src/gx_hook.hpp`, `runtime.cpp`), e todos são no-op enquanto valem 0. Renomeá-los mudaria
+     o `runtime/` sem ganho.
+   - Se o texto de um patch não for encontrado, o configure falha (`ffcc_patch` → `FATAL_ERROR`). Por isso o pin do
+     melonDS só muda junto com uma atualização do núcleo.
+5. **`tests/difftest/stub.c`**: corrige um segfault em toda instrução que acessa memória.
+   - Causa: desde `0875cdd` ("The recompiled game is a loadable module (#42)"), o `funcs.h` gerado define
+     `NTR_GAME_MODULE`, e o código gerado passa a chamar os serviços (`read32_slow`…) pela tabela `ntr_host`.
+   - O stub é de antes dessa mudança (último commit `5fda856`): ele nunca chamava `ntr_game_load`, então
+     `ntr_host` ficava zerada e todo load ou store chamava o endereço 0. As categorias sem memória passavam,
+     o que escondia o problema; o difftest não é um ctest no FFCC.
+   - Correção: `dt_set_code` monta um `NtrHostApi` com `NTR_RUNTIME_SERVICES` (como `ntr_fill_host_api` no
+     runtime), chama `ntr_game_load` e guarda o `NtrGameInfo`. `dt_run` procura a função na tabela devolvida e
+     conta erro se o módulo recusou a tabela.
+   - Candidato a PR upstream.
+
+## Verificação (portão G1)
+
+```
+cmake --preset dev && cmake --build --preset dev && ctest --preset dev
+```
+
+Resultado em 2026-12-20, sem ROM: 6 de 6 testes passam (`sdl_backends`, `runtime_link`, `common`, `gx`,
+`input`, `difftest`). No difftest, as 14 categorias ARM/Thumb dão 300/300 cada contra o Unicorn 2.1.4. Para que o
+difftest seja registrado, é preciso o `.venv` (`tools/setup_dev_venv.sh`) e o `clang` no PATH.
+
+## Como atualizar
+
+1. `git -C ~/.local/src/FFCCEOT-Recomp fetch && git -C ~/.local/src/FFCCEOT-Recomp log 34c9cab..origin/main -- recompiler runtime common tests/difftest third_party`
+2. Aplicar os diffs por diretório:
+   `git -C ~/.local/src/FFCCEOT-Recomp diff 34c9cab..<novo> -- recompiler runtime | git apply --directory=engine/ntr`.
+   Para `third_party/CMakeLists.txt`, aplicar à mão em `melonds/CMakeLists.txt`.
+3. Se o FFCC mudou o pin do melonDS, mudar o submódulo junto (os patches são textuais).
+4. Rodar a verificação acima e atualizar o commit de origem e a lista de mudanças locais nesta página.
+
+Correções do [Phantom Tracks](https://github.com/dguillot-gh/phantom-tracks) (mesma linhagem, GPL-3) podem
+entrar por cherry-pick, com uma entrada na lista de mudanças locais.

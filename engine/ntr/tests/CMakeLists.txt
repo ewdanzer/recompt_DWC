@@ -1,0 +1,30 @@
+# Core tests that need no ROM. From FFCCEOT-Recomp's tests/CMakeLists.txt; the FFCC game, UI and Wii tests are not
+# vendored (see ../UPSTREAM.md).
+
+add_executable(test_common test_common.cpp)
+target_link_libraries(test_common PRIVATE ntr_common)
+add_test(NAME common COMMAND test_common)
+
+# Frame interpolation's stream matching and blending (no melonDS or game data needed).
+add_executable(test_gx test_gx.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../runtime/src/gx_match.cpp)
+target_include_directories(test_gx PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../runtime/src)
+add_test(NAME gx COMMAND test_gx)
+
+# What the DS sees of the host's buttons (taps, mashing) against a game that reads them every second frame.
+add_executable(test_input test_input.cpp)
+target_include_directories(test_input PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../runtime/src)
+add_test(NAME input COMMAND test_input)
+
+# Differential test of the recompiler: random ARM/Thumb instructions, recompiled C vs Unicorn's ARM946 model.
+# Needs a Python with unicorn (tools/setup_dev_venv.sh makes .venv) and clang on PATH.
+set(NTR_DIFFTEST_PYTHON "${PROJECT_SOURCE_DIR}/.venv/bin/python" CACHE FILEPATH "Python interpreter with the unicorn module")
+set(NTR_DIFFTEST_COUNT 300 CACHE STRING "Difftest cases per instruction category")
+if(EXISTS "${NTR_DIFFTEST_PYTHON}")
+  add_test(NAME difftest
+           COMMAND "${NTR_DIFFTEST_PYTHON}" -I ${CMAKE_CURRENT_SOURCE_DIR}/difftest/difftest.py
+                   --recomp $<TARGET_FILE:ntr-recomp> --count ${NTR_DIFFTEST_COUNT})
+  set_tests_properties(difftest PROPERTIES TIMEOUT 1800)
+else()
+  message(WARNING "No Python with unicorn at ${NTR_DIFFTEST_PYTHON}: the difftest is not registered "
+                  "(run tools/setup_dev_venv.sh, or set NTR_DIFFTEST_PYTHON)")
+endif()

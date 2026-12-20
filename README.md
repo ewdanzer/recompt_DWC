@@ -2,11 +2,21 @@
 
 Port nativo para Linux de *Digimon World Championship* (Nintendo DS, USA, `YDIE`) por recompilação estática: o código ARM9 do jogo é traduzido para C e compilado para x86-64. O resto do hardware do DS vem do melonDS.
 
-**Estado:** base do projeto, ainda sem código. Veja os marcos em [docs/plano-base.md](docs/plano-base.md).
+**Estado:** núcleo de recompilação vendorizado e testado (marco M3); o jogo ainda não roda. Veja os marcos em [docs/plano-base.md](docs/plano-base.md).
 
 - Decisão de arquitetura e marcos: [docs/plano-base.md](docs/plano-base.md)
 - Pesquisa técnica (projetos, bibliotecas, ferramentas, MCPs): [docs/RESEARCH.md](docs/RESEARCH.md)
 - Regras para o Claude Code: [CLAUDE.md](CLAUDE.md)
+
+## Compilar (Linux)
+
+Requisitos: clang, lld, cmake ≥ 3.28, ninja, python3.12-venv e os pacotes `-dev` de X11/Wayland/áudio para o SDL3.
+
+```
+git submodule update --init --recursive
+bash tools/setup_dev_venv.sh        # unicorn, para o teste diferencial do recompilador
+cmake --preset dev && cmake --build --preset dev && ctest --preset dev
+```
 
 ## Sua ROM
 
@@ -22,4 +32,4 @@ Não compartilhe `rom/`, `extract/`, `build/` nem `golden/`: eles contêm o jogo
 
 ## Licença
 
-GPL-3.0-or-later (o arquivo `LICENSE` entra no marco M3, junto com o melonDS). *Digimon* é marca da Bandai Namco e Toei Animation; este projeto não é afiliado a elas nem à Nintendo.
+GPL-3.0-or-later ([LICENSE](LICENSE)). O núcleo em `engine/ntr/` vem do [FFCCEOT-Recomp](https://github.com/JonathanDC64/FFCCEOT-Recomp) ([UPSTREAM.md](engine/ntr/UPSTREAM.md)) e o melonDS é um submódulo, ambos GPL-3. *Digimon* é marca da Bandai Namco e Toei Animation; este projeto não é afiliado a elas nem à Nintendo.

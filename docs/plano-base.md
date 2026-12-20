@@ -120,10 +120,21 @@ Por quê:
 
 **Files:** `engine/ntr/**`, `engine/ntr/UPSTREAM.md`, `third_party/melonDS`, `CMakeLists.txt`, `CMakePresets.json`, `LICENSE`, `tools/check_no_game_data.py`
 
-- [ ] Copiar do FFCCEOT-Recomp (commit fixo) `recompiler/`, `runtime/`, `common/`, `tests/difftest`, `tools/import_dsd.py` e as partes genéricas de `third_party/CMakeLists.txt` (patches do melonDS).
-- [ ] Adicionar o submódulo melonDS em `906e9ebb27da` e o SDL3 3.4.22 via FetchContent.
-- [ ] Separar o que for específico de FFCC (camada `game/`, UI RmlUi) e anotar no UPSTREAM.md.
+- [x] Copiar do FFCCEOT-Recomp (commit fixo) `recompiler/`, `runtime/`, `common/`, `tests/difftest`, `tools/import_dsd.py` e as partes genéricas de `third_party/CMakeLists.txt` (patches do melonDS).
+- [x] Adicionar o submódulo melonDS em `906e9ebb27da` e o SDL3 3.4.22 via FetchContent.
+- [x] Separar o que for específico de FFCC (camada `game/`, UI RmlUi) e anotar no UPSTREAM.md.
 - **Verificar:** `cmake --preset dev && cmake --build --preset dev && ctest --preset dev` passa **sem ROM** no Linux (difftests do recompilador contra Unicorn verdes).
+- **Resultado (2026-12-20): portão G1 aprovado** no mesmo dia; a opção B não é necessária.
+  - `ctest --preset dev`: 6 de 6 testes passam, sem ROM.
+  - No difftest, as 14 categorias ARM/Thumb dão 300/300 cada contra o Unicorn 2.1.4.
+  - O build limpo leva ~15 s (554 passos) e não gera avisos no nosso código.
+  - Origem (FFCC `34c9cab`) e mudanças locais: [engine/ntr/UPSTREAM.md](../engine/ntr/UPSTREAM.md).
+- **Mudanças em relação ao plano:**
+  1. O `stub.c` do difftest do FFCC dava segfault em toda instrução de memória. Ele era anterior ao código gerado virar módulo (`NTR_GAME_MODULE`) e nunca preenchia a tabela `ntr_host`. Foi corrigido aqui (UPSTREAM.md, item 5).
+  2. Entraram dois testes extras: `sdl_backends` (o SDL3 compilado tem vídeo X11/Wayland e áudio) e `runtime_link` (o runtime e o melonDS linkam num executável).
+  3. O CMake mínimo é 3.28, como no FFCC. Os módulos C++20 ficam desligados (`CMAKE_CXX_SCAN_FOR_MODULES OFF`), porque não há `clang-scan-deps` na máquina.
+  4. A guarda `tools/check_no_game_data.py` lê os 25 SHA-1 de `config/ydie/rom.toml` (ROM, ARM9, ARM7, overlays). Além disso, bloqueia as pastas de dados, os dumps do slot e capturas do tamanho da tela do DS.
+  5. O difftest só é registrado no ctest se existir `.venv` com unicorn (`tools/setup_dev_venv.sh`).
 
 ### M4 — Configuração do jogo YDIE (2–3 dias)
 

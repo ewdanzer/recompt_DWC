@@ -54,7 +54,9 @@ Plano e marcos: docs/plano-base.md. Pesquisa: docs/RESEARCH.md. Fatos da ROM: do
 - Ambiente: `bash tools/check_env.sh`
 - Extrair: `dsd rom extract --rom rom/YDIE.nds --output-path extract/`
 - Analisar: `dsd init --rom-config extract/config.yaml --output-path config/ydie/dsd --build-path build/dsd`
+- Primeira vez: `git submodule update --init --recursive` (melonDS) e `bash tools/setup_dev_venv.sh` (unicorn, para o difftest)
 - Build/teste: `cmake --preset dev && cmake --build --preset dev && ctest --preset dev`
+- Difftest do recompilador à parte: `.venv/bin/python -I engine/ntr/tests/difftest/difftest.py --recomp build/dev/engine/ntr/recompiler/ntr-recomp [--only cat] [--count N]`
 - Rodar: `./build/dev/dwc-native rom/YDIE.nds [--exit-after-frames N] [--screenshot-at N f.png] [--frame-hash] [--trace-calls]`
 - Referência no melonDS (golden frames, hashes, dumps do slot): `tools/golden.sh`
   (executor headless `build/capture/ydie-capture`; opções no topo de `tools/capture/capture.cpp`)
