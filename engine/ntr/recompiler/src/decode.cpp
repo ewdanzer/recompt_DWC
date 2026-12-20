@@ -31,12 +31,29 @@ bool thumb_jump_table(const Module& m, uint32_t addr, uint32_t rn, std::vector<u
     // to the table (signed forms come with a separate "cmp idx, #0; blt" lower check).
     int count = -1;
     uint32_t idx = (i_add2 >> 3) & 7;
+    // ydie: a switch on a value whose lowest case is lo > 0 rebases the index just before doubling it:
+    // `mov rI, rV; sub rI, #lo; bmi default`. Its upper bound is then checked on rV (before the mov), and the table
+    // has n - lo + 1 entries.
+    uint32_t val = idx, lo = 0;
+    if (addr >= m.base + 16) {
+        const uint16_t i_bmi = m.read16(addr - 12), i_sub = m.read16(addr - 14), i_mov = m.read16(addr - 16);
+        if ((i_bmi & 0xFF00) == 0xD400 && (i_sub & 0xFF00) == (0x3800 | (idx << 8)) &&
+            (i_mov & 0xFFC7) == (0x1C00 | idx)) {  // bmi; sub rI, #lo; adds rI, rV, #0
+            val = (i_mov >> 3) & 7;
+            lo = i_sub & 0xFF;
+        }
+    }
     for (uint32_t back = 14; back <= 30 && addr >= m.base + back; back += 2) {
         uint16_t i_cmp = m.read16(addr - back), i_b = m.read16(addr - back + 2);
         uint32_t bc = (i_b >> 8) & 0xFF;
         bool upper = bc == 0xD8 || bc == 0xDC || bc == 0xD9 || bc == 0xDD;  // bhi / bgt / bls / ble
         if (upper && i_cmp == (0x2800 | (idx << 8) | (i_cmp & 0xFF))) {
             count = (i_cmp & 0xFF) + 1;
+            break;
+        }
+        if (upper && val != idx && i_cmp == (0x2800 | (val << 8) | (i_cmp & 0xFF))) {
+            if ((i_cmp & 0xFFu) < lo) return false;
+            count = int((i_cmp & 0xFF) - lo) + 1;
             break;
         }
     }

@@ -66,6 +66,7 @@ Total: cerca de 10.290 funções no ARM9 + overlays. O ov009 (~512 KB) é de lon
 | `FS_LoadOverlayImageAsync` | `arm9:0x0200DBF0` [A] | estrutura: abre o arquivo do overlay e lê para `ram_address` |
 | `FS_StartOverlay` | `arm9:0x0200DD10` [A] | estrutura: confere digest (só em boot de download play, `[0x027FFC40] == 2`), descomprime se marcado, invalida cache e chama a tabela `sinit` |
 | `MI_UncompressBackward` | `arm9:0x02000970` [A] | chamada pelo crt0 e por `FS_StartOverlay` para overlays comprimidos |
+| `OS_InitContext` | `arm9:0x020076D8` [A] | decompilação (M4): `pc+4`, pilha SVC com reserva de 0x40 alinhada a 8, CPSR `0x1F`/`0x3F` pelo bit0; logo antes de `OS_SaveContext`, como no FFCC |
 | `OS_SaveContext` | `arm9:0x0200775C` [A] | padrão exato do NitroSDK (`mrs cpsr`, `stmia r1, {r0-lr}`, `add r0, pc, #8`) |
 | `OS_LoadContext` | `arm9:0x020077A8` [A] | padrão exato (`msr spsr_fsxc`, `ldmia r0, {r0-lr}^`, `subs pc, lr, #4`) |
 | `CP_SaveContext` / `CPi_RestoreContext` | `arm9:0x0200ED44` / `arm9:0x0200ED84` [A] | chamadas no início de `OS_SaveContext` / `OS_LoadContext` |
@@ -129,3 +130,13 @@ Medido com `tools/capture` (núcleo do melonDS `1.1-75-g906e9eb`, o mesmo commit
 - **Save:** EEPROM de 8 KiB (64 kbit), tipo 2 na base de ROMs do melonDS. Sem save, o título oferece só "New Game".
 - **Anti-flashcart:** nada observado até a fazenda. Não dá para concluir mais que isso: o melonDS emula o cartão de verdade, e o runtime usa o mesmo código de cartão, então uma verificação desse tipo passaria nos dois.
 - **Velocidade:** o capturador roda de 190 a 500 frames/s (só núcleo, interpretador), ou seja, 3–8× o tempo real.
+
+## Recompilação (M4)
+
+- `ntr-recomp` com `config/ydie/` (10 283 funções do dsd): **10 287 funções** (4 descobertas), **397 465 instruções**, 361 tabelas de salto, **0 instruções indefinidas, 0 funções com aviso**. Leva ~0,4 s; o `libydie_game.so` (64 shards em C, `-O1`, freestanding) compila em ~25 s e tem 85 MB com informação de depuração.
+- **Tabelas de salto Thumb com índice rebaseado.** O mwcc compila `switch` cujo menor caso é `lo > 0` como `cmp rV, #n; bgt default; mov rI, rV; sub rI, #lo; bmi default` seguido do idiom de sempre (`add rI,rI,rI; add rI,pc; ldrh; lsl/asr #16; add pc,rI`). O reconhecedor do núcleo só procurava o limite em `rI`, lia o resto da cadeia de comparações como entradas e gerava 11 "instruções indefinidas" em `ov009:0x02123578` [T]. Corrigido em `engine/ntr` (UPSTREAM.md, item 6).
+- **ov020** tem 0x20 bytes e nenhum código (só um `.ctor` vazio): não tem funções nem *probe words*. Os outros 21 overlays têm 4 *probe words* cada, e o recompilador não acusou nenhum par indistinguível.
+- **Hooks** (`config/ydie/hooks.txt`): `OS_SaveContext`, `OS_LoadContext` e `OS_InitContext` vão para as fibers do runtime; `OS_IrqHandler` vai para `ydie_os_irq_handler` (`src/game/ydie_hooks.cpp`), porque o original salta para o tratador com o LR apontando para `OS_IrqHandler_ThreadSwitch`, um retorno que o código recompilado não segue. A tabela de IRQ (`0x027E0000`) é o literal em `itcm:0x01FF8060`.
+- **Sem DS Protect**: o dsd não marcou nenhuma função `dsprot`.
+- **Verificação da ROM** (`src/game/known_rom.cpp`, `ydie-romcheck`): aceita o dump conhecido (SHA-1 completo) ou uma cópia com cabeçalho de código, ARM9, ARM7 e os 22 overlays idênticos (dump *trimmed*, ou só dados do NitroFS alterados); recusa outro código de jogo, outra revisão, qualquer byte de código diferente e dumps cortados.
+

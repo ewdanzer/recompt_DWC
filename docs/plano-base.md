@@ -140,10 +140,24 @@ Por quê:
 
 **Files:** `config/ydie/{rom.toml,functions.txt,hooks.txt,regions.txt}`, `src/game/known_rom.cpp`
 
-- [ ] `python3 -I engine/ntr/tools/import_dsd.py config/ydie/dsd config/ydie/` gera o `functions.txt`.
-- [ ] Recompilar o ARM9 e os 22 overlays para `build/dev/generated/`. O ARM7 continua no interpretador.
-- [ ] Verificação da ROM: aceita o SHA-1 completo ou os hashes de ARM9/ARM7/overlays; recusa qualquer outra coisa com mensagem.
+- [x] `python3 -I engine/ntr/tools/import_dsd.py config/ydie/dsd config/ydie/` gera o `functions.txt`.
+- [x] Recompilar o ARM9 e os 22 overlays para `build/dev/generated/`. O ARM7 continua no interpretador.
+- [x] Verificação da ROM: aceita o SHA-1 completo ou os hashes de ARM9/ARM7/overlays; recusa qualquer outra coisa com mensagem.
 - **Verificar:** o recompilador relata 0 instruções não decodificadas. `libydie_game.so` carrega e `ntr_game_load` devolve 22 overlays. Teste `rom_verify` com uma ROM modificada em 1 byte no ARM9 → recusa.
+- **Resultado (2026-12-20):**
+  - O recompilador relata `undefined instructions reached: 0`, sem avisos, em 10 287 funções e 397 465 instruções.
+  - `ctest --preset dev` passa 9 de 9 com a ROM:
+    - `game_module`: o `libydie_game.so` carrega, acha todos os hooks e devolve 22 overlays no slot `0x02112D80`;
+    - `rom_check`: o dump conhecido e o *trimmed* são aceitos; 1 byte mudado no ARM9, no ARM7 ou no ov009, outro código de jogo, outra revisão e um dump cortado são recusados, cada um com mensagem.
+  - Sem ROM, os 7 testes do M3 continuam passando.
+  - Detalhes em [rom-facts.md](rom-facts.md#recompilação-m4).
+- **Mudanças em relação ao plano:**
+  1. A primeira recompilação tinha 11 instruções indefinidas, todas numa tabela de salto Thumb de `ov009:0x02123578` cujo índice era rebaseado. A causa estava no reconhecedor do núcleo. Corrigi com um teste de unidade da análise (`recomp_tables`), visto falhando antes da correção, em vez de um difftest: o erro era de análise, não de semântica de instrução. Registro em `engine/ntr/UPSTREAM.md`, item 6.
+  2. `OS_InitContext` (`arm9:0x020076D8` [A]) foi identificado por decompilação e nomeado no `symbols.txt`, porque o hook de contexto precisa dele.
+  3. O `hooks.txt` já traz os hooks que o modelo de threads do runtime exige (contexto ×3 e `OS_IrqHandler`), em `src/game/ydie_hooks.cpp`.
+  4. A verificação ficou em `src/game/known_rom.cpp` mais a ferramenta `ydie-romcheck`, que o build roda antes do `ntr-recomp`. Os hashes vêm do `rom.toml`, lido pelo CMake. O comando do `ntr-recomp` usa `--allow-unknown-rom`, porque o teste dele só conhece o SHA-1 do arquivo inteiro.
+  5. Pelas regras do plano, uma ROM com só dados do NitroFS alterados é aceita (o código é o conhecido). O teste registra isso.
+  6. Sem `-DYDIE_ROM`, o CMake usa `rom/YDIE.nds` se existir. Os testes que precisam da ROM só são registrados nesse caso.
 
 ### M5 — Frontend SDL3 mínimo e primeira tela (3–5 dias) → portão G2
 

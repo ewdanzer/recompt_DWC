@@ -1,0 +1,6 @@
+# Code regions: code carried inside a module and copied to another address at run time.
+# Facts only: <name> <carrying module> <source address> <size> <run address> [interpret].
+# `interpret`: hand-written code that does not follow the call/return conventions the recompiler relies on;
+# the runtime runs it on the interpreter while it is resident.
+# None known yet. M2 saw the code of ov003, ov013, ov018 and ov021 run unchanged from the slot (docs/rom-facts.md);
+# the ITCM and DTCM autoloads are handled by the recompiler itself.

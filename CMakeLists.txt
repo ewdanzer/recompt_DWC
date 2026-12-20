@@ -11,7 +11,15 @@ set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 add_compile_options(-Wall -Wextra -Wno-unused-parameter)
 
 # Path to the user's own ROM: only the steps that generate code from it need it (M4 onwards). Never committed.
+# Without it, rom/YDIE.nds is used when present; with neither, the game module and the tests that need it are skipped.
 set(YDIE_ROM "" CACHE FILEPATH "Path to your own Digimon World Championship (USA) ROM dump")
+if(NOT YDIE_ROM AND EXISTS ${PROJECT_SOURCE_DIR}/rom/YDIE.nds)
+  set(YDIE_ROM ${PROJECT_SOURCE_DIR}/rom/YDIE.nds)
+endif()
+if(YDIE_ROM)
+  get_filename_component(YDIE_ROM "${YDIE_ROM}" ABSOLUTE BASE_DIR ${PROJECT_SOURCE_DIR})
+  message(STATUS "Game ROM: ${YDIE_ROM}")
+endif()
 
 option(YDIE_BUILD_TESTS "Build the tests" ON)
 option(YDIE_BUILD_RUNTIME "Build the ntr runtime and melonDS core (needs the third_party/melonDS submodule)" ON)
@@ -37,6 +45,10 @@ if(YDIE_BUILD_RUNTIME)
   target_compile_options(SDL3-static PRIVATE -w)  # third-party code: not our warnings
 endif()
 
+if(YDIE_BUILD_RUNTIME)
+  add_subdirectory(src/game)
+endif()
+
 if(YDIE_BUILD_TESTS)
   # The SDL3 build must have a video and an audio backend on this machine (checked without opening a window).
   if(YDIE_BUILD_RUNTIME)
@@ -47,5 +59,15 @@ if(YDIE_BUILD_TESTS)
     add_executable(test_runtime_link tests/test_runtime_link.cpp)
     target_link_libraries(test_runtime_link PRIVATE ntr_runtime)
     add_test(NAME runtime_link COMMAND test_runtime_link)
+    # With the user's ROM: the port's ROM check, and the game recompiled from it (libydie_game.so).
+    if(YDIE_ROM)
+      add_executable(test_rom_check tests/test_rom_check.cpp)
+      target_link_libraries(test_rom_check PRIVATE ydie_rom)
+      add_test(NAME rom_check COMMAND test_rom_check "${YDIE_ROM}")
+      add_executable(test_game_module tests/test_game_module.cpp)
+      target_link_libraries(test_game_module PRIVATE ydie_host)
+      add_dependencies(test_game_module ydie_game)
+      add_test(NAME game_module COMMAND test_game_module $<TARGET_FILE:ydie_game>)
+    endif()
   endif()
 endif()

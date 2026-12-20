@@ -22,7 +22,7 @@ SYM_RE = re.compile(r"^(?P<name>\S+) kind:function\((?P<props>[^)]*(?:\([^)]*\)[
 AUTO_NAME_RE = re.compile(r"^func_(?:ov\d+_)?[0-9a-f]{8}$")
 
 HEADER = """\
-# Function list for Final Fantasy Crystal Chronicles: Echoes of Time ({code}).
+# Function list for {title} ({code}).
 # Facts only: start address, size, instruction set (a = ARM, t = Thumb) and an optional name.
 # Imported with tools/import_dsd.py from a local ds-decomp analysis; names may be edited by hand.
 # Flags after the name column: !dsprot = DS Protect encrypted function (always replaced by a hook).
@@ -69,6 +69,7 @@ def main() -> int:
     ap.add_argument("dsd_arm9_config", type=Path, help="dsd config dir for arm9 (contains symbols.txt)")
     ap.add_argument("output", type=Path)
     ap.add_argument("--code", default="CFIE")
+    ap.add_argument("--title", default="Final Fantasy Crystal Chronicles: Echoes of Time")  # ydie: was fixed
     args = ap.parse_args()
 
     root: Path = args.dsd_arm9_config
@@ -78,7 +79,7 @@ def main() -> int:
         modules.append((ov.name, ov / "symbols.txt"))
 
     existing = load_existing_names(args.output)
-    lines = [HEADER.format(code=args.code)]
+    lines = [HEADER.format(code=args.code, title=args.title)]
     total = 0
     for module, sym_path in modules:
         if not sym_path.exists():

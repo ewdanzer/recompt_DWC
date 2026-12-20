@@ -63,6 +63,17 @@ Regra do projeto: **toda mudança em `engine/ntr/` ganha uma entrada aqui** (o q
      runtime), chama `ntr_game_load` e guarda o `NtrGameInfo`. `dt_run` procura a função na tabela devolvida e
      conta erro se o módulo recusou a tabela.
    - Candidato a PR upstream.
+6. **`recompiler/src/decode.cpp` (`thumb_jump_table`)**: limite das tabelas Thumb com índice rebaseado (M4).
+   - Um `switch` cujo menor caso é `lo > 0` sai do mwcc como `cmp rV, #n; bgt default; mov rI, rV; sub rI, #lo;
+     bmi default` antes do idiom da tabela. O limite só era procurado como `cmp rI, #n`: sem ele, a leitura sem
+     limite tomava o resto da cadeia de comparações como entradas, com alvos a ±10 KB.
+   - No YDIE, isso deu 11 "instruções indefinidas" em `ov009:0x02123578`.
+   - Agora, quando as três instruções antes do `add rI, rI, rI` são `adds rI, rV, #0; sub rI, #lo; bmi`, o limite
+     é procurado também como `cmp rV, #n`, e a tabela tem `n − lo + 1` entradas.
+   - Teste novo: `tests/test_recomp_tables.cpp` (`recomp_tables`), com código montado à mão; falhava antes (7
+     entradas e 1 instrução indefinida). Candidato a PR upstream.
+7. **`tools/import_dsd.py`**: opção `--title` para o cabeçalho do `functions.txt`, que tinha o título do FFCC fixo.
+   O padrão continua o do FFCC.
 
 ## Verificação (portão G1)
 
@@ -71,7 +82,7 @@ cmake --preset dev && cmake --build --preset dev && ctest --preset dev
 ```
 
 Resultado em 2026-12-20, sem ROM: 6 de 6 testes passam (`sdl_backends`, `runtime_link`, `common`, `gx`,
-`input`, `difftest`). No difftest, as 14 categorias ARM/Thumb dão 300/300 cada contra o Unicorn 2.1.4. Para que o
+`input`, `difftest`; desde o M4 também `recomp_tables`). No difftest, as 14 categorias ARM/Thumb dão 300/300 cada contra o Unicorn 2.1.4. Para que o
 difftest seja registrado, é preciso o `.venv` (`tools/setup_dev_venv.sh`) e o `clang` no PATH.
 
 ## Como atualizar

@@ -5,6 +5,11 @@ add_executable(test_common test_common.cpp)
 target_link_libraries(test_common PRIVATE ntr_common)
 add_test(NAME common COMMAND test_common)
 
+# ydie: the recompiler's analysis on hand-assembled code (jump-table bounds).
+add_executable(test_recomp_tables test_recomp_tables.cpp)
+target_link_libraries(test_recomp_tables PRIVATE ntr_recomp)
+add_test(NAME recomp_tables COMMAND test_recomp_tables)
+
 # Frame interpolation's stream matching and blending (no melonDS or game data needed).
 add_executable(test_gx test_gx.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../runtime/src/gx_match.cpp)
 target_include_directories(test_gx PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../runtime/src)

@@ -2,7 +2,7 @@
 
 Port nativo para Linux de *Digimon World Championship* (Nintendo DS, USA, `YDIE`) por recompilação estática: o código ARM9 do jogo é traduzido para C e compilado para x86-64. O resto do hardware do DS vem do melonDS.
 
-**Estado:** núcleo de recompilação vendorizado e testado (marco M3); o jogo ainda não roda. Veja os marcos em [docs/plano-base.md](docs/plano-base.md).
+**Estado:** o código ARM9 do jogo já é recompilado a partir da sua ROM para `libydie_game.so` (marco M4); o jogo ainda não roda (falta o frontend, M5). Veja os marcos em [docs/plano-base.md](docs/plano-base.md).
 
 - Decisão de arquitetura e marcos: [docs/plano-base.md](docs/plano-base.md)
 - Pesquisa técnica (projetos, bibliotecas, ferramentas, MCPs): [docs/RESEARCH.md](docs/RESEARCH.md)
@@ -17,6 +17,8 @@ git submodule update --init --recursive
 bash tools/setup_dev_venv.sh        # unicorn, para o teste diferencial do recompilador
 cmake --preset dev && cmake --build --preset dev && ctest --preset dev
 ```
+
+Com a sua ROM em `rom/YDIE.nds` (ou `-DYDIE_ROM=…` no configure), o build também recompila o jogo para `build/dev/libydie_game.so`. Outras ROMs são recusadas com uma mensagem: `./build/dev/src/game/ydie-romcheck <rom.nds>` mostra o motivo.
 
 ## Sua ROM
 

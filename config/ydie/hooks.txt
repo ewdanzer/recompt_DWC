@@ -1,0 +1,14 @@
+# Recompiler hooks for YDIE.
+# Format: <module> <address> replace|before|instead <c_function>
+#   replace: the recompiled body is replaced by a call to the C function.
+#   before:  the C function is called on entry, then the recompiled body runs.
+#   instead: the C function (returning int) is called on entry; the recompiled body runs if it returns 0.
+# Host functions are found by name at load time (src/game/ydie_hooks.cpp).
+
+# NitroSDK thread context switches: guest threads run on host fibers (engine/ntr/runtime/src/nitro.cpp).
+main 0200775c replace ntr_nitro_save_context   # OS_SaveContext
+main 020077a8 replace ntr_nitro_load_context   # OS_LoadContext
+main 020076d8 replace ntr_nitro_init_context   # OS_InitContext
+# IRQ dispatch: OS_IrqHandler jumps to the handler with LR set to OS_IrqHandler_ThreadSwitch, a return the
+# recompiled code cannot follow; the hook calls the handler and then the thread switch explicitly.
+itcm 01ff8000 replace ydie_os_irq_handler      # OS_IrqHandler
