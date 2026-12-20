@@ -184,6 +184,8 @@ private:
     // --perf: host time spent emulating (excluding the frontend's frame pacing) since the last report.
     std::chrono::steady_clock::time_point perf_mark_{};
     u64 frame_steps_mark_ = 0;  // interp_steps_ at the last frame (Frame::interp_steps)
+    u64 interp_cycles_ = 0;     // ARM9 cycles spent in the interpreter (all time)
+    u64 frame_cycles_mark_ = 0, frame_halted_mark_ = 0, frame_interp_cycles_mark_ = 0;  // at the last frame
 
     // --fps-probe: per frame, whether a new 3D scene was swapped in, display capture ran, and the 3D engine (engine A)
     // was on the top screen; summarised every 60 frames.

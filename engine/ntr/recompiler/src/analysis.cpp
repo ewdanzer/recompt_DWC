@@ -62,7 +62,7 @@ struct Builder {
     std::deque<size_t> queue;
 
     size_t add_function(int module, uint32_t entry, bool thumb, std::string name = {}) {
-        if (const Module* m = program.find_module(module); m && m->interpret) return SIZE_MAX;
+        if (program.interpreted(module, entry)) return SIZE_MAX;
         auto key = std::make_pair(module, entry);
         auto it = out.index.find(key);
         if (it != out.index.end()) {

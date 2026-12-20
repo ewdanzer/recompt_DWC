@@ -72,6 +72,12 @@ struct Program {
 
     const Module* find_module(int id) const;
     const Module* module_by_name(const std::string& name) const;
+    // A region whose parent module already holds the same bytes at the same addresses (regions.txt with source =
+    // run address): code that runs where it was loaded, such as hand-written code inside an autoload.
+    bool in_place(const Module& region) const;
+    // Code at `addr` in `module` that is not recompiled: an `interpret` region, or the parent's own code under an
+    // `interpret` region that runs in place. Calls to it reach the runtime, which interprets it.
+    bool interpreted(int module, uint32_t addr) const;
 };
 
 // Build the module list from a ROM: ARM9 static ("main"), autoloads ("itcm"/"dtcm") and all ARM9 overlays.

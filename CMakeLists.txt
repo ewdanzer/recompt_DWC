@@ -47,6 +47,7 @@ endif()
 
 if(YDIE_BUILD_RUNTIME)
   add_subdirectory(src/game)
+  add_subdirectory(src/app)
 endif()
 
 if(YDIE_BUILD_TESTS)
@@ -68,6 +69,19 @@ if(YDIE_BUILD_TESTS)
       target_link_libraries(test_game_module PRIVATE ydie_host)
       add_dependencies(test_game_module ydie_game)
       add_test(NAME game_module COMMAND test_game_module $<TARGET_FILE:ydie_game>)
+      # The whole port against the melonDS reference of M2 (golden/, made on this machine by tools/golden.sh):
+      # the logos, the title screen after the interpreted intro video. Skipped without the reference.
+      find_program(YDIE_PYTHON3 python3)
+      if(YDIE_PYTHON3 AND EXISTS "${PROJECT_SOURCE_DIR}/golden/hashes.txt")
+        add_test(NAME dwc_native_golden
+                 COMMAND "${YDIE_PYTHON3}" -I "${PROJECT_SOURCE_DIR}/tests/check_golden_frames.py"
+                         $<TARGET_FILE:dwc-native> "${YDIE_ROM}" "${PROJECT_SOURCE_DIR}/golden/hashes.txt" 240 420 2900)
+        set_tests_properties(dwc_native_golden PROPERTIES TIMEOUT 300)
+      endif()
     endif()
+    # The frontend's keyboard, mouse and scripted input (SDL's offscreen video driver: no window appears).
+    add_executable(test_app_input tests/test_app_input.cpp)
+    target_link_libraries(test_app_input PRIVATE dwc_app)
+    add_test(NAME app_input COMMAND test_app_input)
   endif()
 endif()

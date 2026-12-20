@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -33,6 +34,21 @@ const Module* Program::module_by_name(const std::string& name) const {
     for (const Module& m : modules)
         if (m.name == name) return &m;
     return nullptr;
+}
+
+bool Program::in_place(const Module& region) const {
+    const Module* p = region.parent >= 0 ? find_module(region.parent) : nullptr;
+    return p && !region.data.empty() && p->contains(region.base, uint32_t(region.data.size())) &&
+           std::equal(region.data.begin(), region.data.end(), p->data.begin() + (region.base - p->base));
+}
+
+bool Program::interpreted(int module, uint32_t addr) const {
+    const Module* m = find_module(module);
+    if (!m) return false;
+    if (m->interpret) return true;
+    for (const Module& r : modules)
+        if (r.interpret && r.parent == module && r.contains(addr) && in_place(r)) return true;
+    return false;
 }
 
 Program load_program(const ntr::Rom& rom) {

@@ -76,6 +76,11 @@ struct Frame {
     // Measurements of the emulation up to this frame (testing, see docs/TESTING.md).
     double emu_ms = 0;               // host time spent emulating this frame (not the frontend's pacing or presenting)
     uint64_t interp_steps = 0;       // instructions the interpreter ran for the frames' functions this frame
+    // The ARM9's clock over this frame, in its cycles: all of it, the part spent halted (waiting for an interrupt) and
+    // the part spent in the interpreter. The rest ran recompiled code, which charges about one cycle per instruction.
+    uint64_t cycles = 0;
+    uint64_t halted_cycles = 0;
+    uint64_t interp_cycles = 0;
     uint64_t state_hash = 0;         // RuntimeOptions::frame_hash: a hash of the emulated memory and the CPU's clock
 };
 

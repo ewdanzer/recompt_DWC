@@ -390,6 +390,12 @@ void RuntimeImpl::end_frame() {
         frame.emu_ms = std::chrono::duration<double, std::milli>(emulated_until - perf_mark_).count();
     frame.interp_steps = interp_steps_ - frame_steps_mark_;
     frame_steps_mark_ = interp_steps_;
+    frame.cycles = u64(cpu.cycles) - frame_cycles_mark_;
+    frame.halted_cycles = halted_cycles_ - frame_halted_mark_;
+    frame.interp_cycles = interp_cycles_ - frame_interp_cycles_mark_;
+    frame_cycles_mark_ = u64(cpu.cycles);
+    frame_halted_mark_ = halted_cycles_;
+    frame_interp_cycles_mark_ = interp_cycles_;
     if (options.frame_hash) {
         // The main RAM and the two work RAMs hold everything the game computes; the clock catches a run that is
         // late or early without any memory differing yet.
@@ -773,7 +779,9 @@ void RuntimeImpl::interpret(u32 target, u32 stop) {
         }
         const u64 saved_target = nds->ARM9Target;
         nds->ARM9Target = nds->ARM9Timestamp + 1;
+        const u64 before = nds->ARM9Timestamp;
         arm.Execute<melonDS::CPUExecuteMode::Interpreter>();
+        interp_cycles_ += nds->ARM9Timestamp - before;
         nds->ARM9Target = saved_target;
         interp_steps_++;
         if (arm.Halted) fatal("interpreted code halted the CPU at %08x", pc);

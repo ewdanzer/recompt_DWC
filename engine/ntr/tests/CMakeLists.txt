@@ -10,6 +10,10 @@ add_executable(test_recomp_tables test_recomp_tables.cpp)
 target_link_libraries(test_recomp_tables PRIVATE ntr_recomp)
 add_test(NAME recomp_tables COMMAND test_recomp_tables)
 
+add_executable(test_recomp_regions test_recomp_regions.cpp)
+target_link_libraries(test_recomp_regions PRIVATE ntr_recomp)
+add_test(NAME recomp_regions COMMAND test_recomp_regions)
+
 # Frame interpolation's stream matching and blending (no melonDS or game data needed).
 add_executable(test_gx test_gx.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../runtime/src/gx_match.cpp)
 target_include_directories(test_gx PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../runtime/src)

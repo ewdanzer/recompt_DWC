@@ -104,7 +104,17 @@ A ITCM (`0x01FF8000`–`0x01FFEBC0`) contém, além do tratador de IRQ, um bloco
 - usa tabelas de salto com endereços absolutos (`sub r7, pc, #0x70; ldr r6, [r7, r6, lsl #2]; mov pc, r6`, por exemplo em `itcm:0x01FF9ACC`);
 - tem oito entradas de tabela que só desviam para o meio de outra rotina (`b .L_01FFD4A0`): `itcm:0x01FF9A20`, `0x01FF9A68`, `0x01FF9E54`, `0x01FF9E9C`, `0x01FFAE40`, `0x01FFAE78`, `0x01FFB2F8`, `0x01FFB330`.
 
-Essas oito entradas foram trocadas de `function` para `label` em `itcm/symbols.txt`: o dsd embutido no dsd-ghidra 0.7.0 (dsd 0.12.0) decodificava a tabela seguinte como código e abortava a sincronização. **Candidato a `regions.txt` com `interpret`** no M4/M6, como o FFCC faz com o decodificador de vídeo dele.
+Essas oito entradas foram trocadas de `function` para `label` em `itcm/symbols.txt`: o dsd embutido no dsd-ghidra 0.7.0 (dsd 0.12.0) decodificava a tabela seguinte como código e abortava a sincronização.
+
+**No M5, o bloco virou a região `itcm_asm`, com `interpret`** (`config/ydie/regions.txt`), como o FFCC faz com o decodificador de vídeo dele.
+- Extensão: `itcm:0x01FF8320`–`0x01FFEBBC`, até o fim do `.text` da ITCM. Antes dele há código comum do SDK (`OS_IrqHandler`, `0x01FF8068`, `0x01FF81E4`–`0x01FF82B8`), que continua recompilado.
+- Só três entradas são chamadas de fora, todas do `main` e todas no AAPCS (`stmdb sp!, {r4-r11, ip, lr}`):
+  - `itcm:0x01FF8320` [A], chamada de `arm9:0x020941E0`;
+  - `itcm:0x01FFDD00` [A], chamada de `arm9:0x0209426C`;
+  - `itcm:0x01FFEA28` [A], chamada de `arm9:0x02094304`.
+- Por dentro, o código não segue convenção nenhuma. Exemplo: `itcm:0x01FF852C` empilha `{r11, ip, lr}` e chama por tabela com `mov lr, pc; mov pc, r8`, e quem desempilha é `itcm:0x01FF8560`. Recompilado, esse código saltava para 0 no frame 582.
+- Na rota do golden, ele só roda durante o vídeo de abertura (frames ~580–2700). `0x01FF8320` e `0x01FFDD00` são chamadas 1050 vezes cada, uma vez a cada dois frames (vídeo a 30 fps). Isso confirma que é o decodificador de vídeo (provavelmente o Actimagine VX). `0x01FFEA28` não foi chamada nessa rota.
+- Custo: 860 milhões de instruções interpretadas na rota de 12 000 frames, ou 31% de todas as instruções do ARM9. Ainda assim, o vídeo roda a ~240 frames/s sem janela.
 
 ## Verificação da extração
 

@@ -1,0 +1,349 @@
+// dwc-native: Digimon World Championship (USA) on Linux, its ARM9 code recompiled from your ROM (libydie_game.so).
+#include <SDL3/SDL.h>
+
+#include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "audio.hpp"
+#include "game_module.hpp"
+#include "input.hpp"
+#include "known_rom.hpp"
+#include "ntr/runtime.hpp"
+#include "video.hpp"
+
+namespace {
+
+constexpr double kFrameSeconds = 560190.0 / 33513982.0;  // one DS frame (59.8261 Hz)
+
+struct Options {
+    std::string rom;
+    std::string game_module;  // default: libydie_game.so next to the program
+    std::string save;         // default: the ROM's path with .sav
+    bool no_save = false;
+    int scale = 2;
+    bool headless = false;
+    bool unpaced = false;
+    uint64_t exit_after = 0;
+    std::multimap<uint64_t, std::string> shots;  // frame -> PNG path
+    std::string frame_hash;
+    std::string input_script;
+    // The DS's own clock and cartridge speed by default, so that a run matches melonDS frame for frame (golden/).
+    int cpu_speed = 1;
+    bool fast_cart = false;
+    bool trace_calls = false;
+    bool perf = false;
+};
+
+void usage(FILE* out) {
+    std::fprintf(out,
+                 "usage: dwc-native <rom.nds> [options]\n"
+                 "  --scale N                  window size in DS pixels (default 2)\n"
+                 "  --save FILE | --no-save    the cartridge save (default: the ROM's path with .sav)\n"
+                 "  --game-module FILE         the recompiled game (default: libydie_game.so next to the program)\n"
+                 "  --cpu-speed 1|2|4          ARM9 clock multiplier (default 1, the DS's own speed)\n"
+                 "  --fast-cart                instant cartridge reads (shorter loading; the DS reads at the card's speed)\n"
+                 "testing:\n"
+                 "  --headless                 no window, no sound, no pacing, no save written\n"
+                 "  --unpaced                  run as fast as possible\n"
+                 "  --exit-after-frames N      quit after N frames\n"
+                 "  --screenshot-at N FILE     both screens, 256x384 PNG, after frame N (repeatable)\n"
+                 "  --frame-hash FILE          one 'frame picture_hash state_hash' line per frame\n"
+                 "  --input FILE               scripted keys and touch (format of tools/capture)\n"
+                 "  --trace-calls --perf       runtime logs\n"
+                 "%s",
+                 app::key_help());
+}
+
+bool parse(int argc, char** argv, Options& o) {
+    for (int i = 1; i < argc; i++) {
+        const std::string a = argv[i];
+        auto value = [&](std::string& out) {
+            if (i + 1 >= argc) return false;
+            out = argv[++i];
+            return true;
+        };
+        auto number = [&](uint64_t& out) {
+            std::string v;
+            if (!value(v)) return false;
+            char* end = nullptr;
+            out = std::strtoull(v.c_str(), &end, 10);
+            return end && *end == 0 && !v.empty();
+        };
+        uint64_t n = 0;
+        std::string s;
+        if (a == "--help" || a == "-h") {
+            usage(stdout);
+            std::exit(0);
+        } else if (a == "--scale" && number(n) && n >= 1 && n <= 16) o.scale = int(n);
+        else if (a == "--save" && value(o.save)) {
+        } else if (a == "--no-save") o.no_save = true;
+        else if (a == "--game-module" && value(o.game_module)) {
+        } else if (a == "--cpu-speed" && number(n) && (n == 1 || n == 2 || n == 4)) o.cpu_speed = int(n);
+        else if (a == "--fast-cart") o.fast_cart = true;
+        else if (a == "--headless") o.headless = true;
+        else if (a == "--unpaced") o.unpaced = true;
+        else if (a == "--exit-after-frames" && number(n) && n > 0) o.exit_after = n;
+        else if (a == "--screenshot-at" && number(n) && value(s)) o.shots.emplace(n, s);
+        else if (a == "--frame-hash" && value(o.frame_hash)) {
+        } else if (a == "--input" && value(o.input_script)) {
+        } else if (a == "--trace-calls") o.trace_calls = true;
+        else if (a == "--perf") o.perf = true;
+        else if (!a.empty() && a[0] != '-' && o.rom.empty()) o.rom = a;
+        else {
+            std::fprintf(stderr, "dwc-native: bad option or value: %s\n", a.c_str());
+            return false;
+        }
+    }
+    if (o.rom.empty()) {
+        usage(stderr);
+        return false;
+    }
+    if (o.headless) o.unpaced = o.no_save = true;
+    return true;
+}
+
+bool read_file(const std::filesystem::path& p, std::vector<uint8_t>& out) {
+    std::ifstream f(p, std::ios::binary);
+    if (!f) return false;
+    out.assign(std::istreambuf_iterator<char>(f), {});
+    return true;
+}
+
+std::filesystem::path program_dir() {
+    std::error_code ec;
+    const auto exe = std::filesystem::read_symlink("/proc/self/exe", ec);
+    return ec ? std::filesystem::path(".") : exe.parent_path();
+}
+
+class App final : public ntr::Host {
+public:
+    App(const Options& o, app::Video* video, app::Audio* audio) : opt_(o), video_(video), audio_(audio) {}
+
+    bool init(std::string& error) {
+        if (!opt_.input_script.empty()) {
+            if (!script_.load(opt_.input_script, error)) return false;
+            scripted_ = true;
+        }
+        if (!opt_.frame_hash.empty()) {
+            hash_ = std::fopen(opt_.frame_hash.c_str(), "w");
+            if (!hash_) {
+                error = "cannot write " + opt_.frame_hash;
+                return false;
+            }
+        }
+        return true;
+    }
+    ~App() override {
+        if (hash_) std::fclose(hash_);
+    }
+    void attach(ntr::Runtime* rt) { rt_ = rt; }
+    uint64_t frames() const { return frame_; }
+    bool failed() const { return failed_; }
+
+    // How much of the ARM9's work the interpreter did (the rest ran recompiled).
+    void report() const {
+        const uint64_t busy = cycles_ - halted_;
+        // Recompiled code charges about one cycle per instruction, so what the interpreter did not take of the busy
+        // cycles counts the recompiled instructions.
+        const uint64_t native = busy > interp_cycles_ ? busy - interp_cycles_ : 0;
+        const auto pct = [](double a, double b) { return b > 0 ? 100.0 * a / b : 0.0; };
+        std::printf("dwc-native: ARM9 %.1f%% halted; of its busy cycles %.2f%% in the interpreter (worst frame %.1f%%, "
+                    "frame %llu); instructions: %llu interpreted, ~%llu recompiled (%.2f%% interpreted)\n",
+                    pct(double(halted_), double(cycles_)), pct(double(interp_cycles_), double(busy)), worst_pct_,
+                    (unsigned long long)worst_frame_, (unsigned long long)interp_steps_, (unsigned long long)native,
+                    pct(double(interp_steps_), double(interp_steps_ + native)));
+        std::printf("dwc-native: sound: %.1f s of 48 kHz stereo, peak %d of 32768\n", double(audio_frames_) / 48000.0,
+                    audio_peak_);
+    }
+
+    bool on_frame(const ntr::Frame& f) override {
+        frame_++;
+        interp_steps_ += f.interp_steps;
+        cycles_ += f.cycles;
+        halted_ += f.halted_cycles;
+        interp_cycles_ += f.interp_cycles;
+        if (f.cycles > f.halted_cycles) {
+            const double p = 100.0 * double(f.interp_cycles) / double(f.cycles - f.halted_cycles);
+            if (p > worst_pct_) worst_pct_ = p, worst_frame_ = frame_;
+        }
+
+        const auto shots = opt_.shots.equal_range(frame_);
+        if (hash_ || shots.first != shots.second) {
+            const std::vector<uint8_t> rgb = app::frame_rgb(f);
+            if (hash_)
+                std::fprintf(hash_, "%llu %016llx %016llx\n", (unsigned long long)frame_,
+                             (unsigned long long)app::fnv1a(rgb.data(), rgb.size()), (unsigned long long)f.state_hash);
+            for (auto it = shots.first; it != shots.second; ++it) {
+                std::string error;
+                if (!app::write_png(it->second, rgb, error)) {
+                    std::fprintf(stderr, "dwc-native: %s\n", error.c_str());
+                    failed_ = true;
+                }
+            }
+        }
+
+        if (video_) {
+            SDL_Event e;
+            while (SDL_PollEvent(&e)) {
+                if (e.type == SDL_EVENT_QUIT || (e.type == SDL_EVENT_KEY_DOWN && e.key.scancode == SDL_SCANCODE_ESCAPE))
+                    quit_ = true;
+                input_.handle(e, *video_);
+            }
+            video_->present(f);
+        }
+        if (!opt_.unpaced) pace();
+
+        // What the DS reads during the next frame.
+        const app::DsInput in = scripted_ ? script_.at(frame_ + 1) : input_.state();
+        const uint32_t pressed = scripted_ ? in.keys & ~last_keys_ : input_.take_pressed();
+        last_keys_ = in.keys;
+        rt_->set_buttons(in.keys, pressed);
+        if (in.touching) rt_->touch(in.x, in.y);
+        else rt_->release_touch();
+
+        if (opt_.exit_after && frame_ >= opt_.exit_after) return false;
+        return !quit_;
+    }
+
+    void on_audio(const int16_t* samples, size_t frames) override {
+        audio_frames_ += frames;
+        for (size_t i = 0; i < frames * 2; i++) audio_peak_ = std::max(audio_peak_, std::abs(int(samples[i])));
+        if (audio_) audio_->push(samples, frames);
+    }
+
+    void on_save(const uint8_t* data, size_t size) override {
+        if (opt_.no_save) return;
+        // Written next to the old one and renamed over it, so a crash never leaves half a save.
+        const std::string tmp = opt_.save + ".tmp";
+        std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
+        f.write(reinterpret_cast<const char*>(data), std::streamsize(size));
+        f.close();
+        std::error_code ec;
+        if (f) std::filesystem::rename(tmp, opt_.save, ec);
+        if (!f || ec) std::fprintf(stderr, "dwc-native: cannot write the save %s\n", opt_.save.c_str());
+    }
+
+private:
+    void pace() {
+        using clock = std::chrono::steady_clock;
+        const auto now = clock::now();
+        const auto frame = std::chrono::duration_cast<clock::duration>(std::chrono::duration<double>(kFrameSeconds));
+        if (next_ == clock::time_point{} || now - next_ > std::chrono::milliseconds(100)) next_ = now;  // start, or fell behind
+        next_ += frame;
+        if (next_ > now) SDL_DelayPrecise(uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(next_ - now).count()));
+    }
+
+    const Options& opt_;
+    app::Video* video_;
+    app::Audio* audio_;
+    ntr::Runtime* rt_ = nullptr;
+    app::Input input_;
+    app::InputScript script_;
+    bool scripted_ = false;
+    uint32_t last_keys_ = 0;
+    FILE* hash_ = nullptr;
+    uint64_t frame_ = 0, interp_steps_ = 0, cycles_ = 0, halted_ = 0, interp_cycles_ = 0, worst_frame_ = 0;
+    double worst_pct_ = 0;
+    uint64_t audio_frames_ = 0;
+    int audio_peak_ = 0;
+    bool quit_ = false, failed_ = false;
+    std::chrono::steady_clock::time_point next_{};
+};
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    Options opt;
+    if (!parse(argc, argv, opt)) return 2;
+
+    std::vector<uint8_t> rom_bytes;
+    if (!read_file(opt.rom, rom_bytes)) {
+        std::fprintf(stderr, "dwc-native: cannot read %s\n", opt.rom.c_str());
+        return 1;
+    }
+    try {
+        const ydie::RomCheck check = ydie::check_rom(ntr::Rom::from_bytes(rom_bytes));
+        if (!check.ok()) {
+            std::fprintf(stderr, "dwc-native: %s: %s\n", opt.rom.c_str(), check.message.c_str());
+            return 1;
+        }
+        if (check.match == ydie::RomMatch::SameCode) std::printf("dwc-native: %s\n", check.message.c_str());
+    } catch (const ntr::RomError& e) {
+        std::fprintf(stderr, "dwc-native: %s: not a DS ROM (%s)\n", opt.rom.c_str(), e.what());
+        return 1;
+    }
+
+    const std::filesystem::path module_path =
+        opt.game_module.empty() ? program_dir() / "libydie_game.so" : std::filesystem::path(opt.game_module);
+    ydie::GameModule module;
+    std::string error;
+    if (!module.load(module_path, error)) {
+        std::fprintf(stderr, "dwc-native: %s\n(the game module is built from your ROM: configure with -DYDIE_ROM=<rom.nds>"
+                             " or put it at rom/YDIE.nds, then build)\n",
+                     error.c_str());
+        return 1;
+    }
+
+    ntr::RuntimeOptions ro;
+    ro.cpu_speed = opt.cpu_speed;
+    ro.fast_cart = opt.fast_cart;
+    ro.trace_calls = opt.trace_calls;
+    ro.perf = opt.perf;
+    ro.frame_hash = !opt.frame_hash.empty();
+    if (opt.save.empty()) opt.save = std::filesystem::path(opt.rom).replace_extension(".sav").string();
+    if (!opt.no_save && std::filesystem::exists(opt.save)) {
+        if (!read_file(opt.save, ro.save_data)) std::fprintf(stderr, "dwc-native: cannot read the save %s\n", opt.save.c_str());
+        else std::printf("dwc-native: save %s (%zu bytes)\n", opt.save.c_str(), ro.save_data.size());
+    }
+
+    std::unique_ptr<app::Video> video;
+    std::unique_ptr<app::Audio> audio;
+    if (!opt.headless) {
+        if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO)) {
+            std::fprintf(stderr, "dwc-native: SDL: %s\n", SDL_GetError());
+            return 1;
+        }
+        video = std::make_unique<app::Video>();
+        if (!video->open(opt.scale, error)) {
+            std::fprintf(stderr, "dwc-native: %s\n", error.c_str());
+            return 1;
+        }
+        audio = std::make_unique<app::Audio>();
+        if (!audio->open(error)) {
+            std::fprintf(stderr, "dwc-native: %s (continuing without sound)\n", error.c_str());
+            audio.reset();
+        }
+    }
+
+    App host(opt, video.get(), audio.get());
+    if (!host.init(error)) {
+        std::fprintf(stderr, "dwc-native: %s\n", error.c_str());
+        return 1;
+    }
+    const auto t0 = std::chrono::steady_clock::now();
+    int status = 0;
+    {
+        auto rt = ntr::Runtime::create(std::move(rom_bytes), module.code(), host, std::move(ro));
+        host.attach(rt.get());
+        status = rt->run();
+    }
+    const double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    std::printf("dwc-native: %llu frames in %.1f s (%.0f frames/s)\n", (unsigned long long)host.frames(), secs,
+                secs > 0 ? double(host.frames()) / secs : 0.0);
+    host.report();
+    if (status == 0 && host.failed()) status = 1;
+    video.reset();
+    audio.reset();
+    if (!opt.headless) SDL_Quit();
+    return status;
+}

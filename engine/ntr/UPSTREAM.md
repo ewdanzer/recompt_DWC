@@ -74,6 +74,25 @@ Regra do projeto: **toda mudança em `engine/ntr/` ganha uma entrada aqui** (o q
      entradas e 1 instrução indefinida). Candidato a PR upstream.
 7. **`tools/import_dsd.py`**: opção `--title` para o cabeçalho do `functions.txt`, que tinha o título do FFCC fixo.
    O padrão continua o do FFCC.
+8. **Regiões `interpret` no próprio lugar** (`recompiler/include/recomp/recomp.hpp`, `src/program.cpp`,
+   `src/analysis.cpp`, `src/emit.cpp`) (M5).
+   - No FFCC, a única região `interpret` é copiada de um overlay para a ITCM: as funções dela não existem em nenhum
+     outro módulo, então toda chamada passa pelo runtime, que interpreta.
+   - No YDIE, o assembly escrito à mão já está na ITCM carregada no boot (`regions.txt`: `itcm_asm`, origem =
+     destino). As funções da ITCM nesses endereços continuavam recompiladas, e as chamadas diretas do `main` iam
+     para elas: só os saltos calculados caíam no interpretador. O código recompilado desempilhava um endereço que
+     outra rotina tinha empilhado e saltava para 0 no frame 582.
+   - Agora `Program::in_place(região)` reconhece a região cujos bytes o módulo pai já tem nos mesmos endereços, e
+     `Program::interpreted(módulo, endereço)` também cobre o código do pai debaixo dela. A análise não cria essas
+     funções; o emissor manda as chamadas para `ntr_call`. Na escolha das *probe words*, o pai deixa de contar
+     como módulo a distinguir (é o mesmo código), o que tirava o aviso "cannot be told apart".
+   - Regiões copiadas para outro endereço, como a do FFCC, não mudam.
+   - Teste novo: `tests/test_recomp_regions.cpp` (`recomp_regions`); falhava antes (funções recompiladas, chamada
+     ligada estaticamente, aviso do emissor). Candidato a PR upstream.
+9. **`runtime/include/ntr/runtime.hpp` (`Frame`), `runtime/src/runtime.cpp`**: contadores por frame dos ciclos do
+   ARM9 (`cycles`), dos ciclos parados em `halt` (`halted_cycles`) e dos ciclos no interpretador (`interp_cycles`)
+   (M5). Com eles o frontend calcula a fração do trabalho do ARM9 feita pelo interpretador; antes só havia o número
+   de instruções interpretadas, sem o total para comparar.
 
 ## Verificação (portão G1)
 

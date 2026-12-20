@@ -2,5 +2,9 @@
 # Facts only: <name> <carrying module> <source address> <size> <run address> [interpret].
 # `interpret`: hand-written code that does not follow the call/return conventions the recompiler relies on;
 # the runtime runs it on the interpreter while it is resident.
-# None known yet. M2 saw the code of ov003, ov013, ov018 and ov021 run unchanged from the slot (docs/rom-facts.md);
+# M2 saw the code of ov003, ov013, ov018 and ov021 run unchanged from the slot (docs/rom-facts.md);
 # the ITCM and DTCM autoloads are handled by the recompiler itself.
+# Hand-written ARM in the ITCM autoload (docs/rom-facts.md): register-based continuations that push a return address in
+# one routine and pop it in another, and jump tables of absolute addresses. Only its three entries called from main
+# (0x01ff8320, 0x01ffdd00, 0x01ffea28) follow the calling convention. It runs where it was loaded, so source = run.
+itcm_asm itcm 01ff8320 689c 01ff8320 interpret

@@ -163,9 +163,34 @@ Por quê:
 
 **Files:** `src/app/{main.cpp,video.cpp,audio.cpp,input.cpp}`
 
-- [ ] Duas telas empilhadas (256×384 × escala), teclado → botões, mouse → toque, áudio 48 kHz, renderizador software.
-- [ ] Flags `--exit-after-frames N`, `--screenshot-at N <png>` e `--frame-hash`.
+- [x] Duas telas empilhadas (256×384 × escala), teclado → botões, mouse → toque, áudio 48 kHz, renderizador software.
+- [x] Flags `--exit-after-frames N`, `--screenshot-at N <png>` e `--frame-hash`.
 - **Verificar:** `./build/dev/dwc-native rom/YDIE.nds --exit-after-frames 600 --screenshot-at 600 out.png` gera uma imagem idêntica ao golden do M2 (mesmo hardware melonDS). O log mostra a fração nativo/interpretado.
+- **Resultado (2026-12-20):**
+  - O comando acima (com `--headless`) gera um `out.png` com o mesmo hash do golden no frame 600. Esse frame é uma tela toda branca (o fade entre os logos e o vídeo), então a prova forte é a rota abaixo.
+  - Rota do golden (`--input tests/scenarios/boot_to_hub.txt`, 12 000 frames: boot → título → New Game → nome do ovo → fazenda e tutorial), sem erro:
+    - frames 240, 420, 2900, 3120 e 6830: idênticos ao golden, pixel a pixel;
+    - frames 9800 e 12 000: mesma tela, 48 e 392 pixels diferentes, só em fases de animação (a setinha do menu, o Digimon e o cursor);
+    - frames 900 e 1800 (vídeo de abertura): a mesma imagem aparece no golden de 1 a 7 frames depois. O jogo recompilado anda um pouco adiantado, porque o código gerado cobra 1 ciclo por instrução, sem as esperas de memória do ARM9.
+  - O log ao sair dá a fração: na rota de 12 000 frames, o ARM9 fica 75,3% do tempo parado; dos ciclos ativos, 43,6% são do interpretador; das instruções, 31,4% são interpretadas (~8,6 × 10⁸ de ~2,7 × 10⁹). Tudo isso vem do bloco escrito à mão da ITCM, que só roda durante o vídeo de abertura (frames ~580–2700).
+  - Com janela: 59 frames/s com ritmo (o DS faz 59,83), e o frame 420 continua idêntico ao golden. Sem janela: ~400 frames/s, ou ~240 frames/s durante o vídeo interpretado.
+  - Som: 200,6 s de amostras em 12 000 frames (o tempo exato do DS), com pico em escala cheia. Os logos são mudos.
+  - `ctest --preset dev`: 12 de 12, incluindo:
+    - `recomp_regions` (recompilador);
+    - `app_input` (teclas, toque e roteiro, com 5 mutações vistas derrubando o teste);
+    - `dwc_native_golden` (frames 240, 420 e 2900 contra o golden; só roda se `golden/hashes.txt` existir).
+- **Portão G2: passou.** Primeira tela (logos, vídeo, título e tutorial jogável) com o ARM9 recompilado, 2 dias depois do plano, dentro das 3 semanas.
+- **Mudanças em relação ao plano:**
+  1. O frame 582 caía ao desempilhar o endereço 0 dentro do assembly escrito à mão da ITCM, que o M1 já tinha apontado (`itcm:0x01FF8320`–`0x01FFEBBC`). Esse bloco virou a região `itcm_asm` com `interpret` em `config/ydie/regions.txt`.
+  2. O recompilador ignorava `interpret` numa região que roda no próprio lugar: as funções da ITCM continuavam recompiladas, e as chamadas diretas do `main` iam para elas. Corrigi no núcleo com teste antes (`recomp_regions`). Registro em `engine/ntr/UPSTREAM.md`, item 8.
+  3. Para medir a fração nativo/interpretado, o `Frame` do runtime passou a contar os ciclos do ARM9, os parados em `halt` e os do interpretador (UPSTREAM, item 9). Antes só havia o número de instruções interpretadas, sem o total.
+  4. O `dwc-native` usa por padrão a velocidade do DS (`--cpu-speed 1`, cartão no ritmo do cartão). Com os padrões do runtime (4× e cartão instantâneo), a rota funciona igual, mas os tempos de carga mudam e o frame 600 deixa de bater com o golden. `--cpu-speed 2|4` e `--fast-cart` ficam como opção.
+  5. Flags além do plano:
+     - `--headless`: sem janela, som, ritmo nem save;
+     - `--input`: o mesmo formato de roteiro do `ydie-capture`;
+     - `--save`/`--no-save`, `--scale`, `--perf`, `--game-module`.
+     O `--frame-hash` recebe um arquivo: uma linha por frame com `frame hash_da_imagem hash_do_estado`. O hash da imagem é o mesmo FNV-1a do `golden/hashes.txt`.
+  6. **Para o M6:** a meta de < 1% interpretado não cabe enquanto o decodificador de vídeo da ITCM for interpretado. Ou ele ganha tradução própria (hooks em C ou suporte a esse estilo de assembly no recompilador), ou a métrica do M6 passa a separar o vídeo de abertura.
 
 ### M6 — Cobertura e determinismo (1–3 semanas)
 

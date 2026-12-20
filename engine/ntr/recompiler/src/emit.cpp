@@ -807,6 +807,7 @@ EmitStats emit_c(const Program& program, const Analysis& analysis, const std::fi
                 const Module* p = &pm;
                 if (p == o || p->end() <= o->base || o->end() <= p->base) continue;
                 if (p->base == o->base && p->data == o->data) continue;
+                if (p->id == o->parent && program.in_place(*o)) continue;  // the very code its parent holds there
                 others.push_back(p);
             }
             const uint32_t words = uint32_t(o->data.size() / 4);

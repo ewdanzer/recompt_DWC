@@ -59,7 +59,9 @@ Plano e marcos: docs/plano-base.md. Pesquisa: docs/RESEARCH.md. Fatos da ROM: do
 - Jogo recompilado: o build gera `build/dev/libydie_game.so` quando há `rom/YDIE.nds` (ou `-DYDIE_ROM=…`); relatório do recompilador em `build/dev/recomp_report.txt`, código gerado em `build/dev/generated/` (nunca versionar)
 - Conferir uma ROM: `./build/dev/src/game/ydie-romcheck <rom.nds>`
 - Difftest do recompilador à parte: `.venv/bin/python -I engine/ntr/tests/difftest/difftest.py --recomp build/dev/engine/ntr/recompiler/ntr-recomp [--only cat] [--count N]`
-- Rodar: `./build/dev/dwc-native rom/YDIE.nds [--exit-after-frames N] [--screenshot-at N f.png] [--frame-hash] [--trace-calls]`
+- Rodar: `./build/dev/dwc-native rom/YDIE.nds [--headless] [--exit-after-frames N] [--screenshot-at N f.png] [--frame-hash f.txt] [--input roteiro.txt] [--trace-calls] [--perf]`
+  (`--headless`: sem janela, som, ritmo nem save. Ao sair, o log dá a fração interpretada do ARM9. Padrão: velocidade do DS, como o golden.)
+- Contra o golden: `ctest --preset dev -R dwc_native_golden`; a rota completa usa `--input tests/scenarios/boot_to_hub.txt --exit-after-frames 12000`
 - Referência no melonDS (golden frames, hashes, dumps do slot): `tools/golden.sh`
   (executor headless `build/capture/ydie-capture`; opções no topo de `tools/capture/capture.cpp`)
 - Overlays vs RAM: `python3 -I tools/ovl_check.py extract/ golden/dumps/`
