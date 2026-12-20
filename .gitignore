@@ -1,0 +1,39 @@
+# Game data and anything derived from it: never commit
+rom/
+extract/
+build/
+golden/
+*.nds
+*.srl
+*.sav
+*.dsv
+*.mc
+*.ml1
+*.state
+*.bin
+
+# BIOS / firmware dumps
+bios/
+biosnds*.rom
+firmware*.bin
+
+# Ghidra projects (contain decompiled game code)
+*.gpr
+*.rep/
+ghidra/
+
+# Python / tooling
+__pycache__/
+*.pyc
+.venv/
+.mypy_cache/
+.pytest_cache/
+
+# Editors / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# Claude Code local settings
+.claude/settings.local.json

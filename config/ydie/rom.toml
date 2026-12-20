@@ -1,0 +1,161 @@
+# Digimon World Championship (USA) — supported ROM identity.
+# Addresses, sizes and hashes only: no game bytes.
+
+[rom]
+title       = "DIGIMONCHAMP"
+game_code   = "YDIE"
+maker_code  = "AF"
+revision    = 0
+size        = 0x4000000          # 64 MiB clean dump
+used_size   = 0x298A828          # trimmed dumps end here
+sha1        = "6fe9ab535b0b4fdf1ed93998f808b0a04c6c0931"
+sdk         = "NitroSDK 4.2 (0x04027531)"
+
+[arm9]
+rom_offset  = 0x4000
+entry       = 0x02000800
+ram_address = 0x02000000
+size        = 0x101418
+compressed  = false
+sha1        = "e9b1bf37019f0329e33790c43298e23623c92e3b"
+
+[arm7]
+rom_offset  = 0x21A600
+entry       = 0x02380000
+ram_address = 0x02380000
+size        = 0x28D7C
+sha1        = "07cde510f3c910ba1422f0f884f037734c77bc94"
+
+# All 22 ARM9 overlays share one slot at 0x02112D80; none is compressed.
+# id = overlay id = NitroFS file id.
+[[overlay]]
+id = 0
+size = 0x1F6A0
+bss = 0x1FC0
+sha1 = "99a18fba92196824fa0cabc3b32826bd089471bf"
+
+[[overlay]]
+id = 1
+size = 0x1140
+bss = 0x3160
+sha1 = "560d3a18aaaef101d394d34499947a840a28b697"
+
+[[overlay]]
+id = 2
+size = 0x1D80
+bss = 0x8A00
+sha1 = "c669eec20686265cedabe05cc2f677b94ee66ecc"
+
+[[overlay]]
+id = 3
+size = 0x880
+bss = 0x6440
+sha1 = "a7dd4bb36a398d299cc8e90d433300cae116fbef"
+
+[[overlay]]
+id = 4
+size = 0x18C0
+bss = 0x4100
+sha1 = "0b4d009fb7b79837124b5c6d8116ab84f0352faf"
+
+[[overlay]]
+id = 5
+size = 0x980
+bss = 0x5E0
+sha1 = "d957a4a47f3971efb99e046688fc77149462a22a"
+
+[[overlay]]
+id = 6
+size = 0x9A0
+bss = 0x1060
+sha1 = "ddcf0c933c88f0c90d42afaffe225a2a6689e499"
+
+[[overlay]]
+id = 7
+size = 0xA20
+bss = 0x20
+sha1 = "2b626b65a63e0e325f43213bf966fe384c050c40"
+
+[[overlay]]
+id = 8
+size = 0x47C0
+bss = 0x580
+sha1 = "ba962089ecf7ed32ab3daec8843e7c634ca60da6"
+
+[[overlay]]
+id = 9
+size = 0x801E0
+bss = 0xAA40
+sha1 = "0a66a226d6d18939bee0ff7350c37e841c7897b8"
+
+[[overlay]]
+id = 10
+size = 0x9FE0
+bss = 0x460
+sha1 = "4bb7d4cd1d7c3cff92a782af30af705d93adc86f"
+
+[[overlay]]
+id = 11
+size = 0x2300
+bss = 0x6500
+sha1 = "bdfec3c876993aedbb7eb920fefe0434cc4a6a12"
+
+[[overlay]]
+id = 12
+size = 0x99C0
+bss = 0x400
+sha1 = "8c38fb958709761aec121831f950377ee85ecebd"
+
+[[overlay]]
+id = 13
+size = 0x9E0
+bss = 0x7360
+sha1 = "bed60aaa9596026b2e9bae9085f5eeb940a552b8"
+
+[[overlay]]
+id = 14
+size = 0x1200
+bss = 0x20
+sha1 = "6ec875abd44f89399569369811bcf9b187493bd5"
+
+[[overlay]]
+id = 15
+size = 0x2C20
+bss = 0x800
+sha1 = "60e6078e2669f5f1031c30b8a024da654df95014"
+
+[[overlay]]
+id = 16
+size = 0x4CA0
+bss = 0x20
+sha1 = "3b6e9db11456a6517349c90798bf6626690c4f4e"
+
+[[overlay]]
+id = 17
+size = 0x46C0
+bss = 0x14A0
+sha1 = "cce978e74b32572b8c6a09e7032f4c6106c44ca1"
+
+[[overlay]]
+id = 18
+size = 0x1DA60
+bss = 0x2360
+sha1 = "c28d996587ce60c7fc5f24d3732036f1505c1a46"
+
+[[overlay]]
+id = 19
+size = 0x26D20
+bss = 0x40
+sha1 = "ead9f9e0ea45ab3d0ff1a676639d8a9ec7d40ab8"
+
+[[overlay]]
+id = 20
+size = 0x20
+bss = 0x0
+sha1 = "de8a847bff8c343d69b853a215e6ee775ef2ef96"
+
+[[overlay]]
+id = 21
+size = 0xB00
+bss = 0x540
+sha1 = "40a7b784cbc467d9efac457e3584266f0574f8a5"

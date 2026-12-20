@@ -1,0 +1,160 @@
+# Plano base — port nativo Linux de *Digimon World Championship* (NDS)
+
+> Decidido em 2026-12-19 com o fluxo brainstorming → writing-plans. A pesquisa que fundamenta este plano está em [RESEARCH.md](RESEARCH.md).
+
+## Objetivo
+
+Rodar *Digimon World Championship* (USA) nativamente no Linux por **recompilação estática**: o código ARM9 do jogo é traduzido para C e compilado para x86-64. Nada do jogo é distribuído; tudo é gerado a partir da ROM do usuário.
+
+## Fatos da ROM (lidos do cabeçalho)
+
+| Campo | Valor |
+|---|---|
+| Título / código / maker | `DIGIMONCHAMP` / `YDIE` / `AF` (Bandai Namco). Desenvolvido pela Epics, 2008 |
+| SHA-1 (64 MiB) | `6fe9ab535b0b4fdf1ed93998f808b0a04c6c0931` |
+| ARM9 | entry `0x02000800`, carregado em `0x02000000`, `0x101418` bytes, **não comprimido** (compressed_static_end = 0) |
+| ARM7 | entry/RAM `0x02380000`, `0x28D7C` bytes (SDK + Wi-Fi) |
+| SDK | NitroSDK **4.2** (RELSTEP 30001), DWC 3.0 (Nintendo WFC), WiFi 2.1, Actimagine **VX** (vídeo), Ubiquitous CPS/SSL |
+| Overlays ARM9 | **22**, todos no **mesmo slot `0x02112D80`**, nenhum comprimido. Sem overlays ARM7 |
+| NitroFS | 6.413 arquivos: NCGR/NCLR/NCER/NANR/NSCR (2D), 33 NSBMD + NSBCA/NSBTA/NSBMA/NSBVA (3D NitroSystem), 1 `sound_data.sdat` (6,5 MB), 2 vídeos `.vx`, 7 fontes NFTR, formatos próprios (DATR, NBSR, NXSR, OPMD, BSAR, `.col`, `.esc`) |
+
+Consequências: um único slot de overlay é o caso mais simples de resolver em tempo de execução. O jogo usa threads do NitroSDK, 3D NitroSystem, som SDAT pelo ARM7 e vídeo VX. Não existe nenhum projeto público de RE ou recomp deste jogo.
+
+---
+
+## Comparação das 4 opções
+
+"Primeira tela" quer dizer: janela SDL no Linux mostrando a primeira tela do jogo (logos/título), com o ARM9 do jogo rodando como código nativo, pelo menos em parte. Os prazos são **estimativas** de trabalho focado com o Claude Code, não medições.
+
+| Critério | **A** Próprio + melonDS | **B** Fork Phantom Tracks | **C** ndsrecomp | **D** Runtime 100% próprio |
+|---|---|---|---|---|
+| 1. Tempo até 1ª tela | 6–12 semanas se o recompilador for escrito do zero; **1–3 semanas reaproveitando o núcleo ntr (A′)** | 1–2 semanas | 1–4 semanas, com variância alta | 3–6+ meses |
+| 2. Manutenção / dívida | A: superfície de bugs enorme no início. A′: núcleo pequeno e fixo, sob nosso controle | **Alta**: 820 arquivos com Android, launcher "suite" e UI/testes de Zelda (câmera, veículos, minimapa). Upstream muda rápido (o repo do ST foi arquivado ao fundir) | **Alta**: pré-alfa, "sem API estável", docs internas, "não é turnkey a partir de um clone limpo", dependência do Dynarmic | **Muito alta**: todo o 2D, 3D, som e ARM7 seriam nossos |
+| Overlays do DWC | A′: *probe words* por overlay + interpretador melonDS como rede de segurança. Slot único = caso fácil | Igual ao A′ (mesmo núcleo) | Guardas de bytes + JIT: correto, mas no port de Super Xros Wars os overlays acabaram interpretados | Tudo a projetar do zero |
+| 3. Complexidade | A: decoder ARMv5TE/Thumb, CFG, emissor C, ciclos, IRQ, fibers, fallback. **A′: entender e adaptar cerca de 230 KB de C++**, escrever o frontend e a config do jogo | Baixa no começo, mas é preciso podar e contornar o que é de Zelda | Média: framework grande e com docs internas | Muito alta |
+| 4. Licença | GPL-3.0 (melonDS) | GPL-3.0 | Recompilador **PolyForm Noncommercial** + runner MIT ligado ao melonDS (na prática GPL). Mistura que o próprio autor reconhece como tensa | Livre (MIT/zlib) só se for *clean-room*, sem copiar o melonDS |
+
+### Análise crítica
+
+- **A e B não são opções independentes.** O engine do Phantom Tracks é um derivado do `ntr-recomp`/`ntr-runtime` do **FFCCEOT-Recomp** (os créditos dizem: "Recompiler and runtime from FFCCEOT-Recomp"). Escrever A do zero significa reescrever o que esse núcleo já resolve: decodificação ARMv5TE completa, emissão C com liveness de flags, contagem de ciclos sincronizada com o `ARM9Timestamp` do melonDS, IRQ via BIOS HLE, threads do NitroSDK em *fibers*, tabelas de página para RAM/TCM, overlays por *probe words* e fallback no interpretador ARMv5 do melonDS. Esse núcleo já roda três jogos (FFCC, PH, ST) e tem build Linux (AppImage).
+- **B entrega a primeira tela mais rápido, mas cobra juros.** O núcleo vem acompanhado de frontend, launcher, Android e testes feitos para Zelda. Se mantivermos o fork sincronizado, os merges ficam caros. Se congelarmos, perdemos as correções do mesmo jeito.
+- **C é tentador por já existir um port de Digimon nele, mas o paralelo é fraco.** Super Xros Wars é de outro desenvolvedor (2011), não tem release Linux, roda os overlays no interpretador por causa de um loader que reescreve código, e o framework é pré-alfa com licença não comercial. O JIT esconde as lacunas de cobertura: o jogo "funciona", mas não fica claro o quanto é de fato nativo.
+- **D só se justifica no longo prazo**, e por subsistema (por exemplo, um renderizador próprio em SDL_GPU para widescreen e interpolação, como prevê o plano do FFCC). Como base inicial, adia a primeira tela em meses.
+
+## Recomendação
+
+**A′ = opção A executada a partir do núcleo ntr-recomp/ntr-runtime, copiado do FFCCEOT-Recomp num commit fixo.** O repositório, a camada do jogo e o frontend são nossos. O núcleo fica *vendorizado* em `engine/ntr/` com `UPSTREAM.md` (commit de origem e lista de mudanças locais). O melonDS entra como submódulo no mesmo commit que o FFCC fixa (`906e9ebb27da`). O dsd faz a análise.
+
+Por quê:
+1. **Tempo**: o caminho é o mesmo de B (núcleo comprovado e build Linux), sem a bagagem de Zelda.
+2. **Dívida**: dependemos de cerca de 230 KB legíveis, não de um monorepo multi-jogo. Correções do Phantom Tracks e do FFCC (mesma linhagem, GPL-3) podem ser aplicadas por cherry-pick.
+3. **Overlays e particularidades**: o slot único `0x02112D80` é o caso ideal para *probe words*. Se o loader do DWC reescrever código, como acontece em Super Xros Wars, o interpretador mantém a execução correta. O marco M2 testa isso antes de investirmos no resto. O ARM7 (som SDAT, toque, RTC, Wi-Fi) roda exato no interpretador do melonDS com FreeBIOS, sem dump de BIOS e sem HLE de som.
+4. **Licença**: GPL-3.0-or-later limpa e compatível com todas as fontes que pretendemos reutilizar.
+
+### Portões de decisão (evitam afundar custo)
+
+- **G1 (fim do M3)**: o núcleo compila e passa os testes no Linux sem ROM em ≤ 3 dias de trabalho. Se não passar, troca para **B**, usando `engine/` do Phantom Tracks, que já tem build Linux.
+- **G2 (fim do M5)**: primeira tela em ≤ 3 semanas no total. Se não chegar, reavaliar usando o ndsrecomp como **oráculo diferencial**, não como base.
+
+---
+
+## Plano de ação
+
+> **For agentic workers:** REQUIRED SUB-SKILL: superpowers:subagent-driven-development ou superpowers:executing-plans. Passos em checkbox (`- [ ]`).
+
+**Goal:** chegar à primeira tela do DWC no Linux com o ARM9 nativo e uma base estável para ampliar a cobertura.
+
+**Architecture:** ARM9 + 22 overlays → C (ntr-recomp) → `libydie_game.so`, carregada pelo ntr-runtime. O melonDS fornece o resto do hardware e o fallback de interpretador. Frontend próprio em SDL3.
+
+**Tech Stack:** C++20, CMake ≥ 3.24, Ninja, clang ≥ 17, Python 3.12, SDL3 3.4.22, melonDS `906e9ebb27da`, dsd v0.12.1.
+
+**Spec:** este documento (seções Comparação e Recomendação) + [RESEARCH.md](RESEARCH.md).
+
+### Global Constraints
+
+- Linux x86-64 é a plataforma primária.
+- ROM suportada: `YDIE` rev 0, SHA-1 `6fe9ab535b0b4fdf1ed93998f808b0a04c6c0931`. Dumps *trimmed* (`0x298A828` bytes) também são aceitos se ARM9, ARM7 e os 22 overlays tiverem hash idêntico.
+- Nada do jogo entra no git: `rom/`, `extract/`, `build/` e `golden/` ficam ignorados, e `config/` só guarda endereços e nomes. Um script de guarda roda antes de cada commit.
+- Licença GPL-3.0-or-later. Mudanças no núcleo ficam registradas em `engine/ntr/UPSTREAM.md`.
+- Scripts que leem dados derivados da ROM rodam com `python3 -I` e ficam fora de `extract/`.
+
+### Review Focus
+
+1. ROM diferente (outra revisão, patch de tradução, *trimmed*) → recusa com mensagem clara, ou aceitação pelas regras acima. Teste no M4.
+2. Overlay reescrito em tempo de execução → *probe* não bate → interpretador, sem crash. Teste no M2/M6.
+3. Save ausente ou corrompido → cria um novo, sem crash. Teste no M7.
+4. Menu Wi-Fi/DWC aberto offline → o jogo mostra erro e não trava. Teste no M7.
+5. Determinismo com troca de threads (fibers) → replay do mesmo input gera o mesmo hash por frame. Teste no M6.
+
+### M0 — Ambiente (½–1 dia)
+
+**Files:** `tools/check_env.sh`, `config/ydie/rom.toml`, `rom/YDIE.nds` (ignorado)
+
+- [x] Instalar `clang cmake ninja-build gdb-multiarch git` e as dependências de build do melonDS listadas no README dele (Qt6, SDL2, libarchive, libenet, libzstd etc., só para o melonDS de referência), o binário `dsd-linux-x86_64` v0.12.1, Ghidra 11.2.1 + JDK 21 e dsd-ghidra 0.7.0.
+- [x] Extrair o `.nds` do zip para `rom/YDIE.nds`.
+- [x] `tools/check_env.sh` imprime as versões e o SHA-1 da ROM.
+- **Verificar:** `bash tools/check_env.sh` mostra todas as ferramentas e `sha1=6fe9ab53…0c931`.
+
+### M1 — Extração e análise com dsd (1–2 dias)
+
+**Files:** `config/ydie/dsd/**`, `docs/rom-facts.md`
+
+- [ ] `dsd rom extract --rom rom/YDIE.nds --output-path extract/`
+- [ ] `dsd init --rom-config extract/config.yaml --output-path config/ydie/dsd --build-path build/dsd`, depois `dsd sig apply` (sintaxe exata conforme `dsd --help`).
+- [ ] Importar no Ghidra 11.2.1 com dsd-ghidra. Testar o pyghidra-mcp nesse projeto ou num projeto Ghidra separado e registrar a decisão em `docs/notes/ghidra.md`.
+- **Verificar:** existem `arm9.bin` (`0x101418` bytes), `arm7.bin` (`0x28D7C`) e 22 overlays com `ram=0x02112D80`. `dsd check modules` passa. `sig apply` identifica `OS_IrqHandler`, `OS_SaveContext`/`OS_LoadContext`, `FS_LoadOverlay` e as funções `SND_*` (se faltar alguma, anotar em rom-facts.md: é risco para o M4).
+
+### M2 — Baseline no melonDS e risco de overlays (1–2 dias)
+
+**Files:** `tools/ovl_check.py`, `tools/gdb/dump_slot.gdb`, `golden/` (ignorado)
+
+- [ ] Compilar o melonDS 1.1 com o stub GDB. Rodar o jogo até o título e capturar *golden frames* (logos e título) em frames fixos.
+- [ ] Com o GDB, a cada carga de overlay, despejar `0x02112D80..+size` e comparar o SHA-1 com o `ovXX.bin` extraído (`ovl_check.py`).
+- [ ] Anotar o tipo de save e se há verificações anti-flashcart.
+- **Verificar:** `python3 -I tools/ovl_check.py extract/ golden/dumps/` mostra OK para cada overlay visto. **Se houver divergência, o código do overlay é reescrito em tempo de execução:** registrar em rom-facts.md e planejar `regions.txt` com `interpret`.
+
+### M3 — Núcleo vendorizado (1–3 dias) → portão G1
+
+**Files:** `engine/ntr/**`, `engine/ntr/UPSTREAM.md`, `third_party/melonDS`, `CMakeLists.txt`, `CMakePresets.json`, `LICENSE`, `tools/check_no_game_data.py`
+
+- [ ] Copiar do FFCCEOT-Recomp (commit fixo) `recompiler/`, `runtime/`, `common/`, `tests/difftest`, `tools/import_dsd.py` e as partes genéricas de `third_party/CMakeLists.txt` (patches do melonDS).
+- [ ] Adicionar o submódulo melonDS em `906e9ebb27da` e o SDL3 3.4.22 via FetchContent.
+- [ ] Separar o que for específico de FFCC (camada `game/`, UI RmlUi) e anotar no UPSTREAM.md.
+- **Verificar:** `cmake --preset dev && cmake --build --preset dev && ctest --preset dev` passa **sem ROM** no Linux (difftests do recompilador contra Unicorn verdes).
+
+### M4 — Configuração do jogo YDIE (2–3 dias)
+
+**Files:** `config/ydie/{rom.toml,functions.txt,hooks.txt,regions.txt}`, `src/game/known_rom.cpp`
+
+- [ ] `python3 -I engine/ntr/tools/import_dsd.py config/ydie/dsd config/ydie/` gera o `functions.txt`.
+- [ ] Recompilar o ARM9 e os 22 overlays para `build/dev/generated/`. O ARM7 continua no interpretador.
+- [ ] Verificação da ROM: aceita o SHA-1 completo ou os hashes de ARM9/ARM7/overlays; recusa qualquer outra coisa com mensagem.
+- **Verificar:** o recompilador relata 0 instruções não decodificadas. `libydie_game.so` carrega e `ntr_game_load` devolve 22 overlays. Teste `rom_verify` com uma ROM modificada em 1 byte no ARM9 → recusa.
+
+### M5 — Frontend SDL3 mínimo e primeira tela (3–5 dias) → portão G2
+
+**Files:** `src/app/{main.cpp,video.cpp,audio.cpp,input.cpp}`
+
+- [ ] Duas telas empilhadas (256×384 × escala), teclado → botões, mouse → toque, áudio 48 kHz, renderizador software.
+- [ ] Flags `--exit-after-frames N`, `--screenshot-at N <png>` e `--frame-hash`.
+- **Verificar:** `./build/dev/dwc-native rom/YDIE.nds --exit-after-frames 600 --screenshot-at 600 out.png` gera uma imagem idêntica ao golden do M2 (mesmo hardware melonDS). O log mostra a fração nativo/interpretado.
+
+### M6 — Cobertura e determinismo (1–3 semanas)
+
+**Files:** `config/ydie/*.txt`, `tools/scenario.py`, `tests/replay/`
+
+- [ ] Rota roteirizada: título → novo jogo → primeira batalha. Coletar os *misses* com `--trace-calls`, adicionar vtables e jump tables, e marcar código copiado para ITCM (por exemplo, o decoder VX) como `interpret`.
+- **Verificar:** menos de 1% das instruções ARM9 interpretadas na rota, e dois replays do mesmo input com hashes por frame idênticos.
+
+### M7 — Particularidades do DWC (1–2 semanas)
+
+- [ ] Salvar no jogo → reiniciar → carregar. Save ausente ou corrompido não derruba o programa.
+- [ ] Vídeo `.vx` toca pelo decoder recompilado. Música SDAT toca (ARM7 + SPU do melonDS).
+- [ ] Menu DWC offline mostra erro sem travar.
+- **Verificar:** checklist em `docs/notes/m7.md`, com capturas e logs.
+
+**Fora da base (depois):** OpenGL com upscale, layouts de tela, remapeamento de gamepad, widescreen por hooks e servidores de revival do WFC.
+
+### Execução
+
+Recomendação: executar M0–M2 diretamente na sessão (são exploratórios e dão resultado imediato) e usar subagent-driven a partir do M3, quando há código com interfaces entre tarefas.

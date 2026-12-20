@@ -1,0 +1,68 @@
+# Digimon World Championship — port nativo Linux (recompilação estática NDS)
+
+Responda em português. Identificadores, commits e comentários de código em inglês.
+
+## O que é
+ARM9 + 22 overlays de `YDIE` (NitroSDK 4.2) → C via ntr-recomp → `libydie_game.so`,
+executada pelo ntr-runtime. O melonDS (submódulo GPL-3) fornece o resto do hardware:
+ARM7 no interpretador com FreeBIOS, GPU 2D/3D, SPU, DMA, timers, cartão e Wi-Fi.
+Plano e marcos: docs/plano-base.md. Pesquisa: docs/RESEARCH.md. Fatos da ROM: docs/rom-facts.md.
+
+## Regras inegociáveis
+- NUNCA versionar dados do jogo: bytes da ROM, código gerado, assets, saves, dumps.
+  `rom/ extract/ build/ golden/` são ignorados; `config/` só tem endereços e nomes.
+  Rode `python3 -I tools/check_no_game_data.py` antes de cada commit.
+- Scripts que leem dados derivados da ROM: `python3 -I`, nunca rodados de dentro de `extract/`.
+- Mudança em `engine/ntr/` só com entrada em `engine/ntr/UPSTREAM.md` (o quê e por quê).
+- Fonte da verdade de símbolos: `config/ydie/dsd/` (texto). O Ghidra é visualizador;
+  renomes feitos lá voltam via dsd-ghidra.
+- Não declarar algo "funcionando" sem a verificação do marco (comando + saída esperada).
+
+## Notação de endereços
+- Sempre `módulo:endereço` → `arm9:0x02000800`, `ov07:0x02113A40`, `arm7:0x02380000`.
+  Os 22 overlays compartilham o slot `0x02112D80`: um endereço sem módulo é ambíguo.
+- Diga o modo: `[A]` ARM ou `[T]` Thumb. Em tabelas e ponteiros, bit0 = 1 significa Thumb.
+
+## ARMv5TE (ARM946E-S) — armadilhas ao ler ou traduzir
+- Interworking: `BX`/`BLX reg`, `LDR pc,…`, `LDM …{pc}` e `POP {pc}` trocam de modo pelo bit0
+  (no v5, LDM/POP com PC também trocam). `BLX imm` sempre vai para Thumb.
+- Thumb `BL` são duas meias-palavras (prefixo + sufixo); não as separe.
+- Execução condicional em toda instrução ARM. Flags: C de shifts (`LSL #0`, `LSR #32`, `ASR #32`,
+  `RRX`); `MULS` não define C/V de forma útil; QADD/QSUB saturam e setam Q.
+- `LDR` desalinhado no ARM9 rotaciona a palavra; `LDRD`/`STRD` exigem registrador par.
+- ARMv5TE: CLZ, SMULxy/SMLAxy/SMULWy, QADD/QDADD, LDRD/STRD, PLD (no-op), BLX.
+- CP15 (`MCR/MRC p15`): mapeamento de ITCM/DTCM, cache como no-op. `SWI` → BIOS HLE.
+- Jump tables: `ADD pc, pc, rN, LSL #2` e `LDR pc, [pc, rN, LSL #2]`. Literal pools ficam
+  após o fim da função: não os decodifique como código.
+
+## Convenções do NitroSDK / jogo
+- AAPCS: r0–r3 argumentos, r0 (r0:r1 para 64 bits) retorno, r4–r11 callee-saved, pilha
+  alinhada a 8, r12 scratch. Pilhas de thread e IRQ ficam na DTCM.
+- Ponto fixo: `fx32` = 20.12, `fx16` = 4.12, `fx64`. `FX_Mul(a,b) = (s64)a*b >> 12`.
+- Threads: `OS_SaveContext`/`OS_LoadContext` são tratados por fibers no runtime; não "simplifique".
+- Overlays: `FS_LoadOverlay` / `FS_StartOverlay` chamam as funções `sinit`. A residência
+  é detectada por *probe words*; código reescrito em tempo de execução vai para `regions.txt` como `interpret`.
+- Bibliotecas presentes: NitroSDK 4.2, NitroSystem (G2d/G3d/Snd), DWC 3.0, WiFi 2.1,
+  Actimagine VX, Ubiquitous CPS/SSL. Antes de analisar uma função, confira se ela já tem nome via `dsd sig apply`.
+
+## Tradução ARM → C (ao escrever hooks ou revisar o emissor)
+- Use `uint32_t`/`int32_t`; shifts ≥ 32 sempre explícitos; overflow assinado nunca implícito.
+- Antes de mudar o recompilador: escreva um difftest (Unicorn) que falhe e depois corrija.
+- Hooks: `replace` / `before` / `instead` em `config/ydie/hooks.txt`; código em `src/game/`.
+
+## Comandos
+- Ambiente: `bash tools/check_env.sh`
+- Extrair: `dsd rom extract --rom rom/YDIE.nds --output-path extract/`
+- Analisar: `dsd init --rom-config extract/config.yaml --output-path config/ydie/dsd --build-path build/dsd`
+- Build/teste: `cmake --preset dev && cmake --build --preset dev && ctest --preset dev`
+- Rodar: `./build/dev/dwc-native rom/YDIE.nds [--exit-after-frames N] [--screenshot-at N f.png] [--frame-hash] [--trace-calls]`
+- Overlays vs RAM: `python3 -I tools/ovl_check.py extract/ golden/dumps/`
+- GDB (melonDS, ARM9:3333 / ARM7:3334): `gdb-multiarch -batch -x tools/gdb/<script>.gdb`
+
+Os comandos acima passam a existir conforme os marcos (M0–M5) são concluídos.
+
+## Ferramentas de análise
+- MCP Ghidra: pyghidra-mcp (headless). Alternativa: radare2-mcp (loader `bin_ninds`).
+- Ao pedir o decompile de uma função, informe `módulo:endereço` e o modo; prefira ler os
+  símbolos em `config/ydie/dsd/` antes de abrir o Ghidra.
+- Referência de hardware: GBATEK; comportamento: melonDS (o código-fonte é a referência de regra).
