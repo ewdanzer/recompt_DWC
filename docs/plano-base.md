@@ -109,10 +109,12 @@ Por quê:
 
 **Files:** `tools/ovl_check.py`, `tools/gdb/dump_slot.gdb`, `golden/` (ignorado)
 
-- [ ] Compilar o melonDS 1.1 com o stub GDB. Rodar o jogo até o título e capturar *golden frames* (logos e título) em frames fixos.
-- [ ] Com o GDB, a cada carga de overlay, despejar `0x02112D80..+size` e comparar o SHA-1 com o `ovXX.bin` extraído (`ovl_check.py`).
-- [ ] Anotar o tipo de save e se há verificações anti-flashcart.
+- [x] Compilar o melonDS 1.1 com o stub GDB. Rodar o jogo até o título e capturar *golden frames* (logos e título) em frames fixos.
+- [x] Com o GDB, a cada carga de overlay, despejar `0x02112D80..+size` e comparar o SHA-1 com o `ovXX.bin` extraído (`ovl_check.py`).
+- [x] Anotar o tipo de save e se há verificações anti-flashcart.
 - **Verificar:** `python3 -I tools/ovl_check.py extract/ golden/dumps/` mostra OK para cada overlay visto. **Se houver divergência, o código do overlay é reescrito em tempo de execução:** registrar em rom-facts.md e planejar `regions.txt` com `interpret`.
+- **Resultado (2026-12-20):** `ovl_check.py` dá OK nos 4 overlays vistos (ov003, ov013, ov018, ov021): código idêntico ao da ROM, só `.data` muda. Golden frames e hashes em `golden/` gerados por `tools/golden.sh`, deterministas. Save: EEPROM 8 KiB. Detalhes em [rom-facts.md](rom-facts.md#execução-no-melonds-m2).
+- **Mudanças em relação ao plano:** (1) o melonDS usado é o commit fixado do M3 (`906e9eb`, 1.1 + 75 commits), não a tag 1.1, para que os golden frames valham para o M5; (2) as capturas e os dumps vêm de um executor headless sobre o núcleo do melonDS (`tools/capture`), frame-exato e determinista, em vez da janela + GDB; o GDB foi testado à parte (`tools/gdb/dump_slot.gdb`); (3) a rota foi além do título, até a fazenda, para cobrir mais overlays. Notas de uso: [notes/melonds.md](notes/melonds.md).
 
 ### M3 — Núcleo vendorizado (1–3 dias) → portão G1
 

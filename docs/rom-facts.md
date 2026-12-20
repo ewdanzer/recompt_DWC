@@ -110,3 +110,22 @@ Essas oito entradas foram trocadas de `function` para `label` em `itcm/symbols.t
 - `arm7.bin` = `0x28D7C` bytes; os 22 overlays têm `base_address` `0x02112D80` e SHA-1 idênticos ao `rom.toml`.
 - `dsd rom build` a partir de `extract/` gera uma ROM do mesmo tamanho que difere da original em **4 bytes**, todos no cabeçalho: o CRC da área segura (`0x6C`) e, por consequência, o CRC do cabeçalho (`0x15E`). Calcular o primeiro exige o BIOS do ARM7 (KEY1), que não usamos. Todo o resto é idêntico.
 - O critério do plano "`dsd check modules` passa" não se aplica nesta fase: esse comando compara módulos **linkados** com a ROM e só faz sentido num projeto de decomp. A verificação equivalente aqui é o round trip acima.
+
+## Execução no melonDS (M2)
+
+Medido com `tools/capture` (núcleo do melonDS `1.1-75-g906e9eb`, o mesmo commit fixado pelo FFCC; FreeBIOS + boot direto, firmware gerada, RTC fixo em 2010-01-01 12:00, interpretador, sem JIT) seguindo `tests/scenarios/boot_to_hub.txt`.
+
+| Frames | Tela | Overlay no slot (carregado no frame) |
+|---|---|---|
+| 120–540 | logos: Bandai Namco + "Licensed by Nintendo", depois Epics + Actimagine | ov003 (26) |
+| 600–2700 | abertura (provavelmente o vídeo `.vx`) | ov021 (578) |
+| ~2750 | título com LOGIN; sem input, volta aos logos no frame ~6440 | ov013 (2689) |
+| 3000–7500 | LOGIN → New Game → história → mensagem → nome do domador | ov013 |
+| 7597– | segunda mensagem → nome do DigiEgg → fazenda e tutorial | ov018 (7597) |
+
+- **Overlays vs ROM:** os 4 overlays vistos (ov003, ov013, ov018, ov021) têm `.text`, `.rodata`, `.init` e `.ctor` **idênticos** aos arquivos da ROM. A única diferença é em `.data` do ov018 (21 bytes, variáveis do jogo). **Nada indica código reescrito em tempo de execução**; as *probe words* do ntr-runtime devem funcionar nesses overlays. Os outros 18 (inclusive o ov009, o maior) ainda não foram exercitados: ficam para a rota do M6.
+- O mesmo resultado sai pelo stub GDB do melonDS com janela (`tools/gdb/dump_slot.gdb` na tela de título → ov013 idêntico).
+- **Determinismo:** duas execuções do roteiro dão os mesmos hashes nos 12.000 frames.
+- **Save:** EEPROM de 8 KiB (64 kbit), tipo 2 na base de ROMs do melonDS. Sem save, o título oferece só "New Game".
+- **Anti-flashcart:** nada observado até a fazenda. Não dá para concluir mais que isso: o melonDS emula o cartão de verdade, e o runtime usa o mesmo código de cartão, então uma verificação desse tipo passaria nos dois.
+- **Velocidade:** o capturador roda de 190 a 500 frames/s (só núcleo, interpretador), ou seja, 3–8× o tempo real.

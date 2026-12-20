@@ -56,6 +56,8 @@ Plano e marcos: docs/plano-base.md. Pesquisa: docs/RESEARCH.md. Fatos da ROM: do
 - Analisar: `dsd init --rom-config extract/config.yaml --output-path config/ydie/dsd --build-path build/dsd`
 - Build/teste: `cmake --preset dev && cmake --build --preset dev && ctest --preset dev`
 - Rodar: `./build/dev/dwc-native rom/YDIE.nds [--exit-after-frames N] [--screenshot-at N f.png] [--frame-hash] [--trace-calls]`
+- Referência no melonDS (golden frames, hashes, dumps do slot): `tools/golden.sh`
+  (executor headless `build/capture/ydie-capture`; opções no topo de `tools/capture/capture.cpp`)
 - Overlays vs RAM: `python3 -I tools/ovl_check.py extract/ golden/dumps/`
 - GDB (melonDS, ARM9:3333 / ARM7:3334): `gdb-multiarch -batch -x tools/gdb/<script>.gdb`
 

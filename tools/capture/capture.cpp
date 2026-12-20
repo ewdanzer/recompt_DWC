@@ -1,0 +1,341 @@
+// ydie-capture: runs the game in the melonDS core with no window, frame-exact.
+//
+//   ydie-capture --rom rom/YDIE.nds --frames 1800
+//                [--shot 300:golden/f0300.png ...]   both screens stacked, 256x384 RGB
+//                [--hash-log golden/hashes.txt]      one "frame hash" line per frame
+//                [--input script.txt]                scripted keys and touch (format below)
+//                [--slot-dir golden/dumps]           dumps of the overlay slot (see below)
+//                [--slot-settle 60] [--slot-size 0x80200]
+//                [--rtc 2010-01-01T12:00:00] [--verbose]
+//
+// Frame N is the state after the N-th RunFrame(); input listed for frame N is held
+// during that RunFrame(). Input script, one event per line ('#' starts a comment):
+//   <frame> <hold> KEY [KEY...]      keys: A B SELECT START RIGHT LEFT UP DOWN R L X Y
+//   <frame> <hold> TOUCH <x> <y>     bottom-screen coordinates, 0..255 / 0..191
+//
+// Overlay slot: every frame the first 0x100 bytes at arm9:0x02112D80 are hashed; when
+// they change, a dump of --slot-size bytes is written --slot-settle frames after the
+// last change (enough for the asynchronous card read and FS_StartOverlay to finish),
+// plus one at the last frame. tools/ovl_check.py matches the dumps against the ROM.
+//
+// Fixed BIOS (FreeBIOS + direct boot), generated firmware, fixed RTC and no JIT, so two
+// runs with the same input give the same frame hashes.
+#include "Args.h"
+#include "GPU.h"
+#include "NDS.h"
+#include "NDSCart.h"
+#include "Platform.h"
+#include "SPI_Firmware.h"
+
+#include <png.h>
+
+#include <chrono>
+#include <cstdio>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <memory>
+#include <sstream>
+#include <string>
+#include <vector>
+
+namespace melonDS::Platform { extern int g_log_level; }
+
+using namespace melonDS;
+
+namespace
+{
+
+constexpr u32 kSlotBase = 0x02112D80;
+constexpr u32 kProbeSize = 0x100;
+constexpr int kWidth = 256;
+constexpr int kHeight = 192;
+
+struct InputEvent
+{
+    u32 frame = 0;
+    u32 hold = 1;
+    u32 keys = 0; // bit set = pressed, melonDS key order
+    bool touch = false;
+    u16 x = 0, y = 0;
+};
+
+struct Options
+{
+    std::string rom;
+    u32 frames = 600;
+    std::vector<std::pair<u32, std::string>> shots;
+    std::string hash_log;
+    std::string input;
+    std::string slot_dir;
+    u32 slot_settle = 60;
+    u32 slot_size = 0x80200;
+    int rtc[6] = {2010, 1, 1, 12, 0, 0};
+    bool verbose = false;
+};
+
+[[noreturn]] void Fail(const std::string& msg)
+{
+    std::fprintf(stderr, "ydie-capture: %s\n", msg.c_str());
+    std::exit(1);
+}
+
+u32 KeyBit(const std::string& name)
+{
+    static const char* const kNames[] = {"A", "B", "SELECT", "START", "RIGHT", "LEFT",
+                                         "UP", "DOWN", "R", "L", "X", "Y"};
+    for (u32 i = 0; i < 12; i++)
+        if (name == kNames[i])
+            return 1u << i;
+    Fail("unknown key '" + name + "'");
+}
+
+std::vector<InputEvent> LoadInput(const std::string& path)
+{
+    std::ifstream in(path);
+    if (!in)
+        Fail("cannot open input script " + path);
+    std::vector<InputEvent> events;
+    std::string line;
+    int lineno = 0;
+    while (std::getline(in, line))
+    {
+        lineno++;
+        line = line.substr(0, line.find('#'));
+        std::istringstream ss(line);
+        InputEvent ev;
+        if (!(ss >> ev.frame))
+            continue;
+        if (!(ss >> ev.hold) || ev.hold == 0)
+            Fail(path + ":" + std::to_string(lineno) + ": expected '<frame> <hold> ...'");
+        std::string word;
+        while (ss >> word)
+        {
+            if (word == "TOUCH")
+            {
+                if (!(ss >> ev.x >> ev.y) || ev.x >= kWidth || ev.y >= kHeight)
+                    Fail(path + ":" + std::to_string(lineno) + ": TOUCH needs x (0-255) and y (0-191)");
+                ev.touch = true;
+            }
+            else
+                ev.keys |= KeyBit(word);
+        }
+        events.push_back(ev);
+    }
+    return events;
+}
+
+u64 Fnv1a(const u8* p, size_t n, u64 h = 0xcbf29ce484222325ULL)
+{
+    for (size_t i = 0; i < n; i++)
+    {
+        h ^= p[i];
+        h *= 0x100000001b3ULL;
+    }
+    return h;
+}
+
+// Framebuffer pixels are 0xAARRGGBB words; output is packed RGB, top screen first.
+std::vector<u8> ToRgb(const u32* top, const u32* bottom)
+{
+    std::vector<u8> rgb(kWidth * kHeight * 2 * 3);
+    size_t o = 0;
+    for (const u32* screen : {top, bottom})
+        for (int i = 0; i < kWidth * kHeight; i++)
+        {
+            u32 p = screen[i];
+            rgb[o++] = (p >> 16) & 0xFF;
+            rgb[o++] = (p >> 8) & 0xFF;
+            rgb[o++] = p & 0xFF;
+        }
+    return rgb;
+}
+
+void WritePng(const std::string& path, const std::vector<u8>& rgb)
+{
+    std::filesystem::path p(path);
+    if (p.has_parent_path())
+        std::filesystem::create_directories(p.parent_path());
+    FILE* f = std::fopen(path.c_str(), "wb");
+    if (!f)
+        Fail("cannot write " + path);
+    png_structp png = png_create_write_struct(PNG_LIBPNG_VER_STRING, nullptr, nullptr, nullptr);
+    png_infop info = png_create_info_struct(png);
+    if (!png || !info || setjmp(png_jmpbuf(png)))
+        Fail("libpng error writing " + path);
+    png_init_io(png, f);
+    png_set_IHDR(png, info, kWidth, kHeight * 2, 8, PNG_COLOR_TYPE_RGB, PNG_INTERLACE_NONE,
+                 PNG_COMPRESSION_TYPE_DEFAULT, PNG_FILTER_TYPE_DEFAULT);
+    png_write_info(png, info);
+    for (int y = 0; y < kHeight * 2; y++)
+        png_write_row(png, const_cast<u8*>(&rgb[y * kWidth * 3]));
+    png_write_end(png, nullptr);
+    png_destroy_write_struct(&png, &info);
+    std::fclose(f);
+}
+
+std::unique_ptr<u8[]> ReadFile(const std::string& path, u32& len)
+{
+    std::ifstream in(path, std::ios::binary | std::ios::ate);
+    if (!in)
+        Fail("cannot open " + path);
+    len = static_cast<u32>(in.tellg());
+    auto data = std::make_unique<u8[]>(len);
+    in.seekg(0);
+    in.read(reinterpret_cast<char*>(data.get()), len);
+    return data;
+}
+
+u32 ParseU32(const std::string& s)
+{
+    try { return static_cast<u32>(std::stoul(s, nullptr, 0)); }
+    catch (...) { Fail("bad number '" + s + "'"); }
+}
+
+Options ParseArgs(int argc, char** argv)
+{
+    Options o;
+    for (int i = 1; i < argc; i++)
+    {
+        std::string a = argv[i];
+        auto next = [&]() -> std::string {
+            if (i + 1 >= argc)
+                Fail(a + " needs a value");
+            return argv[++i];
+        };
+        if (a == "--rom") o.rom = next();
+        else if (a == "--frames") o.frames = ParseU32(next());
+        else if (a == "--shot")
+        {
+            std::string v = next();
+            size_t colon = v.find(':');
+            if (colon == std::string::npos)
+                Fail("--shot expects <frame>:<file.png>");
+            o.shots.emplace_back(ParseU32(v.substr(0, colon)), v.substr(colon + 1));
+        }
+        else if (a == "--hash-log") o.hash_log = next();
+        else if (a == "--input") o.input = next();
+        else if (a == "--slot-dir") o.slot_dir = next();
+        else if (a == "--slot-settle") o.slot_settle = ParseU32(next());
+        else if (a == "--slot-size") o.slot_size = ParseU32(next());
+        else if (a == "--rtc")
+        {
+            std::string v = next();
+            if (std::sscanf(v.c_str(), "%d-%d-%dT%d:%d:%d", &o.rtc[0], &o.rtc[1], &o.rtc[2],
+                            &o.rtc[3], &o.rtc[4], &o.rtc[5]) != 6)
+                Fail("--rtc expects YYYY-MM-DDTHH:MM:SS");
+        }
+        else if (a == "--verbose") o.verbose = true;
+        else Fail("unknown option " + a);
+    }
+    if (o.rom.empty())
+        Fail("--rom is required");
+    return o;
+}
+
+} // namespace
+
+int main(int argc, char** argv)
+{
+    Options opt = ParseArgs(argc, argv);
+    Platform::g_log_level = opt.verbose ? Platform::Debug : Platform::Warn;
+    std::vector<InputEvent> events = opt.input.empty() ? std::vector<InputEvent>{} : LoadInput(opt.input);
+
+    u32 romlen = 0;
+    auto rom = ReadFile(opt.rom, romlen);
+    auto cart = NDSCart::ParseROM(std::move(rom), romlen, nullptr, std::nullopt);
+    if (!cart)
+        Fail("melonDS could not parse " + opt.rom);
+
+    NDSArgs args;           // FreeBIOS, generated DS firmware, software renderer
+    args.JIT = std::nullopt;
+    auto nds = std::make_unique<NDS>(std::move(args), nullptr);
+    nds->SetNDSCart(std::move(cart));
+    nds->Reset();
+    nds->RTC.SetDateTime(opt.rtc[0], opt.rtc[1], opt.rtc[2], opt.rtc[3], opt.rtc[4], opt.rtc[5]);
+    if (nds->NeedsDirectBoot())
+        nds->SetupDirectBoot(std::filesystem::path(opt.rom).filename().string());
+    nds->Start();
+
+    FILE* hashlog = nullptr;
+    if (!opt.hash_log.empty())
+    {
+        std::filesystem::path p(opt.hash_log);
+        if (p.has_parent_path())
+            std::filesystem::create_directories(p.parent_path());
+        hashlog = std::fopen(opt.hash_log.c_str(), "w");
+        if (!hashlog)
+            Fail("cannot write " + opt.hash_log);
+    }
+    if (!opt.slot_dir.empty())
+        std::filesystem::create_directories(opt.slot_dir);
+
+    const u8* slot = nds->MainRAM + (kSlotBase & nds->MainRAMMask);
+    if ((kSlotBase & nds->MainRAMMask) + opt.slot_size > nds->MainRAMMask + 1)
+        Fail("--slot-size goes past the end of main RAM");
+    u64 last_probe = Fnv1a(slot, kProbeSize);
+    u32 dump_at = 0;
+    auto dump_slot = [&](u32 frame) {
+        char name[64];
+        std::snprintf(name, sizeof name, "slot_f%06u.bin", frame);
+        std::string path = (std::filesystem::path(opt.slot_dir) / name).string();
+        FILE* f = std::fopen(path.c_str(), "wb");
+        if (!f || std::fwrite(slot, 1, opt.slot_size, f) != opt.slot_size)
+            Fail("cannot write " + path);
+        std::fclose(f);
+        std::printf("frame %u: slot dump %s\n", frame, name);
+    };
+
+    auto t0 = std::chrono::steady_clock::now();
+    for (u32 frame = 1; frame <= opt.frames; frame++)
+    {
+        u32 pressed = 0;
+        const InputEvent* touch = nullptr;
+        for (const InputEvent& ev : events)
+            if (frame >= ev.frame && frame < ev.frame + ev.hold)
+            {
+                pressed |= ev.keys;
+                if (ev.touch)
+                    touch = &ev;
+            }
+        nds->SetKeyMask(~pressed & 0xFFF);
+        if (touch)
+            nds->TouchScreen(touch->x, touch->y);
+        else
+            nds->ReleaseScreen();
+
+        nds->RunFrame();
+
+        void* top = nullptr;
+        void* bottom = nullptr;
+        if (!nds->GPU.GetFramebuffers(&top, &bottom))
+            Fail("renderer has no RAM framebuffers");
+        std::vector<u8> rgb = ToRgb(static_cast<const u32*>(top), static_cast<const u32*>(bottom));
+        if (hashlog)
+            std::fprintf(hashlog, "%u %016llx\n", frame, static_cast<unsigned long long>(Fnv1a(rgb.data(), rgb.size())));
+        for (const auto& [shot_frame, path] : opt.shots)
+            if (shot_frame == frame)
+            {
+                WritePng(path, rgb);
+                std::printf("frame %u: screenshot %s\n", frame, path.c_str());
+            }
+
+        if (!opt.slot_dir.empty())
+        {
+            u64 probe = Fnv1a(slot, kProbeSize);
+            if (probe != last_probe)
+            {
+                std::printf("frame %u: slot probe changed (%016llx)\n", frame, static_cast<unsigned long long>(probe));
+                last_probe = probe;
+                dump_at = frame + opt.slot_settle;
+            }
+            if (frame == dump_at || frame == opt.frames)
+                dump_slot(frame);
+        }
+    }
+    double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    std::printf("ran %u frames in %.1f s (%.0f fps)\n", opt.frames, secs, opt.frames / secs);
+    if (hashlog)
+        std::fclose(hashlog);
+    return 0;
+}
