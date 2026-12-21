@@ -3,15 +3,19 @@
 //   ydie-capture --rom rom/YDIE.nds --frames 1800
 //                [--shot 300:golden/f0300.png ...]   both screens stacked, 256x384 RGB
 //                [--hash-log golden/hashes.txt]      one "frame hash" line per frame
-//                [--input script.txt]                scripted keys and touch (format below)
+//                [--input script.txt ...]            scripted keys and touch (format below; repeatable)
 //                [--slot-dir golden/dumps]           dumps of the overlay slot (see below)
 //                [--slot-settle 60] [--slot-size 0x80200]
+//                [--ram-dump A[-B]:dir]             main RAM (4 MiB) after frames A..B, one dir/fNNNNNN.bin each
 //                [--rtc 2010-01-01T12:00:00] [--verbose]
 //
 // Frame N is the state after the N-th RunFrame(); input listed for frame N is held
 // during that RunFrame(). Input script, one event per line ('#' starts a comment):
 //   <frame> <hold> KEY [KEY...]      keys: A B SELECT START RIGHT LEFT UP DOWN R L X Y
 //   <frame> <hold> TOUCH <x> <y>     bottom-screen coordinates, 0..255 / 0..191
+//   <frame> <hold> DRAG <x0> <y0> <x1> <y1>   stylus moves in a straight line from (x0, y0) on frame N
+//                                             to (x1, y1) on the last held frame (hold >= 2)
+// Several --input files add up. The format and the DRAG steps match dwc-native (src/app/input.cpp).
 //
 // Overlay slot: every frame the first 0x100 bytes at arm9:0x02112D80 are hashed; when
 // they change, a dump of --slot-size bytes is written --slot-settle frames after the
@@ -29,6 +33,7 @@
 
 #include <png.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -58,6 +63,8 @@ struct InputEvent
     u32 keys = 0; // bit set = pressed, melonDS key order
     bool touch = false;
     u16 x = 0, y = 0;
+    bool drag = false;
+    u16 x1 = 0, y1 = 0; // DRAG: where the stylus ends
 };
 
 struct Options
@@ -66,10 +73,12 @@ struct Options
     u32 frames = 600;
     std::vector<std::pair<u32, std::string>> shots;
     std::string hash_log;
-    std::string input;
+    std::vector<std::string> inputs;
     std::string slot_dir;
     u32 slot_settle = 60;
     u32 slot_size = 0x80200;
+    u32 ram_from = 0, ram_to = 0; // --ram-dump frames, inclusive; 0 = none
+    std::string ram_dir;
     int rtc[6] = {2010, 1, 1, 12, 0, 0};
     bool verbose = false;
 };
@@ -111,7 +120,14 @@ std::vector<InputEvent> LoadInput(const std::string& path)
         std::string word;
         while (ss >> word)
         {
-            if (word == "TOUCH")
+            if (word == "DRAG")
+            {
+                if (!(ss >> ev.x >> ev.y >> ev.x1 >> ev.y1) || ev.hold < 2 || ev.x >= kWidth || ev.x1 >= kWidth ||
+                    ev.y >= kHeight || ev.y1 >= kHeight)
+                    Fail(path + ":" + std::to_string(lineno) + ": DRAG needs a hold of 2 or more and x0 y0 x1 y1");
+                ev.touch = ev.drag = true;
+            }
+            else if (word == "TOUCH")
             {
                 if (!(ss >> ev.x >> ev.y) || ev.x >= kWidth || ev.y >= kHeight)
                     Fail(path + ":" + std::to_string(lineno) + ": TOUCH needs x (0-255) and y (0-191)");
@@ -214,8 +230,20 @@ Options ParseArgs(int argc, char** argv)
             o.shots.emplace_back(ParseU32(v.substr(0, colon)), v.substr(colon + 1));
         }
         else if (a == "--hash-log") o.hash_log = next();
-        else if (a == "--input") o.input = next();
+        else if (a == "--input") o.inputs.push_back(next());
         else if (a == "--slot-dir") o.slot_dir = next();
+        else if (a == "--ram-dump")
+        {
+            std::string v = next();
+            size_t colon = v.find(':'), dash = v.find('-');
+            if (colon == std::string::npos || colon + 1 == v.size())
+                Fail("--ram-dump expects <frame>[-<frame>]:<dir>");
+            o.ram_from = ParseU32(v.substr(0, std::min(colon, dash)));
+            o.ram_to = dash < colon ? ParseU32(v.substr(dash + 1, colon - dash - 1)) : o.ram_from;
+            o.ram_dir = v.substr(colon + 1);
+            if (o.ram_from == 0 || o.ram_to < o.ram_from)
+                Fail("--ram-dump frames must be 1 <= A <= B");
+        }
         else if (a == "--slot-settle") o.slot_settle = ParseU32(next());
         else if (a == "--slot-size") o.slot_size = ParseU32(next());
         else if (a == "--rtc")
@@ -239,7 +267,12 @@ int main(int argc, char** argv)
 {
     Options opt = ParseArgs(argc, argv);
     Platform::g_log_level = opt.verbose ? Platform::Debug : Platform::Warn;
-    std::vector<InputEvent> events = opt.input.empty() ? std::vector<InputEvent>{} : LoadInput(opt.input);
+    std::vector<InputEvent> events;
+    for (const std::string& path : opt.inputs)
+    {
+        std::vector<InputEvent> more = LoadInput(path);
+        events.insert(events.end(), more.begin(), more.end());
+    }
 
     u32 romlen = 0;
     auto rom = ReadFile(opt.rom, romlen);
@@ -299,7 +332,13 @@ int main(int argc, char** argv)
                     touch = &ev;
             }
         nds->SetKeyMask(~pressed & 0xFFF);
-        if (touch)
+        if (touch && touch->drag)
+        {
+            const int t = int(frame - touch->frame), n = int(touch->hold - 1);
+            nds->TouchScreen(u16(touch->x + (int(touch->x1) - int(touch->x)) * t / n),
+                             u16(touch->y + (int(touch->y1) - int(touch->y)) * t / n));
+        }
+        else if (touch)
             nds->TouchScreen(touch->x, touch->y);
         else
             nds->ReleaseScreen();
@@ -319,6 +358,18 @@ int main(int argc, char** argv)
                 WritePng(path, rgb);
                 std::printf("frame %u: screenshot %s\n", frame, path.c_str());
             }
+
+        if (frame >= opt.ram_from && frame <= opt.ram_to && opt.ram_from)
+        {
+            std::filesystem::create_directories(opt.ram_dir);
+            char name[32];
+            std::snprintf(name, sizeof name, "f%06u.bin", frame);
+            std::string path = (std::filesystem::path(opt.ram_dir) / name).string();
+            FILE* f = std::fopen(path.c_str(), "wb");
+            if (!f || std::fwrite(nds->MainRAM, 1, nds->MainRAMMask + 1, f) != nds->MainRAMMask + 1)
+                Fail("cannot write " + path);
+            std::fclose(f);
+        }
 
         if (!opt.slot_dir.empty())
         {

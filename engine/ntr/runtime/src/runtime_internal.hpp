@@ -68,6 +68,7 @@ public:
     u32 bus_read32(u32 a);
     u32 bus_read16(u32 a);
     u32 bus_read8(u32 a);
+    void watch(u32 a, u32 v, u32 size);  // RuntimeOptions::watch_write
     void bus_write32(u32 a, u32 v);
     void bus_write16(u32 a, u32 v);
     void bus_write8(u32 a, u32 v);

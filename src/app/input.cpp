@@ -1,5 +1,6 @@
 #include "input.hpp"
 
+#include <algorithm>
 #include <fstream>
 #include <sstream>
 
@@ -109,7 +110,14 @@ bool InputScript::load(const std::string& path, std::string& error) {
             error = path + ":" + std::to_string(lineno) + ": expected '<frame> <hold> KEY...' or '<frame> <hold> TOUCH x y'";
             return false;
         }
-        if (word == "TOUCH") {
+        if (word == "DRAG") {
+            ev.touch = ev.drag = true;
+            if (!(ss >> ev.x >> ev.y >> ev.x1 >> ev.y1) || ev.hold < 2 || std::max(ev.x, ev.x1) > 255 ||
+                std::max(ev.y, ev.y1) > 191 || std::min({ev.x, ev.y, ev.x1, ev.y1}) < 0) {
+                error = path + ":" + std::to_string(lineno) + ": DRAG needs a hold of 2 or more and x0 y0 x1 y1 within 0..255 / 0..191";
+                return false;
+            }
+        } else if (word == "TOUCH") {
             ev.touch = true;
             if (!(ss >> ev.x >> ev.y) || ev.x < 0 || ev.x > 255 || ev.y < 0 || ev.y > 191) {
                 error = path + ":" + std::to_string(lineno) + ": TOUCH needs x 0..255 and y 0..191";
@@ -136,6 +144,12 @@ DsInput InputScript::at(uint64_t frame) const {
         if (frame < ev.frame || frame >= ev.frame + ev.hold) continue;
         in.keys |= ev.keys;
         if (ev.touch) in.touching = true, in.x = ev.x, in.y = ev.y;
+        if (ev.drag) {
+            // The same integer steps as tools/capture, so both replay the same stylus positions.
+            const int t = int(frame - ev.frame), n = int(ev.hold - 1);
+            in.x = ev.x + (ev.x1 - ev.x) * t / n;
+            in.y = ev.y + (ev.y1 - ev.y) * t / n;
+        }
     }
     return in;
 }

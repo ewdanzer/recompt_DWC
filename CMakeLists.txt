@@ -78,6 +78,21 @@ if(YDIE_BUILD_TESTS)
                          $<TARGET_FILE:dwc-native> "${YDIE_ROM}" "${PROJECT_SOURCE_DIR}/golden/hashes.txt" 240 420 2900)
         set_tests_properties(dwc_native_golden PROPERTIES TIMEOUT 300)
       endif()
+      # M6: the scripted route (boot, new game, farm tutorial, hunt, first battle) twice side by side: every frame's
+      # hashes must match, the interpreter may only run the hand-written ITCM block (regions.txt: itcm_asm), and the
+      # overlays show it got there: hunt (0), base (18), match menu (10), battle (19), result (8).
+      if(YDIE_PYTHON3)
+        add_test(NAME dwc_native_replay
+                 COMMAND "${YDIE_PYTHON3}" -I "${PROJECT_SOURCE_DIR}/tests/replay/check_replay.py"
+                         $<TARGET_FILE:dwc-native> "${YDIE_ROM}" --frames 38400
+                         --input "${PROJECT_SOURCE_DIR}/tests/scenarios/boot_to_hub.txt"
+                         --input "${PROJECT_SOURCE_DIR}/tests/scenarios/hub_to_hunt.txt"
+                         --input "${PROJECT_SOURCE_DIR}/tests/scenarios/hunt_to_battle.txt"
+                         --interp-allowed 01ff8320-01ffebbc
+                         --expect-overlay 23300:0 --expect-overlay 28700:18 --expect-overlay 30000:10
+                         --expect-overlay 33600:19 --expect-overlay 38390:8)
+        set_tests_properties(dwc_native_replay PROPERTIES TIMEOUT 600)
+      endif()
     endif()
     # The frontend's keyboard, mouse and scripted input (SDL's offscreen video driver: no window appears).
     add_executable(test_app_input tests/test_app_input.cpp)

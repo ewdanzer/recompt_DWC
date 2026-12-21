@@ -2,7 +2,7 @@
 
 Port nativo para Linux de *Digimon World Championship* (Nintendo DS, USA, `YDIE`) por recompilação estática: o código ARM9 do jogo é traduzido para C e compilado para x86-64. O resto do hardware do DS vem do melonDS.
 
-**Estado:** o jogo roda numa janela, com o código ARM9 recompilado a partir da sua ROM (marco M5). O caminho testado vai do boot ao tutorial da fazenda. O decodificador do vídeo de abertura ainda roda no interpretador, e o resto do jogo ainda não foi percorrido (M6). Veja os marcos em [docs/plano-base.md](docs/plano-base.md).
+**Estado:** o jogo roda numa janela, com o código ARM9 recompilado a partir da sua ROM. O caminho testado (marco M6) vai do boot ao fim da primeira batalha: título, novo jogo, tutorial da fazenda, caça, captura e luta, com replays idênticos frame a frame. Nesse caminho, só o decodificador do vídeo de abertura roda no interpretador. O resto do jogo ainda não foi percorrido. Veja os marcos em [docs/plano-base.md](docs/plano-base.md).
 
 - Decisão de arquitetura e marcos: [docs/plano-base.md](docs/plano-base.md)
 - Pesquisa técnica (projetos, bibliotecas, ferramentas, MCPs): [docs/RESEARCH.md](docs/RESEARCH.md)

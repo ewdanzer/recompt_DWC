@@ -36,12 +36,14 @@ struct Options {
     uint64_t exit_after = 0;
     std::multimap<uint64_t, std::string> shots;  // frame -> PNG path
     std::string frame_hash;
-    std::string input_script;
+    std::vector<std::string> input_scripts;  // their events add up
     // The DS's own clock and cartridge speed by default, so that a run matches melonDS frame for frame (golden/).
     int cpu_speed = 1;
     bool fast_cart = false;
     bool trace_calls = false;
     bool perf = false;
+    uint32_t watch_write = 0;
+    std::vector<std::pair<uint64_t, std::string>> ram_dumps;  // frame -> file
 };
 
 void usage(FILE* out) {
@@ -58,8 +60,10 @@ void usage(FILE* out) {
                  "  --exit-after-frames N      quit after N frames\n"
                  "  --screenshot-at N FILE     both screens, 256x384 PNG, after frame N (repeatable)\n"
                  "  --frame-hash FILE          one 'frame picture_hash state_hash' line per frame\n"
-                 "  --input FILE               scripted keys and touch (format of tools/capture)\n"
+                 "  --input FILE               scripted keys and touch (format of tools/capture; repeatable)\n"
                  "  --trace-calls --perf       runtime logs\n"
+                 "  --watch-write ADDR         log every guest write to this word (hex), with registers and stack\n"
+                 "  --ram-dump N FILE          the 4 MB main RAM after frame N (repeatable)\n"
                  "%s",
                  app::key_help());
 }
@@ -95,8 +99,18 @@ bool parse(int argc, char** argv, Options& o) {
         else if (a == "--exit-after-frames" && number(n) && n > 0) o.exit_after = n;
         else if (a == "--screenshot-at" && number(n) && value(s)) o.shots.emplace(n, s);
         else if (a == "--frame-hash" && value(o.frame_hash)) {
-        } else if (a == "--input" && value(o.input_script)) {
+        } else if (a == "--input" && value(s)) {
+            o.input_scripts.push_back(s);
         } else if (a == "--trace-calls") o.trace_calls = true;
+        else if (a == "--watch-write" && value(s)) {
+            char* end = nullptr;
+            const unsigned long w = std::strtoul(s.c_str(), &end, 16);
+            if (s.empty() || *end || w == 0 || w > 0xFFFFFFFFul) {
+                std::fprintf(stderr, "dwc-native: --watch-write wants a hex address: %s\n", s.c_str());
+                return false;
+            }
+            o.watch_write = uint32_t(w);
+        } else if (a == "--ram-dump" && number(n) && value(s)) o.ram_dumps.emplace_back(n, s);
         else if (a == "--perf") o.perf = true;
         else if (!a.empty() && a[0] != '-' && o.rom.empty()) o.rom = a;
         else {
@@ -130,8 +144,8 @@ public:
     App(const Options& o, app::Video* video, app::Audio* audio) : opt_(o), video_(video), audio_(audio) {}
 
     bool init(std::string& error) {
-        if (!opt_.input_script.empty()) {
-            if (!script_.load(opt_.input_script, error)) return false;
+        for (const std::string& path : opt_.input_scripts) {
+            if (!script_.load(path, error)) return false;
             scripted_ = true;
         }
         if (!opt_.frame_hash.empty()) {
@@ -299,6 +313,8 @@ int main(int argc, char** argv) {
     ro.fast_cart = opt.fast_cart;
     ro.trace_calls = opt.trace_calls;
     ro.perf = opt.perf;
+    ro.watch_write = opt.watch_write;
+    ro.ram_dumps = opt.ram_dumps;
     ro.frame_hash = !opt.frame_hash.empty();
     if (opt.save.empty()) opt.save = std::filesystem::path(opt.rom).replace_extension(".sav").string();
     if (!opt.no_save && std::filesystem::exists(opt.save)) {

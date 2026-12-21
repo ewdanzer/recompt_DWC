@@ -1,0 +1,111 @@
+# From the first rope loop of the hunt tutorial to the end of the first battle. Follows hub_to_hunt.txt.
+# rope loop around the first Digimon at (128, 92): one point per frame, because a rope point only lives ~19 frames
+# (docs/rom-facts.md); 14 points on a circle of radius 22
+23400 1 TOUCH 128 114
+23401 1 TOUCH 118 112
+23402 1 TOUCH 111 106
+23403 1 TOUCH 107 97
+23404 1 TOUCH 107 87
+23405 1 TOUCH 111 78
+23406 1 TOUCH 118 72
+23407 1 TOUCH 128 70
+23408 1 TOUCH 138 72
+23409 1 TOUCH 145 78
+23410 1 TOUCH 149 87
+23411 1 TOUCH 149 97
+23412 1 TOUCH 145 106
+23413 1 TOUCH 138 112
+# 'Pull!' / '[Pull] Decreases HP.': drag the stylus 40-80 px away from the Digimon until its HP is 0
+23500 30 DRAG 128 92 128 170
+# '[Touch] Catch it with the hand icon.': the hand icon, then the Digimon
+23700 6 TOUCH 36 177
+23800 6 TOUCH 128 92
+# 'There's a Koromon. Let's catch it.', the rope icon and the same loop around the Koromon at (144, 92)
+24200 6 TOUCH 128 30
+24300 6 TOUCH 64 180
+24400 1 TOUCH 144 114
+24401 1 TOUCH 134 112
+24402 1 TOUCH 127 106
+24403 1 TOUCH 123 97
+24404 1 TOUCH 123 87
+24405 1 TOUCH 127 78
+24406 1 TOUCH 134 72
+24407 1 TOUCH 144 70
+24408 1 TOUCH 154 72
+24409 1 TOUCH 161 78
+24410 1 TOUCH 165 87
+24411 1 TOUCH 165 97
+24412 1 TOUCH 161 106
+# scripted: the Koromon breaks free. 'It escaped into a cave.' ... 'It looks like the Koromon has come back.' and
+# 'Leave some food nearby and lure it to you.'
+24800 6 TOUCH 128 30
+24900 6 TOUCH 128 30
+25000 6 TOUCH 128 30
+25400 6 TOUCH 128 30
+25650 6 TOUCH 128 30
+# the food icon, then a spot below the Koromon
+25750 6 TOUCH 141 180
+25850 6 TOUCH 144 120
+# 'You can stop a Digimon by shooting it.': the gun icon, then the Koromon
+26650 6 TOUCH 128 30
+26800 6 TOUCH 90 180
+26900 6 TOUCH 140 120
+# 'Try catching them with a rope while they're stunned.': the rope icon and a loop around it at (144, 126)
+27500 6 TOUCH 128 30
+27600 6 TOUCH 64 180
+27700 1 TOUCH 144 148
+27701 1 TOUCH 134 146
+27702 1 TOUCH 127 140
+27703 1 TOUCH 123 131
+27704 1 TOUCH 123 121
+27705 1 TOUCH 127 112
+27706 1 TOUCH 134 106
+27707 1 TOUCH 144 104
+27708 1 TOUCH 154 106
+27709 1 TOUCH 161 112
+27710 1 TOUCH 165 121
+27711 1 TOUCH 165 131
+27712 1 TOUCH 161 140
+27713 1 TOUCH 154 146
+# pull until its HP is 0, then the hand icon and the Koromon
+27800 30 DRAG 140 120 210 126
+27830 90 TOUCH 210 126
+28000 6 TOUCH 36 177
+28100 6 TOUCH 144 126
+# back at the base. 'Lastly, about battles.' / 'Choose [Battle] from the Access Menu.': access menu, Battle
+28600 6 TOUCH 128 20
+28780 6 TOUCH 128 20
+28900 6 TOUCH 221 181
+29000 6 TOUCH 84 146
+# 'Choose a title match.': the Title Match face of the cube, twice (select, confirm)
+29200 6 TOUCH 128 20
+29400 6 TOUCH 85 128
+29500 6 TOUCH 85 128
+# 'Title matches you can enter change depending on the day.': Tutorial Match, twice, then Yes
+29800 6 TOUCH 128 20
+29900 6 TOUCH 100 96
+30000 6 TOUCH 100 96
+30100 6 TOUCH 86 136
+# 'Your opponent and battlefield are displayed here.' / 'Choose the settings for your team.': the team's podium
+30400 6 TOUCH 128 20
+30550 6 TOUCH 128 20
+30650 6 TOUCH 48 125
+# 'Choose a Digimon to use in battle.': slot 1, the Digimon, OK; the same for slots 2 and 3
+30800 6 TOUCH 48 105
+30950 6 TOUCH 48 80
+31050 6 TOUCH 202 96
+31200 6 TOUCH 128 90
+31350 6 TOUCH 80 40
+31450 6 TOUCH 202 96
+31600 6 TOUCH 210 90
+31750 6 TOUCH 80 150
+31850 6 TOUCH 202 96
+# 'You can instruct each Digimon to use different strategies, like Special Attack.' / 'When you are done, select
+# the [Return] Button.': Return
+32050 6 TOUCH 128 20
+32200 6 TOUCH 128 20
+32350 6 TOUCH 128 20
+32500 6 TOUCH 208 178
+# 'Select [Battle] and the auto-battle will begin.': Battle. It fights alone: 'FIGHT!' at ~33380, result at ~38000
+32750 6 TOUCH 128 20
+32850 6 TOUCH 128 178

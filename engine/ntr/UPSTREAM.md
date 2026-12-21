@@ -93,6 +93,13 @@ Regra do projeto: **toda mudança em `engine/ntr/` ganha uma entrada aqui** (o q
    ARM9 (`cycles`), dos ciclos parados em `halt` (`halted_cycles`) e dos ciclos no interpretador (`interp_cycles`)
    (M5). Com eles o frontend calcula a fração do trabalho do ARM9 feita pelo interpretador; antes só havia o número
    de instruções interpretadas, sem o total para comparar.
+10. **`runtime/include/ntr/runtime.hpp` (`RuntimeOptions::watch_write`), `runtime/src/runtime.cpp`,
+    `runtime/src/runtime_internal.hpp`**: registra no log cada escrita do ARM9 numa palavra da RAM (M6): frame,
+    thread, valor, registradores e o topo da pilha. Serve para achar qual função muda uma variável, sem GDB.
+    - A página de 4 KB da palavra sai da tabela de escrita rápida, e as escritas nela passam por `bus_write*`.
+      Com a opção desligada (0), as tabelas ficam iguais e o código gerado não muda.
+    - Os registradores do log são os da última chamada (o código gerado só os sincroniza aí). Quem escreveu se
+      descobre pelos endereços de retorno na pilha.
 
 ## Verificação (portão G1)
 

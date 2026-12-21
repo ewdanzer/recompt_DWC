@@ -128,6 +128,12 @@ static void test_script() {
     CHECK(s.at(3000).touching && s.at(3000).x == 128 && s.at(3000).y == 90);
     CHECK(s.at(3005).touching && !s.at(3006).touching);
     std::filesystem::remove(path);
+    // A second file continues the route: its events add to the first's.
+    const std::string more = write_temp("12 1 X\n20 1 Y\n");
+    CHECK(s.load(more, error));
+    CHECK(s.at(12).keys == (ntr::KeyStart | ntr::KeyX) && s.at(20).keys == ntr::KeyY);
+    CHECK(s.at(3000).touching);
+    std::filesystem::remove(more);
 
     const struct {
         const char* text;
@@ -149,6 +155,39 @@ static void test_script() {
     CHECK(!none.load("/nonexistent/script.txt", error));
 }
 
+// DRAG: the stylus moves in a straight line from the first point to the second over the hold frames.
+static void test_drag() {
+    app::InputScript s;
+    std::string error;
+    const std::string path = write_temp("100 5 DRAG 10 20 50 100\n200 3 DRAG 90 10 80 10\n");
+    CHECK(s.load(path, error));
+    std::filesystem::remove(path);
+    CHECK(!s.at(99).touching && !s.at(105).touching);
+    const int want[5][2] = {{10, 20}, {20, 40}, {30, 60}, {40, 80}, {50, 100}};
+    for (int i = 0; i < 5; i++) {
+        const app::DsInput in = s.at(100 + i);
+        CHECK(in.touching && in.x == want[i][0] && in.y == want[i][1]);
+        if (in.x != want[i][0] || in.y != want[i][1]) std::fprintf(stderr, "  frame %d: %d,%d\n", 100 + i, in.x, in.y);
+    }
+    CHECK(s.at(200).x == 90 && s.at(201).x == 85 && s.at(202).x == 80 && s.at(201).y == 10);  // backwards too
+    CHECK(s.at(100).keys == 0);
+
+    const struct {
+        const char* text;
+        const char* says;
+    } bad[] = {{"5 1 DRAG 1 1 2 2\n", ":1: DRAG needs"}, {"5 4 DRAG 1 1 300 2\n", ":1: DRAG needs"},
+               {"5 4 DRAG 1 1 2\n", ":1: DRAG needs"}};
+    for (const auto& b : bad) {
+        app::InputScript t;
+        std::string err;
+        const std::string p = write_temp(b.text);
+        CHECK(!t.load(p, err));
+        CHECK(err.find(b.says) != std::string::npos);
+        if (err.find(b.says) == std::string::npos) std::fprintf(stderr, "  got: %s\n", err.c_str());
+        std::filesystem::remove(p);
+    }
+}
+
 int main() {
     SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "offscreen");
     if (!SDL_Init(SDL_INIT_VIDEO)) {
@@ -167,6 +206,7 @@ int main() {
     }
     SDL_Quit();
     test_script();
+    test_drag();
     if (failures) {
         std::fprintf(stderr, "%d check(s) failed\n", failures);
         return 1;

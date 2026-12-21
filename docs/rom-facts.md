@@ -150,3 +150,79 @@ Medido com `tools/capture` (núcleo do melonDS `1.1-75-g906e9eb`, o mesmo commit
 - **Sem DS Protect**: o dsd não marcou nenhuma função `dsprot`.
 - **Verificação da ROM** (`src/game/known_rom.cpp`, `ydie-romcheck`): aceita o dump conhecido (SHA-1 completo) ou uma cópia com cabeçalho de código, ARM9, ARM7 e os 22 overlays idênticos (dump *trimmed*, ou só dados do NitroFS alterados); recusa outro código de jogo, outra revisão, qualquer byte de código diferente e dumps cortados.
 
+## Entrada e caça (M6)
+
+Achado com despejos da RAM (`--ram-dump`), registro de escritas (`--watch-write`) e decompilação do `ov000`. Os
+endereços de heap (`0x023…`) valem para a rota `boot_to_hub.txt` + `hub_to_hunt.txt` + `hunt_to_battle.txt` e podem
+mudar em outra rota.
+
+- **Toque, já lido pelo jogo** (BSS do `main`):
+  - `arm9:0x02112190`: u16 x, u16 y e u16 "tocando" do frame atual;
+  - `arm9:0x02112188`: o mesmo, do frame anterior;
+  - `arm9:0x021121B8`: cinco amostras do toque do frame, a cada 8 bytes: u16 x·16, u16 y·16, u16 válida e u16 de flags (3 = sem toque).
+- **Coordenadas do mapa** = tela + câmera. A câmera (px) está em `ov000:0x021324F8` (x) e `ov000:0x02132488` (y).
+- **Overlays da rota:** `ov018` base/fazenda, `ov000` caça, `ov010` menu de lutas, `ov019` batalha, `ov008` resultado.
+
+### Máquina de estados genérica (`main`)
+
+Corda, puxão, Digimon e caça usam a mesma classe:
+
+- `+0x04`: tabela de estados, 4 métodos por estado (update, enter, exit, post), cada um um par (função, ajuste);
+- `+0x08`: estado atual; `+0x09`: próximo; `+0x0A`: anterior; `+0x0C`: número de estados;
+- `+0x18`: mensagem pendente (−1 = nenhuma), com prioridade em `+0x0F`.
+
+| Função | Papel |
+|---|---|
+| `arm9:0x02043300` | chama um método do estado |
+| `arm9:0x0204337C` | troca de estado (exit do antigo, enter do novo) |
+| `arm9:0x020433CC` | roda o update; retorno ≥ 0 é o próximo estado |
+| `arm9:0x02043524` | posta uma mensagem com prioridade |
+| `arm9:0x02043588` | testa a mensagem pendente |
+
+### Sorteio (`main`)
+
+- `arm9:0x0204265C(canal)`: devolve 0–102. Soma a base do canal a um item de uma tabela fixa de 103 números, módulo
+  103, e avança o índice do canal. São 217 canais. A batalha da rota usou só o canal 216.
+- `arm9:0x020426C8(semente)`: preenche os canais. No boot (`arm9:0x02000C98`), a semente é **hora + minuto + segundo**
+  do relógio do DS, ou 1 se a soma for 0. Só há, portanto, 141 sementes.
+- Para comparar port e melonDS, o relógio tem de dar a mesma semente: `ydie-capture --rtc 2000-01-01T00:00:00`.
+- `rand()` (`arm9:0x0201F404`) é outro gerador, chamado só na montagem de textos (`arm9:0x0207D848`), como os nomes.
+
+### Corda: a regra do laço
+
+Gerenciador em `0x0232EE60`, tabela `ov000:0x021314F0`: 0 início, 1 parado, 2 desenhando, 3 conferindo a captura.
+
+- **Pontos** (`ov000:0x0211B9CC`): anel de 20, a cada `0xD8` bytes, posição fx32 em `+0x54`/`+0x58`. Um ponto entra
+  quando a caneta anda mais de 5 px; um salto de mais de 20 px é subdividido. **Cada ponto vive ~19 frames.**
+- **O laço é avaliado quando a caneta sobe** (`ov000:0x0211BDC8`), com os pontos ainda vivos:
+  1. pelo menos 6 pontos;
+  2. os pontos mais à esquerda (L), no topo (T), à direita (R) e na base (B) aparecem no anel em ordem cíclica, num sentido ou no outro;
+  3. dLT = distância(L, T) > 25 px;
+  4. |dLT − dRB| < 15 px ou |dLT − 2·dRB| < 15 px.
+- **Captura** (`ov000:0x0211C30C`): centro = (Lx + dLT/2, Ty + dRB/2). Todo Digimon cujo retângulo cruza a caixa de
+  ±48 px em volta do centro é laçado (mensagem `0x23`).
+- **Na prática:** um círculo de raio 22 com 14 pontos, um por frame. Traços de 45 frames ou mais falham, porque os
+  primeiros pontos já sumiram quando a caneta sobe.
+- **A demonstração do tutorial não serve de gabarito:** o traço dela tem dLT ≈ 19,6 px e não passaria no teste. Ela
+  injeta os pontos direto no objeto e força o resultado.
+
+### Puxão, HP e a mão
+
+- Controlador em `0x023300E0`, tabela `ov000:0x021315E0`. Começa quando a caneta desce **sobre** o Digimon laçado (mensagem `0x69`).
+- Física (`ov000:0x0211C994`), pela distância entre a caneta e o Digimon:
+
+| Distância | Efeito |
+|---|---|
+| < 40 px | folga; a resistência da corda (`+0x30`) sobe |
+| 40–80 px | HP cai; resistência −1 por frame |
+| ≥ 80 px | dano dobrado |
+| > 160 px | a corda arrebenta |
+
+- A máquina do Digimon (tabela `ov000:0x021310F0`) guarda HP em `+0x4E8`, HP máximo em `+0x4EC` e "laçado" em `+0x4FC`.
+  Com HP 0, o ícone da mão e um toque no Digimon o capturam.
+- Depois de laçado, o retângulo de toque do Digimon para de acompanhá-lo. É do jogo: acontece igual no melonDS.
+
+### Tutorial da caça
+
+A primeira tentativa com o Koromon sempre falha: ao ser laçado, o tutorial desliga os toques (gerenciador da caça
+`ov000:0x02132424`, `+0xA4` = 1) e o faz fugir para a caverna. Ele só é capturado depois de comida, tiro e corda.

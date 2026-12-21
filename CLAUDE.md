@@ -62,8 +62,15 @@ Plano e marcos: docs/plano-base.md. Pesquisa: docs/RESEARCH.md. Fatos da ROM: do
 - Rodar: `./build/dev/dwc-native rom/YDIE.nds [--headless] [--exit-after-frames N] [--screenshot-at N f.png] [--frame-hash f.txt] [--input roteiro.txt] [--trace-calls] [--perf]`
   (`--headless`: sem janela, som, ritmo nem save. Ao sair, o log dá a fração interpretada do ARM9. Padrão: velocidade do DS, como o golden.)
 - Contra o golden: `ctest --preset dev -R dwc_native_golden`; a rota completa usa `--input tests/scenarios/boot_to_hub.txt --exit-after-frames 12000`
+- Rota do M6 (até o fim da primeira batalha, 38 400 frames): `--input tests/scenarios/boot_to_hub.txt --input tests/scenarios/hub_to_hunt.txt --input tests/scenarios/hunt_to_battle.txt`.
+  Determinismo, cobertura e overlays da rota: `ctest --preset dev -R dwc_native_replay` (~90 s). Roteiro: `<frame> <hold> KEY...`, `TOUCH x y`, `DRAG x0 y0 x1 y1`
+- Explorar a rota: `python3 -I tools/scenario.py --input … --from A --to B --every N --out build/…png` (folha de contato);
+  RAM frame a frame no melonDS: `build/capture/ydie-capture … --ram-dump A-B:build/…` (despejos ficam em `build/`)
+- Achar quem muda uma variável no port: `dwc-native … --ram-dump N build/….bin` (RAM principal após o frame N; repetível)
+  e `--watch-write 0xADDR` (log de cada escrita do ARM9 na palavra, com a pilha)
 - Referência no melonDS (golden frames, hashes, dumps do slot): `tools/golden.sh`
   (executor headless `build/capture/ydie-capture`; opções no topo de `tools/capture/capture.cpp`)
+- Para comparar o port com o melonDS fora do golden, use `ydie-capture --rtc 2000-01-01T00:00:00`: a semente do sorteio vem do relógio (docs/rom-facts.md, "Sorteio")
 - Overlays vs RAM: `python3 -I tools/ovl_check.py extract/ golden/dumps/`
 - GDB (melonDS, ARM9:3333 / ARM7:3334): `gdb-multiarch -batch -x tools/gdb/<script>.gdb`
 

@@ -34,7 +34,9 @@ private:
 // Scripted input, the format of tools/capture (tests/scenarios/*.txt), one event per line, '#' starts a comment:
 //   <frame> <hold> KEY [KEY...]      keys: A B SELECT START RIGHT LEFT UP DOWN R L X Y
 //   <frame> <hold> TOUCH <x> <y>     bottom-screen coordinates, 0..255 / 0..191
-// An event for frame N is held during frames N .. N + hold - 1.
+//   <frame> <hold> DRAG <x0> <y0> <x1> <y1>   the stylus moves in a straight line from (x0, y0) on frame N to (x1, y1)
+//                                             on the last held frame (hold >= 2)
+// An event for frame N is held during frames N .. N + hold - 1. Loading several files adds their events up.
 class InputScript {
 public:
     bool load(const std::string& path, std::string& error);
@@ -46,6 +48,8 @@ private:
         uint32_t keys = 0;
         bool touch = false;
         int x = 0, y = 0;
+        bool drag = false;
+        int x1 = 0, y1 = 0;  // DRAG: where the stylus ends
     };
     std::vector<Event> events_;
 };

@@ -1,0 +1,100 @@
+# Continues tests/scenarios/boot_to_hub.txt (load both: --input boot_to_hub.txt --input hub_to_hunt.txt).
+# The farm tutorial (feed, clean, medicine, cage, training, recovery, bandage), the Access Menu, the
+# hunting globe and map, a wild Digimon and the capture demo; it ends with the rope icon chosen at
+# frame 23300. Run to frame 23400, or go on with hunt_to_battle.txt.
+# Bottom-screen toolbar: hand 36, food 63, waste 115, medicine 168, bandage 143 (it moves once the
+# bandage appears), door / Access Menu 219; y 178-182. A touch anywhere advances a text box.
+
+# 'Touch a spot near the Digimon and feed it.': the food icon, then the floor next to the Digimon
+12100 6 TOUCH 64 180
+12300 6 TOUCH 108 108
+# 'Clean up waste and leftovers frequently.' / 'Meat will go bad...' / 'Choose the waste icon and...'
+12900 6 TOUCH 128 30
+13000 6 TOUCH 128 30
+13100 6 TOUCH 128 30
+# the waste icon, then the waste and the two leftovers
+13300 6 TOUCH 115 178
+13400 6 TOUCH 167 100
+13500 6 TOUCH 100 115
+13600 6 TOUCH 80 78
+# 'Digimon will get sick if you don't clean the cage.'
+14000 6 TOUCH 128 30
+14100 6 TOUCH 128 30
+14200 6 TOUCH 128 30
+# 'Cure Digimon with medicine.': the medicine icon, then the Digimon
+14500 6 TOUCH 168 178
+14600 6 TOUCH 100 95
+# 'The room that a Digimon lives in is called a cage.' and the hints after it
+15000 6 TOUCH 128 30
+15100 6 TOUCH 128 30
+15200 6 TOUCH 128 30
+# 'Slide the cage with the hand icon. You can also use the +Control Pad.'
+15400 6 TOUCH 36 177
+15500 60 RIGHT
+15600 40 DOWN
+# 'You can grab a Digimon by touching it continuously with the hand icon.'
+16300 6 TOUCH 128 30
+16400 6 TOUCH 128 30
+# 'Place it in a different cage and the Digimon will mature.': hold the Digimon, drag it onto the track
+16500 6 TOUCH 128 30
+16700 30 TOUCH 47 93
+16730 60 DRAG 47 93 175 130
+# 'Training begins as soon as you place the Digimon inside.' and the hints after it
+17300 6 TOUCH 128 30
+17400 6 TOUCH 128 30
+17500 6 TOUCH 128 30
+17600 6 TOUCH 128 30
+# 'Training makes the Digimon hungry and decreases HP.' / 'Put it in the recovery cage': drag it there
+17800 30 TOUCH 20 103
+17830 60 DRAG 20 103 135 125
+# 'The recovery cage slowly restores HP.' / 'Let's give it a good rest' / 'Injuries can occur...'
+18000 6 TOUCH 128 30
+18100 6 TOUCH 128 30
+18200 6 TOUCH 128 30
+18300 6 TOUCH 128 30
+18400 6 TOUCH 128 30
+18500 6 TOUCH 128 30
+# 'Choose the bandage icon': the bandage icon, then the injured Digimon
+18700 6 TOUCH 143 182
+18800 6 TOUCH 80 95
+# 'The Digimon has fallen asleep' / 'Go catch another Digimon while the others are sleeping.' / ...
+19000 6 TOUCH 128 30
+19100 6 TOUCH 128 30
+19200 6 TOUCH 128 30
+19300 6 TOUCH 128 30
+19400 6 TOUCH 128 30
+19500 6 TOUCH 128 30
+19600 6 TOUCH 128 30
+# 'From the Access Menu, select [Hunt] and go hunting.': the door icon, then Hunt
+19800 6 TOUCH 219 178
+20000 6 TOUCH 167 130
+# hunting globe: 'Touch the gate twice and choose a map.', then the Tutorial gate twice
+20300 6 TOUCH 128 30
+20500 6 TOUCH 128 94
+20600 6 TOUCH 128 94
+# hunting map 'Tutorial': 'When the hand icon is selected, you can scroll around the map...'
+20800 6 TOUCH 128 30
+20900 6 TOUCH 128 30
+21000 6 TOUCH 128 30
+21100 6 TOUCH 128 30
+# 'Let's look for Digimon.': scroll with the +Control Pad until one shows up
+21300 90 RIGHT
+21450 90 DOWN
+21600 90 LEFT
+21750 90 UP
+# 'You found a Digimon.' / 'To catch a Digimon, you [Rope In/Pull/Touch].', the capture demo and
+# 'You were able to catch it. Now, let's do it.'
+22000 6 TOUCH 128 30
+22100 6 TOUCH 128 30
+22200 6 TOUCH 128 30
+22300 6 TOUCH 128 30
+22400 6 TOUCH 128 30
+22500 6 TOUCH 128 30
+22600 6 TOUCH 128 30
+22700 6 TOUCH 128 30
+22800 6 TOUCH 128 30
+22900 6 TOUCH 128 30
+23000 6 TOUCH 128 30
+23100 6 TOUCH 128 30
+# '[Rope In] Rope it in with the rope icon.': the rope icon
+23300 6 TOUCH 64 180

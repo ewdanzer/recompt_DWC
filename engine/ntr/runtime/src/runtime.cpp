@@ -230,6 +230,7 @@ void RuntimeImpl::map_pages() {
     for (u32 a = 0; a < std::min<u32>(arm9.ITCMSize, 0x02000000); a += 0x1000)
         read_pages_[a >> 12] = arm9.ITCM + (a & (melonDS::ITCMPhysicalSize - 1));
     write_pages_ = read_pages_;
+    if (options.watch_write) write_pages_[options.watch_write >> 12] = nullptr;  // see watch()
     cpu.read_pages = read_pages_.data();
     cpu.write_pages = write_pages_.data();
 }
@@ -252,19 +253,34 @@ u32 RuntimeImpl::bus_read8(u32 a) {
     nds->ARM9Timestamp = u64(cpu.cycles);
     return nds->ARM9Read8(a);
 }
+void RuntimeImpl::watch(u32 a, u32 v, u32 size) {
+    const u32 w = options.watch_write;
+    if (!w || a >= w + 4 || a + size <= w) return;
+    log("watch: frame %llu thread %u: write%u %08x = %0*x  lr %08x sp %08x\n", (unsigned long long)frames_, current_fiber_,
+        size * 8, a, int(size * 2), v, cpu.r[14], cpu.r[13]);
+    log("  r0-r12");
+    for (int i = 0; i < 13; i++) log(" %08x", cpu.r[i]);
+    log("\n  stack");
+    for (int i = 0; i < 24; i++) log(" %08x", ntr_rd32(&cpu, (cpu.r[13] & ~3u) + i * 4));
+    log("\n");
+}
+
 void RuntimeImpl::bus_write32(u32 a, u32 v) {
+    watch(a, v, 4);
     if (options.trace_files && (a & ~0xFu) == 0x040001A0u) trace_cart_write(a, v, 4);
     nds->ARM9Timestamp = u64(cpu.cycles);
     nds->ARM9Write32(a, v);
     sync_after_io(a);
 }
 void RuntimeImpl::bus_write16(u32 a, u32 v) {
+    watch(a, v, 2);
     if (options.trace_files && (a & ~0xFu) == 0x040001A0u) trace_cart_write(a, v, 2);
     nds->ARM9Timestamp = u64(cpu.cycles);
     nds->ARM9Write16(a, u16(v));
     sync_after_io(a);
 }
 void RuntimeImpl::bus_write8(u32 a, u32 v) {
+    watch(a, v, 1);
     if (options.trace_files && (a & ~0xFu) == 0x040001A0u) trace_cart_write(a, v, 1);
     nds->ARM9Timestamp = u64(cpu.cycles);
     nds->ARM9Write8(a, u8(v));
