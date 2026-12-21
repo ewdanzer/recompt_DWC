@@ -60,6 +60,10 @@ if(YDIE_BUILD_TESTS)
     add_executable(test_runtime_link tests/test_runtime_link.cpp)
     target_link_libraries(test_runtime_link PRIVATE ntr_runtime)
     add_test(NAME runtime_link COMMAND test_runtime_link)
+    # The runtime finds the function of the overlay that is in the shared slot (a made-up ROM).
+    add_executable(test_runtime_overlays tests/test_runtime_overlays.cpp)
+    target_link_libraries(test_runtime_overlays PRIVATE ntr_runtime)
+    add_test(NAME runtime_overlays COMMAND test_runtime_overlays)
     # With the user's ROM: the port's ROM check, and the game recompiled from it (libydie_game.so).
     if(YDIE_ROM)
       add_executable(test_rom_check tests/test_rom_check.cpp)
@@ -86,6 +90,16 @@ if(YDIE_BUILD_TESTS)
                  COMMAND "${YDIE_PYTHON3}" -I "${PROJECT_SOURCE_DIR}/tests/check_offline.py"
                          $<TARGET_FILE:dwc-native> "${YDIE_ROM}" "${PROJECT_SOURCE_DIR}/tests/scenarios")
         set_tests_properties(dwc_native_offline PROPERTIES TIMEOUT 300)
+        # --control: another program drives the game frame by frame (tools/player.py).
+        add_test(NAME dwc_native_control
+                 COMMAND "${YDIE_PYTHON3}" -I "${PROJECT_SOURCE_DIR}/tests/check_control.py"
+                         $<TARGET_FILE:dwc-native> "${YDIE_ROM}")
+        set_tests_properties(dwc_native_control PROPERTIES TIMEOUT 120)
+        # Past the tutorial: two days, the first title match, its medal and prize, and home again.
+        add_test(NAME dwc_native_title
+                 COMMAND "${YDIE_PYTHON3}" -I "${PROJECT_SOURCE_DIR}/tests/check_title.py"
+                         $<TARGET_FILE:dwc-native> "${YDIE_ROM}" "${PROJECT_SOURCE_DIR}/tests/scenarios")
+        set_tests_properties(dwc_native_title PROPERTIES TIMEOUT 600)
       endif()
       # The whole port against the melonDS reference of M2 (golden/, made on this machine by tools/golden.sh):
       # the logos, the title screen after the intro video. Skipped without the reference.

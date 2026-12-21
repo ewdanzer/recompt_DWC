@@ -108,6 +108,8 @@ int main(int argc, char** argv) {
                     undefined, analysis.warnings.size());
         for (const auto& b : analysis.blocks)
             std::printf("whole block %s: %zu parts\n", b.c_name().c_str(), b.parts.size());
+        for (const auto& f : analysis.functions)
+            if (!f.restores.empty()) std::printf("coroutine %s: goes on at %zu places\n", f.c_name().c_str(), f.resumes.size());
         std::printf("wrote %zu files to %s in %.2fs\n", stats.files, out_dir.c_str(), secs);
 
         if (!report_path.empty()) {

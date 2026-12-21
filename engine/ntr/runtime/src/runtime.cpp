@@ -672,7 +672,8 @@ const NtrFuncEntry* RuntimeImpl::lookup(u32 target) {
     auto it = functions_.find(target);
     if (it == functions_.end()) return nullptr;
     const auto& cands = it->second;
-    if (cands.size() == 1) return cands[0];
+    // ydie: the only function known at an address may still be another overlay's than the one that is there now.
+    if (cands.size() == 1 && cands[0]->module < NTR_MODULE_OVERLAY(0)) return cands[0];
     // A resident overlay (or code region copied over static code) wins over the static module beneath it.
     const NtrFuncEntry* fixed = nullptr;
     for (const NtrFuncEntry* e : cands) {
@@ -896,6 +897,8 @@ void RuntimeImpl::set_video(const VideoSettings& settings) {
     pending_video_ = settings;
     video_dirty_ = true;
 }
+
+std::span<uint8_t> RuntimeImpl::main_ram() { return {nds->MainRAM, size_t(nds->MainRAMMask) + 1}; }
 
 void RuntimeImpl::set_fast_cart(bool on) {
     melonDS::FfccFastCart = on;  // (read when a transfer starts)

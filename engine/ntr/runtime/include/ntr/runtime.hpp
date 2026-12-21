@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -156,6 +157,9 @@ public:
     virtual void set_buttons(uint32_t held, uint32_t pressed) = 0;
     virtual void touch(int x, int y) = 0;
     virtual void release_touch() = 0;
+
+    // The console's main RAM (4 MB, at 0x02000000), to read or change from Host::on_frame (testing).
+    virtual std::span<uint8_t> main_ram() = 0;
 
     // Video settings. A change takes effect at the next frame boundary; video() reports what is in use (a GL
     // renderer that failed to start falls back to Software).

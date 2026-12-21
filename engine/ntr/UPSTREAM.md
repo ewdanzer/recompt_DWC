@@ -136,6 +136,32 @@ Regra do projeto: **toda mudança em `engine/ntr/` ganha uma entrada aqui** (o q
     nomes do melonDS (`Net_Slirp`, `getaddrinfo`) para a emulação até o servidor responder: 10 s por tentativa quando
     ele não responde. Teste: `dwc_native_offline` (`tests/check_offline.py`).
 
+14. **`runtime/include/ntr/runtime.hpp` (`Runtime::main_ram`), `runtime/src/runtime.cpp`, `runtime_internal.hpp`**: a
+    RAM principal do console, para ler e escrever em `Host::on_frame`. Serve à opção `--control` do `dwc-native`, com
+    que um programa de fora joga olhando a memória. Sem ela, nada muda. Teste: `dwc_native_control`.
+15. **Corrotinas feitas com `setjmp`/`longjmp`** (`recompiler/include/recomp/recomp.hpp`, `src/analysis.cpp`,
+    `src/emit.cpp`, `src/main.cpp`).
+    - No YDIE, a cena que entrega a medalha de um título (`ov008:0x0211681C`) é um estado que roda um passo por
+      chamada: guarda os registradores com `main:0x0202B3FC` (`setjmp`), devolve −1 e, na chamada seguinte, volta ao
+      meio da função com `main:0x0202B408` (`longjmp`). Como função C comum, o retorno do `longjmp` virava um salto
+      para um endereço que não é entrada de função nenhuma, e a cena recomeçava a cada frame: o jogo congelava em
+      preto depois de qualquer título ganho.
+    - `context_routine` reconhece o par pelo código: rotina ARM curta que começa com `stm`/`ldm` de uma lista com
+      `sp` e `lr` por outro registrador e termina em `bx lr`. Numa função que chama os dois, a chamada ao `longjmp`
+      passa a emitir as instruções dele no lugar e um `switch` com os retornos das chamadas ao `setjmp` (`goto`). Só vale
+      se o `sp` restaurado for o da função: ela acabou de refazer o próprio quadro no mesmo lugar da pilha. Se não
+      for, o salto vai para o runtime, como antes.
+    - `OS_SaveContext`/`OS_LoadContext` não são afetados (gravam `r0`–`r14` com outra forma e são *hooks*).
+    - O recompilador lista as corrotinas (`coroutine fn_…: goes on at N places`). O YDIE tem uma.
+    - Teste: categoria `resume` do difftest (`tests/difftest/resume.s`, escrita para o teste); antes, 0 de 30 casos. O
+      `stub.c` passou a desistir depois de 1000 saltos sem destino, para o caso falhar em vez de rodar para sempre.
+      No jogo: `dwc_native_title`. Candidato a PR upstream.
+16. **`runtime/src/runtime.cpp` (`lookup`)**: com uma só função conhecida num endereço, ela era devolvida sem conferir
+    se o overlay dela estava carregado. Todos os 22 overlays do YDIE dividem um slot, então um salto para o meio de uma
+    função do ov008 rodava a função do ov000 que começa no mesmo endereço, em silêncio. Agora só o módulo fixo
+    dispensa a conferência; para os overlays, sem residente, o runtime interpreta o que está na memória. Teste:
+    `runtime_overlays` (`tests/test_runtime_overlays.cpp`, com uma ROM inventada). Candidato a PR upstream.
+
 ## Verificação (portão G1)
 
 ```

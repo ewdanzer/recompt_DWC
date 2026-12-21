@@ -60,6 +60,7 @@ public:
     void release_touch() override;
     void set_video(const VideoSettings& settings) override;
     VideoSettings video() const override { return video_; }
+    std::span<uint8_t> main_ram() override;
     void set_fast_cart(bool on) override;
     void set_cpu_speed(int multiplier) override { pending_cpu_speed_ = multiplier; }
     unsigned render_between(double x) override;

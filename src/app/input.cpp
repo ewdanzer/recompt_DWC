@@ -97,44 +97,49 @@ bool InputScript::load(const std::string& path, std::string& error) {
         error = "cannot read " + path;
         return false;
     }
-    std::string line;
-    int lineno = 0;
-    while (std::getline(f, line)) {
-        lineno++;
-        if (auto hash = line.find('#'); hash != std::string::npos) line.erase(hash);
-        std::istringstream ss(line);
-        Event ev;
-        if (!(ss >> ev.frame)) continue;
-        std::string word;
-        if (!(ss >> ev.hold) || !(ss >> word) || ev.hold == 0) {
-            error = path + ":" + std::to_string(lineno) + ": expected '<frame> <hold> KEY...' or '<frame> <hold> TOUCH x y'";
+    std::string line, what;
+    for (int lineno = 1; std::getline(f, line); lineno++) {
+        if (add(line, what)) continue;
+        error = path + ":" + std::to_string(lineno) + ": " + what;
+        return false;
+    }
+    return true;
+}
+
+bool InputScript::add(std::string line, std::string& error) {
+    if (auto hash = line.find('#'); hash != std::string::npos) line.erase(hash);
+    std::istringstream ss(line);
+    Event ev;
+    if (!(ss >> ev.frame)) return true;
+    std::string word;
+    if (!(ss >> ev.hold) || !(ss >> word) || ev.hold == 0) {
+        error = "expected '<frame> <hold> KEY...' or '<frame> <hold> TOUCH x y'";
+        return false;
+    }
+    if (word == "DRAG") {
+        ev.touch = ev.drag = true;
+        if (!(ss >> ev.x >> ev.y >> ev.x1 >> ev.y1) || ev.hold < 2 || std::max(ev.x, ev.x1) > 255 ||
+            std::max(ev.y, ev.y1) > 191 || std::min({ev.x, ev.y, ev.x1, ev.y1}) < 0) {
+            error = "DRAG needs a hold of 2 or more and x0 y0 x1 y1 within 0..255 / 0..191";
             return false;
         }
-        if (word == "DRAG") {
-            ev.touch = ev.drag = true;
-            if (!(ss >> ev.x >> ev.y >> ev.x1 >> ev.y1) || ev.hold < 2 || std::max(ev.x, ev.x1) > 255 ||
-                std::max(ev.y, ev.y1) > 191 || std::min({ev.x, ev.y, ev.x1, ev.y1}) < 0) {
-                error = path + ":" + std::to_string(lineno) + ": DRAG needs a hold of 2 or more and x0 y0 x1 y1 within 0..255 / 0..191";
-                return false;
-            }
-        } else if (word == "TOUCH") {
-            ev.touch = true;
-            if (!(ss >> ev.x >> ev.y) || ev.x < 0 || ev.x > 255 || ev.y < 0 || ev.y > 191) {
-                error = path + ":" + std::to_string(lineno) + ": TOUCH needs x 0..255 and y 0..191";
-                return false;
-            }
-        } else {
-            do {
-                const uint32_t bit = key_named(word);
-                if (!bit) {
-                    error = path + ":" + std::to_string(lineno) + ": unknown key " + word;
-                    return false;
-                }
-                ev.keys |= bit;
-            } while (ss >> word);
+    } else if (word == "TOUCH") {
+        ev.touch = true;
+        if (!(ss >> ev.x >> ev.y) || ev.x < 0 || ev.x > 255 || ev.y < 0 || ev.y > 191) {
+            error = "TOUCH needs x 0..255 and y 0..191";
+            return false;
         }
-        events_.push_back(ev);
+    } else {
+        do {
+            const uint32_t bit = key_named(word);
+            if (!bit) {
+                error = "unknown key " + word;
+                return false;
+            }
+            ev.keys |= bit;
+        } while (ss >> word);
     }
+    events_.push_back(ev);
     return true;
 }
 

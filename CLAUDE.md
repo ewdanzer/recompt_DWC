@@ -43,6 +43,7 @@ Plano e marcos: docs/plano-base.md. Pesquisa: docs/RESEARCH.md. Fatos da ROM: do
 - Overlays: `FS_LoadOverlay` / `FS_StartOverlay` chamam as funções `sinit`. A residência
   é detectada por *probe words*; código reescrito em tempo de execução vai para `regions.txt` como `interpret`.
   Assembly escrito à mão que quebra as convenções de chamada, mas não se reescreve, vai como `whole` (recompilado).
+- Corrotina do jogo: `ov008:0x0211681C` usa `setjmp`/`longjmp` próprios (`arm9:0x0202B3FC`/`0x0202B408`); o recompilador a reconhece e a lista (UPSTREAM.md, item 15).
 - Bibliotecas presentes: NitroSDK 4.2, NitroSystem (G2d/G3d/Snd), DWC 3.0, WiFi 2.1,
   Actimagine VX, Ubiquitous CPS/SSL. Antes de analisar uma função, confira se ela já tem nome via `dsd sig apply`.
 
@@ -73,6 +74,9 @@ Plano e marcos: docs/plano-base.md. Pesquisa: docs/RESEARCH.md. Fatos da ROM: do
   (executor headless `build/capture/ydie-capture`; opções no topo de `tools/capture/capture.cpp`)
 - Som: `ctest --preset dev -R audio` (música e passo do vídeo contra `golden/audio.wav`; fila da placa com relógio simulado).
   `--audio-out f.wav` grava o som no `dwc-native` e no `ydie-capture`; as gravações ficam em `build/` ou `golden/`
+- Jogar por programa, olhando a memória: `tools/player.py` (classe `Game`; usa `dwc-native … --control`, comandos no topo de `src/app/control.hpp`).
+  Grava os eventos como roteiro, para repetir com `--input` no port e no `ydie-capture`. Testes: `ctest --preset dev -R "dwc_native_control|dwc_native_title"`
+  (o segundo vence o primeiro título, ~2 min). O que foi percorrido do jogo: docs/notes/jogo-completo.md
 - Save: `ctest --preset dev -R save` (arquivo no disco; salvar, reiniciar, carregar e saves estragados, com os roteiros
   `new_game_and_save.txt` e `continue_and_save.txt`). No melonDS: `ydie-capture --save in.sav --save-out out.sav`
 - Rede: o DS do port não tem internet (`RuntimeOptions::internet = false`); `ctest --preset dev -R offline` percorre os menus de rede

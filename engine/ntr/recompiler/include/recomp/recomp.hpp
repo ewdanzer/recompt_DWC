@@ -138,6 +138,11 @@ Instr decode(const Module& m, uint32_t addr, bool thumb);
 // Registers an instruction may write (bit n = rN). Conservative: unknown forms return 0xFFFF.
 uint32_t regs_written(const Instr& in);
 
+// ydie: a short ARM routine that starts by storing registers, sp and lr among them, through another register, and
+// returns (setjmp), or that starts by loading them and goes where they say (longjmp).
+enum class ContextRoutine : uint8_t { None, Save, Restore };
+ContextRoutine context_routine(const Module& m, uint32_t entry);
+
 struct Function {
     int module = 0;
     uint32_t entry = 0;
@@ -151,6 +156,9 @@ struct Function {
     const WholeBlock* block = nullptr;  // an entry of a `whole` block: runs the block's body from `entry`
     std::map<uint32_t, Instr> instrs;
     std::set<uint32_t> labels;
+    // ydie: a coroutine, a function that calls both a setjmp and a longjmp (context_routine): the calls to the longjmp,
+    // and the places after the calls to the setjmp, where they go on.
+    std::set<uint32_t> restores, resumes;
     std::vector<std::string> warnings;
 
     std::string c_name() const;

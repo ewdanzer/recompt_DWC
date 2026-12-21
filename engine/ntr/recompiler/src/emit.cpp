@@ -285,6 +285,7 @@ private:
         bool cond = in.cond != 0xE;
 
         if (in.flow == Flow::Jump) { emit_jump(in); return; }
+        if (fn_.restores.count(a)) { emit_restore(in); return; }
         if (in.flow == Flow::Call) {
             body = fmt("R(14) = %s; ", hexc(a + 4).c_str());
             body += block_ && !in.target_thumb && block_->block.contains(in.target) ? branch_to(in.target, false)
@@ -302,6 +303,26 @@ private:
             line(std::string("if (") + cond_expr(in.cond) + ") { " + body + " }");
         else
             line(body);
+    }
+
+    // ydie: a coroutine's call to longjmp. The routine's own instructions, up to its return, and then what that return
+    // does: with the sp it had, this function is still the one the registers belong to (it has made its frame again,
+    // at the same place), so it goes on after the call to setjmp that stored them.
+    void emit_restore(const Instr& in) {
+        line(in.cond != 0xE ? std::string("if (") + cond_expr(in.cond) + ") {" : "{");
+        line(fmt("const uint32_t frame = R(13); R(14) = %s;", hexc(in.addr + 4).c_str()));
+        const Function& routine = *an_.find(*static_target_module(prog_, fn_.module, in.target), in.target);
+        line(fmt("c->cycles += %zu;", routine.instrs.size()));
+        for (auto& [addr, instr] : routine.instrs) {
+            cur_ = &instr;
+            if (instr.flow == Flow::Normal) emit_arm(instr);
+        }
+        cur_ = &in;
+        line("if (R(13) == frame) switch (R(14)) {");
+        for (uint32_t t : fn_.resumes) line(fmt("case %s: goto L_%08x;", hexc(t).c_str(), t));
+        line("}");
+        line(indirect_jump("R(14)", true));
+        line("}");
     }
 
     std::string arm_body(uint32_t op, uint32_t a) {

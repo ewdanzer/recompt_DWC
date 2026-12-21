@@ -18,6 +18,7 @@
 
 #include "audio.hpp"
 #include "clock.hpp"
+#include "control.hpp"
 #include "game_module.hpp"
 #include "input.hpp"
 #include "known_rom.hpp"
@@ -42,6 +43,7 @@ struct Options {
     std::string frame_hash;
     std::string audio_out;
     std::vector<std::string> input_scripts;  // their events add up
+    bool control = false;                    // commands on standard input (control.hpp)
     std::optional<ntr::ClockTime> clock;     // default: the PC's local time, or a fixed one for tests
     // The DS's own clock and cartridge speed by default, so that a run matches melonDS frame for frame (golden/).
     int cpu_speed = 1;
@@ -70,6 +72,7 @@ void usage(FILE* out) {
                  "  --frame-hash FILE          one 'frame picture_hash state_hash' line per frame\n"
                  "  --audio-out FILE           the sound as a 48 kHz WAV file, whole even if a sound device would skip\n"
                  "  --input FILE               scripted keys and touch (format of tools/capture; repeatable)\n"
+                 "  --control                  commands on standard input: run, read, write, shot, input (src/app/control.hpp)\n"
                  "  --trace-calls --perf       runtime logs\n"
                  "  --watch-write ADDR         log every guest write to this word (hex), with registers and stack\n"
                  "  --ram-dump N FILE          the 4 MB main RAM after frame N (repeatable)\n"
@@ -111,6 +114,8 @@ bool parse(int argc, char** argv, Options& o) {
         } else if (a == "--audio-out" && value(o.audio_out)) {
         } else if (a == "--input" && value(s)) {
             o.input_scripts.push_back(s);
+        } else if (a == "--control") {
+            o.control = true;
         } else if (a == "--rtc" && value(s)) {
             ntr::ClockTime t;
             if (!app::parse_clock(s, t)) {
@@ -170,6 +175,7 @@ public:
             if (!script_.load(path, error)) return false;
             scripted_ = true;
         }
+        if (opt_.control) scripted_ = true;
         if (!opt_.frame_hash.empty()) {
             hash_ = std::fopen(opt_.frame_hash.c_str(), "w");
             if (!hash_) {
@@ -252,6 +258,8 @@ public:
         }
         if (!opt_.unpaced) pace();
 
+        if (opt_.control && !control_.step(frame_, f, rt_->main_ram(), script_)) quit_ = true;
+
         // What the DS reads during the next frame.
         const app::DsInput in = scripted_ ? script_.at(frame_ + 1) : input_.state();
         const uint32_t pressed = scripted_ ? in.keys & ~last_keys_ : input_.take_pressed();
@@ -300,6 +308,7 @@ private:
     ntr::Runtime* rt_ = nullptr;
     app::Input input_;
     app::InputScript script_;
+    app::Control control_;
     bool scripted_ = false;
     uint32_t last_keys_ = 0;
     FILE* hash_ = nullptr;
@@ -402,7 +411,7 @@ int main(int argc, char** argv) {
     int status = 0;
     {
         // The game seeds its random draws with the time of day and looks for the owner's birthday in the date.
-        const bool test = opt.headless || !opt.input_scripts.empty();
+        const bool test = opt.headless || opt.control || !opt.input_scripts.empty();
         ro.clock = opt.clock.value_or(test ? ntr::ClockTime{} : app::local_clock(std::time(nullptr)));
         std::printf("dwc-native: DS clock %s\n", app::clock_text(ro.clock).c_str());
         auto rt = ntr::Runtime::create(std::move(rom_bytes), module.code(), host, std::move(ro));

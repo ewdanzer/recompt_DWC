@@ -253,3 +253,66 @@ A primeira tentativa com o Koromon sempre falha: ao ser laçado, o tutorial desl
 - "Nintendo Wi-Fi Connection" leva a Battle, Friend Manager e Nintendo WFC setup; "DS Wireless Communications", a Challenge e Accept Challenge.
 - `0x021DA660`: número do erro mostrado na mensagem. 52000: o ponto de acesso não deu endereço. 52100: há endereço, mas o teste de conexão (`conntest.nintendowifi.net`) falhou.
 - Sair do Nintendo WFC setup volta ao menu; o console não reinicia.
+
+## O jogo depois do tutorial
+
+Achado jogando pelo port com `tools/player.py` e decompilando o que aparecia.
+
+### Cenas e overlays (`main`)
+
+`arm9:0x0205E864(objeto, cena)` troca de cena; a cena atual fica em `0x0210CEB0`. A tabela `0x020BDB94` dá o overlay de cada
+uma, e o `ov020` (vazio) não está nela:
+
+| Cena | Overlay | O que é | Cena | Overlay | O que é |
+|---|---|---|---|---|---|
+| 0 | 0 | caça | 11 | 10 | menu de lutas (cubo, times) |
+| 1 | 21 | vídeo de abertura | 12, 13 | 9 | rede e lutas entre consoles |
+| 2 | 19 | batalha | 14 | 8 | resultado da luta |
+| 3 | 18 | base/fazenda | 15 | 1 | calendário (virada do dia) |
+| 4 | 17 | loja | 16 | 7 | lista de Digimon |
+| 5 | 16 | Database | 17 | 5 | Help |
+| 6 | 15 | Cage Edit | 18 | 6 | agenda de títulos (Schedule) |
+| 7 | 14 | Digimon depois da caça | 19 | 4 | Tamer Info |
+| 8 | 13 | título | 20 | 3 | logos |
+| 9 | 12 | globo da caça | 21 | 2 | vencedor do campeonato |
+| 10 | 11 | créditos | | | |
+
+### Data do jogo
+
+- `0x02112518`: minutos desde o começo do ano. Um dia tem 1440, uma estação 8 dias e um ano 4 estações
+  (constantes em `0x020C9050`). O dia jogado vai das 7:00 às 22:00, ~100 frames a cada 10 minutos.
+- Estado global em `*0x02103468`: `+0x08` é o ano, de 0 a 3, e volta a 0; `+0x1574`, o dinheiro; `+0x1B98`, os dias
+  desde o tutorial, até 63.
+
+### Títulos e campeonato
+
+- `ov010:0x02119950` decide quem entra no campeonato: **outono, dia 5, das 7:00 às 15:10**, com pelo menos um Digimon
+  de estágio 2 ou mais que não esteja ferido, doente nem à beira da morte. Nos três primeiros anos são as eliminatórias (3 lutas de 3 contra 3,
+  50 000 bits); no quarto, o campeonato (5 lutas, 300 000 bits).
+- A classificação fica em `*(estado + 4) + 0x4D8`: 0 no começo; 1 com quatro títulos de um mesmo conjunto (libera as
+  eliminatórias); 2 ao vencê-las (libera o campeonato); 3 ao ser campeão. Quem escreve é `ov008:0x02114B48`.
+- Vencer o campeonato leva ao `ov002` ("Congratulations!"), ao `ov011` (créditos) e ao resultado, com o rank ChampTamer:
+  200 G, todas as lojas e todos os portões de caça. Na base, chega um desafio do "President".
+
+### Corrotina da medalha (`ov008`)
+
+`ov008:0x0211681C` (`TitleMedalScene`), estado 8 da tela de resultado, entrega a medalha de um título. É a única função do
+jogo que usa o par `setjmp` (`arm9:0x0202B3FC`) e `longjmp` (`arm9:0x0202B408`): roda um passo por chamada, guarda os
+registradores, devolve −1 e, na chamada seguinte, continua do ponto em que parou. O recompilador trata o caso
+(`engine/ntr/UPSTREAM.md`, item 15).
+
+### Ficha do Digimon
+
+Lista em `*0x0211247C`: `+0x04` é a quantidade e `+0x0C`, os ponteiros. Cada ficha tem `0x1D4` bytes, em palavras de 32 bits:
+
+| Deslocamento | Conteúdo |
+|---|---|
+| `+0x00` | espécie; os dados dela ficam em `0x020C1978 + 0x84·espécie`, com o estágio em `+0x0C` (0 a 6; 3 é Rookie) |
+| `+0x08` | saciedade: cai 1 a cada 120 minutos; em 0, fome |
+| `+0x58`–`+0x74` | HP, TP, HP e TP máximos, ataque, defesa, sabedoria, velocidade |
+| `+0x140`, `+0x144` | doente; à beira da morte. Impedem de lutar |
+| `+0x13C` | também impede; por eliminação, ferido (não observado) |
+| `+0x188` | contagem que leva a "à beira da morte" |
+| `+0x1B4` | contagem até adoecer; escrever 0 faz adoecer |
+
+O save guarda esses números com menos bits: HP até 8191 e atributos até 511.

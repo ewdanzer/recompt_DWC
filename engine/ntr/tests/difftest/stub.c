@@ -3,6 +3,7 @@
  * Memory is sparse; unwritten bytes have a deterministic pseudo-random value (same function as difftest.py),
  * except the code blob, which reads back as itself. All accesses use the slow path so writes can be logged.
  */
+#include <setjmp.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -89,15 +90,18 @@ void ntr_write8_slow(NtrCpu* c, uint32_t a, uint32_t v) {
     log_write(a, 1, v);
 }
 
-/* ydie: runs the recompiled function at `target`, as the runtime does; dt_calls() counts the ones that have none. */
+static jmp_buf g_give_up;
+
+/* ydie: runs the recompiled function at `target`, as the runtime does; dt_calls() counts the ones that have none. Code
+ * that keeps going to such a place would go on for ever: dt_run gives up on it. */
 void ntr_call(NtrCpu* c, uint32_t target) {
     const NtrFuncEntry* e = find_function(target);
     if (e) {
         e->fn(c);
         return;
     }
-    g_calls++;
     g_last_call = target;
+    if (++g_calls == 1000) longjmp(g_give_up, 1);
 }
 void ntr_jump(NtrCpu* c, uint32_t target, uint32_t from, uint32_t entry_lr) { ntr_call(c, target); }
 void ntr_swi(NtrCpu* c, uint32_t number, uint32_t pc) { g_errors++; }
@@ -150,7 +154,7 @@ EXPORT int dt_run(uint32_t addr, uint32_t* regs, uint32_t* flags) {
     c.write_pages = g_null_pages;
     g_ndirty = g_nwrites = 0;
     g_calls = g_errors = 0;
-    e->fn(&c);
+    if (setjmp(g_give_up) == 0) e->fn(&c);
     memcpy(regs, c.r, 64);
     flags[0] = c.n; flags[1] = c.z; flags[2] = c.c; flags[3] = c.v; flags[4] = c.q;
     return 0;

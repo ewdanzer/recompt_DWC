@@ -40,6 +40,8 @@ private:
 class InputScript {
 public:
     bool load(const std::string& path, std::string& error);
+    // One line of it. A blank line or a comment is fine and adds nothing.
+    bool add(std::string line, std::string& error);
     DsInput at(uint64_t frame) const;
 
 private:

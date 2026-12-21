@@ -7,8 +7,8 @@ Needs: pip install unicorn; clang (or clang-cl) on PATH. Uses no game data.
 Each test is "<instr>; bx lr". Unicorn executes only <instr>; the recompiled function runs both and returns.
 Registers r0-r14, flags NZCVQ and the sequence of memory writes are compared.
 
-The `whole` category runs functions instead of instructions: the entries of whole.s, a block of hand-written code
-(regions.txt, `whole`), from the call to the return.
+Two categories run functions instead of instructions, from the call to the return: `whole`, the entries of whole.s, a
+block of hand-written code (regions.txt, `whole`), and `resume`, a coroutine made with setjmp and longjmp (resume.s).
 """
 from __future__ import annotations
 
@@ -334,7 +334,7 @@ def run_unicorn(blob, addr, thumb, regs, flags, until=None):
     return out, [(cpsr >> 31) & 1, (cpsr >> 30) & 1, (cpsr >> 29) & 1, (cpsr >> 28) & 1, (cpsr >> 27) & 1], writes
 
 
-# ---------------------------------------------------------------- whole.s
+# ---------------------------------------------------------------- whole.s, resume.s
 
 def assemble(source: Path, work: Path) -> tuple[bytes, dict[str, int]]:
     """An ARM source assembled with clang and placed at CODE_BASE: its .text and the addresses of its symbols."""
@@ -369,14 +369,22 @@ def assemble(source: Path, work: Path) -> tuple[bytes, dict[str, int]]:
     return bytes(text), dict(symbols)
 
 
-def run_whole(count: int, rng: random.Random, recomp: Path) -> tuple[int, list[str]]:
-    work = Path(tempfile.mkdtemp(prefix="ntr-difftest-whole-"))
-    code, sym = assemble(Path(__file__).resolve().parent / "whole.s", work)
+# For each source: the entries to run, the other functions to recompile, and the `whole` block, if there is one.
+SOURCES = {
+    "whole": (("block_entry", "outside_caller", "block_entry2"), ("outside_fn",), ("block", "block_end")),
+    "resume": (("driver",), ("coroutine", "save", "restore"), None),
+}
+
+
+def run_source(name: str, count: int, rng: random.Random, recomp: Path) -> tuple[int, list[str]]:
+    work = Path(tempfile.mkdtemp(prefix=f"ntr-difftest-{name}-"))
+    code, sym = assemble(Path(__file__).resolve().parent / f"{name}.s", work)
     blob = code + b"\0" * (-len(code) % PAGE)
-    entries = [sym[n] for n in ("block_entry", "outside_caller", "block_entry2")]
-    seeds = [(a, False) for a in entries + [sym["outside_fn"]]]
-    dll = ctypes.CDLL(str(compile_blob(blob, seeds, recomp, work,
-                                       ("--raw-whole", f"{sym['block']:x}", f"{sym['block_end'] - sym['block']:x}"))))
+    run, others, block = SOURCES[name]
+    entries = [sym[n] for n in run]
+    seeds = [(sym[n], False) for n in (*run, *others)]
+    extra = ("--raw-whole", f"{sym[block[0]]:x}", f"{sym[block[1]] - sym[block[0]]:x}") if block else ()
+    dll = ctypes.CDLL(str(compile_blob(blob, seeds, recomp, work, extra)))
     code_buf = ctypes.create_string_buffer(blob, len(blob))
     dll.dt_set_code(code_buf, CODE_BASE, len(blob))
     stop = sym["stop"]
@@ -416,17 +424,17 @@ def main() -> int:
     args = ap.parse_args()
 
     rng = random.Random(args.seed)
-    cats = args.only.split(",") if args.only else [*CATEGORIES, "whole"]
+    cats = args.only.split(",") if args.only else [*CATEGORIES, *SOURCES]
     bad = 0
-    if "whole" in cats:
-        cats.remove("whole")
-        total, fl = run_whole(args.count, random.Random(args.seed), args.recomp)
+    for name in [c for c in cats if c in SOURCES]:
+        cats.remove(name)
+        total, fl = run_source(name, args.count, random.Random(args.seed), args.recomp)
         bad += len(fl)
-        print(f"{'whole':20s} {total - len(fl):5d}/{total} ok")
+        print(f"{name:20s} {total - len(fl):5d}/{total} ok")
         for msg in fl[: args.show]:
             print("   ", msg)
-        if not cats:
-            return 1 if bad else 0
+    if not cats:
+        return 1 if bad else 0
     tests, owner = [], []
     for name in cats:
         for _ in range(args.count):

@@ -55,6 +55,21 @@ std::optional<int> static_target_module(const Program& program, int from_module,
     return std::nullopt;
 }
 
+ContextRoutine context_routine(const Module& m, uint32_t entry) {
+    if (!m.contains(entry, 4)) return ContextRoutine::None;
+    const uint32_t first = m.read32(entry);
+    // stm/ldm rN, {.., sp, lr}: always executed, no user-bank transfer (that is a thread switch), no pc, rN is not sp.
+    if ((first & 0xFE40E000) != 0xE8006000 || ((first >> 16) & 15) == 13) return ContextRoutine::None;
+    for (uint32_t a = entry + 4; a < entry + 32 && m.contains(a, 4); a += 4) {
+        const uint32_t op = m.read32(a);
+        if (op == 0xE12FFF1E) return first & (1u << 20) ? ContextRoutine::Restore : ContextRoutine::Save;
+        // Up to the return, only what sets the result: data processing whose destination is not sp, lr or pc.
+        const bool immediate = (op & 0x0E000000) == 0x02000000, shifted = (op & 0x0E000000) == 0 && (op & 0x90) != 0x90;
+        if ((!immediate && !shifted) || ((op >> 12) & 15) >= 13) break;
+    }
+    return ContextRoutine::None;
+}
+
 namespace {
 
 std::string hex(uint32_t v) {
@@ -98,6 +113,15 @@ struct Builder {
         auto tm = static_target_module(program, module, in.target);
         if (tm && program.find_module(*tm)->contains(in.target, in.target_thumb ? 2 : 4))
             add_function(*tm, in.target, in.target_thumb);
+    }
+
+    // What the function a direct call goes to does with the registers, if it is one that is recompiled as it is.
+    ContextRoutine callee_context(int module, const Instr& in) const {
+        auto tm = static_target_module(program, module, in.target);
+        const Function* f = tm && !in.target_thumb ? out.find(*tm, in.target) : nullptr;
+        if (!f || !f->hook.empty() || !f->hook_before.empty() || !f->hook_instead.empty() || f->encrypted || f->block)
+            return ContextRoutine::None;
+        return context_routine(*program.find_module(*tm), in.target);
     }
 
     // The code of a `whole` block: everything reachable inside it from its entries, from the return addresses it makes
@@ -215,7 +239,7 @@ struct Builder {
 
         const Module* m = program.find_module(module);
         std::map<uint32_t, Instr> instrs;
-        std::set<uint32_t> labels;
+        std::set<uint32_t> labels, restores, resumes;
         std::vector<std::string> warnings;
         std::vector<uint32_t> work{entry};
 
@@ -271,6 +295,11 @@ struct Builder {
                 break;
             case Flow::Call:
                 add_callee(module, in);
+                if (!thumb) {
+                    const ContextRoutine routine = callee_context(module, in);
+                    if (routine == ContextRoutine::Save) resumes.insert(a + 4);
+                    if (routine == ContextRoutine::Restore) restores.insert(a);
+                }
                 break;
             case Flow::JumpTable:
                 for (uint32_t t : in.table) enqueue_local(t);
@@ -289,6 +318,11 @@ struct Builder {
             prev_end = a + in.size;
             prev_falls = in.falls_through();
         }
+        if (restores.empty() || resumes.empty()) {  // not a coroutine: a longjmp to another function, or none
+            restores.clear();
+            resumes.clear();
+        }
+        labels.insert(resumes.begin(), resumes.end());
         for (auto it = labels.begin(); it != labels.end();)
             it = instrs.count(*it) ? std::next(it) : labels.erase(it);
         // Code shared with a lower-addressed function (mwcc's 64-bit division helpers) puts the body
@@ -298,6 +332,8 @@ struct Builder {
         Function& f = out.functions[fi];
         f.instrs = std::move(instrs);
         f.labels = std::move(labels);
+        f.restores = std::move(restores);
+        f.resumes = std::move(resumes);
         f.warnings = std::move(warnings);
     }
 };
