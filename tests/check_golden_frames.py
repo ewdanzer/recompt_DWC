@@ -12,6 +12,9 @@ import sys
 import tempfile
 
 
+GOLDEN_CLOCK = "2010-01-01T12:00:00"  # what tools/capture starts the DS's clock at
+
+
 def read_hashes(path):
     with open(path) as f:
         return {int(parts[0]): parts[1] for parts in (line.split() for line in f) if len(parts) >= 2}
@@ -26,7 +29,8 @@ def main():
     golden = read_hashes(golden_path)
     with tempfile.TemporaryDirectory() as tmp:
         log = os.path.join(tmp, "hashes.txt")
-        run = subprocess.run([native, rom, "--headless", "--exit-after-frames", str(max(frames)), "--frame-hash", log],
+        run = subprocess.run([native, rom, "--headless", "--rtc", GOLDEN_CLOCK, "--exit-after-frames", str(max(frames)),
+                              "--frame-hash", log],
                              capture_output=True, text=True)
         print("\n".join(line for line in run.stdout.splitlines() if line.startswith("dwc-native")))
         if run.returncode != 0:

@@ -208,20 +208,21 @@ Por quê:
     - com a abertura assistida inteira: 8,6 × 10⁸ instruções interpretadas, de ~8,3 × 10⁹ (10,34%);
     - com START no primeiro frame do vídeo (frame 585): 5,8 × 10⁶ instruções, 0,08% da rota;
     - sem o vídeo: 0%.
-    Fica em aberto a decisão do item 6 do M5: traduzir o decodificador ou separar o vídeo na métrica.
+    Ficou em aberto a decisão do item 6 do M5: traduzir o decodificador ou separar o vídeo na métrica. **Resolvido no M7:** o decodificador roda recompilado, e a rota inteira tem 0 instruções interpretadas.
   - **A captura** exigia um laço rápido: cada ponto da corda vive ~19 frames, e as tentativas antigas levavam 45 ou mais. A regra está em [rom-facts.md](rom-facts.md#corda-a-regra-do-laço).
   - **Mesmo resultado que o melonDS, com a mesma semente.** Com as opções padrão, o time ganha no melonDS e perde no port. A causa é o sorteio: o jogo tira a semente de hora + minuto + segundo do relógio do DS, que é 12:00:00 no `ydie-capture` e 00:00:00 no port. Com `ydie-capture --rtc 2000-01-01T00:00:00`, o melonDS sorteia o mesmo time, mostra os mesmos danos nas telas comparadas e também perde, e os 217 canais do gerador terminam iguais. A diferença "TP DOWN 4!" / "3!" no treino tinha a mesma causa.
 - **Mudanças em relação ao plano:**
   1. Roteiros: `DRAG x0 y0 x1 y1` (caneta em linha reta durante o hold) no `dwc-native` e no `ydie-capture`, com a mesma conta inteira, e `--input` repetível nos dois. Teste em `app_input`.
   2. Ferramentas de exploração: `tools/scenario.py` monta folhas de contato de um trecho da rota; `ydie-capture --ram-dump A-B:dir` e `dwc-native --ram-dump N arquivo` despejam a RAM principal; `dwc-native --watch-write ADDR` registra quem escreve numa variável (UPSTREAM.md, item 10).
-  3. O `dwc-native` não acerta o RTC: o relógio emulado parte sempre de 00:00:00. Isso ajuda os replays, mas a semente do sorteio é sempre a mesma, então **toda partida usa a mesma sequência de sorteios**. Para jogar, o certo é usar a hora local, com `--rtc` fixo para testes. Fica para o M7.
+  3. O `dwc-native` não acerta o RTC: o relógio emulado parte sempre de 00:00:00. Isso ajuda os replays, mas a semente do sorteio é sempre a mesma, então **toda partida usa a mesma sequência de sorteios**. Para jogar, o certo é usar a hora local, com `--rtc` fixo para testes. Fica para o M7. **Resolvido no M7.**
 
 ### M7 — Particularidades do DWC (1–2 semanas)
 
-- [ ] Salvar no jogo → reiniciar → carregar. Save ausente ou corrompido não derruba o programa.
-- [ ] Vídeo `.vx` toca pelo decoder recompilado. Música SDAT toca (ARM7 + SPU do melonDS).
-- [ ] Menu DWC offline mostra erro sem travar.
-- [ ] Relógio: hora local por padrão e `--rtc` fixo nos testes (hoje a semente do sorteio nunca muda; ver M6).
+- [x] Salvar no jogo → reiniciar → carregar. Save ausente ou corrompido não derruba o programa (2026-12-21; detalhes em [notes/m7.md](notes/m7.md)).
+- [x] Vídeo `.vx` toca pelo decoder recompilado (2026-12-21; detalhes em [notes/m7.md](notes/m7.md)).
+- [x] Música SDAT toca (ARM7 + SPU do melonDS) (2026-12-21; detalhes em [notes/m7.md](notes/m7.md)).
+- [x] Menu DWC offline mostra erro sem travar (2026-12-21; detalhes em [notes/m7.md](notes/m7.md)).
+- [x] Relógio: hora local por padrão e `--rtc` fixo nos testes (2026-12-21; detalhes em [notes/m7.md](notes/m7.md)).
 - **Verificar:** checklist em `docs/notes/m7.md`, com capturas e logs.
 
 **Fora da base (depois):** OpenGL com upscale, layouts de tela, remapeamento de gamepad, widescreen por hooks e servidores de revival do WFC.

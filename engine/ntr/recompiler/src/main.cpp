@@ -13,8 +13,9 @@
 #include "recomp/recomp.hpp"
 
 // Test mode: recompile a raw code blob (used by the differential tests).
-// --raw-funcs lists one "<hex addr> <a|t>" entry per line.
-static int run_raw(const std::string& blob, uint32_t base, const std::string& funcs, const std::string& out_dir) {
+// --raw-funcs lists one "<hex addr> <a|t>" entry per line; --raw-whole marks a `whole` block.
+static int run_raw(const std::string& blob, uint32_t base, const std::string& funcs, const std::string& out_dir,
+                   const recomp::WholeBlock& whole) {
     std::ifstream b(blob, std::ios::binary);
     std::ifstream f(funcs);
     if (!b || !f || out_dir.empty()) {
@@ -28,6 +29,7 @@ static int run_raw(const std::string& blob, uint32_t base, const std::string& fu
     m.base = base;
     m.data.assign(std::istreambuf_iterator<char>(b), {});
     program.modules.push_back(std::move(m));
+    if (whole.size) program.whole.push_back(whole);
     std::string addr, mode;
     while (f >> addr >> mode) {
         recomp::FunctionSeed s;
@@ -47,6 +49,7 @@ static int run_raw(const std::string& blob, uint32_t base, const std::string& fu
 int main(int argc, char** argv) {
     std::string rom_path, config_dir, out_dir, report_path, raw_path, raw_funcs;
     uint32_t raw_base = 0;
+    recomp::WholeBlock raw_whole;
     bool allow_unknown = false;
     for (int i = 1; i < argc; i++) {
         auto next = [&]() -> std::string { return i + 1 < argc ? argv[++i] : ""; };
@@ -58,8 +61,12 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(argv[i], "--raw")) raw_path = next();
         else if (!std::strcmp(argv[i], "--raw-base")) raw_base = uint32_t(std::stoul(next(), nullptr, 16));
         else if (!std::strcmp(argv[i], "--raw-funcs")) raw_funcs = next();
+        else if (!std::strcmp(argv[i], "--raw-whole")) {  // <hex addr> <hex size>
+            raw_whole.base = uint32_t(std::stoul(next(), nullptr, 16));
+            raw_whole.size = uint32_t(std::stoul(next(), nullptr, 16));
+        }
     }
-    if (!raw_path.empty()) return run_raw(raw_path, raw_base, raw_funcs, out_dir);
+    if (!raw_path.empty()) return run_raw(raw_path, raw_base, raw_funcs, out_dir, raw_whole);
     if (rom_path.empty() || config_dir.empty() || out_dir.empty()) {
         std::fprintf(stderr, "usage: ntr-recomp --rom <rom.nds> --config <game/config/xxxx> --out <dir> [--report <file>]\n");
         return 2;
@@ -80,12 +87,17 @@ int main(int argc, char** argv) {
         recomp::Analysis analysis = recomp::analyze(program);
 
         size_t warn_fns = 0, undefined = 0, tables = 0;
-        for (const auto& f : analysis.functions) {
+        auto count = [&](const recomp::Function& f) {
             if (!f.warnings.empty()) warn_fns++;
             for (const auto& [a, in] : f.instrs) {
                 if (in.flow == recomp::Flow::Undefined) undefined++;
                 if (in.flow == recomp::Flow::JumpTable) tables++;
             }
+        };
+        for (const auto& f : analysis.functions) count(f);
+        for (const auto& b : analysis.blocks) {
+            if (!b.warnings.empty()) warn_fns++;
+            for (const auto& f : b.parts) count(f);
         }
 
         recomp::EmitStats stats = recomp::emit_c(program, analysis, out_dir);
@@ -94,6 +106,8 @@ int main(int argc, char** argv) {
                     stats.functions, program.config.functions.size(), analysis.discovered, stats.instructions, tables);
         std::printf("functions with warnings: %zu, undefined instructions reached: %zu, global warnings: %zu\n", warn_fns,
                     undefined, analysis.warnings.size());
+        for (const auto& b : analysis.blocks)
+            std::printf("whole block %s: %zu parts\n", b.c_name().c_str(), b.parts.size());
         std::printf("wrote %zu files to %s in %.2fs\n", stats.files, out_dir.c_str(), secs);
 
         if (!report_path.empty()) {
@@ -101,6 +115,8 @@ int main(int argc, char** argv) {
             for (const auto& w : analysis.warnings) r << "global: " << w << "\n";
             for (const auto& f : analysis.functions)
                 for (const auto& w : f.warnings) r << f.c_name() << ": " << w << "\n";
+            for (const auto& b : analysis.blocks)
+                for (const auto& w : b.warnings) r << b.c_name() << ": " << w << "\n";
         }
         return 0;
     } catch (const std::exception& e) {

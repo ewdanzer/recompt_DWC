@@ -315,6 +315,8 @@ void log_frame(const char* dir, const u8* f, int len) {
     }
 }
 
+bool offline(void* userdata) { return userdata && !static_cast<ntr::RuntimeImpl*>(userdata)->options.internet; }
+
 bool net_log(void* userdata) { return userdata && static_cast<ntr::RuntimeImpl*>(userdata)->options.net_log; }
 }  // namespace
 
@@ -344,6 +346,7 @@ void log_https_request(ntr::RuntimeImpl& rt, const u8* f, int len) {
 }
 
 int Net_SendPacket(u8* data, int len, void* userdata) {
+    if (offline(userdata)) return len;
     if (net_log(userdata)) {
         log_frame("out", data, len);
         log_https_request(*static_cast<ntr::RuntimeImpl*>(userdata), data, len);
@@ -354,6 +357,7 @@ int Net_SendPacket(u8* data, int len, void* userdata) {
     return internet().SendPacket(data, len, 0);
 }
 int Net_RecvPacket(u8* data, void* userdata) {
+    if (offline(userdata)) return 0;
     ntr::InstanceLan* lan = ntr::InstanceLan::get();
     int len = lan ? lan->incoming(data) : 0;
     if (len <= 0) {

@@ -66,8 +66,22 @@ struct Config {
     std::vector<Hook> hooks;
 };
 
+// ydie: hand-written code that does not keep to the call/return conventions (regions.txt, `whole`): a return address
+// pushed in one routine and popped in another, calls and jumps through tables of absolute addresses. Its routines
+// become C functions that name the guest address to go on at (in R(15)), and a loop runs them until the block returns to
+// its caller. Only its known functions can be entered from outside, and they must be called like any other function.
+struct WholeBlock {
+    int module = 0;  // the module that holds the code, at its run address
+    uint32_t base = 0;
+    uint32_t size = 0;
+    uint32_t cost = 100;  // hundredths of a cycle per instruction (`cost=N`); 100 is what all other code counts
+
+    bool contains(uint32_t addr) const { return addr - base < size; }
+};
+
 struct Program {
     std::vector<Module> modules;  // indexed by position; use find_module() for ids
+    std::vector<WholeBlock> whole;
     Config config;
 
     const Module* find_module(int id) const;
@@ -78,6 +92,8 @@ struct Program {
     // Code at `addr` in `module` that is not recompiled: an `interpret` region, or the parent's own code under an
     // `interpret` region that runs in place. Calls to it reach the runtime, which interprets it.
     bool interpreted(int module, uint32_t addr) const;
+    // The `whole` block that holds the code at `addr` in `module`, or null.
+    const WholeBlock* whole_block(int module, uint32_t addr) const;
 };
 
 // Build the module list from a ROM: ARM9 static ("main"), autoloads ("itcm"/"dtcm") and all ARM9 overlays.
@@ -132,6 +148,7 @@ struct Function {
     std::string hook_before;  // non-empty: called on entry, before the recompiled body
     std::string hook_instead;  // non-empty: called on entry; the recompiled body runs if it returns 0
     bool encrypted = false;
+    const WholeBlock* block = nullptr;  // an entry of a `whole` block: runs the block's body from `entry`
     std::map<uint32_t, Instr> instrs;
     std::set<uint32_t> labels;
     std::vector<std::string> warnings;
@@ -139,8 +156,22 @@ struct Function {
     std::string c_name() const;
 };
 
+// The code of a `whole` block, shared by its entries.
+struct BlockBody {
+    WholeBlock block;
+    // One per routine (from an entry or a call target to the next). Not one C function for all of it: with 6000
+    // instructions and 700 places to land, clang 18 -O1 read a stack slot that it had never written.
+    std::vector<Function> parts;
+    // Where the loop may have to go on: entries, return addresses, addresses in the block's tables, jumps to another part.
+    std::set<uint32_t> targets;
+    std::vector<std::string> warnings;
+
+    std::string c_name() const;
+};
+
 struct Analysis {
     std::vector<Function> functions;
+    std::vector<BlockBody> blocks;  // one per Program::whole
     std::map<std::pair<int, uint32_t>, size_t> index;  // (module, entry) -> functions[]
     std::vector<std::string> warnings;
     size_t discovered = 0;  // functions found beyond the config seeds

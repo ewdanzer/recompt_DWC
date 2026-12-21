@@ -69,17 +69,42 @@ if(YDIE_BUILD_TESTS)
       target_link_libraries(test_game_module PRIVATE ydie_host)
       add_dependencies(test_game_module ydie_game)
       add_test(NAME game_module COMMAND test_game_module $<TARGET_FILE:ydie_game>)
-      # The whole port against the melonDS reference of M2 (golden/, made on this machine by tools/golden.sh):
-      # the logos, the title screen after the interpreted intro video. Skipped without the reference.
+      # The clock the game reads: --rtc, a fixed one for tests, the PC's local time to play.
       find_program(YDIE_PYTHON3 python3)
+      if(YDIE_PYTHON3)
+        add_test(NAME dwc_native_clock
+                 COMMAND "${YDIE_PYTHON3}" -I "${PROJECT_SOURCE_DIR}/tests/check_clock.py"
+                         $<TARGET_FILE:dwc-native> "${YDIE_ROM}")
+        set_tests_properties(dwc_native_clock PROPERTIES TIMEOUT 120)
+        # M7: save in the game, restart, continue; damaged saves.
+        add_test(NAME dwc_native_save
+                 COMMAND "${YDIE_PYTHON3}" -I "${PROJECT_SOURCE_DIR}/tests/check_save.py"
+                         $<TARGET_FILE:dwc-native> "${YDIE_ROM}" "${PROJECT_SOURCE_DIR}/tests/scenarios")
+        set_tests_properties(dwc_native_save PROPERTIES TIMEOUT 300)
+        # M7: the multiplayer menus with no network: an error message, no hang, no traffic.
+        add_test(NAME dwc_native_offline
+                 COMMAND "${YDIE_PYTHON3}" -I "${PROJECT_SOURCE_DIR}/tests/check_offline.py"
+                         $<TARGET_FILE:dwc-native> "${YDIE_ROM}" "${PROJECT_SOURCE_DIR}/tests/scenarios")
+        set_tests_properties(dwc_native_offline PROPERTIES TIMEOUT 300)
+      endif()
+      # The whole port against the melonDS reference of M2 (golden/, made on this machine by tools/golden.sh):
+      # the logos, the title screen after the intro video. Skipped without the reference.
       if(YDIE_PYTHON3 AND EXISTS "${PROJECT_SOURCE_DIR}/golden/hashes.txt")
         add_test(NAME dwc_native_golden
                  COMMAND "${YDIE_PYTHON3}" -I "${PROJECT_SOURCE_DIR}/tests/check_golden_frames.py"
                          $<TARGET_FILE:dwc-native> "${YDIE_ROM}" "${PROJECT_SOURCE_DIR}/golden/hashes.txt" 240 420 2900)
         set_tests_properties(dwc_native_golden PROPERTIES TIMEOUT 300)
       endif()
+      # M7: the music, its loudness, and the intro video's pictures and sound in step.
+      if(YDIE_PYTHON3 AND EXISTS "${PROJECT_SOURCE_DIR}/golden/audio.wav")
+        add_test(NAME dwc_native_audio
+                 COMMAND "${YDIE_PYTHON3}" -I "${PROJECT_SOURCE_DIR}/tests/check_audio.py"
+                         $<TARGET_FILE:dwc-native> "${YDIE_ROM}" "${PROJECT_SOURCE_DIR}/golden"
+                         "${PROJECT_SOURCE_DIR}/tests/scenarios/boot_to_hub.txt")
+        set_tests_properties(dwc_native_audio PROPERTIES TIMEOUT 300)
+      endif()
       # M6: the scripted route (boot, new game, farm tutorial, hunt, first battle) twice side by side: every frame's
-      # hashes must match, the interpreter may only run the hand-written ITCM block (regions.txt: itcm_asm), and the
+      # hashes must match, the interpreter must never run (not even for the intro video's hand-written decoder), and the
       # overlays show it got there: hunt (0), base (18), match menu (10), battle (19), result (8).
       if(YDIE_PYTHON3)
         add_test(NAME dwc_native_replay
@@ -88,7 +113,6 @@ if(YDIE_BUILD_TESTS)
                          --input "${PROJECT_SOURCE_DIR}/tests/scenarios/boot_to_hub.txt"
                          --input "${PROJECT_SOURCE_DIR}/tests/scenarios/hub_to_hunt.txt"
                          --input "${PROJECT_SOURCE_DIR}/tests/scenarios/hunt_to_battle.txt"
-                         --interp-allowed 01ff8320-01ffebbc
                          --expect-overlay 23300:0 --expect-overlay 28700:18 --expect-overlay 30000:10
                          --expect-overlay 33600:19 --expect-overlay 38390:8)
         set_tests_properties(dwc_native_replay PROPERTIES TIMEOUT 600)
@@ -98,5 +122,14 @@ if(YDIE_BUILD_TESTS)
     add_executable(test_app_input tests/test_app_input.cpp)
     target_link_libraries(test_app_input PRIVATE dwc_app)
     add_test(NAME app_input COMMAND test_app_input)
+    add_executable(test_app_clock tests/test_app_clock.cpp)
+    target_link_libraries(test_app_clock PRIVATE dwc_app)
+    add_test(NAME app_clock COMMAND test_app_clock)
+    add_executable(test_app_save tests/test_app_save.cpp)
+    target_link_libraries(test_app_save PRIVATE dwc_app)
+    add_test(NAME app_save COMMAND test_app_save)
+    add_executable(test_app_audio tests/test_app_audio.cpp)
+    target_link_libraries(test_app_audio PRIVATE dwc_app)
+    add_test(NAME app_audio COMMAND test_app_audio)
   endif()
 endif()

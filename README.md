@@ -2,7 +2,7 @@
 
 Port nativo para Linux de *Digimon World Championship* (Nintendo DS, USA, `YDIE`) por recompilação estática: o código ARM9 do jogo é traduzido para C e compilado para x86-64. O resto do hardware do DS vem do melonDS.
 
-**Estado:** o jogo roda numa janela, com o código ARM9 recompilado a partir da sua ROM. O caminho testado (marco M6) vai do boot ao fim da primeira batalha: título, novo jogo, tutorial da fazenda, caça, captura e luta, com replays idênticos frame a frame. Nesse caminho, só o decodificador do vídeo de abertura roda no interpretador. O resto do jogo ainda não foi percorrido. Veja os marcos em [docs/plano-base.md](docs/plano-base.md).
+**Estado:** o jogo roda numa janela, com o código ARM9 recompilado a partir da sua ROM. O caminho testado (marco M6) vai do boot ao fim da primeira batalha: título, novo jogo, tutorial da fazenda, caça, captura e luta, com replays idênticos frame a frame. Nesse caminho, todo o código ARM9 roda recompilado, inclusive o decodificador do vídeo de abertura. O marco M7 conferiu contra o melonDS o vídeo, o som, o relógio, o save e os menus de rede sem internet ([docs/notes/m7.md](docs/notes/m7.md)). O resto do jogo ainda não foi percorrido. Veja os marcos em [docs/plano-base.md](docs/plano-base.md).
 
 - Decisão de arquitetura e marcos: [docs/plano-base.md](docs/plano-base.md)
 - Pesquisa técnica (projetos, bibliotecas, ferramentas, MCPs): [docs/RESEARCH.md](docs/RESEARCH.md)
@@ -35,7 +35,7 @@ Com a sua ROM em `rom/YDIE.nds` (ou `-DYDIE_ROM=…` no configure), o build tamb
 | Tela de toque | mouse na tela de baixo |
 | Sair | Esc |
 
-O save fica ao lado da ROM (`rom/YDIE.sav`); `--save FILE` muda o lugar. `--scale N` muda o tamanho da janela, e `--help` lista o resto. O padrão é a velocidade do DS. `--fast-cart` encurta os carregamentos e `--cpu-speed 2|4` acelera o ARM9, mas os dois afastam o jogo da referência do melonDS.
+O save fica ao lado da ROM (`rom/YDIE.sav`), no mesmo formato do melonDS; `--save FILE` muda o lugar. Para gravar, use "Save & Quit" no Access Menu do jogo. Se o save não puder ser lido ou gravado, o port avisa e não começa. Se o arquivo não for um save deste jogo, ele é guardado como `.bak`. `--scale N` muda o tamanho da janela, e `--help` lista o resto. O relógio do DS começa na hora do computador; `--rtc 2024-05-05T10:20:30` escolhe outra. O jogo tira dele os sorteios. O DS fica sem internet: os servidores do jogo fecharam em 2014, e o "Nintendo Wi-Fi Connection" mostra o erro 52000. O padrão é a velocidade do DS. `--fast-cart` encurta os carregamentos e `--cpu-speed 2|4` acelera o ARM9, mas os dois afastam o jogo da referência do melonDS.
 
 ## Sua ROM
 

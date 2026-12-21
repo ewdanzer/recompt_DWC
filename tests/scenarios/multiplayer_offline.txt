@@ -1,0 +1,39 @@
+# Continues the game saved by tests/scenarios/new_game_and_save.txt and tries each way to play with others, with no
+# network and nobody near; then goes back to the base and saves. Run to frame 9600.
+
+# skip the intro video; title: LOGIN, Continue
+640 6 START
+1040 6 TOUCH 128 90
+1240 6 TOUCH 128 109
+# base: the door icon (Access Menu), Battle
+2040 6 TOUCH 219 180
+2200 6 TOUCH 86 145
+# turn the cube until the Multi Battle face shows (holding the stylus still at the end, so that it stops); touch it twice
+2500 20 DRAG 200 100 120 100
+2520 14 TOUCH 120 100
+2600 20 DRAG 200 100 120 100
+2620 14 TOUCH 120 100
+2750 6 TOUCH 160 60
+2850 6 TOUCH 160 60
+# Nintendo Wi-Fi Connection, Battle, 'Save this DS system's ... User Information ... and connect?' -> Yes
+3050 6 TOUCH 128 66
+3250 6 TOUCH 128 49
+3500 6 TOUCH 84 136
+# 'Unable to connect ... Error Code 52000' comes after about 25 s -> OK
+5600 6 TOUCH 128 136
+# Return; DS Wireless Communications, Challenge: 'Searching for player.' until Return
+5800 6 TOUCH 208 178
+6000 6 TOUCH 128 115
+6200 6 TOUCH 128 66
+7000 6 TOUCH 208 178
+# Accept Challenge: 'Accepting challenges.' until Return
+7300 6 TOUCH 128 115
+8000 6 TOUCH 208 178
+# Return to the Multi Battle modes, to the cube, to the base
+8200 6 TOUCH 208 178
+8400 6 TOUCH 208 178
+8700 6 TOUCH 208 178
+# the door icon, Save & Quit, 'Do you want to end this game?' -> Yes
+9100 6 TOUCH 219 180
+9200 6 TOUCH 167 98
+9300 6 TOUCH 86 94

@@ -42,6 +42,7 @@ Plano e marcos: docs/plano-base.md. Pesquisa: docs/RESEARCH.md. Fatos da ROM: do
 - Threads: `OS_SaveContext`/`OS_LoadContext` são tratados por fibers no runtime; não "simplifique".
 - Overlays: `FS_LoadOverlay` / `FS_StartOverlay` chamam as funções `sinit`. A residência
   é detectada por *probe words*; código reescrito em tempo de execução vai para `regions.txt` como `interpret`.
+  Assembly escrito à mão que quebra as convenções de chamada, mas não se reescreve, vai como `whole` (recompilado).
 - Bibliotecas presentes: NitroSDK 4.2, NitroSystem (G2d/G3d/Snd), DWC 3.0, WiFi 2.1,
   Actimagine VX, Ubiquitous CPS/SSL. Antes de analisar uma função, confira se ela já tem nome via `dsd sig apply`.
 
@@ -59,8 +60,8 @@ Plano e marcos: docs/plano-base.md. Pesquisa: docs/RESEARCH.md. Fatos da ROM: do
 - Jogo recompilado: o build gera `build/dev/libydie_game.so` quando há `rom/YDIE.nds` (ou `-DYDIE_ROM=…`); relatório do recompilador em `build/dev/recomp_report.txt`, código gerado em `build/dev/generated/` (nunca versionar)
 - Conferir uma ROM: `./build/dev/src/game/ydie-romcheck <rom.nds>`
 - Difftest do recompilador à parte: `.venv/bin/python -I engine/ntr/tests/difftest/difftest.py --recomp build/dev/engine/ntr/recompiler/ntr-recomp [--only cat] [--count N]`
-- Rodar: `./build/dev/dwc-native rom/YDIE.nds [--headless] [--exit-after-frames N] [--screenshot-at N f.png] [--frame-hash f.txt] [--input roteiro.txt] [--trace-calls] [--perf]`
-  (`--headless`: sem janela, som, ritmo nem save. Ao sair, o log dá a fração interpretada do ARM9. Padrão: velocidade do DS, como o golden.)
+- Rodar: `./build/dev/dwc-native rom/YDIE.nds [--headless] [--exit-after-frames N] [--screenshot-at N f.png] [--frame-hash f.txt] [--audio-out f.wav] [--input roteiro.txt] [--trace-calls] [--perf]`
+  (`--headless`: sem janela, som nem ritmo; só usa save com `--save FILE`. Ao sair, o log dá a fração interpretada do ARM9. Padrão: velocidade do DS, como o golden.)
 - Contra o golden: `ctest --preset dev -R dwc_native_golden`; a rota completa usa `--input tests/scenarios/boot_to_hub.txt --exit-after-frames 12000`
 - Rota do M6 (até o fim da primeira batalha, 38 400 frames): `--input tests/scenarios/boot_to_hub.txt --input tests/scenarios/hub_to_hunt.txt --input tests/scenarios/hunt_to_battle.txt`.
   Determinismo, cobertura e overlays da rota: `ctest --preset dev -R dwc_native_replay` (~90 s). Roteiro: `<frame> <hold> KEY...`, `TOUCH x y`, `DRAG x0 y0 x1 y1`
@@ -70,7 +71,13 @@ Plano e marcos: docs/plano-base.md. Pesquisa: docs/RESEARCH.md. Fatos da ROM: do
   e `--watch-write 0xADDR` (log de cada escrita do ARM9 na palavra, com a pilha)
 - Referência no melonDS (golden frames, hashes, dumps do slot): `tools/golden.sh`
   (executor headless `build/capture/ydie-capture`; opções no topo de `tools/capture/capture.cpp`)
-- Para comparar o port com o melonDS fora do golden, use `ydie-capture --rtc 2000-01-01T00:00:00`: a semente do sorteio vem do relógio (docs/rom-facts.md, "Sorteio")
+- Som: `ctest --preset dev -R audio` (música e passo do vídeo contra `golden/audio.wav`; fila da placa com relógio simulado).
+  `--audio-out f.wav` grava o som no `dwc-native` e no `ydie-capture`; as gravações ficam em `build/` ou `golden/`
+- Save: `ctest --preset dev -R save` (arquivo no disco; salvar, reiniciar, carregar e saves estragados, com os roteiros
+  `new_game_and_save.txt` e `continue_and_save.txt`). No melonDS: `ydie-capture --save in.sav --save-out out.sav`
+- Rede: o DS do port não tem internet (`RuntimeOptions::internet = false`); `ctest --preset dev -R offline` percorre os menus de rede
+- Relógio do DS: hora local ao jogar; 2000-01-01T00:00:00 com `--headless` ou `--input`; `--rtc AAAA-MM-DDTHH:MM:SS` fixa outro.
+  Para comparar o port com o melonDS, passe o mesmo `--rtc` ao `ydie-capture` (o padrão dele é 2010-01-01T12:00:00): a semente do sorteio vem do relógio (docs/rom-facts.md, "Sorteio")
 - Overlays vs RAM: `python3 -I tools/ovl_check.py extract/ golden/dumps/`
 - GDB (melonDS, ARM9:3333 / ARM7:3334): `gdb-multiarch -batch -x tools/gdb/<script>.gdb`
 

@@ -3,6 +3,7 @@
 # tests/scenarios/boot_to_hub.txt and writes the references to golden/ (git-ignored):
 #   golden/frames/fNNNNN.png   screenshots at fixed frames (both screens, 256x384)
 #   golden/hashes.txt          one "frame hash" line per frame
+#   golden/audio.wav           the sound (48 kHz, 16-bit stereo), checked by tests/check_audio.py
 #   golden/dumps/slot_f*.bin   overlay slot dumps, checked by tools/ovl_check.py
 # Usage: tools/golden.sh [rom]   (default rom/YDIE.nds)
 set -euo pipefail
@@ -23,11 +24,11 @@ if [ ! -x "$CAPTURE" ]; then
     ninja -C "$ROOT/build/capture" ydie-capture >/dev/null
 fi
 
-rm -rf "$OUT/frames" "$OUT/dumps" "$OUT/hashes.txt"
+rm -rf "$OUT/frames" "$OUT/dumps" "$OUT/hashes.txt" "$OUT/audio.wav"
 args=()
 for f in "${SHOTS[@]}"; do
     args+=(--shot "$f:$OUT/frames/f$(printf %05d "$f").png")
 done
 
 "$CAPTURE" --rom "$ROM" --frames "$FRAMES" --input "$ROOT/tests/scenarios/boot_to_hub.txt" \
-    --hash-log "$OUT/hashes.txt" --slot-dir "$OUT/dumps" "${args[@]}" | grep -v screenshot
+    --hash-log "$OUT/hashes.txt" --audio-out "$OUT/audio.wav" --slot-dir "$OUT/dumps" "${args[@]}" | grep -v screenshot

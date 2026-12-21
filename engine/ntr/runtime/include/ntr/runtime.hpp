@@ -98,8 +98,14 @@ public:
     virtual void on_wifi_settings(const uint8_t* data, size_t size) {}
 };
 
+// A date and time of the console's clock (years 2000 to 2099).
+struct ClockTime {
+    int year = 2000, month = 1, day = 1, hour = 0, minute = 0, second = 0;
+};
+
 struct RuntimeOptions {
     std::vector<uint8_t> save_data;  // initial cartridge save memory (may be empty)
+    ClockTime clock;                 // the console's clock at power-on; it then counts emulated time
     bool trace_calls = false;
     bool trace_threads = false;
     bool perf = false;         // log emulation cost and interpreter use every 60 frames
@@ -113,6 +119,9 @@ struct RuntimeOptions {
     // Speed-ups (set_fast_cart, set_cpu_speed) at start.
     bool fast_cart = true;
     int cpu_speed = 4;
+    // The console's Wi-Fi reaches the internet through this computer. False: its access point is there, but leads
+    // nowhere, so the game's Wi-Fi Connection fails with an error of its own.
+    bool internet = true;
     // Online play: the DNS server the console's Wi-Fi settings use, which sends the game's Nintendo Wi-Fi Connection
     // lookups to a revival server (0.0.0.0: the host's own DNS).
     std::array<uint8_t, 4> online_dns{};

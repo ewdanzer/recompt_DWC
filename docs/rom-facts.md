@@ -106,15 +106,18 @@ A ITCM (`0x01FF8000`–`0x01FFEBC0`) contém, além do tratador de IRQ, um bloco
 
 Essas oito entradas foram trocadas de `function` para `label` em `itcm/symbols.txt`: o dsd embutido no dsd-ghidra 0.7.0 (dsd 0.12.0) decodificava a tabela seguinte como código e abortava a sincronização.
 
-**No M5, o bloco virou a região `itcm_asm`, com `interpret`** (`config/ydie/regions.txt`), como o FFCC faz com o decodificador de vídeo dele.
-- Extensão: `itcm:0x01FF8320`–`0x01FFEBBC`, até o fim do `.text` da ITCM. Antes dele há código comum do SDK (`OS_IrqHandler`, `0x01FF8068`, `0x01FF81E4`–`0x01FF82B8`), que continua recompilado.
+**O bloco é a região `itcm_asm`** (`config/ydie/regions.txt`). No M5 ela era `interpret`; desde o M7 é `whole`, e roda recompilada.
+- Extensão: `itcm:0x01FF8320`–`0x01FFEBBC`, até o fim do `.text` da ITCM. Antes dele há código comum do SDK (`OS_IrqHandler`, `0x01FF8068`, `0x01FF81E4`–`0x01FF82B8`), que segue as convenções.
 - Só três entradas são chamadas de fora, todas do `main` e todas no AAPCS (`stmdb sp!, {r4-r11, ip, lr}`):
-  - `itcm:0x01FF8320` [A], chamada de `arm9:0x020941E0`;
-  - `itcm:0x01FFDD00` [A], chamada de `arm9:0x0209426C`;
-  - `itcm:0x01FFEA28` [A], chamada de `arm9:0x02094304`.
-- Por dentro, o código não segue convenção nenhuma. Exemplo: `itcm:0x01FF852C` empilha `{r11, ip, lr}` e chama por tabela com `mov lr, pc; mov pc, r8`, e quem desempilha é `itcm:0x01FF8560`. Recompilado, esse código saltava para 0 no frame 582.
-- Na rota do golden, ele só roda durante o vídeo de abertura (frames ~580–2700). `0x01FF8320` e `0x01FFDD00` são chamadas 1050 vezes cada, uma vez a cada dois frames (vídeo a 30 fps). Isso confirma que é o decodificador de vídeo (provavelmente o Actimagine VX). `0x01FFEA28` não foi chamada nessa rota.
-- Custo: 860 milhões de instruções interpretadas na rota de 12 000 frames, ou 31% de todas as instruções do ARM9. Ainda assim, o vídeo roda a ~240 frames/s sem janela.
+  - `itcm:0x01FF8320` [A], chamada de `arm9:0x020941E0`: decodifica um quadro;
+  - `itcm:0x01FFDD00` [A], chamada de `arm9:0x0209426C`: converte o quadro para as cores do DS;
+  - `itcm:0x01FFEA28` [A], chamada de `arm9:0x02094304`: nunca chamada na rota (a função é desconhecida).
+- Por dentro, o código não segue convenção nenhuma. Exemplo: `itcm:0x01FF852C` empilha `{r11, ip, lr}` e chama por tabela com `mov lr, pc; mov pc, r8`, e quem desempilha é `itcm:0x01FF8560`. Traduzido função por função, esse código saltava para 0 no frame 582.
+- Ele guarda dados abaixo do ponteiro de pilha (`sub r7, sp, #64` em `itcm:0x01FFD770`), o que só é seguro porque as interrupções usam outra pilha.
+
+**Os vídeos de abertura.** `movie/main.vx` e `movie/sub.vx` são os únicos `.vx` do jogo, um por tela. O cabeçalho (`VXDS`) dá 525 quadros de 256×192 a 15 quadros/s (`983040 / 65536`) em cada um.
+- Os dois tocam juntos nos frames ~600–2700. O decodificador alterna entre eles: 1050 chamadas de `0x01FF8320` e 1050 de `0x01FFDD00`, e a imagem muda a cada 4 frames.
+- O trabalho é de 860 893 130 instruções. Interpretado, era 31% de todas as instruções do ARM9 na rota de 12 000 frames.
 
 ## Verificação da extração
 
@@ -137,7 +140,10 @@ Medido com `tools/capture` (núcleo do melonDS `1.1-75-g906e9eb`, o mesmo commit
 - **Overlays vs ROM:** os 4 overlays vistos (ov003, ov013, ov018, ov021) têm `.text`, `.rodata`, `.init` e `.ctor` **idênticos** aos arquivos da ROM. A única diferença é em `.data` do ov018 (21 bytes, variáveis do jogo). **Nada indica código reescrito em tempo de execução**; as *probe words* do ntr-runtime devem funcionar nesses overlays. Os outros 18 (inclusive o ov009, o maior) ainda não foram exercitados: ficam para a rota do M6.
 - O mesmo resultado sai pelo stub GDB do melonDS com janela (`tools/gdb/dump_slot.gdb` na tela de título → ov013 idêntico).
 - **Determinismo:** duas execuções do roteiro dão os mesmos hashes nos 12.000 frames.
-- **Save:** EEPROM de 8 KiB (64 kbit), tipo 2 na base de ROMs do melonDS. Sem save, o título oferece só "New Game".
+- **Save:** EEPROM de 8 KiB (64 kbit), tipo 2 na base de ROMs do melonDS. Sem save válido, o título oferece só "New Game"; com um, "New Game" e "Continue".
+  - Começa com a assinatura `DIGICHMP` e 4 bytes. A partir de `0x0C` vem um **anel de registros**, cada um com 2 bytes de marca e soma (o bit 0 marca o mais recente), 2 de tamanho e os dados compactados (`NBLC`, cerca de 700 bytes no início do jogo).
+  - Cada salvamento apaga a marca do registro anterior e escreve um novo logo depois dele; sem espaço, volta a `0x0C` (no 12º, no início do jogo). Se o mais recente estiver incompleto ou estragado, o jogo carrega o anterior.
+  - O jogo salva sozinho depois do nome do domador e no "Save & Quit" do Access Menu, que termina em "Turn the power OFF and end the game.".
 - **Anti-flashcart:** nada observado até a fazenda. Não dá para concluir mais que isso: o melonDS emula o cartão de verdade, e o runtime usa o mesmo código de cartão, então uma verificação desse tipo passaria nos dois.
 - **Velocidade:** o capturador roda de 190 a 500 frames/s (só núcleo, interpretador), ou seja, 3–8× o tempo real.
 
@@ -185,8 +191,22 @@ Corda, puxão, Digimon e caça usam a mesma classe:
   103, e avança o índice do canal. São 217 canais. A batalha da rota usou só o canal 216.
 - `arm9:0x020426C8(semente)`: preenche os canais. No boot (`arm9:0x02000C98`), a semente é **hora + minuto + segundo**
   do relógio do DS, ou 1 se a soma for 0. Só há, portanto, 141 sementes.
-- Para comparar port e melonDS, o relógio tem de dar a mesma semente: `ydie-capture --rtc 2000-01-01T00:00:00`.
+- Para comparar port e melonDS, o relógio tem de dar a mesma semente: passe o mesmo `--rtc` aos dois. Os padrões são
+  diferentes: 12:00:00 no `ydie-capture`; no `dwc-native`, a hora local (ou 00:00:00 com `--headless` ou `--input`).
+- Há dois outros chamadores: `arm9:0x020699B4`, com uma semente de 8 bits lida de dados compactados, e
+  `ov009:0x021847D8`, sempre com 20. Nenhum dos dois foi estudado.
 - `rand()` (`arm9:0x0201F404`) é outro gerador, chamado só na montagem de textos (`arm9:0x0207D848`), como os nomes.
+
+### Relógio e aniversário
+
+- O NitroSDK guarda em `0x027FFDE8` a data e a hora lidas no boot, em BCD: ano, mês, dia, dia da semana (0 = domingo),
+  hora, minuto, segundo.
+- Ao abrir a base, `ov018:0x02114950` compara a data de hoje com o **aniversário do dono do DS** (firmware, lido por
+  `arm9:0x02009040`). Se mês e dia batem e `+0xFA8` do objeto global (`*0x02103468`) é 0, marca `+0xB2C` do objeto da
+  base. `ov018:0x021165F4` consome a marca uma vez e chama `ov018:0x0212DF0C` (não estudada).
+- O firmware gerado pelo melonDS diz 1º de janeiro. Com o relógio em 1º de janeiro a marca fica em 1; em outra data, em
+  0. É a única diferença na RAM no frame 11 000 da rota, fora o próprio relógio.
+- O relógio no alto da tela ("Day 1", "07:00") é o tempo do jogo e não depende do DS.
 
 ### Corda: a regra do laço
 
@@ -226,3 +246,10 @@ Gerenciador em `0x0232EE60`, tabela `ov000:0x021314F0`: 0 início, 1 parado, 2 d
 
 A primeira tentativa com o Koromon sempre falha: ao ser laçado, o tutorial desliga os toques (gerenciador da caça
 `ov000:0x02132424`, `+0xA4` = 1) e o faz fugir para a caverna. Ele só é capturado depois de comida, tiro e corda.
+
+### Menus de rede (M7)
+
+- Base → Access Menu → Battle → cubo → "Multi Battle". O cubo só gira com a caneta e tem inércia; segurar a caneta parada no fim do arrasto o para.
+- "Nintendo Wi-Fi Connection" leva a Battle, Friend Manager e Nintendo WFC setup; "DS Wireless Communications", a Challenge e Accept Challenge.
+- `0x021DA660`: número do erro mostrado na mensagem. 52000: o ponto de acesso não deu endereço. 52100: há endereço, mas o teste de conexão (`conntest.nintendowifi.net`) falhou.
+- Sair do Nintendo WFC setup volta ao menu; o console não reinicia.

@@ -7,6 +7,9 @@
 //                [--slot-dir golden/dumps]           dumps of the overlay slot (see below)
 //                [--slot-settle 60] [--slot-size 0x80200]
 //                [--ram-dump A[-B]:dir]             main RAM (4 MiB) after frames A..B, one dir/fNNNNNN.bin each
+//                [--audio-out golden/audio.wav]      the sound, 48 kHz 16-bit stereo
+//                [--save in.sav] [--save-out out.sav]   the cartridge's save: loaded at power-on (never written
+//                                                    to), written after the last frame
 //                [--rtc 2010-01-01T12:00:00] [--verbose]
 //
 // Frame N is the state after the N-th RunFrame(); input listed for frame N is held
@@ -79,6 +82,7 @@ struct Options
     u32 slot_size = 0x80200;
     u32 ram_from = 0, ram_to = 0; // --ram-dump frames, inclusive; 0 = none
     std::string ram_dir;
+    std::string save, save_out, audio_out;
     int rtc[6] = {2010, 1, 1, 12, 0, 0};
     bool verbose = false;
 };
@@ -87,6 +91,14 @@ struct Options
 {
     std::fprintf(stderr, "ydie-capture: %s\n", msg.c_str());
     std::exit(1);
+}
+
+// 48 kHz 16-bit stereo PCM.
+bool WriteWavHeader(FILE* f, u32 bytes)
+{
+    const u32 h[11] = {0x46464952, 36 + bytes, 0x45564157, 0x20746D66, 16, 0x00020001,
+                       48000, 48000 * 4, 0x00100004, 0x61746164, bytes};
+    return std::fwrite(h, sizeof h, 1, f) == 1;
 }
 
 u32 KeyBit(const std::string& name)
@@ -244,6 +256,9 @@ Options ParseArgs(int argc, char** argv)
             if (o.ram_from == 0 || o.ram_to < o.ram_from)
                 Fail("--ram-dump frames must be 1 <= A <= B");
         }
+        else if (a == "--save") o.save = next();
+        else if (a == "--save-out") o.save_out = next();
+        else if (a == "--audio-out") o.audio_out = next();
         else if (a == "--slot-settle") o.slot_settle = ParseU32(next());
         else if (a == "--slot-size") o.slot_size = ParseU32(next());
         else if (a == "--rtc")
@@ -276,7 +291,10 @@ int main(int argc, char** argv)
 
     u32 romlen = 0;
     auto rom = ReadFile(opt.rom, romlen);
-    auto cart = NDSCart::ParseROM(std::move(rom), romlen, nullptr, std::nullopt);
+    NDSCart::NDSCartArgs cart_args;
+    if (!opt.save.empty())
+        cart_args.SRAM = ReadFile(opt.save, cart_args.SRAMLength);
+    auto cart = NDSCart::ParseROM(std::move(rom), romlen, nullptr, std::move(cart_args));
     if (!cart)
         Fail("melonDS could not parse " + opt.rom);
 
@@ -319,6 +337,16 @@ int main(int argc, char** argv)
         std::printf("frame %u: slot dump %s\n", frame, name);
     };
 
+    FILE* wav = nullptr;
+    u32 wav_bytes = 0;
+    std::vector<s16> sound;
+    if (!opt.audio_out.empty())
+    {
+        wav = std::fopen(opt.audio_out.c_str(), "wb");
+        if (!wav || !WriteWavHeader(wav, 0))
+            Fail("cannot write " + opt.audio_out);
+    }
+
     auto t0 = std::chrono::steady_clock::now();
     for (u32 frame = 1; frame <= opt.frames; frame++)
     {
@@ -344,6 +372,15 @@ int main(int argc, char** argv)
             nds->ReleaseScreen();
 
         nds->RunFrame();
+
+        if (wav)
+        {
+            sound.resize(size_t(nds->SPU.GetOutputSize()) * 2);
+            const int got = nds->SPU.ReadOutput(sound.data(), int(sound.size() / 2));
+            if (std::fwrite(sound.data(), 4, size_t(got), wav) != size_t(got))
+                Fail("cannot write " + opt.audio_out);
+            wav_bytes += u32(got) * 4;
+        }
 
         void* top = nullptr;
         void* bottom = nullptr;
@@ -388,5 +425,14 @@ int main(int argc, char** argv)
     std::printf("ran %u frames in %.1f s (%.0f fps)\n", opt.frames, secs, opt.frames / secs);
     if (hashlog)
         std::fclose(hashlog);
+    if (wav && (std::fseek(wav, 0, SEEK_SET) != 0 || !WriteWavHeader(wav, wav_bytes) || std::fclose(wav) != 0))
+        Fail("cannot write " + opt.audio_out);
+    if (!opt.save_out.empty())
+    {
+        const u32 len = nds->NDSCartSlot.GetSaveMemoryLength();
+        FILE* f = std::fopen(opt.save_out.c_str(), "wb");
+        if (!f || std::fwrite(nds->NDSCartSlot.GetSaveMemory(), 1, len, f) != len || std::fclose(f) != 0)
+            Fail("cannot write " + opt.save_out);
+    }
     return 0;
 }

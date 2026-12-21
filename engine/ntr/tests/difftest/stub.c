@@ -64,6 +64,12 @@ static void log_write(uint32_t a, uint32_t size, uint32_t v) {
     }
 }
 
+static const NtrFuncEntry* find_function(uint32_t target) { /* bit 0 = Thumb */
+    for (size_t i = 0; g_game && i < g_game->function_count; i++)
+        if (g_game->functions[i].addr == target) return &g_game->functions[i];
+    return NULL;
+}
+
 uint32_t ntr_read32_slow(NtrCpu* c, uint32_t a) {
     return mem_byte(a) | (mem_byte(a + 1) << 8) | (mem_byte(a + 2) << 16) | ((uint32_t)mem_byte(a + 3) << 24);
 }
@@ -83,10 +89,21 @@ void ntr_write8_slow(NtrCpu* c, uint32_t a, uint32_t v) {
     log_write(a, 1, v);
 }
 
-void ntr_call(NtrCpu* c, uint32_t target) { g_calls++; g_last_call = target; }
-void ntr_jump(NtrCpu* c, uint32_t target, uint32_t from, uint32_t entry_lr) { g_calls++; g_last_call = target; }
+/* ydie: runs the recompiled function at `target`, as the runtime does; dt_calls() counts the ones that have none. */
+void ntr_call(NtrCpu* c, uint32_t target) {
+    const NtrFuncEntry* e = find_function(target);
+    if (e) {
+        e->fn(c);
+        return;
+    }
+    g_calls++;
+    g_last_call = target;
+}
+void ntr_jump(NtrCpu* c, uint32_t target, uint32_t from, uint32_t entry_lr) { ntr_call(c, target); }
 void ntr_swi(NtrCpu* c, uint32_t number, uint32_t pc) { g_errors++; }
-void ntr_poll(NtrCpu* c) {}
+/* ydie: polled at every chance (next_event below), and another guest thread may have run meanwhile: the registers come
+ * back, r15, which only the loop of a `whole` block uses, does not. */
+void ntr_poll(NtrCpu* c) { c->r[15] = 0xDEADBEE0u; }
 uint32_t ntr_get_spsr(NtrCpu* c) { g_errors++; return 0; }
 void ntr_set_cpsr(NtrCpu* c, uint32_t value, uint32_t mask) { g_errors++; }
 void ntr_set_spsr(NtrCpu* c, uint32_t value, uint32_t mask) { g_errors++; }
@@ -128,7 +145,7 @@ EXPORT int dt_run(uint32_t addr, uint32_t* regs, uint32_t* flags) {
     memcpy(c.r, regs, 64);
     c.n = flags[0]; c.z = flags[1]; c.c = flags[2]; c.v = flags[3]; c.q = flags[4];
     c.cpsr_ctrl = 0x1F;
-    c.next_event = INT64_MAX;
+    c.next_event = INT64_MIN;
     c.read_pages = g_null_pages;
     c.write_pages = g_null_pages;
     g_ndirty = g_nwrites = 0;

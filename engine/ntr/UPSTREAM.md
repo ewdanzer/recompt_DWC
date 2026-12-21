@@ -100,6 +100,41 @@ Regra do projeto: **toda mudança em `engine/ntr/` ganha uma entrada aqui** (o q
       Com a opção desligada (0), as tabelas ficam iguais e o código gerado não muda.
     - Os registradores do log são os da última chamada (o código gerado só os sincroniza aí). Quem escreveu se
       descobre pelos endereços de retorno na pilha.
+11. **Blocos `whole`: código escrito à mão recompilado** (`recompiler/include/recomp/recomp.hpp`,
+    `src/program.cpp`, `src/analysis.cpp`, `src/emit.cpp`, `src/main.cpp`) (M7).
+    - O decodificador de vídeo da ITCM empilha o endereço de retorno numa rotina e desempilha em outra, e chama e
+      salta por tabelas de endereços absolutos. Traduzindo cada rotina como uma função C que retorna, esse código não
+      funciona: o retorno do C e o retorno do jogo não casam. Por isso ele era `interpret` (item 8).
+    - Com a opção `whole` em `regions.txt`, cada rotina do bloco vira uma função C que devolve o próximo endereço do
+      jogo em `R(15)`, e um laço (`fn_…_whole`) chama a parte seguinte até o bloco voltar a quem o chamou. Chamada,
+      retorno e salto calculado viram a mesma coisa. Desvios dentro de uma rotina continuam `goto`.
+    - Os destinos possíveis vêm da análise: entradas conhecidas, endereços de retorno (`bl`, `mov lr, pc`,
+      `add lr, pc, #n`), palavras do bloco que são endereços do bloco (as tabelas) e `adr` perto de um salto. Um
+      destino que faltar cai no interpretador até o fim da chamada, e o log o mostra.
+    - As entradas são chamadas de fora como qualquer função. O bloco não é um módulo nem uma região para o runtime.
+      A opção exige origem = destino e não combina com `interpret`.
+    - **Por que não uma função C só:** foi a primeira versão. Com ~6300 instruções e 764 destinos num `switch`, o
+      clang 18.1.3 com `-O1` gerou código que lia um espaço da pilha (`rsp+0x30`) que nenhuma instrução da função
+      escrevia, e o jogo caía. Com uma função por rotina (262 partes), não acontece.
+    - Testes: categoria `whole` do difftest (`tests/difftest/whole.s`, um bloco escrito para o teste, contra o
+      Unicorn do começo ao fim da chamada; 20 de 30 casos falhavam antes) e `recomp_regions`. O `stub.c` passou a
+      executar chamadas a funções que existem e a chamar `ntr_poll` em toda oportunidade, estragando `R(15)`, como
+      faria outra thread do jogo. O modo `--raw` do recompilador ganhou `--raw-whole <endereço> <tamanho>`.
+    - `cost=N` (centésimos de ciclo por instrução; 100 se não for dado) diz quanto o código do bloco conta no relógio
+      do ARM9. O decodificador lê muito a memória principal, e contando um ciclo por instrução ele acabava cada imagem
+      cedo demais: o vídeo do DWC ficava 78 ms à frente da música. Só vale para blocos `whole`. O difftest não vê ciclos
+      (o Unicorn não os conta); o teste é o `recomp_regions`, e o efeito, o `dwc_native_audio`.
+    - Regiões `interpret` não mudam. Candidato a PR upstream (o FFCC interpreta o decodificador dele).
+12. **`runtime/include/ntr/runtime.hpp` (`ClockTime`, `RuntimeOptions::clock`), `runtime/src/runtime.cpp`**: data e hora
+    do relógio do DS ao ligar (M7). O núcleo nunca acertava o RTC do melonDS, que partia sempre de 2000-01-01
+    00:00:00, e o DWC tira do relógio a semente dos sorteios. O padrão continua sendo essa data. Depois de ligar, o
+    relógio conta o tempo emulado, não o do computador. Teste: `dwc_native_clock` (`tests/check_clock.py`).
+
+13. **`runtime/include/ntr/runtime.hpp` (`RuntimeOptions::internet`), `runtime/src/melon_platform.cpp`**: rede do DS
+    desligada (M7). Com `internet = false`, o ponto de acesso emulado continua no ar, mas os pacotes são descartados,
+    como no `ydie-capture`. O padrão do núcleo não muda (NAT ligado); o `dwc-native` desliga. Com o NAT, a consulta de
+    nomes do melonDS (`Net_Slirp`, `getaddrinfo`) para a emulação até o servidor responder: 10 s por tentativa quando
+    ele não responde. Teste: `dwc_native_offline` (`tests/check_offline.py`).
 
 ## Verificação (portão G1)
 

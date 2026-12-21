@@ -59,8 +59,9 @@ struct Operand {
 
 class FunctionEmitter {
 public:
-    FunctionEmitter(const Program& p, const Analysis& a, const Function& f)
-        : prog_(p), an_(a), fn_(f), mod_(*p.find_module(f.module)) {}
+    // With `block`, `f` is one of the parts of a `whole` block.
+    FunctionEmitter(const Program& p, const Analysis& a, const Function& f, const BlockBody* block = nullptr)
+        : prog_(p), an_(a), fn_(f), mod_(*p.find_module(f.module)), block_(block) {}
 
     std::string run(size_t& instr_count) {
         out_ += "void " + fn_.c_name() + "(NtrCpu* c) {\n";
@@ -69,21 +70,50 @@ public:
             out_ += "    " + fn_.hook + "(c);\n}\n\n";
             return out_;
         }
-        if (fn_.encrypted || fn_.instrs.empty()) {
+        if (fn_.encrypted || (fn_.instrs.empty() && !fn_.block)) {
             out_ += "    ntr_unimplemented(c, " + hexc(fn_.entry) + ");\n}\n\n";
             return out_;
         }
         out_ += "    const uint32_t entry_lr = R(14);\n    (void)entry_lr;\n    NTR_ENTER(" + hexc(fn_.entry | (fn_.thumb ? 1u : 0u)) + ");\n    POLL();\n";
         if (!fn_.hook_before.empty()) out_ += "    " + fn_.hook_before + "(c);\n";
         if (!fn_.hook_instead.empty()) out_ += "    if (" + fn_.hook_instead + "(c)) return;\n";
+        if (fn_.block) {
+            for (const BlockBody& b : an_.blocks)
+                if (b.block.module == fn_.module && b.block.base == fn_.block->base)
+                    line(b.c_name() + "(c, " + hexc(fn_.entry) + ");");
+            out_ += "}\n\n";
+            return out_;
+        }
         for (const std::string& w : fn_.warnings) out_ += "    /* warning: " + w + " */\n";
         if (!fn_.instrs.empty() && fn_.instrs.begin()->first != fn_.entry) line(fmt("goto L_%08x;", fn_.entry));
+        emit_body(instr_count);
+        out_ += "}\n\n";
+        return out_;
+    }
 
+    static std::string part_name(const Function& part) { return part.c_name() + "_part"; }
+
+    // One routine of a `whole` block. It starts at guest address `pc` and leaves the one to go on at in R(15), which
+    // block_loop reads at once: other guest threads may use it too.
+    std::string run_part(size_t& instr_count) {
+        out_ += "static void " + part_name(fn_) + "(NtrCpu* c, uint32_t pc) {\n";
+        line("switch (pc) {");
+        for (uint32_t t : block_->targets)
+            if (fn_.instrs.count(t)) line(fmt("case %s: goto L_%08x;", hexc(t).c_str(), t));
+        line("}");
+        emit_body(instr_count);
+        out_ += "}\n\n";
+        return out_;
+    }
+
+private:
+    void emit_body(size_t& instr_count) {
         std::vector<const Instr*> list;
         for (auto& [a, in] : fn_.instrs) list.push_back(&in);
         // An instruction after which execution may continue elsewhere.
-        auto leaves = [](const Instr& x) {
-            return x.flow == Flow::Jump || x.flow == Flow::IndirectJump || x.flow == Flow::JumpTable;
+        auto leaves = [this](const Instr& x) {
+            return x.flow == Flow::Jump || x.flow == Flow::IndirectJump || x.flow == Flow::JumpTable ||
+                   (block_ && (x.flow == Flow::Call || x.flow == Flow::IndirectCall));
         };
         for (size_t i = 0; i < list.size(); i++) {
             const Instr& in = *list[i];
@@ -97,6 +127,8 @@ public:
                     n++;
                     if (leaves(*list[j])) break;
                 }
+                // A `whole` block may cost more: hand-written code that spends its time in main memory, for one.
+                if (block_) n = std::max<size_t>(1, (n * block_->block.cost + 50) / 100);
                 line(fmt("c->cycles += %zu;", n));
             }
             if (fn_.labels.count(in.addr)) known_.clear();
@@ -120,15 +152,13 @@ public:
                 }
             }
         }
-        out_ += "}\n\n";
-        return out_;
     }
 
-private:
     const Program& prog_;
     const Analysis& an_;
     const Function& fn_;
     const Module& mod_;
+    const BlockBody* block_ = nullptr;
     const Instr* cur_ = nullptr;
     std::string out_;
     std::map<int, uint32_t> known_;  // registers holding a known constant (literal loads) in this block
@@ -144,6 +174,9 @@ private:
     // Code for transferring control to a static target (bit 0 of target ignored; `thumb` gives the mode).
     std::string tail_call(uint32_t target, bool thumb) {
         if (thumb == fn_.thumb && fn_.instrs.count(target)) return fmt("goto L_%08x;", target);
+        // Out of a block, the target may return into it.
+        if (block_ && !thumb && block_->block.contains(target)) return "R(15) = " + hexc(target) + "; return;";
+        if (block_) return "{ const uint32_t ret = R(14); " + call(target, thumb) + " R(15) = ret; return; }";
         auto tm = static_target_module(prog_, fn_.module, target);
         if (tm) {
             if (const Function* f = an_.find(*tm, target); f && f->thumb == thumb)
@@ -164,6 +197,7 @@ private:
     std::string indirect_jump(const std::string& t_expr, bool interwork) {
         std::string s = "{ uint32_t t = " + t_expr + "; ";
         if (!interwork) s += fn_.thumb ? "t |= 1u; " : "t &= ~3u; ";
+        if (block_) return s + "R(15) = t; return; }";
         s += "if (t == entry_lr) return; ntr_jump(c, t, " + hexc(cur_->addr) + ", entry_lr); return; }";
         return s;
     }
@@ -252,7 +286,9 @@ private:
 
         if (in.flow == Flow::Jump) { emit_jump(in); return; }
         if (in.flow == Flow::Call) {
-            body = fmt("R(14) = %s; ", hexc(a + 4).c_str()) + call(in.target, in.target_thumb);
+            body = fmt("R(14) = %s; ", hexc(a + 4).c_str());
+            body += block_ && !in.target_thumb && block_->block.contains(in.target) ? branch_to(in.target, false)
+                                                                                   : call(in.target, in.target_thumb);
         } else if (in.flow == Flow::Undefined) {
             body = fmt("ntr_undefined(c, %s, %s); return;", hexc(a).c_str(), hexc(op).c_str());
         } else if (in.flow == Flow::JumpTable) {
@@ -278,6 +314,8 @@ private:
                 if (cur_->flow == Flow::IndirectCall) return fmt("ntr_call(c, R(%u));", op & 15);  // after mov lr, pc
                 return indirect_jump(fmt("R(%u)", op & 15), true);
             }
+            if ((op & 0x0FFFFFF0) == 0x012FFF30 && block_)
+                return fmt("{ uint32_t t = R(%u); R(14) = %s; ", op & 15, hexc(a + 4).c_str()) + "R(15) = t; return; }";
             if ((op & 0x0FFFFFF0) == 0x012FFF30)
                 return fmt("{ uint32_t t = R(%u); R(14) = %s; ntr_call(c, t); }", op & 15, hexc(a + 4).c_str());
             bool imm = op & (1u << 25);
@@ -728,6 +766,27 @@ private:
     }
 };
 
+// Runs the parts of a `whole` block from guest address `pc` until one goes back to the block's caller.
+std::string block_loop(const BlockBody& b) {
+    std::string s = "void " + b.c_name() + "(NtrCpu* c, uint32_t pc) {\n    const uint32_t entry_lr = R(14);\n    do {\n"
+                    "        POLL();\n        switch (pc) {\n";
+    for (const Function& part : b.parts) {
+        std::string cases;
+        for (uint32_t t : b.targets)
+            if (part.instrs.count(t)) cases += "        case " + hexc(t) + ":\n";
+        if (!cases.empty()) s += cases + "            " + FunctionEmitter::part_name(part) + "(c, pc);\n            break;\n";
+    }
+    const std::string base = hexc(b.block.base);
+    return s + "        default:\n"
+               // An address of the block that the analysis did not find: the runtime interprets the rest of this call.
+               "            if (pc - " + base + " < " + hexc(b.block.size) + ") {\n"
+               "                ntr_jump(c, pc, " + base + ", entry_lr);\n                return;\n            }\n"
+               // A tail call out of the block, by a routine that may have been called from inside it.
+               "            {\n                const uint32_t ret = R(14);\n"
+               "                ntr_jump(c, pc, " + base + ", ret);\n                R(15) = ret;\n            }\n"
+               "        }\n        pc = R(15);\n    } while (pc != entry_lr);\n}\n\n";
+}
+
 }  // namespace
 
 EmitStats emit_c(const Program& program, const Analysis& analysis, const std::filesystem::path& out_dir,
@@ -759,6 +818,7 @@ EmitStats emit_c(const Program& program, const Analysis& analysis, const std::fi
             if (!f->hook_before.empty()) hooks.insert(f->hook_before);
             if (!f->hook_instead.empty()) instead_hooks.insert(f->hook_instead);
         }
+        for (const BlockBody& b : analysis.blocks) h << "void " << b.c_name() << "(NtrCpu* c, uint32_t pc);\n";
         // The hooks live in the host: the module calls them through pointers that ntr_game_load fills in by name.
         for (const std::string& hk : hooks)
             h << "extern void (*ntr_hook_" << hk << ")(NtrCpu* c);\n#define " << hk << " (ntr_hook_" << hk << ")\n";
@@ -779,6 +839,11 @@ EmitStats emit_c(const Program& program, const Analysis& analysis, const std::fi
             FunctionEmitter e(program, analysis, *order[j]);
             f << e.run(stats.instructions);
             stats.functions++;
+        }
+        for (const BlockBody& b : analysis.blocks) {
+            if (shard != 0) break;
+            for (const Function& part : b.parts) f << FunctionEmitter(program, analysis, part, &b).run_part(stats.instructions);
+            f << block_loop(b);
         }
         stats.files++;
     }

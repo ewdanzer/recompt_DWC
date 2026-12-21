@@ -1,10 +1,15 @@
 # Code regions: code carried inside a module and copied to another address at run time.
-# Facts only: <name> <carrying module> <source address> <size> <run address> [interpret].
-# `interpret`: hand-written code that does not follow the call/return conventions the recompiler relies on;
-# the runtime runs it on the interpreter while it is resident.
+# Facts only: <name> <carrying module> <source address> <size> <run address> [interpret | whole [cost=N]].
+# Both flags are for hand-written code that does not follow the call/return conventions the recompiler relies on.
+# `interpret`: the runtime runs it on the interpreter while it is resident.
+# `whole`: recompiled, with a loop of its own for its inner calls, returns and computed jumps. The code must run where
+# its module loaded it (source = run) and keep to the conventions at the entries called from outside.
+# `cost`: hundredths of a cycle that each instruction of a `whole` block counts (100, as all other code, if not given).
 # M2 saw the code of ov003, ov013, ov018 and ov021 run unchanged from the slot (docs/rom-facts.md);
 # the ITCM and DTCM autoloads are handled by the recompiler itself.
-# Hand-written ARM in the ITCM autoload (docs/rom-facts.md): register-based continuations that push a return address in
+# The intro video's decoder, hand-written ARM in the ITCM autoload (docs/rom-facts.md): register-based continuations that push a return address in
 # one routine and pop it in another, and jump tables of absolute addresses. Only its three entries called from main
-# (0x01ff8320, 0x01ffdd00, 0x01ffea28) follow the calling convention. It runs where it was loaded, so source = run.
-itcm_asm itcm 01ff8320 689c 01ff8320 interpret
+# (0x01ff8320, 0x01ffdd00, 0x01ffea28) follow the calling convention. Its cost was measured:
+# from 130 to 150 the video's pictures come out when they do with the decoder interpreted, in step with the music. At
+# 120 they are one picture (4 frames) ahead of it; at 160 the decoder falls behind in the busy scenes for good.
+itcm_asm itcm 01ff8320 689c 01ff8320 whole cost=140

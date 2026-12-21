@@ -6,19 +6,23 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "audio.hpp"
+#include "clock.hpp"
 #include "game_module.hpp"
 #include "input.hpp"
 #include "known_rom.hpp"
 #include "ntr/runtime.hpp"
+#include "save.hpp"
 #include "video.hpp"
 
 namespace {
@@ -36,7 +40,9 @@ struct Options {
     uint64_t exit_after = 0;
     std::multimap<uint64_t, std::string> shots;  // frame -> PNG path
     std::string frame_hash;
+    std::string audio_out;
     std::vector<std::string> input_scripts;  // their events add up
+    std::optional<ntr::ClockTime> clock;     // default: the PC's local time, or a fixed one for tests
     // The DS's own clock and cartridge speed by default, so that a run matches melonDS frame for frame (golden/).
     int cpu_speed = 1;
     bool fast_cart = false;
@@ -54,12 +60,15 @@ void usage(FILE* out) {
                  "  --game-module FILE         the recompiled game (default: libydie_game.so next to the program)\n"
                  "  --cpu-speed 1|2|4          ARM9 clock multiplier (default 1, the DS's own speed)\n"
                  "  --fast-cart                instant cartridge reads (shorter loading; the DS reads at the card's speed)\n"
+                 "  --rtc YYYY-MM-DDTHH:MM:SS  the DS's clock at power-on (default: the PC's local time, or\n"
+                 "                             2000-01-01T00:00:00 with --headless or --input, so that runs repeat)\n"
                  "testing:\n"
-                 "  --headless                 no window, no sound, no pacing, no save written\n"
+                 "  --headless                 no window, no sound, no pacing; no save unless --save is given\n"
                  "  --unpaced                  run as fast as possible\n"
                  "  --exit-after-frames N      quit after N frames\n"
                  "  --screenshot-at N FILE     both screens, 256x384 PNG, after frame N (repeatable)\n"
                  "  --frame-hash FILE          one 'frame picture_hash state_hash' line per frame\n"
+                 "  --audio-out FILE           the sound as a 48 kHz WAV file, whole even if a sound device would skip\n"
                  "  --input FILE               scripted keys and touch (format of tools/capture; repeatable)\n"
                  "  --trace-calls --perf       runtime logs\n"
                  "  --watch-write ADDR         log every guest write to this word (hex), with registers and stack\n"
@@ -99,8 +108,16 @@ bool parse(int argc, char** argv, Options& o) {
         else if (a == "--exit-after-frames" && number(n) && n > 0) o.exit_after = n;
         else if (a == "--screenshot-at" && number(n) && value(s)) o.shots.emplace(n, s);
         else if (a == "--frame-hash" && value(o.frame_hash)) {
+        } else if (a == "--audio-out" && value(o.audio_out)) {
         } else if (a == "--input" && value(s)) {
             o.input_scripts.push_back(s);
+        } else if (a == "--rtc" && value(s)) {
+            ntr::ClockTime t;
+            if (!app::parse_clock(s, t)) {
+                std::fprintf(stderr, "dwc-native: --rtc wants YYYY-MM-DDTHH:MM:SS, from 2000 to 2099: %s\n", s.c_str());
+                return false;
+            }
+            o.clock = t;
         } else if (a == "--trace-calls") o.trace_calls = true;
         else if (a == "--watch-write" && value(s)) {
             char* end = nullptr;
@@ -122,7 +139,10 @@ bool parse(int argc, char** argv, Options& o) {
         usage(stderr);
         return false;
     }
-    if (o.headless) o.unpaced = o.no_save = true;
+    if (o.headless) {
+        o.unpaced = true;
+        if (o.save.empty()) o.no_save = true;
+    }
     return true;
 }
 
@@ -141,7 +161,9 @@ std::filesystem::path program_dir() {
 
 class App final : public ntr::Host {
 public:
-    App(const Options& o, app::Video* video, app::Audio* audio) : opt_(o), video_(video), audio_(audio) {}
+    // `save`: null to forget what the game saves.
+    App(const Options& o, app::Video* video, app::Audio* audio, app::SaveFile* save)
+        : opt_(o), video_(video), audio_(audio), save_(save) {}
 
     bool init(std::string& error) {
         for (const std::string& path : opt_.input_scripts) {
@@ -155,6 +177,10 @@ public:
                 return false;
             }
         }
+        if (!opt_.audio_out.empty()) {
+            wav_ = std::make_unique<app::WavFile>();
+            if (!wav_->open(opt_.audio_out, error)) return false;
+        }
         return true;
     }
     ~App() override {
@@ -162,7 +188,16 @@ public:
     }
     void attach(ntr::Runtime* rt) { rt_ = rt; }
     uint64_t frames() const { return frame_; }
-    bool failed() const { return failed_; }
+    bool failed() const { return failed_ || !save_error_.empty(); }
+    const std::string& save_error() const { return save_error_; }  // of the last save, if it did not reach the disk
+
+    // Completes the sound file; false if it could not be written.
+    bool finish() {
+        const bool ok = !wav_ || wav_->close();
+        wav_.reset();
+        if (!ok) failed_ = true;
+        return ok;
+    }
 
     // How much of the ARM9's work the interpreter did (the rest ran recompiled).
     void report() const {
@@ -233,18 +268,19 @@ public:
         audio_frames_ += frames;
         for (size_t i = 0; i < frames * 2; i++) audio_peak_ = std::max(audio_peak_, std::abs(int(samples[i])));
         if (audio_) audio_->push(samples, frames);
+        if (wav_) wav_->push(samples, frames);
     }
 
     void on_save(const uint8_t* data, size_t size) override {
-        if (opt_.no_save) return;
-        // Written next to the old one and renamed over it, so a crash never leaves half a save.
-        const std::string tmp = opt_.save + ".tmp";
-        std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
-        f.write(reinterpret_cast<const char*>(data), std::streamsize(size));
-        f.close();
-        std::error_code ec;
-        if (f) std::filesystem::rename(tmp, opt_.save, ec);
-        if (!f || ec) std::fprintf(stderr, "dwc-native: cannot write the save %s\n", opt_.save.c_str());
+        if (!save_) return;
+        // The game cannot tell, so say it where the player looks; a later write holds everything this one did.
+        const bool was_failing = !save_error_.empty();
+        std::string error;
+        save_error_ = save_->write(data, size, error) ? "" : error;
+        if (save_error_.empty() == !was_failing) return;
+        if (video_) video_->set_note(save_error_.empty() ? "" : "SAVE FAILED");
+        if (save_error_.empty()) std::fprintf(stderr, "dwc-native: the save is written again\n");
+        else std::fprintf(stderr, "dwc-native: %s\n", save_error_.c_str());
     }
 
 private:
@@ -260,17 +296,20 @@ private:
     const Options& opt_;
     app::Video* video_;
     app::Audio* audio_;
+    app::SaveFile* save_;
     ntr::Runtime* rt_ = nullptr;
     app::Input input_;
     app::InputScript script_;
     bool scripted_ = false;
     uint32_t last_keys_ = 0;
     FILE* hash_ = nullptr;
+    std::unique_ptr<app::WavFile> wav_;
     uint64_t frame_ = 0, interp_steps_ = 0, cycles_ = 0, halted_ = 0, interp_cycles_ = 0, worst_frame_ = 0;
     double worst_pct_ = 0;
     uint64_t audio_frames_ = 0;
     int audio_peak_ = 0;
     bool quit_ = false, failed_ = false;
+    std::string save_error_;
     std::chrono::steady_clock::time_point next_{};
 };
 
@@ -313,13 +352,26 @@ int main(int argc, char** argv) {
     ro.fast_cart = opt.fast_cart;
     ro.trace_calls = opt.trace_calls;
     ro.perf = opt.perf;
+    // The game's online servers closed in 2014. Letting it look for them freezes the window while a name server does
+    // not answer (melonDS waits for it), and gives a DS game the run of this computer's network, for nothing.
+    ro.internet = false;
     ro.watch_write = opt.watch_write;
     ro.ram_dumps = opt.ram_dumps;
     ro.frame_hash = !opt.frame_hash.empty();
     if (opt.save.empty()) opt.save = std::filesystem::path(opt.rom).replace_extension(".sav").string();
-    if (!opt.no_save && std::filesystem::exists(opt.save)) {
-        if (!read_file(opt.save, ro.save_data)) std::fprintf(stderr, "dwc-native: cannot read the save %s\n", opt.save.c_str());
-        else std::printf("dwc-native: save %s (%zu bytes)\n", opt.save.c_str(), ro.save_data.size());
+    app::SaveFile save;
+    if (!opt.no_save) {
+        if (!save.open(opt.save, error)) {
+            std::fprintf(stderr, "dwc-native: %s\n(--save FILE uses another one, --no-save plays without saving)\n", error.c_str());
+            return 1;
+        }
+        if (!save.known())
+            std::fprintf(stderr, "dwc-native: %s is not a save of this game: the game starts a new one, and this file is kept "
+                                 "beside it as .bak when it saves\n",
+                         save.path().c_str());
+        else if (!save.data().empty())
+            std::printf("dwc-native: save %s (%zu bytes)\n", save.path().c_str(), save.data().size());
+        ro.save_data = save.data();
     }
 
     std::unique_ptr<app::Video> video;
@@ -341,7 +393,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    App host(opt, video.get(), audio.get());
+    App host(opt, video.get(), audio.get(), opt.no_save ? nullptr : &save);
     if (!host.init(error)) {
         std::fprintf(stderr, "dwc-native: %s\n", error.c_str());
         return 1;
@@ -349,6 +401,10 @@ int main(int argc, char** argv) {
     const auto t0 = std::chrono::steady_clock::now();
     int status = 0;
     {
+        // The game seeds its random draws with the time of day and looks for the owner's birthday in the date.
+        const bool test = opt.headless || !opt.input_scripts.empty();
+        ro.clock = opt.clock.value_or(test ? ntr::ClockTime{} : app::local_clock(std::time(nullptr)));
+        std::printf("dwc-native: DS clock %s\n", app::clock_text(ro.clock).c_str());
         auto rt = ntr::Runtime::create(std::move(rom_bytes), module.code(), host, std::move(ro));
         host.attach(rt.get());
         status = rt->run();
@@ -357,6 +413,9 @@ int main(int argc, char** argv) {
     std::printf("dwc-native: %llu frames in %.1f s (%.0f frames/s)\n", (unsigned long long)host.frames(), secs,
                 secs > 0 ? double(host.frames()) / secs : 0.0);
     host.report();
+    if (!host.finish()) std::fprintf(stderr, "dwc-native: cannot write %s\n", opt.audio_out.c_str());
+    if (!host.save_error().empty())
+        std::fprintf(stderr, "dwc-native: THE LAST SAVE WAS LOST: %s\n", host.save_error().c_str());
     if (status == 0 && host.failed()) status = 1;
     video.reset();
     audio.reset();

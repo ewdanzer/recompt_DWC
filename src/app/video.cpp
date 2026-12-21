@@ -5,6 +5,8 @@
 
 namespace app {
 
+static const char* const kTitle = "Digimon World Championship";
+
 std::vector<uint8_t> frame_rgb(const ntr::Frame& frame) {
     std::vector<uint8_t> rgb(size_t(kScreenW) * kScreenH * 2 * 3);
     size_t o = 0;
@@ -45,7 +47,7 @@ Video::~Video() {
 }
 
 bool Video::open(int scale, std::string& error) {
-    if (!SDL_CreateWindowAndRenderer("Digimon World Championship", kScreenW * scale, kScreenH * 2 * scale,
+    if (!SDL_CreateWindowAndRenderer(kTitle, kScreenW * scale, kScreenH * 2 * scale,
                                      SDL_WINDOW_RESIZABLE, &window_, &renderer_)) {
         error = std::string("cannot open the window: ") + SDL_GetError();
         return false;
@@ -61,6 +63,10 @@ bool Video::open(int scale, std::string& error) {
     }
     SDL_SetTextureScaleMode(texture_, SDL_SCALEMODE_NEAREST);
     return true;
+}
+
+void Video::set_note(const std::string& note) {
+    SDL_SetWindowTitle(window_, note.empty() ? kTitle : (std::string(kTitle) + " - " + note).c_str());
 }
 
 void Video::present(const ntr::Frame& frame) {

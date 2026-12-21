@@ -23,6 +23,8 @@ public:
     ~Video();
     bool open(int scale, std::string& error);
     void present(const ntr::Frame& frame);
+    // Adds a note to the window's title (empty: none).
+    void set_note(const std::string& note);
     // Window coordinates to a point on the bottom screen (0..255, 0..191); false outside it.
     bool to_touch(float wx, float wy, int& x, int& y) const;
 

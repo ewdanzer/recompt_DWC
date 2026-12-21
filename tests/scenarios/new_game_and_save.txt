@@ -1,0 +1,132 @@
+# A new game up to its first save, without tests/scenarios/boot_to_hub.txt (it skips the intro video and the tutorial).
+# The game saves by itself after the tamer's name, and again on Save & Quit; it then asks to turn the power off.
+# Run to frame 9400 with an empty save. tests/scenarios/continue_and_save.txt loads what it wrote.
+
+# skip the intro video
+640 6 START
+# title: touch LOGIN
+1040 6 TOUCH 128 90
+# touch New Game (no save yet)
+1240 6 TOUCH 128 98
+# intro story: A every 40 frames
+1440 4 A
+1480 4 A
+1520 4 A
+1560 4 A
+1600 4 A
+1640 4 A
+1680 4 A
+1720 4 A
+1760 4 A
+1800 4 A
+1840 4 A
+1880 4 A
+1920 4 A
+1960 4 A
+2000 4 A
+2040 4 A
+2080 4 A
+2120 4 A
+2160 4 A
+2200 4 A
+2240 4 A
+2280 4 A
+2320 4 A
+2360 4 A
+2400 4 A
+2440 4 A
+2480 4 A
+2520 4 A
+2560 4 A
+2600 4 A
+2640 4 A
+2680 4 A
+2720 4 A
+2760 4 A
+2800 4 A
+2840 4 A
+2880 4 A
+2920 4 A
+2960 4 A
+3000 4 A
+3040 4 A
+3080 4 A
+3120 4 A
+3160 4 A
+3200 4 A
+3240 4 A
+3280 4 A
+3320 4 A
+3360 4 A
+3400 4 A
+3440 4 A
+3480 4 A
+3520 4 A
+3560 4 A
+3600 4 A
+3640 4 A
+3680 4 A
+3720 4 A
+3760 4 A
+3800 4 A
+3840 4 A
+3880 4 A
+3920 4 A
+3960 4 A
+4000 4 A
+4040 4 A
+# touch the mail icon
+4240 6 TOUCH 237 125
+# close the mail
+4540 6 A
+# open the name entry
+4740 6 TOUCH 128 100
+# tamer name: a, s, d
+4940 4 TOUCH 38 127
+4980 4 TOUCH 55 127
+5020 4 TOUCH 72 127
+# Ent
+5080 4 TOUCH 241 163
+# 'Is this name OK?' -> Yes
+5240 4 TOUCH 65 138
+# second mail (overlay changes at frame 7597)
+5440 4 A
+5480 4 TOUCH 237 125
+5560 4 A
+5600 4 TOUCH 237 125
+5680 4 A
+5720 4 TOUCH 237 125
+5800 4 A
+5840 4 TOUCH 237 125
+# 'Please name your DigiEgg' -> OK
+6340 4 TOUCH 128 93
+# egg name: a, s, d
+6740 4 TOUCH 38 127
+6780 4 TOUCH 55 127
+6820 4 TOUCH 72 127
+# Ent
+6880 4 TOUCH 241 163
+# Yes
+7040 4 TOUCH 65 138
+# advance to the farm
+7240 4 A
+7280 4 TOUCH 237 125
+7320 4 TOUCH 128 100
+7360 4 A
+7400 4 TOUCH 237 125
+7440 4 TOUCH 128 100
+7480 4 A
+7520 4 TOUCH 237 125
+7560 4 TOUCH 128 100
+7600 4 A
+7640 4 TOUCH 237 125
+7680 4 TOUCH 128 100
+7720 4 A
+7760 4 TOUCH 237 125
+7800 4 TOUCH 128 100
+# 'Do you want to start the tutorial?' -> No
+7940 6 TOUCH 170 93
+# the egg hatches by itself; the door icon (Access Menu), Save & Quit, 'Do you want to end this game?' -> Yes
+8940 6 TOUCH 219 180
+9040 6 TOUCH 167 98
+9140 6 TOUCH 86 94

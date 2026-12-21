@@ -20,6 +20,13 @@ std::string Function::c_name() const {
     return buf;
 }
 
+std::string BlockBody::c_name() const {
+    Function f;
+    f.module = block.module;
+    f.entry = block.base;
+    return f.c_name() + "_whole";
+}
+
 const Function* Analysis::find(int module, uint32_t entry) const {
     auto it = index.find({module, entry});
     return it == index.end() ? nullptr : &functions[it->second];
@@ -76,6 +83,8 @@ struct Builder {
         f.entry = entry;
         f.thumb = thumb;
         f.name = std::move(name);
+        f.block = program.whole_block(module, entry);
+        if (f.block && thumb) out.warnings.push_back("Thumb entry into a `whole` block (ARM only): " + f.c_name());
         out.functions.push_back(std::move(f));
         out.index[key] = out.functions.size() - 1;
         queue.push_back(out.functions.size() - 1);
@@ -84,13 +93,125 @@ struct Builder {
 
     bool is_entry(int module, uint32_t addr) const { return out.index.count({module, addr}) != 0; }
 
+    // The function a direct call (or a jump out of a `whole` block) goes to.
+    void add_callee(int module, const Instr& in) {
+        auto tm = static_target_module(program, module, in.target);
+        if (tm && program.find_module(*tm)->contains(in.target, in.target_thumb ? 2 : 4))
+            add_function(*tm, in.target, in.target_thumb);
+    }
+
+    // The code of a `whole` block: everything reachable inside it from its entries, from the return addresses it makes
+    // and from the addresses in its tables (any word of the block that is an address in the block).
+    BlockBody explore_block(const WholeBlock& w) {
+        const Module& m = *program.find_module(w.module);
+        BlockBody b;
+        b.block = w;
+        std::map<uint32_t, Instr> instrs;
+        std::set<uint32_t> labels, starts;  // starts: where a routine begins
+        std::vector<uint32_t> work;
+        auto target = [&](uint32_t t) {
+            if (!w.contains(t) || (t & 3)) return;
+            b.targets.insert(t);
+            work.push_back(t);
+        };
+        for (const Function& f : out.functions) {
+            if (f.module != w.module || !w.contains(f.entry)) continue;
+            target(f.entry);
+            starts.insert(f.entry);
+        }
+        for (uint32_t a = w.base; w.contains(a + 3); a += 4) target(m.read32(a));
+
+        while (!work.empty()) {
+            const uint32_t a = work.back();
+            work.pop_back();
+            if (instrs.count(a)) continue;
+            const Instr in = decode(m, a, false);
+            instrs[a] = in;
+            if (in.flow == Flow::Undefined) {
+                b.warnings.push_back("undefined instruction at " + hex(a));
+                continue;
+            }
+            if (in.flow == Flow::Jump || in.flow == Flow::Call) {
+                if (w.contains(in.target) && !in.target_thumb) {
+                    labels.insert(in.target);
+                    if (in.flow == Flow::Call) starts.insert(in.target);
+                    work.push_back(in.target);
+                } else {
+                    add_callee(w.module, in);
+                }
+            }
+            for (uint32_t t : in.table) {
+                labels.insert(t);
+                work.push_back(t);
+            }
+            if (in.flow == Flow::Call || in.flow == Flow::IndirectCall) target(a + 4);
+            const uint32_t op = in.op & 0x0FFFFFFF, imm = rotated_imm(op);
+            // mov pc / bx / blx to the register of a nearby `adr`: a computed jump to a known place.
+            if ((op & ~0xFu) == 0x01A0F000 || (op & ~0xFu) == 0x012FFF10 || (op & ~0xFu) == 0x012FFF30)
+                for (uint32_t t : adr_before(m, a, op & 0xF)) target(t);
+            // mov lr, pc; add/sub lr, pc, #imm: the return address of a computed call.
+            if (op == 0x01A0E00F) target(a + 8);
+            if ((op & 0x0FFFF000) == 0x028FE000) target(a + 8 + imm);
+            if ((op & 0x0FFFF000) == 0x024FE000) target(a + 8 - imm);
+            if (in.falls_through()) {
+                if (w.contains(a + 4)) work.push_back(a + 4);
+                else b.warnings.push_back("runs past the end of the block at " + hex(a));
+            }
+        }
+
+        for (auto& [a, in] : instrs) {
+            if (b.parts.empty() || starts.count(a)) {
+                b.parts.emplace_back();
+                b.parts.back().module = w.module;
+                b.parts.back().entry = a;
+            }
+            b.parts.back().instrs[a] = in;
+        }
+        // Every way from one part into another goes through the loop.
+        for (const Function& part : b.parts) {
+            auto leave = [&](uint32_t t) {
+                if (instrs.count(t) && !part.instrs.count(t)) b.targets.insert(t);
+            };
+            for (auto& [a, in] : part.instrs) {
+                if ((in.flow == Flow::Jump || in.flow == Flow::Call) && !in.target_thumb) leave(in.target);
+                for (uint32_t t : in.table) leave(t);
+                if (in.falls_through()) leave(a + 4);
+                // Fallthrough to an instruction that is not the next one emitted.
+                auto next = part.instrs.upper_bound(a);
+                if (in.falls_through() && next != part.instrs.end() && next->first != a + 4) labels.insert(a + 4);
+            }
+        }
+        labels.insert(b.targets.begin(), b.targets.end());
+        for (Function& part : b.parts)
+            for (uint32_t l : labels)
+                if (part.instrs.count(l)) part.labels.insert(l);
+        return b;
+    }
+
+    static uint32_t rotated_imm(uint32_t op) {
+        const uint32_t rot = ((op >> 8) & 0xF) * 2, imm = op & 0xFF;
+        return rot ? (imm >> rot) | (imm << (32 - rot)) : imm;
+    }
+
+    // Addresses that `add rx, pc, #imm` (adr) puts in `rx` in the seven instructions before `a`.
+    static std::vector<uint32_t> adr_before(const Module& m, uint32_t a, uint32_t rx) {
+        std::vector<uint32_t> r;
+        for (uint32_t b = a - 4; b >= m.base && b + 28 >= a; b -= 4) {
+            const uint32_t op = m.read32(b);
+            if ((op & 0x0FFFF000) != (0x028F0000u | (rx << 12))) continue;
+            const uint32_t t = b + 8 + rotated_imm(op);
+            if (m.contains(t, 4)) r.push_back(t);
+        }
+        return r;
+    }
+
     void explore(size_t fi) {
         // Copy what we need: add_function() may reallocate out.functions.
         const int module = out.functions[fi].module;
         const uint32_t entry = out.functions[fi].entry;
         const bool thumb = out.functions[fi].thumb;
         const uint32_t extent = out.functions[fi].extent;
-        if (!out.functions[fi].hook.empty() || out.functions[fi].encrypted) return;
+        if (!out.functions[fi].hook.empty() || out.functions[fi].encrypted || out.functions[fi].block) return;
 
         const Module* m = program.find_module(module);
         std::map<uint32_t, Instr> instrs;
@@ -126,14 +247,7 @@ struct Builder {
                 (m->read32(a - 4) == ((in.op & 0xF0000000) | 0x01A0E00F) ||
                  m->read32(a - 4) == ((in.op & 0xF0000000) | 0x028FE000))) {
                 in.flow = Flow::IndirectCall;
-                const uint32_t rx = in.op & 0xF;
-                for (uint32_t b = a - 8; b >= m->base && b + 32 >= a; b -= 4) {
-                    const uint32_t op = m->read32(b);
-                    if ((op & 0x0FFFF000) != (0x028F0000u | (rx << 12))) continue;
-                    const uint32_t rot = ((op >> 8) & 0xF) * 2, imm = op & 0xFF;
-                    const uint32_t t = b + 8 + (rot ? (imm >> rot) | (imm << (32 - rot)) : imm);
-                    if (m->contains(t, 4)) add_function(module, t, false);
-                }
+                for (uint32_t t : adr_before(*m, a - 4, in.op & 0xF)) add_function(module, t, false);
             }
             // Unbounded `add pc, pc, rX, lsl #2`: a computed jump into straight-line code (the unrolled loops of
             // the mwcc division helpers). Any later word of the function is a possible target.
@@ -155,15 +269,9 @@ struct Builder {
             case Flow::Jump:
                 if (in.target_thumb == thumb) enqueue_local(in.target);
                 break;
-            case Flow::Call: {
-                auto tm = static_target_module(program, module, in.target);
-                if (tm) {
-                    const Module* tmod = program.find_module(*tm);
-                    if (tmod->contains(in.target, in.target_thumb ? 2 : 4))
-                        add_function(*tm, in.target, in.target_thumb);
-                }
+            case Flow::Call:
+                add_callee(module, in);
                 break;
-            }
             case Flow::JumpTable:
                 for (uint32_t t : in.table) enqueue_local(t);
                 break;
@@ -219,10 +327,16 @@ Analysis analyze(const Program& program) {
     size_t seeds = out.functions.size();
 
     auto drain = [&] {
-        while (!b.queue.empty()) {
-            size_t fi = b.queue.front();
-            b.queue.pop_front();
-            b.explore(fi);
+        // The blocks after the queue; again as long as they call functions not known yet, which may in turn enter them.
+        for (size_t before = SIZE_MAX; before != out.functions.size();) {
+            while (!b.queue.empty()) {
+                size_t fi = b.queue.front();
+                b.queue.pop_front();
+                b.explore(fi);
+            }
+            before = out.functions.size();
+            out.blocks.clear();
+            for (const WholeBlock& w : program.whole) out.blocks.push_back(b.explore_block(w));
         }
     };
     drain();

@@ -143,6 +143,8 @@ RuntimeImpl::RuntimeImpl(std::vector<uint8_t> rom, const GameCode& code, Host& h
     if (!cart) fatal("melonDS could not parse the ROM");
     nds->SetNDSCart(std::move(cart));
     nds->Reset();
+    const ClockTime& t = options.clock;
+    nds->RTC.SetDateTime(t.year, t.month, t.day, t.hour, t.minute, t.second);
     apply_cpu_speed(options.cpu_speed);
     nds->SetupDirectBoot("game.nds");
     nds->Start();

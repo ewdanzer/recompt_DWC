@@ -1,0 +1,12 @@
+# Continues the game saved by tests/scenarios/new_game_and_save.txt, then saves again and quits.
+# The base is on screen from frame 1900 on; the second save starts at frame 2240. Run to frame 2500.
+
+# skip the intro video
+640 6 START
+# title: touch LOGIN, then Continue (New Game is above it; without a save New Game stands alone, a little higher)
+1040 6 TOUCH 128 90
+1240 6 TOUCH 128 109
+# 'Data loaded.', then the base: the door icon (Access Menu), Save & Quit, 'Do you want to end this game?' -> Yes
+2040 6 TOUCH 219 180
+2140 6 TOUCH 167 98
+2240 6 TOUCH 86 94

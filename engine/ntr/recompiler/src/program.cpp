@@ -51,6 +51,12 @@ bool Program::interpreted(int module, uint32_t addr) const {
     return false;
 }
 
+const WholeBlock* Program::whole_block(int module, uint32_t addr) const {
+    for (const WholeBlock& w : whole)
+        if (w.module == module && w.contains(addr)) return &w;
+    return nullptr;
+}
+
 Program load_program(const ntr::Rom& rom) {
     Program p;
     ntr::Arm9Image arm9 = rom.load_arm9();
@@ -112,16 +118,32 @@ void load_regions(Program& program, const std::filesystem::path& dir) {
         if (!parent || run.empty())
             throw std::runtime_error("regions.txt:" + std::to_string(lineno) + ": expected '<name> <module> <addr> <size> <run_addr>'");
         Module m;
-        m.id = kModRegionBase + n++;
         m.name = name;
         m.parent = parent->id;
+        bool whole = false;
+        uint32_t cost = 0;
         while (ss >> flag) {
-            if (flag != "interpret") throw std::runtime_error("regions.txt:" + std::to_string(lineno) + ": unknown flag " + flag);
-            m.interpret = true;
+            if (flag.rfind("cost=", 0) == 0) {
+                const std::string n = flag.substr(5);
+                if (n.empty() || n.size() > 4 || n.find_first_not_of("0123456789") != std::string::npos || !(cost = uint32_t(std::stoul(n))))
+                    throw std::runtime_error("regions.txt:" + std::to_string(lineno) + ": `cost` is 1 to 9999 hundredths of a cycle");
+                continue;
+            }
+            if (flag != "interpret" && flag != "whole")
+                throw std::runtime_error("regions.txt:" + std::to_string(lineno) + ": unknown flag " + flag);
+            (flag == "whole" ? whole : m.interpret) = true;
         }
         m.base = uint32_t(std::stoul(run, nullptr, 16));
         const uint32_t a = uint32_t(std::stoul(addr, nullptr, 16)), sz = uint32_t(std::stoul(size, nullptr, 16));
         if (!parent->contains(a, sz)) throw std::runtime_error("regions.txt:" + std::to_string(lineno) + ": source outside " + src);
+        if (cost && !whole) throw std::runtime_error("regions.txt:" + std::to_string(lineno) + ": `cost` goes with `whole`");
+        if (whole) {  // not a module of its own: it says how to recompile code the parent already has in place
+            if (a != m.base || m.interpret)
+                throw std::runtime_error("regions.txt:" + std::to_string(lineno) + ": `whole` needs source = run address and no `interpret`");
+            program.whole.push_back({parent->id, a, sz, cost ? cost : 100});
+            continue;
+        }
+        m.id = kModRegionBase + n++;
         m.data.assign(parent->data.begin() + (a - parent->base), parent->data.begin() + (a - parent->base + sz));
         program.modules.push_back(std::move(m));
     }
