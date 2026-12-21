@@ -52,6 +52,14 @@ add_library(ydie_rom STATIC known_rom.cpp)
 target_include_directories(ydie_rom PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 target_link_libraries(ydie_rom PUBLIC ntr_common)
 
+if(EMSCRIPTEN)
+  # In a browser the engine translates the game itself (web/).
+  add_library(ydie_host STATIC ydie_hooks.cpp)
+  target_include_directories(ydie_host PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+  target_link_libraries(ydie_host PUBLIC ntr_runtime ydie_rom)
+  return()
+endif()
+
 add_executable(ydie-romcheck romcheck.cpp)
 target_link_libraries(ydie-romcheck PRIVATE ydie_rom)
 

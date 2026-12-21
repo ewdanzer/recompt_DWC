@@ -193,6 +193,9 @@ Analysis analyze(const Program& program);
 // that need runtime resolution (overlay regions seen from outside, or unknown memory).
 std::optional<int> static_target_module(const Program& program, int from_module, uint32_t addr);
 
+// Words (address, value) that tell an overlay from every other module at its addresses.
+std::vector<std::pair<uint32_t, uint32_t>> overlay_probes(const Program& program, const Module& overlay);
+
 // ---- C emission ----
 
 struct EmitOptions {

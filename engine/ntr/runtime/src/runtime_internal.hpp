@@ -1,6 +1,8 @@
 // Internal runtime state shared by the service implementations (runtime.cpp, swi.cpp, nitro.cpp).
 #pragma once
 
+#include <cstdlib>
+#include <new>
 #include <chrono>
 #include <cstdint>
 #include <memory>
@@ -10,7 +12,9 @@
 
 #include "NDS.h"
 #include "fiber.hpp"
+#ifdef OGLRENDERER_ENABLED
 #include "gl_between.hpp"
+#endif
 #include "input_latch.hpp"
 #include "gx_stream.hpp"
 #include "ntr/recomp.h"
@@ -33,6 +37,14 @@ constexpr u32 kHleCallReturn = 0xFFFF0300u;
 // melonDS's NDS with the scheduler internals we drive ourselves exposed.
 class RecompNDS final : public melonDS::NDS {
 public:
+    // ydie: melonDS counts on fresh memory being zero (GPU's constructor reads VRAMCaptureBlockFlags before it is set),
+    // which memory that was used before is not.
+    static void* operator new(size_t size) {
+        if (void* p = std::calloc(1, size)) return p;
+        throw std::bad_alloc();
+    }
+    static void operator delete(void* p) { std::free(p); }
+
     RecompNDS(melonDS::NDSArgs&& args, void* userdata) : NDS(std::move(args), userdata) {}
     void run_system(u64 ts) { RunSystem(ts); }
     u64 next_target() { return NextTarget(); }
@@ -41,7 +53,7 @@ public:
 
 struct GuestFiber {
     Fiber* fiber = nullptr;
-    u32 start_pc = 0;     // entry for a fresh thread (bit 0 = Thumb)
+    u32 start_pc = 0;     // entry for a fresh thread (bit 0 = Thumb); NTR_FLAT: where it goes on (or a token)
     bool alive = false;
     bool saved = false;   // its context was saved since it last resumed (so it can be resumed again)
 };
@@ -55,6 +67,23 @@ public:
     ~RuntimeImpl() override;
 
     int run() override;
+    bool run_frame() override;
+#ifdef NTR_FLAT
+    // At a fixed address, for the code in a kept game module that refers to `cpu` (flat.cpp).
+    static void* operator new(size_t size);
+    static void operator delete(void*) {}
+    static uint32_t cpu_address();
+    static uint32_t read_pages_address();
+    static uint32_t write_pages_address();
+
+    // Services that may switch to another guest thread or end the frame (recomp/wasm.hpp): `where` is where the current
+    // thread goes on; true if the code has to return NTR_UNWIND instead of going on itself.
+    bool flat_poll(u32 where);
+    bool flat_halt(u32 where);
+    bool flat_swi(u32 number, u32 pc, u32 where);
+    u32 flat_hook(void (*hook)(NtrCpu*));
+    NtrFunc flat_lookup(u32 target);
+#endif
     void set_buttons(uint32_t held, uint32_t pressed) override;
     void touch(int x, int y) override;
     void release_touch() override;
@@ -139,7 +168,35 @@ private:
     void cleanup_dead_fibers();
     static void fiber_main(void* arg);
 
+#ifdef NTR_FLAT
+    static std::span<uint8_t*> read_pages_, write_pages_;  // fixed, like `cpu`
+
+    template <typename Service>
+    bool flat_service(u32 where, Service service);
+    // Runs the current guest thread, and any other it switches to, until it goes on at `stop` (nested), or until the
+    // frame is over (not nested); then flat_pc_ is where to go on.
+    void dispatch(u32 pc, u32 stop, bool nested);
+    u32 flat_step(u32 pc);
+    u32 flat_token(const NtrFuncEntry& e) const;
+    u32 flat_resolve(u32 pc);  // a token for the code at a guest address, or 0
+    u32 flat_interpret(u32 pc);
+
+    std::unordered_map<u32, std::vector<const NtrSite*>> sites_;
+    u32 flat_table_base_ = 0;
+    u32 flat_pc_ = 0;      // where to go on after NTR_UNWIND, and in the next run_frame()
+    u32 flat_where_ = 0;   // of the service in progress
+    bool flat_switched_ = false;  // the service switched to another thread
+    bool flat_yield_ = false;     // the frame is over
+    bool flat_asleep_ = false;    // it was over before an interrupt ended the halt() the thread is in
+    int flat_depth_ = 0;          // nested dispatch() calls
+#else
     std::vector<uint8_t*> read_pages_, write_pages_;
+#endif
+    void latch_input();
+    // The one of the functions (or sites) at an address that is there now: overlays share addresses.
+    template <typename Entry>
+    const Entry* pick_resident(const std::vector<const Entry*>& at);
+
     std::unordered_map<u32, std::vector<const NtrFuncEntry*>> functions_;
     std::vector<const NtrOverlayInfo*> overlays_by_id_;
     std::vector<const NtrOverlayInfo*> interpreted_;
@@ -200,7 +257,9 @@ private:
 
     // GX command streams: frame interpolation, --gx-probe, --gx-check.
     std::unique_ptr<gx::Streams> gx_;
+#ifdef OGLRENDERER_ENABLED
     std::unique_ptr<GlBetween> between_;  // frames between emulated frames (display_rate)
+#endif
     double perf_host_s_ = 0, perf_max_s_ = 0;
     u64 perf_steps_mark_ = 0, perf_calls_mark_ = 0;
 };

@@ -1,0 +1,86 @@
+:root {
+  --back: #0d1520; --panel: #182434; --line: #2c3d52; --text: #e8eef5; --quiet: #9fb0c3;
+  --main: #ff9b2f; --on-main: #1c1002;
+  color-scheme: dark;
+  font: 17px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--back); color: var(--text); }
+h1, h2 { line-height: 1.15; text-wrap: balance; margin: 0; }
+p { margin: 0; text-wrap: pretty; }
+a { color: var(--main); }
+.quiet { color: var(--quiet); font-size: .88rem; }
+button, select, input { font: inherit; color: inherit; }
+button { cursor: pointer; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: .5rem .9rem; }
+button:hover { border-color: var(--quiet); }
+:focus-visible { outline: 3px solid var(--main); outline-offset: 2px; }
+button.main { background: var(--main); border-color: var(--main); color: var(--on-main); font-weight: 650; padding: .75rem 1.6rem; }
+button.main:hover { filter: brightness(1.08); }
+button.link { background: none; border: 0; padding: .3rem; color: var(--quiet); text-decoration: underline; }
+kbd { font: 600 .82rem/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; border: 1px solid var(--line); border-radius: 5px; padding: .22rem .45rem; background: var(--panel); }
+
+/* Before the game */
+#home { max-width: 60rem; margin: 0 auto; padding: clamp(1.5rem, 6vw, 4rem) 1.25rem 2rem; display: grid; gap: 2.75rem; }
+#home header { display: grid; gap: .5rem; }
+#home h1 { font-size: clamp(2rem, 6.5vw, 3.4rem); font-weight: 780; letter-spacing: -.02em; }
+#home header p { color: var(--quiet); font-size: 1.1rem; }
+#home h2 { font-size: 1.05rem; margin-bottom: .4rem; }
+#start { border: 2px dashed var(--line); border-radius: 14px; padding: clamp(1.4rem, 5vw, 2.6rem); background: var(--panel); }
+#start > div { display: grid; gap: .9rem; justify-items: start; }
+#start.over { border-color: var(--main); }
+#progress { font-weight: 600; }
+#problem { margin-top: 1.2rem; border-left: 4px solid var(--main); padding-left: .9rem; }
+.notes { display: grid; gap: 1.6rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
+.notes p { color: var(--quiet); }
+table { border-collapse: collapse; width: 100%; font-size: .95rem; }
+th, td { text-align: left; padding: .5rem .8rem .5rem 0; border-bottom: 1px solid var(--line); }
+th { color: var(--quiet); font-weight: 500; font-size: .85rem; }
+footer { color: var(--quiet); font-size: .88rem; display: grid; gap: .4rem; }
+
+/* The game: app.mjs sets the size of the screens */
+#play { position: fixed; inset: 0; background: #05080c; display: flex; align-items: center; justify-content: center;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
+#screens { display: flex; align-items: center; justify-content: center; gap: 8px; }
+#screens canvas { display: block; background: #000; touch-action: none; }
+#play[data-arrange="stacked"] #screens { flex-direction: column; }
+#open-menu { position: absolute; top: calc(env(safe-area-inset-top) + 8px); right: calc(env(safe-area-inset-right) + 8px);
+  width: 44px; height: 44px; padding: 10px; background: #182434cc; }
+/* On a phone held upright the buttons are below the screens, and the menu's fits between L and R. */
+#play.upright.with-pad #open-menu { top: auto; bottom: calc(env(safe-area-inset-bottom) + 193px); right: calc(50% - 22px); }
+#open-menu svg { display: block; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+
+#pad { display: contents; }
+#play:not(.with-pad) #pad { display: none; }
+#pad .side { position: absolute; display: grid; gap: 10px; justify-items: center; width: 150px; touch-action: none;
+  bottom: calc(env(safe-area-inset-bottom) + 10px); }
+#pad .left { left: calc(env(safe-area-inset-left) + 8px); }
+#pad .right { right: calc(env(safe-area-inset-right) + 8px); }
+#pad button { min-width: 46px; height: 46px; padding: 0; border-radius: 23px; font-weight: 650; background: #26364bcc; }
+#pad button.small { height: 34px; min-width: 76px; font-size: .8rem; }
+#pad .side > button:first-child { min-width: 90px; height: 38px; border-radius: 10px; }
+#pad .down { background: var(--main) !important; color: var(--on-main); }
+.cross { width: 144px; height: 144px; display: grid; grid-template-columns: repeat(3, 1fr); position: relative; }
+.cross i:nth-child(2) { border-radius: 10px 10px 0 0; } .cross i:nth-child(4) { border-radius: 10px 0 0 10px; }
+.cross i:nth-child(6) { border-radius: 0 10px 10px 0; } .cross i:nth-child(8) { border-radius: 0 0 10px 10px; }
+.cross i:nth-child(even), .cross b { background: #26364bcc; }
+.cross i:nth-child(odd).down { background: none !important; }
+.letters { width: 148px; height: 144px; position: relative; }
+.letters button { position: absolute; width: 50px; height: 50px !important; }
+.letters :nth-child(1) { left: 49px; top: 0; } .letters :nth-child(2) { left: 0; top: 47px; }
+.letters :nth-child(3) { right: 0; top: 47px; } .letters :nth-child(4) { left: 49px; bottom: 0; }
+
+dialog { background: var(--back); color: var(--text); border: 1px solid var(--line); border-radius: 14px; width: min(25rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem); padding: 1.3rem; }
+dialog[open] { display: grid; gap: .9rem; }
+dialog::backdrop { background: #04080dc0; }
+dialog label { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+dialog select { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: .4rem .5rem; }
+input[type="range"], input[type="checkbox"] { accent-color: var(--main); }
+input[type="checkbox"] { width: 1.3rem; height: 1.3rem; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+#stopped-why { overflow-wrap: anywhere; }
+
+#toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 1.2rem); transform: translateX(-50%); z-index: 2;
+  max-width: calc(100vw - 2rem); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: .6rem 1rem; }

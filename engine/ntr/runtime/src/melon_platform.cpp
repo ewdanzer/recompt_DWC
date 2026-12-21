@@ -10,6 +10,7 @@
 #include <string>
 #include <thread>
 
+#ifndef NTR_NO_NETWORK
 #include "Net.h"
 #if defined(_WIN32) && !defined(__WIN32__)
 #define __WIN32__  // (Net_Slirp.h tells Windows by MinGW's macro)
@@ -21,10 +22,11 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include "Net_Slirp.h"
-#include "Platform.h"
-#include "SPI_Firmware.h"
 #include "instance_lan.hpp"
 #include "local_wireless.hpp"
+#endif
+#include "Platform.h"
+#include "SPI_Firmware.h"
 #include "runtime_internal.hpp"
 
 namespace melonDS::Platform {
@@ -185,6 +187,22 @@ void WriteFirmware(const Firmware& firmware, u32, u32, void* userdata) {
     static_cast<ntr::RuntimeImpl*>(userdata)->host.on_wifi_settings(firmware.GetWifiAccessPointPosition(), 0x300);
 }
 void WriteDateTime(int, int, int, int, int, int, void*) {}
+
+#ifdef NTR_NO_NETWORK  // ydie: a browser has no sockets: no other console is in range, and the internet is not there
+
+void MP_Begin(void*) {}
+void MP_End(void*) {}
+int MP_SendPacket(u8*, int, u64, void*) { return 0; }
+int MP_RecvPacket(u8*, u64*, void*) { return 0; }
+int MP_SendCmd(u8*, int, u64, void*) { return 0; }
+int MP_SendReply(u8*, int, u64, u16, void*) { return 0; }
+int MP_SendAck(u8*, int, u64, void*) { return 0; }
+int MP_RecvHostPacket(u8*, u64*, void*) { return 0; }
+u16 MP_RecvReplies(u8*, u64, u16, void*) { return 0; }
+int Net_SendPacket(u8*, int len, void*) { return len; }
+int Net_RecvPacket(u8*, void*) { return 0; }
+
+#else
 
 // ---- local wireless: with other instances on this PC (local_wireless.hpp) ----
 
@@ -367,6 +385,8 @@ int Net_RecvPacket(u8* data, void* userdata) {
     if (len > 0 && net_log(userdata)) log_frame("in", data, len);
     return len;
 }
+
+#endif  // NTR_NO_NETWORK
 
 // ---- peripherals the game does not use ----
 

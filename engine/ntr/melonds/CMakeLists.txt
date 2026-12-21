@@ -72,6 +72,14 @@ ffcc_patch(gpu3d_src GPU3D.cpp "bool FfccGxReplaying = false;\n"
   "bool FfccGxReplaying = false;\nint FfccStableUV = 0; // ffcc patch\nint FfccSmoothTex = 0; // ffcc patch\nstatic bool ffcc_subdividing = false;\nstatic int ffcc_added_p = 0, ffcc_added_v = 0, ffcc_base_p = 0, ffcc_base_v = 0, ffcc_last_p = 0, ffcc_last_v = 0;\n#define FFCC_UV_GRID 4\n")
 ffcc_write_patched(gpu3d_src ${CMAKE_CURRENT_BINARY_DIR}/melonds_patched/GPU3D.cpp)
 
+# ydie: no OpenGL renderers, internet or threads in a browser (Emscripten): the software renderer draws there.
+if(EMSCRIPTEN)
+  set(MELONDS_OPENGL OFF)
+else()
+  set(MELONDS_OPENGL ON)
+endif()
+
+if(MELONDS_OPENGL)
 # GPU3D_OpenGL.cpp: with FfccWideExtra set, the 3D texture is (256 + 2 * extra) pixels wide (a widescreen picture; the
 # geometry engine's viewport and the game's projection are widened to match, see game/src/cfie_hooks.cpp).
 file(READ ${MS}/GPU3D_OpenGL.cpp gpu3d_gl_src)
@@ -142,6 +150,7 @@ ffcc_patch(gpu2d_gl_src GPU2D_OpenGL.cpp "    glUseProgram(CompositorShader);\n\
 ffcc_patch(gpu2d_gl_src GPU2D_OpenGL.cpp "u16* vtxbuf = SpriteVtxData;\n    int vtxnum = 0;\n"
   "u16* vtxbuf = SpriteVtxData;\n    int vtxnum = 0;\n    // ffcc patch: the HUD of engine A. A cluster of touching sprites at the left or right edge of the screen is scaled\n    // (FfccHudScale %) about the screen's corner, and with FfccHudEdges moved out to the edge of the wide picture.\n    {\n        float hud[128][4];\n        for (int i = 0; i < 128; i++) { hud[i][0] = hud[i][1] = hud[i][2] = 0; hud[i][3] = 1; }\n        if (GPU2D.Num == 0 && !window) ffcc_text_rect[0] = ffcc_text_rect[2] = 0;\n        if (GPU2D.Num == 0 && !window && (FfccHudEdges || FfccHudScale != 100))\n        {\n            const int n = NumSprites;\n            int x0[128], y0[128], x1[128], y1[128], par[128];\n            bool ok[128];\n            for (int i = 0; i < n; i++)\n            {\n                auto& sp = SpriteConfig.uOAM[i];\n                par[i] = i;\n                x0[i] = sp.Position[0]; y0[i] = sp.Position[1] & 0xFF;  // (melonDS keeps the wrapped copy: -92 is 164)\n                if (y0[i] >= 224) y0[i] -= 256;\n                x1[i] = x0[i] + sp.BoundSize[0]; y1[i] = y0[i] + sp.BoundSize[1];\n                ok[i] = sp.OBJMode != 2 && x1[i] > 0 && x0[i] < 256 && y1[i] > 0 && y0[i] < 192;\n            }\n            auto find = [&](int a) { while (par[a] != a) a = par[a] = par[par[a]]; return a; };\n            for (int i = 0; i < n; i++)\n                for (int j = i + 1; j < n; j++)\n                    if (ok[i] && ok[j] && x0[i] <= x1[j] + 1 && x0[j] <= x1[i] + 1 && y0[i] <= y1[j] + 1 && y0[j] <= y1[i] + 1)\n                        par[find(j)] = find(i);\n            int cx0[128], cy0[128], cx1[128], cy1[128];\n            for (int i = 0; i < n; i++) { cx0[i] = cy0[i] = 1 << 20; cx1[i] = cy1[i] = -(1 << 20); }\n            for (int i = 0; i < n; i++)\n            {\n                if (!ok[i]) continue;\n                const int r = find(i);\n                cx0[r] = std::min(cx0[r], x0[i]); cy0[r] = std::min(cy0[r], y0[i]);\n                cx1[r] = std::max(cx1[r], x1[i]); cy1[r] = std::max(cy1[r], y1[i]);\n            }\n            const float scale = FfccHudScale / 100.0f;\n            for (int i = 0; i < n; i++)\n            {\n                if (!ok[i]) continue;\n                const int r = find(i);\n                if (cx1[r] - cx0[r] > 150 || cy1[r] - cy0[r] > 110) continue;\n                const bool left = cx0[r] <= 4, right = cx1[r] >= 252;\n                if (left == right) continue;\n                const bool top = cy0[r] <= 24, bottom = !top && cy1[r] >= 168;\n                hud[i][0] = left ? 0.0f : 256.0f;\n                hud[i][1] = top ? 0.0f : bottom ? 192.0f : (cy0[r] + cy1[r]) * 0.5f;\n                hud[i][2] = FfccHudEdges ? (left ? -(float)FfccWideExtra : (float)FfccWideExtra) : 0.0f;\n                hud[i][3] = scale;\n                // The item icon is up: the pickup text is beside it. (The HUD cluster is 145 pixels wide, a dialog's speaker\n                // portrait, also at the bottom left, only 64: its text must stay where the dialog put it.)\n                if (left && bottom && cy0[r] < 152 && cx1[r] - cx0[r] >= 100)\n                {\n                    ffcc_text_hud[0] = 0; ffcc_text_hud[1] = 192; ffcc_text_hud[2] = hud[i][2]; ffcc_text_hud[3] = scale;\n                    ffcc_text_rect[0] = 0; ffcc_text_rect[1] = (float)cy0[r]; ffcc_text_rect[2] = 200; ffcc_text_rect[3] = 162;\n                }\n            }\n        }\n        glUniform4fv(glGetUniformLocation(SpriteShader, \"uHud\"), 128, &hud[0][0]);\n    }\n")
 ffcc_write_patched(gpu2d_gl_src ${CMAKE_CURRENT_BINARY_DIR}/melonds_patched/GPU2D_OpenGL.cpp)
+endif()  # MELONDS_OPENGL
 
 # NDSCart.cpp: fast cartridge transfers. The game reads the card with the CPU waiting on every word, at the card's
 # speed (about 26 KB a frame with its gap settings), so loading an effect in combat stalls the game for frames. With
@@ -176,13 +185,15 @@ add_library(melonds_core STATIC
   ${MS}/NDSCart/CartRetailIR.cpp ${MS}/NDSCart/CartRetailBT.cpp ${MS}/NDSCart/CartSD.cpp
   ${MS}/NDSCart/CartHomebrew.cpp ${MS}/NDSCart/CartR4.cpp
   ${MS}/fatfs/ff.c ${MS}/fatfs/ffsystem.c ${MS}/fatfs/ffunicode.c
-  ${MS}/sha1/sha1.c ${MS}/tiny-AES-c/aes.c ${MS}/xxhash/xxhash.c ${MS}/blip-buf/blip_buf.c
+  ${MS}/sha1/sha1.c ${MS}/tiny-AES-c/aes.c ${MS}/xxhash/xxhash.c ${MS}/blip-buf/blip_buf.c)
+set_target_properties(melonds_core PROPERTIES CXX_STANDARD 17)
+target_include_directories(melonds_core SYSTEM PUBLIC ${MS} ${CMAKE_CURRENT_BINARY_DIR}/melonds_gen)
+if(MELONDS_OPENGL)
+target_sources(melonds_core PRIVATE
   # OpenGL renderers (classic and compute-shader 3D, upscaled 2D) and the GL function loader they use.
   ${CMAKE_CURRENT_BINARY_DIR}/melonds_patched/GPU_OpenGL.cpp ${CMAKE_CURRENT_BINARY_DIR}/melonds_patched/GPU2D_OpenGL.cpp
   ${CMAKE_CURRENT_BINARY_DIR}/melonds_patched/GPU3D_OpenGL.cpp ${MS}/GPU3D_Compute.cpp
   ${MS}/GPU3D_TexcacheOpenGL.cpp ${MS}/OpenGLSupport.cpp ${MS}/frontend/glad/glad.c)
-set_target_properties(melonds_core PROPERTIES CXX_STANDARD 17)
-target_include_directories(melonds_core SYSTEM PUBLIC ${MS} ${CMAKE_CURRENT_BINARY_DIR}/melonds_gen)
 # (PlatformOGL.h's fallback for MELONDS_GL_HEADER is double-quoted, so define it as melonDS's frontend does.)
 target_compile_definitions(melonds_core PUBLIC OGLRENDERER_ENABLED MELONDS_GL_HEADER=\"frontend/glad/glad.h\")
 
@@ -269,12 +280,14 @@ foreach(sh ${MELONDS_SHADERS})
 endforeach()
 add_custom_target(melonds_shaders DEPENDS ${melonds_shader_headers})
 add_dependencies(melonds_core melonds_shaders)
+endif()  # MELONDS_OPENGL
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "AMD64|x86_64")
   target_compile_definitions(melonds_core PUBLIC ARCHITECTURE_x86_64=1)
 elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|aarch64|ARM64")
   target_compile_definitions(melonds_core PUBLIC ARCHITECTURE_ARM64=1)
 endif()
 
+if(NOT EMSCRIPTEN)
 # Internet for the emulated Wi-Fi: melonDS's user-mode NAT driver (libslirp, bundled with its glib shim), which the
 # runtime's Platform::Net_* hooks use to reach Wi-Fi Connection revival servers.
 set(SLIRP_DIR ${MS}/net/libslirp)
@@ -292,6 +305,7 @@ else()
   target_compile_options(melonds_net PRIVATE -w)
   target_compile_options(slirp PRIVATE -w)
 endif()
+endif()  # NOT EMSCRIPTEN
 
 # DSi DSP interpreter (unused by NDS games, but referenced by the DSi code that NDS.cpp links against).
 add_library(melonds_teakra STATIC
@@ -315,7 +329,11 @@ else()
   target_compile_options(melonds_core PRIVATE -w -fwrapv)
   target_compile_options(melonds_teakra PRIVATE -w)
 endif()
-if(WIN32)
+if(EMSCRIPTEN)
+  # melonDS counts on libstdc++'s headers bringing these in.
+  target_compile_options(melonds_core PRIVATE
+    "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include cstdlib -include cstring -include algorithm>")
+elseif(WIN32)
   target_link_libraries(melonds_core PRIVATE ole32 comctl32 wsock32 ws2_32)
 else()
   find_package(Threads REQUIRED)

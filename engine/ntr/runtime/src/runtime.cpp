@@ -9,15 +9,20 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <stdexcept>
 
 #include "Args.h"
 #include "GPU.h"
+#ifdef OGLRENDERER_ENABLED
 #include "GPU_OpenGL.h"
+#endif
 #include "GPU_Soft.h"
 #include "NDSCart.h"
 #include "SPU.h"
 #include "gx_hook.hpp"
+#ifndef NTR_NO_NETWORK
 #include "local_wireless.hpp"
+#endif
 #include "ntr/hash.hpp"
 #include "ntr/rom.hpp"
 #include "runtime_internal.hpp"
@@ -45,7 +50,11 @@ const char* last_fatal() { return g_last_fatal; }
     va_end(ap);
     std::fprintf(stderr, "fatal: %s\n", g_last_fatal);
     std::fflush(stderr);
+#ifdef NTR_FLAT
+    throw std::runtime_error(g_last_fatal);  // the page goes on, and shows it
+#else
     std::abort();
+#endif
 }
 
 static bool is_token(u32 pc) { return (pc & kFiberTokenMask) == kFiberTokenBase; }
@@ -77,6 +86,7 @@ RuntimeImpl::RuntimeImpl(std::vector<uint8_t> rom, const GameCode& code, Host& h
     args.OutputSampleRate = 48000.0;
     // Local wireless with other instances on this PC: each console needs a MAC address of its own (melonDS's scheme
     // for its instances; the first instance keeps the default).
+#ifndef NTR_NO_NETWORK
     if (LocalWireless* w = LocalWireless::get(); w && w->slot() > 0) {
         auto& header = args.Firmware.GetHeader();
         const int n = w->slot();
@@ -87,6 +97,7 @@ RuntimeImpl::RuntimeImpl(std::vector<uint8_t> rom, const GameCode& code, Host& h
         header.UpdateChecksum();
         args.Firmware.UpdateChecksums();
     }
+#endif
     {
         // The language the game plays in: the firmware's setting, in both copies of the user data.
         for (auto& user : args.Firmware.GetUserData()) {
@@ -158,8 +169,10 @@ RuntimeImpl::RuntimeImpl(std::vector<uint8_t> rom, const GameCode& code, Host& h
         gx_->display_rate = video_.display_rate && !options.gx_check;
     }
 
+#ifndef NTR_FLAT
     read_pages_.assign(1u << 20, nullptr);
     write_pages_.assign(1u << 20, nullptr);
+#endif
     cpu.read_pages = read_pages_.data();
     cpu.write_pages = write_pages_.data();
     cpu.runtime = this;
@@ -203,12 +216,18 @@ RuntimeImpl::~RuntimeImpl() {
         for (auto& [a, st] : v)
             log("  %08x  %10llu calls  %12llu instructions\n", a, (unsigned long long)st.calls, (unsigned long long)st.steps);
     }
+#ifndef NTR_FLAT
     for (GuestFiber& f : fibers_)
         if (f.fiber) fiber_destroy(f.fiber);
+#endif
 }
 
 void RuntimeImpl::build_function_index(const GameCode& code) {
     for (size_t i = 0; i < code.function_count; i++) functions_[code.functions[i].addr].push_back(&code.functions[i]);
+#ifdef NTR_FLAT
+    flat_table_base_ = code.table_base;
+    for (size_t i = 0; i < code.site_count; i++) sites_[code.sites[i].addr].push_back(&code.sites[i]);
+#endif
     for (size_t i = 0; i < code.overlay_count; i++) {
         const NtrOverlayInfo& ov = code.overlays[i];
         if (ov.id >= overlays_by_id_.size()) overlays_by_id_.resize(ov.id + 1, nullptr);
@@ -231,7 +250,7 @@ void RuntimeImpl::map_pages() {
     }
     for (u32 a = 0; a < std::min<u32>(arm9.ITCMSize, 0x02000000); a += 0x1000)
         read_pages_[a >> 12] = arm9.ITCM + (a & (melonDS::ITCMPhysicalSize - 1));
-    write_pages_ = read_pages_;
+    std::copy(read_pages_.begin(), read_pages_.end(), write_pages_.begin());
     if (options.watch_write) write_pages_[options.watch_write >> 12] = nullptr;  // see watch()
     cpu.read_pages = read_pages_.data();
     cpu.write_pages = write_pages_.data();
@@ -400,7 +419,7 @@ void RuntimeImpl::end_frame() {
         frame.top = static_cast<const uint32_t*>(top);
         frame.bottom = static_cast<const uint32_t*>(bottom);
     } else {
-        frame.gl_texture = *static_cast<const GLuint*>(top);
+        frame.gl_texture = *static_cast<const unsigned*>(top);
         frame.scale = video_.scale;
         frame.wide_extra = video_.wide_extra;
     }
@@ -423,10 +442,30 @@ void RuntimeImpl::end_frame() {
         const uint64_t clock[2] = {uint64_t(cpu.cycles), frames_};
         frame.state_hash = ntr::hash64(clock, sizeof clock, h);
     }
+#ifdef NTR_FLAT
+    if (!quit_ && !host.on_frame(frame)) quit_ = true;
+    flat_yield_ = true;
+    if (!options.late_input) latch_input();
+#else
     if (!host.on_frame(frame)) {
         quit_ = true;
         fiber_switch(fibers_[current_fiber_].fiber, root_fiber_);
     }
+    latch_input();
+#endif
+    if (video_dirty_) {
+        video_dirty_ = false;
+        apply_video(pending_video_);
+    }
+    if (pending_cpu_speed_) {
+        apply_cpu_speed(pending_cpu_speed_);
+        pending_cpu_speed_ = 0;
+    }
+    perf_mark_ = std::chrono::steady_clock::now();  // the frontend's frame pacing is not emulation time
+}
+
+void RuntimeImpl::latch_input() {
+    melonDS::NDS& n = *nds;
     // The input the host set during on_frame, which ends when the next frame is due: the freshest sample for the
     // frame about to run.
     // (Half a second without the game reading the keys counts as a read, so that no button can stay stuck.)
@@ -440,15 +479,6 @@ void RuntimeImpl::end_frame() {
         n.TouchScreen(u16(touch_x_), u16(touch_y_));
     else
         n.ReleaseScreen();
-    if (video_dirty_) {
-        video_dirty_ = false;
-        apply_video(pending_video_);
-    }
-    if (pending_cpu_speed_) {
-        apply_cpu_speed(pending_cpu_speed_);
-        pending_cpu_speed_ = 0;
-    }
-    perf_mark_ = std::chrono::steady_clock::now();  // the frontend's frame pacing is not emulation time
 }
 
 // The widescreen state the geometry engine keeps (third_party/CMakeLists.txt patch): a scene is drawn wide only while
@@ -526,6 +556,12 @@ void RuntimeImpl::halt() {
         cpu.cycles = std::max<int64_t>(cpu.cycles, int64_t(n.ARM9Target));
         halted_cycles_ += u64(cpu.cycles - before);
         advance();
+#ifdef NTR_FLAT
+        if (flat_yield_ && !flat_depth_ && !(n.IE[0] & n.IF[0])) {
+            flat_asleep_ = true;  // the next run_frame() goes on sleeping
+            return;
+        }
+#endif
     }
     cpu.next_event = 0;
 }
@@ -666,17 +702,13 @@ bool RuntimeImpl::overlay_resident(const NtrOverlayInfo& ov) {
     return true;
 }
 
-const NtrFuncEntry* RuntimeImpl::lookup(u32 target) {
-    for (const NtrOverlayInfo* ov : interpreted_)
-        if ((target & ~1u) - ov->base < ov->size && overlay_resident(*ov)) return nullptr;
-    auto it = functions_.find(target);
-    if (it == functions_.end()) return nullptr;
-    const auto& cands = it->second;
+template <typename Entry>
+const Entry* RuntimeImpl::pick_resident(const std::vector<const Entry*>& cands) {
     // ydie: the only function known at an address may still be another overlay's than the one that is there now.
     if (cands.size() == 1 && cands[0]->module < NTR_MODULE_OVERLAY(0)) return cands[0];
     // A resident overlay (or code region copied over static code) wins over the static module beneath it.
-    const NtrFuncEntry* fixed = nullptr;
-    for (const NtrFuncEntry* e : cands) {
+    const Entry* fixed = nullptr;
+    for (const Entry* e : cands) {
         if (e->module < NTR_MODULE_OVERLAY(0)) {
             fixed = e;
             continue;
@@ -686,7 +718,16 @@ const NtrFuncEntry* RuntimeImpl::lookup(u32 target) {
     }
     return fixed;
 }
+template const NtrSite* RuntimeImpl::pick_resident(const std::vector<const NtrSite*>&);  // (flat.cpp)
 
+const NtrFuncEntry* RuntimeImpl::lookup(u32 target) {
+    for (const NtrOverlayInfo* ov : interpreted_)
+        if ((target & ~1u) - ov->base < ov->size && overlay_resident(*ov)) return nullptr;
+    auto it = functions_.find(target);
+    return it == functions_.end() ? nullptr : pick_resident(it->second);
+}
+
+#ifndef NTR_FLAT
 void RuntimeImpl::call(u32 target) {
     if (is_token(target)) fatal("call to suspended-thread token %08x (lr %08x)", target, cpu.r[14]);
     const NtrFuncEntry* e = lookup(target);
@@ -703,6 +744,7 @@ void RuntimeImpl::call(u32 target) {
     if (options.trace_calls) log("call %08x\n", target);
     e->fn(&cpu);
 }
+#endif
 
 namespace {
 // Function entries recorded by generated code built with NTR_TRACE_ENTRY (fiber, address, lr, sp).
@@ -732,6 +774,7 @@ void RuntimeImpl::dump_state() {
     }
 }
 
+#ifndef NTR_FLAT
 void RuntimeImpl::jump(u32 target, u32 from, u32 entry_lr) {
     if (options.trace_calls) log("jump %08x -> %08x\n", from, target);
     if (lookup(target)) {
@@ -745,6 +788,8 @@ void RuntimeImpl::jump(u32 target, u32 from, u32 entry_lr) {
     interpret(target, entry_lr);
 }
 
+#endif
+
 bool RuntimeImpl::can_interpret(u32 target) const {
     // Guest code with no recompiled function: hand-written code reached through computed jumps and
     // continuation-style returns (the ITCM code that overlay 24 installs). Anywhere in RAM, ITCM or DTCM.
@@ -752,6 +797,7 @@ bool RuntimeImpl::can_interpret(u32 target) const {
     return a >= 0x01000000 && a < 0x03000000 && !is_token(a);
 }
 
+#ifndef NTR_FLAT
 void RuntimeImpl::interpret(u32 target, u32 stop) {
     melonDS::ARMv5& arm = nds->ARM9;
     const u32 ctrl = cpu.cpsr_ctrl;
@@ -814,6 +860,7 @@ void RuntimeImpl::interpret(u32 target, u32 stop) {
     stat.steps += interp_steps_ - steps_before;  // unordered_map references stay valid across inserts
     store();
 }
+#endif
 
 void RuntimeImpl::call_guest(u32 target) {
     const u32 lr = cpu.r[14];
@@ -823,8 +870,9 @@ void RuntimeImpl::call_guest(u32 target) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Guest threads
+// Guest threads (NTR_FLAT: in flat.cpp)
 
+#ifndef NTR_FLAT
 void RuntimeImpl::fiber_main(void* arg) {
     RuntimeImpl* self = static_cast<RuntimeImpl*>(arg);
     self->cleanup_dead_fibers();
@@ -888,6 +936,9 @@ int RuntimeImpl::run() {
     return exit_code_;
 }
 
+bool RuntimeImpl::run_frame() { fatal("run_frame needs a build with NTR_FLAT"); }
+#endif
+
 void RuntimeImpl::set_buttons(uint32_t held, uint32_t pressed) {
     buttons_ = held;
     presses_ |= pressed;
@@ -924,6 +975,7 @@ void RuntimeImpl::apply_cpu_speed(int multiplier) {
 void RuntimeImpl::apply_video(VideoSettings s) {
     melonDS::NDS& n = *nds;
     s.scale = std::clamp(s.scale, 1, 16);
+#ifdef OGLRENDERER_ENABLED
     if (s.renderer != Renderer::Software && !glEnable) {
         log("video: no OpenGL context, using the software renderer\n");
         s.renderer = Renderer::Software;
@@ -932,6 +984,9 @@ void RuntimeImpl::apply_video(VideoSettings s) {
         log("video: OpenGL 4.3 is not available for the compute renderer, using OpenGL\n");
         s.renderer = Renderer::OpenGL;
     }
+#else
+    s.renderer = Renderer::Software;
+#endif
     // (The widescreen picture is made by the OpenGL and compute renderers only.)
     if (s.renderer != Renderer::OpenGL) s.wide_extra = 0;
     s.wide_extra = std::clamp(s.wide_extra, 0, 256);
@@ -945,12 +1000,14 @@ void RuntimeImpl::apply_video(VideoSettings s) {
     if (!video_applied_ || s.renderer != video_.renderer || s.wide_extra != video_.wide_extra) {
         if (s.renderer == Renderer::Software)
             n.SetRenderer(std::make_unique<melonDS::SoftRenderer>(n));
+#ifdef OGLRENDERER_ENABLED
         else
             n.SetRenderer(std::make_unique<melonDS::GLRenderer>(n, s.renderer == Renderer::Compute));
         if (s.renderer != Renderer::Software && !dynamic_cast<melonDS::GLRenderer*>(&n.GetRenderer())) {
             log("video: the %s renderer failed to start, using the software renderer\n", renderer_name(s.renderer));
             s.renderer = Renderer::Software;
         }
+#endif
     }
     melonDS::RendererSettings rs{s.scale, s.threaded, s.hires_coordinates, s.better_polygons};
     n.GetRenderer().SetRenderSettings(rs);
@@ -973,11 +1030,15 @@ void RuntimeImpl::apply_video(VideoSettings s) {
 }
 
 unsigned RuntimeImpl::render_between(double x) {
+#ifndef OGLRENDERER_ENABLED
+    return 0;
+#else
     if (!gx_ || !gx_->display_rate) return 0;
     auto* gl = dynamic_cast<melonDS::GLRenderer*>(&nds->GetRenderer());
     if (!gl) return 0;
     if (!between_) between_ = std::make_unique<GlBetween>();
     return gx_->render_between(x, [&] { return between_->render(*gl); });
+#endif
 }
 
 const char* renderer_name(Renderer r) {
@@ -1034,6 +1095,7 @@ void ntr_write32_slow(NtrCpu* c, uint32_t a, uint32_t v) { rt(c).bus_write32(a, 
 void ntr_write16_slow(NtrCpu* c, uint32_t a, uint32_t v) { rt(c).bus_write16(a, v); }
 void ntr_write8_slow(NtrCpu* c, uint32_t a, uint32_t v) { rt(c).bus_write8(a, v); }
 
+#ifndef NTR_FLAT  // (there, what the generated code imports is in flat.cpp)
 void ntr_call(NtrCpu* c, uint32_t target) { rt(c).call(target); }
 void ntr_jump(NtrCpu* c, uint32_t target, uint32_t from, uint32_t entry_lr) { rt(c).jump(target, from, entry_lr); }
 void ntr_swi(NtrCpu* c, uint32_t number, uint32_t pc) { rt(c).swi(number, pc); }
@@ -1067,5 +1129,6 @@ void ntr_fill_host_api(NtrHostApi* api) {
     NTR_RUNTIME_SERVICES(NTR_FILL_SERVICE)
 #undef NTR_FILL_SERVICE
 }
+#endif
 
 }  // extern "C"

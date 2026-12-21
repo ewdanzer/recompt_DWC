@@ -10,6 +10,20 @@ set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
 add_compile_options(-Wall -Wextra -Wno-unused-parameter)
 
+if(EMSCRIPTEN)
+  # The browser version: only the engine is built, never the game (preset `web`; docs/plano-web.md).
+  set(YDIE_BUILD_RUNTIME ON)
+  set(YDIE_BUILD_TESTS OFF)
+  # The same engine wherever it is built, without the names of the builder's folders in it (assert's __FILE__).
+  add_compile_options(-msimd128 -fwasm-exceptions "-ffile-prefix-map=${PROJECT_SOURCE_DIR}/=")
+  add_link_options(-fwasm-exceptions)
+  enable_testing()
+  add_subdirectory(engine/ntr)
+  add_subdirectory(src/game)
+  add_subdirectory(web)
+  return()
+endif()
+
 # Path to the user's own ROM: only the steps that generate code from it need it (M4 onwards). Never committed.
 # Without it, rom/YDIE.nds is used when present; with neither, the game module and the tests that need it are skipped.
 set(YDIE_ROM "" CACHE FILEPATH "Path to your own Digimon World Championship (USA) ROM dump")

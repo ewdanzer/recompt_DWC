@@ -33,6 +33,14 @@ if(EXISTS "${NTR_DIFFTEST_PYTHON}")
            COMMAND "${NTR_DIFFTEST_PYTHON}" -I ${CMAKE_CURRENT_SOURCE_DIR}/difftest/difftest.py
                    --recomp $<TARGET_FILE:ntr-recomp> --count ${NTR_DIFFTEST_COUNT})
   set_tests_properties(difftest PROPERTIES TIMEOUT 1800)
+  # The same for the WebAssembly the browser version runs.
+  find_program(NTR_NODE node)
+  if(NTR_NODE)
+    add_test(NAME difftest_wasm
+             COMMAND "${NTR_DIFFTEST_PYTHON}" -I ${CMAKE_CURRENT_SOURCE_DIR}/difftest/difftest.py
+                     --recomp $<TARGET_FILE:ntr-recomp> --count ${NTR_DIFFTEST_COUNT} --wasm)
+    set_tests_properties(difftest_wasm PROPERTIES TIMEOUT 1800)
+  endif()
 else()
   message(WARNING "No Python with unicorn at ${NTR_DIFFTEST_PYTHON}: the difftest is not registered "
                   "(run tools/setup_dev_venv.sh, or set NTR_DIFFTEST_PYTHON)")

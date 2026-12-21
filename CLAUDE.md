@@ -80,6 +80,11 @@ Plano e marcos: docs/plano-base.md. Pesquisa: docs/RESEARCH.md. Fatos da ROM: do
 - Save: `ctest --preset dev -R save` (arquivo no disco; salvar, reiniciar, carregar e saves estragados, com os roteiros
   `new_game_and_save.txt` e `continue_and_save.txt`). No melonDS: `ydie-capture --save in.sav --save-out out.sav`
 - Rede: o DS do port não tem internet (`RuntimeOptions::internet = false`); `ctest --preset dev -R offline` percorre os menus de rede
+- Navegador (`web/`, docs/plano-web.md): `source build/emsdk/emsdk_env.sh`, `cmake --preset web && cmake --build --preset web`; o site sai em `build/web/site`.
+  `ctest --preset web`: partes da página, 38 400 frames contra o `dwc-native` (~3 min) e a guarda no que será publicado (`tools/check_no_game_data.py --site`).
+  Em navegadores: `python3 -I web/tests/browser.py build/web/site rom/YDIE.nds --save SAVE.sav --work build/… [--browser chromium|firefox] [--part computer|phone|private]`
+  (Playwright; o Firefox dele não otimiza WebAssembly, então a velocidade se mede com `web/tests/speed.py` no navegador instalado). Sem página, no Node: `web/tests/run.mjs`.
+  O site nunca leva código gerado: a tradução da ROM acontece no navegador de quem joga
 - Relógio do DS: hora local ao jogar; 2000-01-01T00:00:00 com `--headless` ou `--input`; `--rtc AAAA-MM-DDTHH:MM:SS` fixa outro.
   Para comparar o port com o melonDS, passe o mesmo `--rtc` ao `ydie-capture` (o padrão dele é 2010-01-01T12:00:00): a semente do sorteio vem do relógio (docs/rom-facts.md, "Sorteio")
 - Overlays vs RAM: `python3 -I tools/ovl_check.py extract/ golden/dumps/`

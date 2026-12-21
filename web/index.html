@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>DWC no navegador</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Port não oficial de Digimon World Championship (Nintendo DS) para o navegador. Use a sua própria ROM.">
+<!-- The page can only talk to the site it came from, and only to fetch its own files. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#0d1520">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="app.webmanifest">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.mjs"></script>
+</head>
+<body>
+<noscript>Esta página precisa de JavaScript. / This page needs JavaScript.</noscript>
+
+<main id="home">
+  <header>
+    <h1>Digimon World Championship</h1>
+    <p data-text="tagline"></p>
+  </header>
+
+  <section id="start">
+    <div id="kept" hidden>
+      <button id="continue" class="main" data-text="continueGame"></button>
+      <p data-text="keptRom"></p>
+      <button id="other" class="link" data-text="otherRom"></button>
+    </div>
+    <div id="choose">
+      <p data-text="intro"></p>
+      <button id="pick" class="main" data-text="choose"></button>
+      <p class="quiet" data-text="dropHint"></p>
+    </div>
+    <p id="progress" role="status" hidden></p>
+    <div id="problem" role="alert" hidden><p></p><p class="quiet"></p></div>
+    <input id="rom-file" type="file" hidden>
+  </section>
+
+  <section class="notes">
+    <div><h2 data-text="privacyTitle"></h2><p data-text="privacy"></p></div>
+    <div><h2 data-text="romTitle"></h2><p data-text="rom"></p></div>
+    <div><h2 data-text="saveTitle"></h2><p data-text="save"></p></div>
+  </section>
+
+  <section>
+    <h2 data-text="controls"></h2>
+    <table>
+      <thead><tr><th data-text="device"></th><th data-text="keyboard"></th><th data-text="gamepad"></th></tr></thead>
+      <tbody>
+        <tr><td data-text="dpad"></td><td data-text="arrows"></td><td data-text="dpadStick"></td></tr>
+        <tr><td>A &nbsp;B &nbsp;X &nbsp;Y</td><td><kbd>X</kbd> <kbd>Z</kbd> <kbd>S</kbd> <kbd>A</kbd></td><td data-text="byPlace"></td></tr>
+        <tr><td>L &nbsp;R</td><td><kbd>Q</kbd> <kbd>W</kbd></td><td>L &nbsp;R</td></tr>
+        <tr><td>Start &nbsp;Select</td><td><kbd>Enter</kbd> <kbd>Backspace</kbd></td><td>Start &nbsp;Select</td></tr>
+        <tr><td data-text="stylus"></td><td colspan="2" data-text="mouse"></td></tr>
+        <tr><td data-text="menu"></td><td colspan="2"><kbd>Esc</kbd></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <footer>
+    <a href="https://github.com/ewdanzer/recompt_DWC" rel="noopener" data-text="source"></a>
+    <p data-text="credits"></p>
+    <p data-text="disclaimer"></p>
+  </footer>
+</main>
+
+<div id="play" hidden>
+  <div id="screens">
+    <canvas id="top" width="256" height="192"></canvas>
+    <canvas id="bottom" width="256" height="192"></canvas>
+  </div>
+  <div id="pad">
+    <div class="side left">
+      <button data-keys="L" tabindex="-1">L</button>
+      <div class="cross" aria-hidden="true">
+        <i data-keys="UP LEFT"></i><i data-keys="UP"></i><i data-keys="UP RIGHT"></i>
+        <i data-keys="LEFT"></i><b></b><i data-keys="RIGHT"></i>
+        <i data-keys="DOWN LEFT"></i><i data-keys="DOWN"></i><i data-keys="DOWN RIGHT"></i>
+      </div>
+      <button data-keys="SELECT" class="small" tabindex="-1">Select</button>
+    </div>
+    <div class="side right">
+      <button data-keys="R" tabindex="-1">R</button>
+      <div class="letters">
+        <button data-keys="X" tabindex="-1">X</button><button data-keys="Y" tabindex="-1">Y</button>
+        <button data-keys="A" tabindex="-1">A</button><button data-keys="B" tabindex="-1">B</button>
+      </div>
+      <button data-keys="START" class="small" tabindex="-1">Start</button>
+    </div>
+  </div>
+  <button id="open-menu" data-label="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+</div>
+
+<dialog id="menu">
+  <h2 data-text="paused"></h2>
+  <button id="resume" class="main" data-text="resume"></button>
+  <label><span data-text="volume"></span><input id="volume" type="range" min="0" max="100" step="5"></label>
+  <label><span data-text="layout"></span>
+    <select id="layout">
+      <option value="auto" data-text="layoutAuto"></option>
+      <option value="stacked" data-text="layoutStacked"></option>
+      <option value="side" data-text="layoutSide"></option>
+      <option value="bottom" data-text="layoutBottom"></option>
+    </select></label>
+  <label><span data-text="buttons"></span><input id="buttons" type="checkbox"></label>
+  <div class="row">
+    <button id="export" data-text="exportSave"></button>
+    <button id="import" data-text="importSave"></button>
+    <button id="fullscreen" data-text="fullscreen"></button>
+    <button id="restart" data-text="restart"></button>
+    <button id="forget" data-text="forget"></button>
+    <button id="leave" data-text="leave"></button>
+  </div>
+  <p id="menu-note" class="quiet" role="status"></p>
+  <p class="quiet"><span data-text="speed"></span>: <span id="speed">–</span></p>
+  <input id="save-file" type="file" hidden>
+</dialog>
+
+<dialog id="stopped">
+  <h2 data-text="failed"></h2>
+  <p data-text="failedHint"></p>
+  <p id="stopped-why" class="quiet"></p>
+  <button id="again" class="main" data-text="restart"></button>
+</dialog>
+
+<p id="toast" role="status" hidden></p>
+</body>
+</html>

@@ -21,6 +21,10 @@ struct GameCode {
     size_t function_count = 0;
     const NtrOverlayInfo* overlays = nullptr;
     size_t overlay_count = 0;
+    // ydie: builds with NTR_FLAT only (ntr/flat.hpp).
+    const NtrSite* sites = nullptr;
+    size_t site_count = 0;
+    uint32_t table_base = 0;  // of the functions in the program's table
 };
 
 // DS buttons (KEYINPUT bit order, with X and Y following L).
@@ -135,6 +139,9 @@ struct RuntimeOptions {
     // Log every guest write that touches this word (debugging; 0 = off): frame, value, registers and the top of the
     // stack, whose return addresses show the writer. Its 4 KB page then takes the slow path.
     uint32_t watch_write = 0;
+    // ydie: with Runtime::run_frame, take the input when it is called, not at the end of the frame before (a browser
+    // waits in between).
+    bool late_input = false;
     // Write the 4 MB main RAM to <path> after these frames (reverse engineering: diff two dumps to find a variable).
     std::vector<std::pair<uint64_t, std::string>> ram_dumps;
     // The GL renderers need a current OpenGL context (3.2 core, or 4.3 for Compute) with its functions loaded through
@@ -150,6 +157,9 @@ public:
 
     // Boots the game and runs until the host asks to quit. Returns a process exit code.
     virtual int run() = 0;
+    // ydie: the same a frame at a time, for a host that cannot be kept waiting (a browser): returns after
+    // Host::on_frame, false once that has asked to quit. Builds with NTR_FLAT only.
+    virtual bool run_frame() = 0;
 
     // Input (thread-safe to call from Host::on_frame).
     // Key bits that are held, and those that went down since the last call even if already released (input events

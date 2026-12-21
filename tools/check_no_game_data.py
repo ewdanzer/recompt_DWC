@@ -8,6 +8,7 @@ overlay-slot dumps and DS-sized screenshots.
   python3 -I tools/check_no_game_data.py              # every tracked file
   python3 -I tools/check_no_game_data.py --staged     # the staged versions of staged files (pre-commit)
   python3 -I tools/check_no_game_data.py PATH...      # explicit files
+  python3 -I tools/check_no_game_data.py --site build/web/site [--rom rom/YDIE.nds]   # what the website publishes
   python3 -I tools/check_no_game_data.py --install-hook
 """
 from __future__ import annotations
@@ -116,6 +117,51 @@ def check_file(rel: str, data: bytes, allow: set[str], hashes: set[str]) -> list
     return problems
 
 
+def distinctive(piece: bytes) -> bool:
+    """Not filler, and not just a table that counts up (0, 1, 2, ...), in bytes or halfwords."""
+    if len(set(piece)) < 10:
+        return False
+    for step in (1, 2):
+        for start in range(step):  # a table of halfwords may be cut at either byte
+            values = [int.from_bytes(piece[i:i + step], "little") for i in range(start, len(piece) - step + 1, step)]
+            if len({b - a for a, b in zip(values, values[1:])}) == 1:
+                return False
+    return True
+
+
+def shared_with_rom(data: bytes, chunks: set[bytes], size: int, known: list[bytes]) -> int:
+    """How many pieces of the ROM are in `data`, at any place, and not in the `known` files."""
+    return sum(1 for i in range(len(data) - size + 1)
+               if (piece := data[i:i + size]) in chunks and not any(piece in k for k in known))
+
+
+def check_site(site: Path, rom: Path | None, known: list[Path], hashes: set[str]) -> int:
+    """The website: our own files and the engine, nothing else, and (with the ROM at hand) no piece of the ROM in them."""
+    allowed = {".mjs", ".html", ".css", ".svg", ".webmanifest", ".txt"}
+    files = sorted(p for p in site.rglob("*") if p.is_file())
+    size, chunks = 32, set()
+    if rom:
+        data = rom.read_bytes()
+        chunks = {c for i in range(0, len(data) - size, size) if distinctive(c := data[i:i + size])}
+    known_data = [k.read_bytes() for k in known]
+    failed = False
+    for path in files:
+        rel, data = str(path.relative_to(site)), path.read_bytes()
+        problems = check_file(rel, data, {"engine.wasm"}, hashes)
+        if rel != "engine.wasm" and path.suffix not in allowed:
+            problems.append("not a kind of file the site has")
+        if rom and (shared := shared_with_rom(data, chunks, size, known_data)):
+            problems.append(f"{shared} pieces of the ROM")
+        for problem in problems:
+            print(f"BLOCKED {rel}: {problem}", file=sys.stderr)
+            failed = True
+    if failed or "engine.wasm" not in {p.name for p in files}:
+        print("\nThis must not be published (docs/plano-web.md).", file=sys.stderr)
+        return 1
+    print(f"game-data guard: the site's {len(files)} files are clean" + (f" (no piece of {rom.name} in them)" if rom else ""))
+    return 0
+
+
 def staged_blob(rel: str) -> bytes:
     return subprocess.run(["git", "show", f":{rel}"], cwd=REPO, check=True, capture_output=True).stdout
 
@@ -131,6 +177,11 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--staged", action="store_true", help="scan the staged versions of staged files")
     ap.add_argument("--install-hook", action="store_true", help="install as a git pre-commit hook")
+    ap.add_argument("--site", type=Path, metavar="DIR", help="scan the website that is about to be published")
+    ap.add_argument("--rom", type=Path, help="with --site: also look for pieces of this ROM")
+    ap.add_argument("--known", type=Path, action="append", default=[],
+                    help="with --rom: a file made without the ROM that has public tables the game has too "
+                         "(web/CMakeLists.txt)")
     ap.add_argument("paths", nargs="*", help="explicit files to scan")
     args = ap.parse_args()
 
@@ -140,6 +191,8 @@ def main() -> int:
 
     allow = load_allowlist()
     hashes = known_sha1s()
+    if args.site:
+        return check_site(args.site, args.rom, args.known, hashes)
     # Submodules (gitlinks, mode 160000) are pinned upstream sources, not blobs; skip them.
     gitlinks = {line.split("\t", 1)[1] for line in git("ls-files", "--stage") if line.startswith("160000 ")}
     if args.paths:

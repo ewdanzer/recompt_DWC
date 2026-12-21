@@ -1,0 +1,63 @@
+# Builds the browser version and publishes it to GitHub Pages (docs/plano-web.md). There is no ROM here and none is
+# needed: the site is the page and the engine, and each player's browser makes the game's code from their own ROM.
+#
+# To publish: Settings > Pages > Source: GitHub Actions. Until then only `build` runs to the end.
+name: web
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  EMSCRIPTEN: 7.0.5
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: No game data in the repository
+        run: python3 -I tools/check_no_game_data.py
+      - name: Emscripten
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install "$EMSCRIPTEN"
+          "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSCRIPTEN"
+          sudo apt-get install -y --no-install-recommends ninja-build
+      - name: Build
+        run: |
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          cmake --preset web
+          cmake --build --preset web
+      - name: Test, and check what will be published
+        run: |
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          ctest --preset web
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web/site
+
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

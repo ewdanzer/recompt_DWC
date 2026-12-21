@@ -21,10 +21,11 @@
 const NtrGameInfo* ntr_game_load(const NtrHostApi* api);
 static const NtrGameInfo* g_game;
 
-#define MAX_DIRTY 4096
+#define MAX_DIRTY 16384
+#define MAX_WRITES 4096
 static struct { uint32_t addr; uint8_t val; } g_dirty[MAX_DIRTY];
 static int g_ndirty;
-static struct { uint32_t addr, size, value; } g_writes[256];
+static struct { uint32_t addr, size, value; } g_writes[MAX_WRITES];
 static int g_nwrites;
 static uint32_t g_calls, g_last_call, g_errors;
 static const uint8_t* g_code;
@@ -57,7 +58,7 @@ static void set_byte(uint32_t a, uint8_t v) {
 }
 
 static void log_write(uint32_t a, uint32_t size, uint32_t v) {
-    if (g_nwrites < 256) {
+    if (g_nwrites < MAX_WRITES) {
         g_writes[g_nwrites].addr = a;
         g_writes[g_nwrites].size = size;
         g_writes[g_nwrites].value = v;

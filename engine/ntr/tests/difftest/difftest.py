@@ -1,19 +1,24 @@
 #!/usr/bin/env python3
 """Differential test: recompiled C vs. Unicorn's ARM946 model, one random instruction at a time.
 
-  python tests/difftest/difftest.py --recomp build/release/recompiler/ntr-recomp.exe [--count 300] [--seed 1]
+  python tests/difftest/difftest.py --recomp build/release/recompiler/ntr-recomp.exe [--count 300] [--seed 1] [--wasm]
 
 Needs: pip install unicorn; clang (or clang-cl) on PATH. Uses no game data.
 Each test is "<instr>; bx lr". Unicorn executes only <instr>; the recompiled function runs both and returns.
 Registers r0-r14, flags NZCVQ and the sequence of memory writes are compared.
 
-Two categories run functions instead of instructions, from the call to the return: `whole`, the entries of whole.s, a
-block of hand-written code (regions.txt, `whole`), and `resume`, a coroutine made with setjmp and longjmp (resume.s).
+With --wasm the recompiler writes WebAssembly instead of C, and wasm_host.mjs runs it (needs node on PATH).
+
+Three categories run functions instead of instructions, from the call to the return: `whole`, the entries of whole.s, a
+block of hand-written code (regions.txt, `whole`); `resume`, a coroutine made with setjmp and longjmp (resume.s); and
+`program`, random functions with branches, loops and calls (random_program), where what matters is which values reach
+which instruction.
 """
 from __future__ import annotations
 
 import argparse
 import ctypes
+import json
 import os
 import random
 import shutil
@@ -30,6 +35,7 @@ REPO = Path(__file__).resolve().parents[2]
 CODE_BASE = 0x08000000
 SLOT = 16
 PAGE = 0x1000
+MAX_WRITES = 4096  # stub.c
 ARM_RET = 0xE12FFF1E
 THUMB_RET = 0x4770
 
@@ -253,20 +259,64 @@ CATEGORIES = {
 
 # ---------------------------------------------------------------- harness
 
-def compile_blob(blob: bytes, entries, recomp: Path, work: Path, extra=()) -> Path:
-    """Recompile `blob` (at CODE_BASE) with the functions in `entries` and build it with the stub runtime."""
+class NativeCode:
+    """The recompiled C, built with the stub runtime as a shared library."""
+
+    def __init__(self, blob: bytes, recomp_args: list[str], work: Path):
+        gen = work / "gen"
+        subprocess.run([*recomp_args, "--out", str(gen)], check=True, capture_output=True)
+        dll = work / ("difftest.dll" if os.name == "nt" else "difftest.so")
+        cmd = [find_clang(), "-shared", "-O1", "-w", "-o", str(dll), "-I", str(REPO / "runtime" / "include"),
+               "-I", str(gen), str(REPO / "tests" / "difftest" / "stub.c"), str(gen / "funcs_000.c"),
+               str(gen / "func_table.c")]
+        if os.name != "nt":
+            cmd.insert(1, "-fPIC")
+        subprocess.run(cmd, check=True)
+        self.dll = ctypes.CDLL(str(dll))
+        self.code = ctypes.create_string_buffer(blob, len(blob))
+        self.dll.dt_set_code(self.code, CODE_BASE, len(blob))
+
+    def run(self, addr: int, regs, flags):
+        """Registers r0-r14, flags, memory writes and errors after the function at `addr`; and the number of calls and
+        jumps to code that was not recompiled."""
+        r, f, wb = (ctypes.c_uint32 * 16)(*regs), (ctypes.c_uint32 * 5)(*flags), (ctypes.c_uint32 * (3 * MAX_WRITES))()
+        errors = [] if self.dll.dt_run(addr, r, f) == 0 else ["not recompiled"]
+        if self.dll.dt_errors():
+            errors.append("runtime error")
+        n = self.dll.dt_writes(wb, MAX_WRITES)
+        return list(r)[:15], list(f), [tuple(wb[k * 3:k * 3 + 3]) for k in range(n)], errors, self.dll.dt_calls()
+
+
+class WasmCode:
+    """The recompiled WebAssembly, in a node process."""
+
+    def __init__(self, blob: bytes, recomp_args: list[str], work: Path):
+        game = work / "game.bin"
+        subprocess.run([*recomp_args, "--wasm", str(game)], check=True, capture_output=True)
+        host = REPO / "tests" / "difftest" / "wasm_host.mjs"
+        self.node = subprocess.Popen(["node", str(host), str(game), str(work / "blob.bin"), f"{CODE_BASE:x}"],
+                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+
+    def run(self, addr: int, regs, flags):
+        self.node.stdin.write(json.dumps({"addr": addr, "regs": list(regs), "flags": list(flags)}) + "\n")
+        self.node.stdin.flush()
+        line = self.node.stdout.readline()
+        if not line:
+            raise RuntimeError(f"wasm_host.mjs stopped at {addr:08x}")
+        a = json.loads(line)
+        errors = [a["error"]] if a["error"] else []
+        return a["regs"], a["flags"], [tuple(w) for w in a["writes"]], errors, int(a.get("next") != regs[14])
+
+
+CODE = NativeCode
+
+
+def compile_blob(blob: bytes, entries, recomp: Path, work: Path, extra=()):
+    """Recompile `blob` (at CODE_BASE) with the functions in `entries`, ready to run."""
     (work / "blob.bin").write_bytes(blob)
     (work / "funcs.txt").write_text("".join(f"{a:08x} {'t' if t else 'a'}\n" for a, t in entries))
-    gen = work / "gen"
-    subprocess.run([str(recomp), "--raw", str(work / "blob.bin"), "--raw-base", f"{CODE_BASE:x}", "--raw-funcs",
-                    str(work / "funcs.txt"), "--out", str(gen), *extra], check=True, capture_output=True)
-    dll = work / ("difftest.dll" if os.name == "nt" else "difftest.so")
-    cmd = [find_clang(), "-shared", "-O1", "-w", "-o", str(dll), "-I", str(REPO / "runtime" / "include"), "-I", str(gen),
-           str(REPO / "tests" / "difftest" / "stub.c"), str(gen / "funcs_000.c"), str(gen / "func_table.c")]
-    if os.name != "nt":
-        cmd.insert(1, "-fPIC")
-    subprocess.run(cmd, check=True)
-    return dll
+    return CODE(blob, [str(recomp), "--raw", str(work / "blob.bin"), "--raw-base", f"{CODE_BASE:x}", "--raw-funcs",
+                       str(work / "funcs.txt"), *extra], work)
 
 
 def find_clang() -> str:
@@ -288,8 +338,7 @@ def build(tests, recomp: Path, work: Path):
         blob += b"\0" * (SLOT - 8)
         entries.append((addr, thumb))
     blob += b"\0" * (-len(blob) % PAGE)
-    dll = compile_blob(bytes(blob), entries, recomp, work)
-    return bytes(blob), entries, dll
+    return bytes(blob), entries, compile_blob(bytes(blob), entries, recomp, work)
 
 
 def run_unicorn(blob, addr, thumb, regs, flags, until=None):
@@ -336,8 +385,9 @@ def run_unicorn(blob, addr, thumb, regs, flags, until=None):
 
 # ---------------------------------------------------------------- whole.s, resume.s
 
-def assemble(source: Path, work: Path) -> tuple[bytes, dict[str, int]]:
-    """An ARM source assembled with clang and placed at CODE_BASE: its .text and the addresses of its symbols."""
+def assemble(source: Path, work: Path) -> tuple[bytes, dict[str, int], set[str]]:
+    """An ARM source assembled with clang and placed at CODE_BASE: its .text, the addresses of its symbols and the names
+    of the Thumb functions."""
     obj = work / "asm.o"
     subprocess.run([find_clang(), "--target=armv5te-none-eabi", "-c", str(source), "-o", str(obj)], check=True)
     d = obj.read_bytes()
@@ -355,54 +405,186 @@ def assemble(source: Path, work: Path) -> tuple[bytes, dict[str, int]]:
                 yield link, struct.unpack_from(fmt, d, at)
 
     text = next(bytearray(d[off:off + size]) for name, _, _, _, off, size, *_ in sections if named(shstrndx, name) == ".text")
-    symbols = [(named(link, name), CODE_BASE + value) for link, (name, value, *_) in entries(2, "<IIIBBH")]
+    symbols = [(named(link, name), CODE_BASE + value) for link, (name, value, *_) in entries(2, "<IIIBBH")]  # bit 0: Thumb
     for _, (at, info) in entries(9, "<II"):  # SHT_REL
         word, = struct.unpack_from("<I", text, at)
-        target = symbols[info >> 8][1]
-        if info & 0xFF == 2:  # R_ARM_ABS32
+        target, kind = symbols[info >> 8][1], info & 0xFF
+        to_thumb = target & 1
+        if kind == 2:  # R_ARM_ABS32
             word = (word + target) & 0xFFFFFFFF
-        elif info & 0xFF in (28, 29):  # R_ARM_CALL, R_ARM_JUMP24
-            word = word & 0xFF000000 | (word + ((target - CODE_BASE - at) >> 2)) & 0xFFFFFF
+        elif kind in (28, 29):  # R_ARM_CALL, R_ARM_JUMP24
+            distance = (target & ~1) - (CODE_BASE + at + 8)
+            word = (0xFA000000 | (distance & 2) << 23 if to_thumb else word & 0xFF000000) | (distance >> 2) & 0xFFFFFF
+        elif kind == 10:  # R_ARM_THM_CALL
+            distance = (target & ~1) - (CODE_BASE + at + 4 & (~0 if to_thumb else ~3))
+            word = 0xF000 | distance >> 12 & 0x7FF | (0xF800 if to_thumb else 0xE800) << 16 | (distance >> 1 & 0x7FF) << 16
         else:
-            raise RuntimeError(f"{source.name}: relocation type {info & 0xFF}")
+            raise RuntimeError(f"{source.name}: relocation type {kind}")
         struct.pack_into("<I", text, at, word)
-    return bytes(text), dict(symbols)
+    return bytes(text), {n: a & ~1 for n, a in symbols}, {n for n, a in symbols if a & 1}
 
 
 # For each source: the entries to run, the other functions to recompile, and the `whole` block, if there is one.
 SOURCES = {
     "whole": (("block_entry", "outside_caller", "block_entry2"), ("outside_fn",), ("block", "block_end")),
     "resume": (("driver",), ("coroutine", "save", "restore"), None),
+    "program": None,  # random_program
 }
+
+
+PROGRAM_FUNCTIONS = 60
+
+
+def random_program(r: random.Random) -> str:
+    """Assembly for PROGRAM_FUNCTIONS functions, ARM and Thumb, that call only the ones before them. r0-r7 are for
+    random work, r8 points to memory, r9 counts loops; r10-r12 are changed now and then, in ARM code."""
+    conds = ["eq", "ne", "cs", "cc", "mi", "pl", "vs", "vc", "hi", "ls", "ge", "lt", "gt", "le"]
+    out = [".syntax unified", ".arm", "stop: bx lr"]
+    label = iter(range(1 << 30))
+
+    def lo():
+        return f"r{r.randrange(8)}"
+
+    def work_arm(cond):
+        k = r.randrange(12)
+        s = r.choice(["", "s"])
+        shift = r.choice(["", f", lsl #{r.randrange(32)}", f", lsr #{r.randrange(1, 33)}", f", asr #{r.randrange(1, 33)}",
+                          f", ror #{r.randrange(1, 32)}", ", rrx", f", {r.choice(['lsl', 'lsr', 'asr', 'ror'])} {lo()}"])
+        if k < 4:
+            op = r.choice(["and", "eor", "sub", "rsb", "add", "adc", "sbc", "rsc", "orr", "bic"])
+            return f"{op}{s}{cond} {lo()}, {lo()}, {lo()}{shift}"
+        if k == 4:
+            return f"{r.choice(['mov', 'mvn'])}{s}{cond} {lo()}, #{r.randrange(256)}"
+        if k == 5:
+            return f"{r.choice(['tst', 'teq', 'cmp', 'cmn'])}{cond} {lo()}, {lo()}{shift}"
+        if k == 6:
+            a, b, c, d = r.sample(range(8), 4)
+            return r.choice([f"mul{s}{cond} r{a}, r{b}, r{c}", f"mla{s}{cond} r{a}, r{b}, r{c}, r{d}",
+                             f"umlal{s}{cond} r{a}, r{b}, r{c}, r{d}", f"smull{s}{cond} r{a}, r{b}, r{c}, r{d}"])
+        if k == 7:
+            return r.choice([f"qadd{cond} {lo()}, {lo()}, {lo()}", f"qdsub{cond} {lo()}, {lo()}, {lo()}",
+                             f"smlabt{cond} {lo()}, {lo()}, {lo()}, {lo()}", f"clz{cond} {lo()}, {lo()}",
+                             f"mrs{cond} {lo()}, cpsr", f"msr{cond} cpsr_f, {lo()}"])
+        if k == 8:
+            return f"{r.choice(['ldr', 'str', 'ldrb', 'strb'])}{cond} {lo()}, [r8, #{r.randrange(64) * 4}]"
+        if k == 9:
+            regs = ", ".join(f"r{x}" for x in sorted(r.sample(range(8), r.randrange(1, 6))))
+            return f"{r.choice(['ldm', 'stm'])}{r.choice(['ia', 'ib', 'da', 'db'])}{cond} r8, {{{regs}}}"
+        if k == 10:
+            return f"{r.choice(['mov', 'eor'])}{cond} r{r.randrange(10, 13)}, {lo()}, lsr #3"
+        return f"add{s}{cond} {lo()}, r{r.randrange(10, 13)}, {lo()}"
+
+    def work_thumb():
+        k = r.randrange(6)
+        if k == 0:
+            return f"{r.choice(['ands', 'eors', 'adcs', 'sbcs', 'orrs', 'bics', 'lsls', 'rors', 'asrs'])} {{0}}, {{0}}, {lo()}".format(lo())
+        if k == 1:
+            return f"{r.choice(['adds', 'subs'])} {lo()}, {lo()}, {lo()}"
+        if k == 2:
+            return f"{r.choice(['lsls', 'lsrs', 'asrs'])} {lo()}, {lo()}, #{r.randrange(1, 32)}"
+        if k == 3:
+            return f"{r.choice(['tst', 'cmp', 'cmn'])} {lo()}, {lo()}"
+        if k == 4:
+            return f"{r.choice(['movs', 'adds', 'subs', 'cmp'])} {lo()}, #{r.randrange(256)}"
+        reg = lo()
+        other = r.choice([f"r{x}" for x in range(8) if f"r{x}" != reg])
+        return f"mov {other}, r8\n {r.choice(['ldr', 'str', 'ldrh', 'strb'])} {reg}, [{other}, #{r.randrange(8) * 4}]"
+
+    def body(n, thumb, depth=0):
+        """Statements; some of them are blocks."""
+        for _ in range(r.randrange(2, 9)):
+            k = r.randrange(12)
+            cond = r.choice(conds) if r.random() < 0.4 else ""
+            if k == 0 and depth < 3:  # skip
+                end = f"L{next(label)}"
+                out.append(f" b{r.choice(conds)} {end}")
+                body(n, thumb, depth + 1)
+                out.append(f"{end}:")
+            elif k == 1 and depth < 3:  # either
+                other, end = f"L{next(label)}", f"L{next(label)}"
+                out.append(f" b{r.choice(conds)} {other}")
+                body(n, thumb, depth + 1)
+                out.append(f" b {end}\n{other}:")
+                body(n, thumb, depth + 1)
+                out.append(f"{end}:")
+            elif k == 2 and depth < 1:  # loop
+                head = f"L{next(label)}"
+                if thumb:
+                    out.append(f" push {{r0}}\n movs r0, #{r.randrange(1, 4)}\n mov r9, r0\n pop {{r0}}\n{head}:")
+                    body(n, thumb, depth + 1)
+                    out.append(f" push {{r0}}\n mov r0, r9\n subs r0, #1\n mov r9, r0\n pop {{r0}}\n bne {head}")
+                else:
+                    out.append(f" mov r9, #{r.randrange(1, 4)}\n{head}:")
+                    body(n, thumb, depth + 1)
+                    out.append(f" subs r9, r9, #1\n bne {head}")
+            elif k == 3 and n > 0 and depth < 2:  # call
+                callee = r.randrange(max(0, n - 12), n)
+                if thumb:
+                    out.append(f" bl{'' if is_thumb[callee] else 'x'} f{callee}")
+                elif r.random() < 0.3:
+                    out.append(f" ldr r12, =f{callee}\n blx{cond} r12")
+                else:
+                    out.append(f" bl{'x' if is_thumb[callee] else cond} f{callee}")
+            elif k == 4 and not thumb and depth < 2:  # one of four
+                ends = [f"L{next(label)}" for _ in range(5)]
+                out.append(f" and r10, {lo()}, #3\n cmp r10, #3\n addls pc, pc, r10, lsl #2\n b {ends[4]}")
+                out.extend(f" b {e}" for e in ends[:4])
+                for e in ends[:4]:
+                    out.append(f"{e}:")
+                    out.append(f" {work_arm(cond)}")
+                    if r.random() < 0.5:
+                        out.append(f" b {ends[4]}")
+                out.append(f"{ends[4]}:")
+            else:
+                out.append(f" {work_thumb() if thumb else work_arm(cond)}")
+
+    is_thumb = [r.random() < 0.4 for _ in range(PROGRAM_FUNCTIONS)]
+    for n in range(PROGRAM_FUNCTIONS):
+        out.append(f".{'thumb' if is_thumb[n] else 'arm'}\n.balign 4\n.globl f{n}\n"
+                   f"{'.thumb_func' if is_thumb[n] else ''}\nf{n}:")
+        if is_thumb[n]:
+            out.append(" push {r4-r7, lr}\n mov r4, r9\n push {r4}")
+            body(n, True)
+            out.append(" pop {r4}\n mov r9, r4\n pop {r4-r7, pc}")
+        else:
+            out.append(" push {r4-r7, r9, r10, r11, lr}")
+            body(n, False)
+            if r.random() < 0.3:
+                out.append(f" popne {{r4-r7, r9, r10, r11, pc}}\n {work_arm('')}")
+            if n and r.random() < 0.3:  # ends in a call through a register
+                out.append(f" ldr r12, =f{r.randrange(max(0, n - 12), n)}\n pop {{r4-r7, r9, r10, r11, lr}}\n bx r12")
+            else:
+                out.append(" pop {r4-r7, r9, r10, r11, pc}")
+        out.append(" .ltorg")
+    return "\n".join(out) + "\n"
 
 
 def run_source(name: str, count: int, rng: random.Random, recomp: Path) -> tuple[int, list[str]]:
     work = Path(tempfile.mkdtemp(prefix=f"ntr-difftest-{name}-"))
-    code, sym = assemble(Path(__file__).resolve().parent / f"{name}.s", work)
+    if name == "program":
+        (work / "program.s").write_text(random_program(rng))
+        code, sym, thumb = assemble(work / "program.s", work)
+        run, others, block = [f"f{n}" for n in range(PROGRAM_FUNCTIONS)], (), None
+    else:
+        code, sym, thumb = assemble(Path(__file__).resolve().parent / f"{name}.s", work)
+        run, others, block = SOURCES[name]
     blob = code + b"\0" * (-len(code) % PAGE)
-    run, others, block = SOURCES[name]
-    entries = [sym[n] for n in run]
-    seeds = [(sym[n], False) for n in (*run, *others)]
+    entries = [(sym[n], n in thumb) for n in run]
+    seeds = [(sym[n], n in thumb) for n in (*run, *others)]
     extra = ("--raw-whole", f"{sym[block[0]]:x}", f"{sym[block[1]] - sym[block[0]]:x}") if block else ()
-    dll = ctypes.CDLL(str(compile_blob(blob, seeds, recomp, work, extra)))
-    code_buf = ctypes.create_string_buffer(blob, len(blob))
-    dll.dt_set_code(code_buf, CODE_BASE, len(blob))
+    recompiled = compile_blob(blob, seeds, recomp, work, extra)
     stop = sym["stop"]
     failures = []
     for i in range(count):
-        addr = entries[i % len(entries)]
+        addr, is_thumb = entries[i % len(entries)]
         regs = [rng.getrandbits(32) for _ in range(13)] + [0x02000000 | (rng.getrandbits(20) & ~7), stop]
+        if name == "program":
+            regs[8] = 0x03000000 | (rng.getrandbits(20) & ~3)
         flags = [rng.randrange(2) for _ in range(5)]
-        expected = run_unicorn(blob, addr, False, regs, flags, until=stop)
-        r, f, wb = (ctypes.c_uint32 * 16)(*regs, 0), (ctypes.c_uint32 * 5)(*flags), (ctypes.c_uint32 * (3 * 256))()
-        found = dll.dt_run(addr, r, f) == 0
-        n = dll.dt_writes(wb, 256)
-        got = list(r)[:15], list(f), [tuple(wb[k * 3:k * 3 + 3]) for k in range(n)]
-        errs = [] if found else ["not recompiled"]
-        if dll.dt_errors():
-            errs.append("runtime error")
-        if dll.dt_calls():
-            errs.append(f"{dll.dt_calls()} calls or jumps to code that was not recompiled")
+        expected = run_unicorn(blob, addr, is_thumb, regs, flags, until=stop)
+        *got, errs, calls = recompiled.run(addr, [*regs, 0], flags)
+        if calls:
+            errs.append(f"{calls} calls or jumps to code that was not recompiled")
         errs += [f"r{k} {got[0][k]:08x} != {expected[0][k]:08x}" for k in range(15) if got[0][k] != expected[0][k]]
         if got[1] != expected[1]:
             errs.append(f"flags {got[1]} != {expected[1]}")
@@ -421,7 +603,10 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--only", help="comma-separated categories")
     ap.add_argument("--show", type=int, default=5, help="failures to print per category")
+    ap.add_argument("--wasm", action="store_true", help="test the WebAssembly output instead of the C")
     args = ap.parse_args()
+    global CODE
+    CODE = WasmCode if args.wasm else NativeCode
 
     rng = random.Random(args.seed)
     cats = args.only.split(",") if args.only else [*CATEGORIES, *SOURCES]
@@ -442,13 +627,7 @@ def main() -> int:
             owner.append(name)
 
     work = Path(tempfile.mkdtemp(prefix="ntr-difftest-"))
-    blob, entries, dll_path = build(tests, args.recomp, work)
-    dll = ctypes.CDLL(str(dll_path))
-    code_buf = ctypes.create_string_buffer(blob, len(blob))
-    dll.dt_set_code(code_buf, CODE_BASE, len(blob))
-    Regs = ctypes.c_uint32 * 16
-    Flags = ctypes.c_uint32 * 5
-    WBuf = ctypes.c_uint32 * (3 * 64)
+    blob, entries, recompiled = build(tests, args.recomp, work)
 
     failures: dict[str, list[str]] = {}
     totals: dict[str, int] = {}
@@ -475,18 +654,9 @@ def main() -> int:
                 continue
             failures.setdefault(cat, []).append(f"{enc:08x} unicorn error {e}")
             continue
-        r = Regs(*regs, 0)
-        f = Flags(*flags)
-        dll.dt_run(addr, r, f)
-        wb = WBuf()
-        nw = dll.dt_writes(wb, 64)
-        o_writes = [(wb[i * 3], wb[i * 3 + 1], wb[i * 3 + 2]) for i in range(nw)]
-        o_regs, o_flags = list(r)[:15], list(f)
-        errs = []
-        if dll.dt_errors():
-            errs.append("runtime error")
+        o_regs, o_flags, o_writes, errs, calls = recompiled.run(addr, [*regs, 0], flags)
         for i in range(15):
-            if i == 14 and dll.dt_calls():
+            if i == 14 and calls:
                 continue  # instruction changed lr; the trailing bx lr became an ntr_call
             if o_regs[i] != u_regs[i]:
                 errs.append(f"r{i} {o_regs[i]:08x} != {u_regs[i]:08x}")

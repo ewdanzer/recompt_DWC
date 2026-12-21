@@ -161,6 +161,24 @@ Regra do projeto: **toda mudança em `engine/ntr/` ganha uma entrada aqui** (o q
     função do ov008 rodava a função do ov000 que começa no mesmo endereço, em silêncio. Agora só o módulo fixo
     dispensa a conferência; para os overlays, sem residente, o runtime interpreta o que está na memória. Teste:
     `runtime_overlays` (`tests/test_runtime_overlays.cpp`, com uma ROM inventada). Candidato a PR upstream.
+17. **Versão para o navegador** (`docs/plano-web.md`). No build com Emscripten; o nativo não muda.
+    - `recompiler/include/recomp/wasm.hpp`, `src/emit_wasm.cpp` (novos), `src/main.cpp` (`--wasm FILE`): o recompilador
+      também emite WebAssembly, direto, sem compilador C. Cada função é `fn(ponto) -> próximo endereço` e não deixa nada
+      na pilha do hospedeiro entre dois pontos de sincronização, porque o navegador não oferece *fibers*. Os ciclos e as
+      consultas ao agendador ficam nos mesmos lugares do emissor de C. Só aceita *hooks* `replace`.
+      `emit.cpp`: a escolha das *probe words* dos overlays virou `overlay_probes`, usada pelos dois emissores.
+    - `runtime/src/flat.cpp`, `include/ntr/flat.hpp` (novos): com `NTR_FLAT`, o despachante, as threads do jogo e os
+      serviços que o código gerado importa. Escreve na memória do jogo os mesmos *tokens* de thread do nativo.
+      `runtime.cpp`/`runtime_internal.hpp`: partes só do nativo sob `#ifndef NTR_FLAT`; `Runtime::run_frame()` roda até o
+      fim do frame e volta (só com `NTR_FLAT`); `RuntimeOptions::late_input` lê os botões no início dele; `fatal()` lança
+      exceção em vez de abortar, para a página mostrar o motivo; `halt()` pode atravessar o fim do frame.
+    - `melonds/CMakeLists.txt`, `runtime/CMakeLists.txt`, `melon_platform.cpp`: sem OpenGL, slirp, sockets nem threads
+      no Emscripten (`NTR_NO_NETWORK`: nenhum outro console ao alcance).
+    - `RecompNDS` nasce em memória zerada, nos dois builds. O construtor da `GPU` do melonDS lê `VRAMCaptureBlockFlags`
+      antes de zerá-lo; em memória já usada, isso chamava um renderizador que ainda não existe. Candidato a PR no melonDS.
+    - Testes: `difftest_wasm` (as mesmas categorias, com `tests/difftest/wasm_host.mjs`, e com a troca de thread simulada em
+      metade das execuções); categoria nova `program` nos dois emissores (60 funções ARM/Thumb aleatórias com laços,
+      chamadas e *jump tables*); `web_as_native` (`ctest --preset web`): 38 400 frames iguais aos do nativo.
 
 ## Verificação (portão G1)
 

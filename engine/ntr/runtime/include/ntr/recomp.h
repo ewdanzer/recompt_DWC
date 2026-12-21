@@ -26,7 +26,19 @@ extern "C" {
 #define NTR_PAGE_MASK 0xFFFu
 
 typedef struct NtrCpu NtrCpu;
+#ifdef NTR_FLAT
+/* ydie: a runtime for WebAssembly code (recomp/wasm.hpp), which leaves nothing of a guest thread on the host's stack:
+ * a function is started or gone on with at `label` and says at which guest address, or NTR_UNWIND, to go on. */
+typedef uint32_t (*NtrFunc)(uint32_t label);
+#else
 typedef void (*NtrFunc)(NtrCpu* c);
+#endif
+
+/* A token names a place inside a function where such code can go on: base | function index << 15 | label. The end is
+ * where the runtime's own fake addresses start. NTR_UNWIND: the runtime knows where to go on. */
+#define NTR_TOKEN_BASE 0xC0000000u
+#define NTR_TOKEN_END 0xEE000000u
+#define NTR_UNWIND 0xFFFFFFFFu
 
 struct NtrCpu {
     uint32_t r[16];
@@ -45,6 +57,13 @@ typedef struct NtrFuncEntry {
     uint16_t module; /* see NTR_MODULE_* */
     NtrFunc fn;
 } NtrFuncEntry;
+
+/* NTR_FLAT: one entry per place where a guest call may return to. */
+typedef struct NtrSite {
+    uint32_t addr; /* bit 0: Thumb */
+    uint32_t module;
+    uint32_t token;
+} NtrSite;
 
 /* One entry per ARM9 overlay or code region. It is resident when every probe word matches guest memory. */
 typedef struct NtrOverlayInfo {
