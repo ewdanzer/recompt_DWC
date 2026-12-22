@@ -22,6 +22,12 @@ firmware*.bin
 *.rep/
 /ghidra/
 
+# Remake (Godot): the built extension and the editor's import cache
+/remake/game/bin/
+/remake/game/.godot/
+/remake/web/probe/bin/
+/remake/web/probe/.godot/
+
 # Python / tooling
 __pycache__/
 *.pyc
@@ -37,3 +43,4 @@ __pycache__/
 
 # Claude Code local settings
 .claude/settings.local.json
+/remake/game/i18n/*.translation

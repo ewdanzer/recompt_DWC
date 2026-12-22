@@ -1,0 +1,59 @@
+class_name RomCache
+extends RefCounted
+## What the remake reads from the player's ROM, extracted once by remake-extract into user://rom_cache/.
+## Nothing there may enter the repository. Paths: DWC_ROM and DWC_REMAKE_EXTRACT, else the repository's defaults.
+
+const CACHE := "user://rom_cache"
+
+static var last_error := ""
+
+
+static func repo_path(relative: String) -> String:
+	return ProjectSettings.globalize_path("res://").path_join("../..").path_join(relative).simplify_path()
+
+
+static func rom_path() -> String:
+	var path := OS.get_environment("DWC_ROM")
+	return path if not path.is_empty() else repo_path("rom/YDIE.nds")
+
+
+static func extract_path() -> String:
+	var path := OS.get_environment("DWC_REMAKE_EXTRACT")
+	return path if not path.is_empty() else repo_path("build/dev/remake/remake-extract")
+
+
+static func sprite_dir(sprite_base: String) -> String:
+	return CACHE.path_join("sprites").path_join(sprite_base)
+
+
+## True when the ROM and the extractor are there; otherwise last_error says what is missing.
+static func can_extract() -> bool:
+	if not FileAccess.file_exists(rom_path()):
+		last_error = "no ROM at " + rom_path()
+		return false
+	if not FileAccess.file_exists(extract_path()):
+		last_error = "no remake-extract at " + extract_path()
+		return false
+	return true
+
+
+## Extracts the sprite sets that are not in the cache yet. False (and last_error) when that fails.
+static func ensure(bases: PackedStringArray) -> bool:
+	var complete := FileAccess.file_exists(CACHE.path_join("species.json"))
+	for base in bases:
+		for file in ["sheet.png", "sheet_hd.png", "anim.json"]:
+			complete = complete and FileAccess.file_exists(sprite_dir(base).path_join(file))
+	if complete:
+		return true
+	if not can_extract():
+		return false
+	var args := PackedStringArray([rom_path(), ProjectSettings.globalize_path(CACHE)])
+	if not bases.is_empty():
+		args.append("--species")
+		args.append_array(bases)
+	var output := []
+	var code := OS.execute(extract_path(), args, output, true)
+	if code != 0:
+		last_error = "remake-extract exited with %d: %s" % [code, "".join(output).strip_edges()]
+		return false
+	return true

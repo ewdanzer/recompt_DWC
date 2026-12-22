@@ -1,0 +1,14 @@
+; The web probe of milestone M0 (docs/notes/remake-web.md): does the remake's extension load in a browser?
+
+config_version=5
+
+[application]
+
+config/name="DWC Remake web probe"
+run/main_scene="res://probe.tscn"
+config/features=PackedStringArray("4.8", "GL Compatibility")
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"

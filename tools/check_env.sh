@@ -99,6 +99,15 @@ else
     fail dsd-ghidra "zip not found in ~/.local/opt/dsd-ghidra"
 fi
 
+echo "Remake (remake/, docs/plano-remake-hd2d.md)"
+# Optional: only the remake needs it, so a missing editor is not a failure. GODOT=/path/to/godot overrides.
+GODOT="${GODOT:-$ROOT/build/godot/godot}"
+if [ -x "$GODOT" ] && godot_version="$("$GODOT" --headless --version 2>/dev/null | tail -1)" && [ -n "$godot_version" ]; then
+    ok godot "$godot_version"
+else
+    printf '  --   %-16s %s\n' godot "not installed (bash tools/setup_godot.sh)"
+fi
+
 echo "ROM"
 if [ -f "$ROM" ]; then
     sha1="$(sha1sum "$ROM" | awk '{print $1}')"

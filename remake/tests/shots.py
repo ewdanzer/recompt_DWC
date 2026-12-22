@@ -1,0 +1,270 @@
+#!/usr/bin/env python3
+"""Pictures of the remake's scenes through Godot's movie writer (needs a display), and what the tests measure in them.
+    shots.py farm|sky|post|menu <godot> <project folder> <work folder>
+menu: the Digimon's sheet open (--open-status, --report-ui) at 1920x1080.
+post: tilt-shift (--no-tilt-shift), the glow around a lamp at 21:30 (--no-glow, --report-lamps), no shadow of the
+      lamp's own pole, fireflies at night
+and none at noon (--no-fireflies).
+sky: the light at 07:00, 12:00, 18:00 and 21:30 (--minute), and the Digimon's shadow at noon (--no-shadows).
+farm: the farm scene without the game (-- --offline) twice, with the Digimon and without it (--hide-digimon); the
+last frame of each must be
+1920x1080, and every pixel that differs must lie in the middle third of the picture. Exit 77 without a display.
+"""
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "rom" / "tests"))
+from png_rgb import read_png  # noqa: E402
+
+failures = 0
+
+
+def check(ok, what):
+    global failures
+    print(("PASS " if ok else "FAIL ") + what, flush=True)
+    failures += not ok
+
+
+def movie(godot, project, scene, out, frames=120, args=(), keep=(), log=None):
+    """Runs `scene` for `frames` frames at a fixed 60 fps and returns the path of the last picture; the frames whose
+    numbers are in `keep` stay too (frame<NNNNNNNN>.png). `log`: a list that receives Godot's standard output lines."""
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True)
+    # --render-1080p: the screen here cannot fit a 1920x1080 window, and the movie writer would scale a smaller render.
+    cmd = [godot, "--path", str(project), "--resolution", "1920x1080", "--write-movie", str(out / "frame.png"),
+           "--fixed-fps", "60", "--quit-after", str(frames), scene, "--", "--render-1080p", *args]
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+    pictures = sorted(out.glob("frame*.png"))
+    if r.returncode != 0 or not pictures:
+        print(r.stdout[-2000:], r.stderr[-2000:])
+        raise RuntimeError(f"godot exited {r.returncode} with {len(pictures)} pictures")
+    for p in pictures[:-1]:
+        if int(p.stem[len("frame"):]) not in keep:
+            p.unlink()  # only the last one (and the ones asked for) are measured
+    if log is not None:
+        log.extend(r.stdout.splitlines())
+    return pictures[-1]
+
+
+def farm(godot, project, work):
+    shown = read_png(movie(godot, project, "res://scenes/farm.tscn", work / "shown", args=["--offline"]))
+    hidden = read_png(movie(godot, project, "res://scenes/farm.tscn", work / "hidden",
+                            args=["--offline", "--hide-digimon"]))
+    for name, (w, h, _, _) in (("with", shown), ("without", hidden)):
+        check((w, h) == (1920, 1080), f"the picture {name} the Digimon is 1920x1080 ({w}x{h})")
+    if shown[:2] != hidden[:2]:
+        return
+    w, h, ch, a = shown
+    b = hidden[3]
+    xs, ys = [], []
+    for y in range(h):
+        ra, rb = a[y], b[y]
+        if ra == rb:
+            continue
+        for x in range(w):
+            if ra[x * ch:x * ch + 3] != rb[x * ch:x * ch + 3]:
+                xs.append(x)
+                ys.append(y)
+    check(bool(xs), f"the Digimon changes the picture ({len(xs)} pixels)")
+    if xs:
+        box = (min(xs), min(ys), max(xs), max(ys))
+        inside = box[0] >= w // 3 and box[2] < 2 * w // 3 and box[1] >= h // 3 and box[3] < 2 * h // 3
+        check(inside, f"every changed pixel is in the middle third (box {box})")
+
+
+def luminance(picture, box=None, mask=None):
+    """Mean luminance (0-255, Rec. 709) of a picture, of a box (x0, y0, x1, y1) in it, or of the pixels in `mask`."""
+    w, h, ch, rows = picture
+    if mask is not None:
+        points = mask
+    else:
+        x0, y0, x1, y1 = box or (0, 0, w - 1, h - 1)
+        step = 1 if box else 3
+        points = [(x, y) for y in range(y0, y1 + 1, step) for x in range(x0, x1 + 1, step)]
+    total = 0.0
+    for x, y in points:
+        p = rows[y][x * ch:x * ch + 3]
+        total += 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2]
+    return total / max(1, len(points))
+
+
+def differing(a, b, box=None):
+    """The pixels (x, y) where two pictures of the same size differ, inside `box` if given."""
+    w, h, ch, ra = a
+    rb = b[3]
+    x0, y0, x1, y1 = box or (0, 0, w - 1, h - 1)
+    out = []
+    for y in range(y0, y1 + 1):
+        la, lb = ra[y], rb[y]
+        if la == lb:
+            continue
+        out.extend((x, y) for x in range(x0, x1 + 1) if la[x * ch:x * ch + 3] != lb[x * ch:x * ch + 3])
+    return out
+
+
+def sky(godot, project, work):
+    """The light at four times of day (--minute), and the Digimon's shadow at noon."""
+    pictures = {}
+    for minute in (420, 720, 1080, 1290):
+        pictures[minute] = read_png(movie(godot, project, "res://scenes/farm.tscn", work / f"m{minute}", frames=30,
+                                          args=["--offline", "--minute", str(minute)]))
+    lum = {m: luminance(p) for m, p in pictures.items()}
+    order = lum[720] > lum[420] > lum[1080] > lum[1290]
+    check(order, "mean luminance 12:00 > 07:00 > 18:00 > 21:30 (" + ", ".join(f"{m}: {v:.1f}" for m, v in lum.items()) + ")")
+
+    # The shadow is measured without glow and tilt-shift: they spread faint differences far from the shadow itself.
+    plain = ["--offline", "--minute", "720", "--no-glow", "--no-tilt-shift"]
+    on = read_png(movie(godot, project, "res://scenes/farm.tscn", work / "noon_plain", frames=30, args=plain))
+    off = read_png(movie(godot, project, "res://scenes/farm.tscn", work / "noon_no_shadows", frames=30,
+                         args=plain + ["--no-shadows"]))
+    off_hidden = read_png(movie(godot, project, "res://scenes/farm.tscn", work / "noon_no_shadows_hidden", frames=30,
+                                args=plain + ["--no-shadows", "--hide-digimon"]))
+    sprite = set(differing(off, off_hidden))
+    check(bool(sprite), f"the Digimon is in the noon picture ({len(sprite)} pixels)")
+    if not sprite:
+        return
+    xs, ys = [p[0] for p in sprite], [p[1] for p in sprite]
+    w, h = off[0], off[1]
+    box = (max(0, min(xs) - 80), max(0, min(ys) - 80), min(w - 1, max(xs) + 80), min(h - 1, max(ys) + 80))
+    shade = [p for p in differing(on, off, box) if p not in sprite]
+    darker = luminance(on, mask=shade) / max(1e-6, luminance(off, mask=shade)) if shade else 1.0
+    check(len(shade) >= 200 and darker <= 0.85,
+          f"at noon the ground by the Digimon is at least 15% darker with shadows ({len(shade)} pixels, "
+          f"{100 * (1 - darker):.0f}% darker)")
+
+
+def lum_grid(picture, box):
+    """Luminance rows (lists of floats) of a box (x0, y0, x1, y1) of a picture."""
+    w, h, ch, rows = picture
+    x0, y0, x1, y1 = box
+    return [[0.2126 * rows[y][x * ch] + 0.7152 * rows[y][x * ch + 1] + 0.0722 * rows[y][x * ch + 2]
+             for x in range(x0, x1 + 1)] for y in range(y0, y1 + 1)]
+
+
+def laplacian_variance(picture, box):
+    """Variance of the 4-neighbour Laplacian of the luminance in a box: how much fine detail it has."""
+    g = lum_grid(picture, box)
+    values = [g[y - 1][x] + g[y + 1][x] + g[y][x - 1] + g[y][x + 1] - 4 * g[y][x]
+              for y in range(1, len(g) - 1) for x in range(1, len(g[0]) - 1)]
+    mean = sum(values) / len(values)
+    return sum((v - mean) ** 2 for v in values) / len(values)
+
+
+def blobs(a, b, box, threshold=30.0, max_area=2500):
+    """Connected spots (4-neighbour) where the luminance of two pictures differs by at least `threshold`, inside a box;
+    returns the areas of the ones no bigger than `max_area`."""
+    ga, gb = lum_grid(a, box), lum_grid(b, box)
+    h, w = len(ga), len(ga[0])
+    seen = [[abs(ga[y][x] - gb[y][x]) < threshold for x in range(w)] for y in range(h)]
+    areas = []
+    for y in range(h):
+        for x in range(w):
+            if seen[y][x]:
+                continue
+            seen[y][x] = True
+            stack, area = [(x, y)], 0
+            while stack:
+                cx, cy = stack.pop()
+                area += 1
+                for nx, ny in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)):
+                    if 0 <= nx < w and 0 <= ny < h and not seen[ny][nx]:
+                        seen[ny][nx] = True
+                        stack.append((nx, ny))
+            if area <= max_area:
+                areas.append(area)
+    return areas
+
+
+def post(godot, project, work):
+    """Tilt-shift, bloom around a lamp, fireflies at night and none at noon."""
+    farm = "res://scenes/farm.tscn"
+    noon = read_png(movie(godot, project, farm, work / "noon", frames=30, args=["--offline", "--minute", "720"]))
+    flat = read_png(movie(godot, project, farm, work / "noon_flat", frames=30,
+                          args=["--offline", "--minute", "720", "--no-tilt-shift"]))
+    w, h = noon[0], noon[1]
+    band = (0, int((0.55 - 0.09) * h), w - 1, int((0.55 + 0.09) * h))  # focus_center 0.55, focus_band 0.18
+    top = (0, 0, w - 1, int(0.15 * h))
+    ratio_on = laplacian_variance(noon, band) / max(1e-6, laplacian_variance(noon, top))
+    ratio_off = laplacian_variance(flat, band) / max(1e-6, laplacian_variance(flat, top))
+    check(ratio_on >= 2.0, f"with tilt-shift the focus band has at least 2x the detail of the top 15% ({ratio_on:.2f})")
+    check(ratio_off < 1.3, f"without tilt-shift the ratio stays below 1.3 ({ratio_off:.2f})")
+
+    lines = []
+    # Without the Digimon: its own animation would count as spots that change.
+    night = read_png(movie(godot, project, farm, work / "night", frames=61, keep=(50,), log=lines,
+                           args=["--offline", "--minute", "1290", "--hide-digimon", "--report-lamps"]))
+    dark = read_png(movie(godot, project, farm, work / "night_no_glow", frames=61,
+                          args=["--offline", "--minute", "1290", "--hide-digimon", "--no-glow"]))
+    lamps = [tuple(float(v) for v in line.split()[2:4]) for line in lines if line.startswith("lamp ")]
+    check(bool(lamps), f"the scene reports where its lamps are on screen ({len(lamps)})")
+    on_screen = sorted(((x, y) for x, y in lamps if 40 <= x < w - 40 and 40 <= y < h - 40),
+                       key=lambda p: (p[0] - w / 2) ** 2 + (p[1] - h / 2) ** 2)  # the lamp nearest the middle
+    if on_screen:
+        lx, ly = on_screen[0]
+        ring = [(x, y) for y in range(int(ly) - 40, int(ly) + 41) for x in range(int(lx) - 40, int(lx) + 41)
+                if 22 ** 2 <= (x - lx) ** 2 + (y - ly) ** 2 <= 40 ** 2]
+        brighter = luminance(night, mask=ring) / max(1e-6, luminance(dark, mask=ring))
+        check(brighter >= 1.10, f"at 21:30 a 40 px ring around the lamp at ({lx:.0f}, {ly:.0f}) is at least 10% "
+              f"brighter with glow ({100 * (brighter - 1):.0f}%)")
+    else:
+        check(False, f"a lamp is on screen, 40 px from the edges ({lamps})")
+    # The lamp's own pole must not shadow the ground in front of it (the bulb sits just above and behind the pole).
+    bases = [tuple(float(v) for v in line.split()[2:4]) for line in lines if line.startswith("lamp_base ")]
+    bases = sorted(((x, y) for x, y in bases if 140 <= x < w - 140 and 0 <= y < h - 80),
+                   key=lambda p: (p[0] - w / 2) ** 2 + (p[1] - h / 2) ** 2)
+    if bases:
+        bx, by = int(bases[0][0]), int(bases[0][1]) + 60
+        front = luminance(night, box=(bx - 15, by - 10, bx + 15, by + 10))
+        sides = (luminance(night, box=(bx - 115, by - 10, bx - 85, by + 10))
+                 + luminance(night, box=(bx + 85, by - 10, bx + 115, by + 10))) / 2
+        check(front >= 0.8 * sides, f"at 21:30 the ground in front of the lamp's pole is lit like the ground beside it "
+              f"({front:.1f} vs {sides:.1f})")
+    else:
+        check(False, f"the ground under a lamp is on screen ({lines})")
+
+    earlier = read_png(work / "night" / "frame00000050.png")
+    field = (0, 100, w - 1, h - 1)  # below the back fence: inside the fence
+    spots = blobs(earlier, night, field)
+    check(len(spots) >= 20, f"at 21:30 two frames 10 apart differ in at least 20 small spots ({len(spots)})")
+    plain = read_png(movie(godot, project, farm, work / "noon_no_fireflies", frames=30,
+                           args=["--offline", "--minute", "720", "--no-fireflies"]))
+    same = noon[3] == plain[3]
+    check(same, "at 12:00 there are no fireflies (the picture is the same without them)")
+
+
+def menu(godot, project, work):
+    """The Digimon's sheet open on the farm, at 1920x1080 (the other window sizes are checked without a display, in
+    test_status_menu.gd: this screen cannot open bigger windows)."""
+    farm = "res://scenes/farm.tscn"
+    lines = []
+    shown = read_png(movie(godot, project, farm, work / "open", frames=30, log=lines,
+                           args=["--offline", "--open-status", "--report-ui"]))
+    closed = read_png(movie(godot, project, farm, work / "closed", frames=30, args=["--offline"]))
+    w, h = shown[0], shown[1]
+    check((w, h) == (1920, 1080), f"the picture is 1920x1080 ({w}x{h})")
+    panels = [tuple(float(v) for v in line.split()[2:6]) for line in lines if line.startswith("ui status_panel ")]
+    check(len(panels) == 1, f"the scene reports where the sheet is ({panels})")
+    if not panels or (w, h) != (1920, 1080):
+        return
+    x, y, pw, ph = panels[0]
+    check(x >= 0 and y >= 0 and x + pw <= w and y + ph <= h, f"the sheet ({x:.0f}, {y:.0f}, {pw:.0f}x{ph:.0f}) is inside the picture")
+    box = (int(x), int(y), int(x + pw) - 1, int(y + ph) - 1)
+    changed = len(differing(shown, closed, box))
+    check(changed >= 0.8 * pw * ph, f"the sheet is drawn where it says ({100 * changed / (pw * ph):.0f}% of its box changed)")
+
+
+def main():
+    what, godot, project, work = sys.argv[1], sys.argv[2], pathlib.Path(sys.argv[3]), pathlib.Path(sys.argv[4])
+    if not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"):
+        print("skipped: no display")
+        return 77
+    {"farm": farm, "sky": sky, "post": post, "menu": menu}[what](godot, project, work)
+    print(f"{what}: " + ("all checks passed" if not failures else f"{failures} check(s) failed"))
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

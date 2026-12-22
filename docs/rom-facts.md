@@ -303,11 +303,14 @@ registradores, devolve −1 e, na chamada seguinte, continua do ponto em que par
 
 ### Ficha do Digimon
 
-Lista em `*0x0211247C`: `+0x04` é a quantidade e `+0x0C`, os ponteiros. Cada ficha tem `0x1D4` bytes, em palavras de 32 bits:
+Lista em `*0x0211247C`: `+0x00` é a vtable (`0x020BF3C0`), `+0x04` a quantidade, `+0x08` aponta para uma palavra 1
+logo antes da primeira ficha e `+0x0C` aponta para a primeira ficha. Isso foi conferido com um só Digimon (o save da
+fatia do remake). Com mais de um, o arranjo das fichas (vetor de ponteiros ou fichas seguidas) ainda não foi conferido.
+Cada ficha tem `0x1D4` bytes, em palavras de 32 bits:
 
 | Deslocamento | Conteúdo |
 |---|---|
-| `+0x00` | espécie; os dados dela ficam em `0x020C1978 + 0x84·espécie`, com o estágio em `+0x0C` (0 a 6; 3 é Rookie) |
+| `+0x00` | espécie; os dados dela ficam em `0x020C1978 + 0x84·espécie` (tabela abaixo) |
 | `+0x08` | saciedade: cai 1 a cada 120 minutos; em 0, fome |
 | `+0x58`–`+0x74` | HP, TP, HP e TP máximos, ataque, defesa, sabedoria, velocidade |
 | `+0x140`, `+0x144` | doente; à beira da morte. Impedem de lutar |
@@ -316,3 +319,51 @@ Lista em `*0x0211247C`: `+0x04` é a quantidade e `+0x0C`, os ponteiros. Cada fi
 | `+0x1B4` | contagem até adoecer; escrever 0 faz adoecer |
 
 O save guarda esses números com menos bits: HP até 8191 e atributos até 511.
+
+Tabela de espécies em `arm9:0x020C1978`, `0x84` bytes por espécie, parte da imagem estática do ARM9 (`arm9.bin`,
+deslocamento `0xC1978`):
+
+| Deslocamento | Conteúdo |
+|---|---|
+| `+0x00` | ponteiro para o nome em maiúsculas (`"BOTAMON"`) |
+| `+0x04` | ponteiro para o nome-base dos sprites (`"m007_botamon"`): `digimon/<base>_main.{nclr,ncbr,ncer,nanr}` e `digimon/<base>_sub.{nclr,ncgr,ncer,nanr}` no NitroFS |
+| `+0x0C` | estágio: 0 Digitama, 1 Baby I, 2 Baby II, 3 Rookie, 4 Champion, 5 Ultimate, 6 Mega |
+
+Exemplos: 0 é `DIGITAMA_0` (`e000_digitama`), 13 `PUNIMON` (`m006_punimon`), 14 `BOTAMON` (`m007_botamon`, estágio 1),
+15 `POYOMON` e 27 `PYOKOMON` (`m108_pyokomon`, estágio 2).
+
+A tabela tem **228 entradas**:
+
+- 0 a 223 são as espécies, uma por conjunto de sprites. São 224 conjuntos em `digimon/`: 8 Digitama (`e000`–`e007`) e
+  216 Digimon.
+- 224 a 227 se chamam todas `OREMON` e têm estágio 6. Usam os sprites de `m201_agumon`, `m509_shinegraymon`,
+  `m330_geograymon` e `m331_seadramon`. Para que servem não foi visto.
+- Na entrada 228, os ponteiros de nome e de sprite já apontam para bytes que não são texto: a tabela acaba ali.
+
+### Sprites dos Digimon
+
+Lidos por `remake/rom/nitro_sprite.cpp` e conferidos contra a tela da base (`remake_nitro_sprite_oracle`):
+
+- `digimon/<base>_main` usa caracteres **NCBR**: na seção RAHC, o byte `+0x0C` vale 1, e os pixels de cada objeto
+  vêm linha a linha (mapa de bits), não em blocos 8×8. `_sub` usa NCGR em blocos, com o mesmo byte valendo 0.
+- As células (NCER) têm tabela de transferência para a VRAM: cada célula tem os próprios caracteres (deslocamento e
+  tamanho). Os objetos contam os blocos a partir dali (no Botamon, todos começam no bloco 0). Mapeamento 1D com
+  blocos de 64 bytes (`+0x08` = 1).
+- Botamon (`m007_botamon`): `main` tem 65 células de 16×16 em 4 bpp e 40 animações; `sub` tem 18 células e 13
+  animações. Na base, a célula 3 de `main` aparece na tela de baixo, em (52, 265) das duas telas empilhadas.
+- No NANR deste jogo, o tamanho do arquivo no cabeçalho não confere: leia pelas posições da seção.
+
+### Estado da fazenda para o remake
+
+O que a fatia vertical do remake lê (`remake/oracle/farm_snapshot.cpp`, `read_farm`): cena (`0x0210CEB0`), minutos do
+ano (`0x02112518`), ano, dinheiro e dias (estado global), e a primeira ficha com nome e sprite da tabela de espécies.
+O relógio anda 32 minutos do jogo a cada 400 quadros: 12,5 quadros por minuto, e um dia jogado (7:00 às 22:00) leva
+cerca de 11 250 quadros.
+
+O save da fatia sai de `remake/tools/make_slice_save.sh` (`new_game_and_save.txt` até o quadro 9400). Continuado até a
+base por `tests/scenarios/continue_to_base.txt`, com o relógio de teste, a RAM depois do quadro 1951 tem:
+
+- cena 3, minuto 530 do ano, ano 0, dinheiro 10000, dias 0;
+- espécie 14 (`BOTAMON`, estágio 1), saciedade 4;
+- HP 320/320, TP 11/11, ataque 10, defesa 11, sabedoria 11, velocidade 11;
+- nem ferido nem doente.

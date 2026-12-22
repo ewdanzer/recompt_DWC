@@ -1,0 +1,43 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://art/particles/leaf.png" id="1"]
+
+[sub_resource type="StandardMaterial3D" id="leaf"]
+transparency = 2
+alpha_scissor_threshold = 0.5
+cull_mode = 2
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("1")
+texture_filter = 0
+billboard_mode = 3
+roughness = 1.0
+
+[sub_resource type="QuadMesh" id="quad"]
+material = SubResource("leaf")
+size = Vector2(0.25, 0.25)
+
+[sub_resource type="Gradient" id="tints"]
+offsets = PackedFloat32Array(0, 0.35, 0.7, 1)
+colors = PackedColorArray(0.95, 0.55, 0.2, 1, 0.95, 0.8, 0.3, 1, 0.6, 0.75, 0.3, 1, 0.8, 0.4, 0.2, 1)
+
+[node name="Leaves" type="CPUParticles3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7, 0)
+amount = 36
+lifetime = 12.0
+preprocess = 12.0
+use_fixed_seed = true
+seed = 1
+local_coords = false
+mesh = SubResource("quad")
+emission_shape = 3
+emission_box_extents = Vector3(14, 0.5, 10)
+direction = Vector3(0.4, -1, 0.2)
+spread = 20.0
+gravity = Vector3(0, 0, 0)
+initial_velocity_min = 0.5
+initial_velocity_max = 0.8
+angular_velocity_min = -120.0
+angular_velocity_max = 120.0
+angle_min = -180.0
+angle_max = 180.0
+color_initial_ramp = SubResource("tints")

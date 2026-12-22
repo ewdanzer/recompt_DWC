@@ -13,7 +13,8 @@
         "CMAKE_CXX_COMPILER": "clang++",
         "CMAKE_EXE_LINKER_FLAGS": "-fuse-ld=lld",
         "CMAKE_SHARED_LINKER_FLAGS": "-fuse-ld=lld",
-        "CMAKE_MODULE_LINKER_FLAGS": "-fuse-ld=lld"
+        "CMAKE_MODULE_LINKER_FLAGS": "-fuse-ld=lld",
+        "YDIE_BUILD_REMAKE": "ON"
       }
     },
     {

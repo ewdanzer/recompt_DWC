@@ -1,0 +1,9 @@
+[configuration]
+
+entry_symbol = "dwc_remake_library_init"
+compatibility_minimum = "4.8"
+reloadable = false
+
+[libraries]
+
+web.wasm32 = "res://bin/libdwc_remake.web.wasm32.wasm"

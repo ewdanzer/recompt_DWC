@@ -1,0 +1,196 @@
+// remake-extract: reads the player's ROM for the remake. Everything it writes is derived from the ROM: it goes to
+// build/ or to the game's user data folder, never into the repository.
+//   remake-extract <rom> <dir> [--species <sprite_base>...]
+//       <dir>/species.json, and per sprite set (default: all): <dir>/sprites/<base>/{sheet.png, sheet_hd.png, anim.json}
+//   remake-extract cells <rom> <sprite_base> <dir>
+//       every cell of digimon/<base>_{main,sub} as <side>_<NNN>.png
+// A ROM that is not the known game exits with code 2 and writes nothing.
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <set>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "known_rom.hpp"
+#include "nitro_sprite.hpp"
+#include "ntr/rom.hpp"
+#include "species_table.hpp"
+#include "upscale.hpp"
+
+namespace {
+
+namespace fs = std::filesystem;
+using remake::rom::Rgba8Image;
+using remake::rom::SpriteSet;
+
+constexpr int kScaleHd = 4;
+
+std::vector<uint8_t> file_of(const ntr::Rom& rom, const std::string& path) {
+    const std::optional<ntr::NitroFile> f = rom.find_file(path);
+    if (!f) throw std::runtime_error("not in the ROM: " + path);
+    const std::span<const uint8_t> bytes = rom.fat_file(f->id);
+    return {bytes.begin(), bytes.end()};
+}
+
+// digimon/<base>_<side>: the main set's characters are NCBR, the sub set's NCGR.
+SpriteSet load_set(const ntr::Rom& rom, const std::string& base, const std::string& side) {
+    const std::string stem = "digimon/" + base + "_" + side;
+    const std::string chars = rom.find_file(stem + ".ncbr") ? stem + ".ncbr" : stem + ".ncgr";
+    return remake::rom::decode_sprite(file_of(rom, stem + ".nclr"), file_of(rom, chars), file_of(rom, stem + ".ncer"),
+                                      file_of(rom, stem + ".nanr"));
+}
+
+void write_text(const fs::path& path, const std::string& text) {
+    std::ofstream out(path, std::ios::binary);
+    out << text;
+    if (!out) throw std::runtime_error("cannot write " + path.string());
+}
+
+void write_png(const fs::path& path, const Rgba8Image& image) {
+    std::string error;
+    if (!remake::rom::write_png_rgba(path, image, error)) throw std::runtime_error(error);
+}
+
+std::string json_string(const std::string& s) {
+    std::string out = "\"";
+    for (char c : s) {
+        if (c == '"' || c == '\\') out += '\\';
+        out += c;
+    }
+    return out + "\"";
+}
+
+void blit(Rgba8Image& sheet, const Rgba8Image& image, int x, int y) {
+    for (int row = 0; row < image.height; row++)
+        std::copy_n(&image.rgba[size_t(row) * image.width * 4], size_t(image.width) * 4,
+                    &sheet.rgba[(size_t(y + row) * sheet.width + x) * 4]);
+}
+
+// The cells of the main set in a grid (1 px apart), in 1x and, each cell enlarged on its own, in kScaleHd x.
+void write_sprite(const ntr::Rom& rom, const std::string& base, const fs::path& dir) {
+    const SpriteSet set = load_set(rom, base, "main");
+    int cell_w = 1, cell_h = 1;
+    for (const Rgba8Image& c : set.cells) {
+        cell_w = std::max(cell_w, c.width);
+        cell_h = std::max(cell_h, c.height);
+    }
+    const int count = int(set.cells.size());
+    const int columns = std::max(1, int(std::ceil(std::sqrt(double(count)))));
+    const int rows = std::max(1, (count + columns - 1) / columns);
+    Rgba8Image sheet, hd;
+    sheet.width = columns * (cell_w + 1);
+    sheet.height = rows * (cell_h + 1);
+    sheet.rgba.assign(size_t(sheet.width) * sheet.height * 4, 0);
+    hd.width = sheet.width * kScaleHd;
+    hd.height = sheet.height * kScaleHd;
+    hd.rgba.assign(size_t(hd.width) * hd.height * 4, 0);
+
+    std::ostringstream json;
+    json << "{\n  \"scale_hd\": " << kScaleHd << ",\n  \"cells\": [";
+    for (int i = 0; i < count; i++) {
+        const Rgba8Image& c = set.cells[size_t(i)];
+        const int x = (i % columns) * (cell_w + 1), y = (i / columns) * (cell_h + 1);
+        blit(sheet, c, x, y);
+        blit(hd, remake::rom::upscale_xbrz(c, kScaleHd), x * kScaleHd, y * kScaleHd);
+        json << (i ? ",\n" : "\n") << "    {\"x\": " << x << ", \"y\": " << y << ", \"w\": " << c.width
+             << ", \"h\": " << c.height << ", \"origin_x\": " << set.origins[size_t(i)][0]
+             << ", \"origin_y\": " << set.origins[size_t(i)][1] << "}";
+    }
+    json << "\n  ],\n  \"animations\": [";
+    for (size_t a = 0; a < set.animations.size(); a++) {
+        json << (a ? ",\n" : "\n") << "    {\"frames\": [";
+        const auto& frames = set.animations[a].frames;
+        for (size_t f = 0; f < frames.size(); f++)
+            json << (f ? ", " : "") << "{\"cell\": " << frames[f].cell << ", \"duration\": " << frames[f].duration_frames
+                 << "}";
+        json << "]}";
+    }
+    json << "\n  ]\n}\n";
+
+    fs::create_directories(dir);
+    write_png(dir / "sheet.png", sheet);
+    write_png(dir / "sheet_hd.png", hd);
+    write_text(dir / "anim.json", json.str());
+}
+
+int extract(const ntr::Rom& rom, const fs::path& out, std::vector<std::string> bases) {
+    const std::vector<remake::rom::SpeciesEntry> species = remake::rom::read_species(rom);
+    fs::create_directories(out);
+    std::ostringstream json;
+    json << "[";
+    for (size_t i = 0; i < species.size(); i++) {
+        const auto& e = species[i];
+        json << (i ? ",\n " : "\n ") << "{\"index\": " << e.index << ", \"name\": " << json_string(e.name)
+             << ", \"sprite_base\": " << json_string(e.sprite_base) << ", \"stage\": " << e.stage << "}";
+    }
+    json << "\n]\n";
+    write_text(out / "species.json", json.str());
+
+    if (bases.empty()) {
+        std::set<std::string> seen;
+        for (const auto& e : species)
+            if (seen.insert(e.sprite_base).second) bases.push_back(e.sprite_base);
+    }
+    for (const std::string& base : bases) write_sprite(rom, base, out / "sprites" / base);
+    std::printf("%zu species, %zu sprite sets in %s\n", species.size(), bases.size(), out.c_str());
+    return 0;
+}
+
+int cells(const ntr::Rom& rom, const std::string& base, const fs::path& dir) {
+    fs::create_directories(dir);
+    for (const char* side : {"main", "sub"}) {
+        const SpriteSet set = load_set(rom, base, side);
+        for (size_t i = 0; i < set.cells.size(); i++) {
+            char name[32];
+            std::snprintf(name, sizeof name, "%s_%03zu.png", side, i);
+            write_png(dir / name, set.cells[i]);
+        }
+        std::printf("%s %s: %zu cells, %zu animations\n", base.c_str(), side, set.cells.size(), set.animations.size());
+    }
+    return 0;
+}
+
+int usage() {
+    std::fprintf(stderr,
+                 "usage: remake-extract <rom> <dir> [--species <sprite_base>...]\n"
+                 "       remake-extract cells <rom> <sprite_base> <dir>\n");
+    return 64;
+}
+
+// Opens the ROM; nullopt (and the reason on stderr) when it is not the known game.
+std::optional<ntr::Rom> open_known(const char* path) {
+    ntr::Rom rom = ntr::Rom::open(path);
+    const ydie::RomCheck check = ydie::check_rom(rom);
+    if (!check.ok()) {
+        std::fprintf(stderr, "this ROM cannot be used: %s\n", check.message.c_str());
+        return std::nullopt;
+    }
+    return rom;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    if (argc < 3) return usage();
+    try {
+        if (std::string(argv[1]) == "cells") {
+            if (argc != 5) return usage();
+            const std::optional<ntr::Rom> rom = open_known(argv[2]);
+            return rom ? cells(*rom, argv[3], argv[4]) : 2;
+        }
+        std::vector<std::string> bases;
+        for (int i = 3; i < argc; i++) {
+            if (std::string(argv[i]) != "--species") return usage();
+            while (i + 1 < argc && argv[i + 1][0] != '-') bases.push_back(argv[++i]);
+        }
+        const std::optional<ntr::Rom> rom = open_known(argv[1]);
+        return rom ? extract(*rom, argv[2], bases) : 2;
+    } catch (const std::exception& e) {
+        std::fprintf(stderr, "remake-extract: %s\n", e.what());
+        return 1;
+    }
+}

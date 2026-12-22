@@ -1,0 +1,35 @@
+keys,en,pt
+STATUS_BUTTON,Status,Ficha
+STATUS_TITLE,Status,Ficha
+CLOSE,Close,Fechar
+STAGE_0,Digitama,Digitama
+STAGE_1,Baby I,Baby I
+STAGE_2,Baby II,Baby II
+STAGE_3,Rookie,Rookie
+STAGE_4,Champion,Champion
+STAGE_5,Ultimate,Ultimate
+STAGE_6,Mega,Mega
+HP,HP,HP
+TP,TP,TP
+SATIETY,Satiety,Saciedade
+ATTACK,Attack,Ataque
+DEFENSE,Defense,Defesa
+WISDOM,Wisdom,Sabedoria
+SPEED,Speed,Velocidade
+STATE,Condition,Estado
+STATE_HEALTHY,Healthy,Saudável
+STATE_INJURED,Injured,Ferido
+STATE_SICK,Sick,Doente
+STATE_NEAR_DEATH,Near death,À beira da morte
+DAY_TIME,"Day %d, %02d:%02d","Dia %d, %02d:%02d"
+HINT_HP,Health. At zero the Digimon loses the fight.,Vida. Em zero o Digimon perde a luta.
+HINT_TP,Technique points spent on special moves.,Pontos de técnica gastos nos golpes especiais.
+HINT_SATIETY,How full the Digimon is. Feed it before it gets hungry.,O quanto o Digimon está satisfeito. Alimente-o antes que fique com fome.
+HINT_ATTACK,Strength of physical attacks.,Força dos golpes físicos.
+HINT_DEFENSE,How well it withstands physical attacks.,Resistência aos golpes físicos.
+HINT_WISDOM,Strength of and resistance to special moves.,Força e resistência nos golpes especiais.
+HINT_SPEED,Who acts first and how often.,Quem age primeiro e com que frequência.
+HINT_STATE,Injured or sick Digimon cannot enter tournaments.,Digimon ferido ou doente não pode entrar nos torneios.
+HINT_CLOSE,Back to the farm.,Volta para a fazenda.
+NO_GAME,No connection to the game: %s,Sem conexão com o jogo: %s
+NO_SPRITE,No sprite for %s: %s,Sem sprite para %s: %s

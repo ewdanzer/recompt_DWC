@@ -37,6 +37,7 @@ endif()
 
 option(YDIE_BUILD_TESTS "Build the tests" ON)
 option(YDIE_BUILD_RUNTIME "Build the ntr runtime and melonDS core (needs the third_party/melonDS submodule)" ON)
+option(YDIE_BUILD_REMAKE "Build the HD-2D remake's C++ (remake/; fetches godot-cpp)" OFF)
 
 if(YDIE_BUILD_TESTS)
   enable_testing()  # before any add_subdirectory that registers tests
@@ -62,6 +63,10 @@ endif()
 if(YDIE_BUILD_RUNTIME)
   add_subdirectory(src/game)
   add_subdirectory(src/app)
+endif()
+
+if(YDIE_BUILD_REMAKE)
+  add_subdirectory(remake)
 endif()
 
 if(YDIE_BUILD_TESTS)

@@ -1,0 +1,143 @@
+extends Node3D
+## The farm: a fenced field of 24 x 16 m, a barn, and the Digimon the recompiled game has on its farm.
+## User arguments for the picture tests: --offline (no game: the slice save's farm, standing still), --hide-digimon,
+## --minute N (the light at minute N of the day, whatever the game's clock says), --no-shadows, --no-tilt-shift,
+## --no-glow, --no-fireflies, --report-lamps (prints "lamp <name> <x> <y>" and "lamp_base <name> <x> <y>": each lamp
+## and the ground under it on screen, in pixels),
+## --open-status (the Digimon's sheet open), --report-ui (prints "ui status_panel <x> <y> <w> <h>", in pixels) and
+## --render-1080p (the content rendered at exactly 1920x1080, see render_at_1080p).
+
+const FIELD := Vector2(24.0, 16.0)
+const POST_SPACING := 2.0
+
+@onready var digimon: DigimonSprite = $Digimon
+@onready var director: FarmDirector = $FarmDirector
+@onready var bridge: OracleBridge = $OracleBridge
+@onready var sky: FarmSky = $Sky
+@onready var sun: DirectionalLight3D = $Sun
+@onready var camera: Camera3D = $Camera
+@onready var status_menu: StatusMenu = $Hud/StatusMenu
+
+
+func _ready() -> void:
+	_build_fence()
+	var args := OS.get_cmdline_user_args()
+	if "--render-1080p" in args:
+		render_at_1080p(get_window())
+	director.hidden = "--hide-digimon" in args
+	sun.shadow_enabled = not "--no-shadows" in args
+	$Camera/PostFx.visible = not "--no-tilt-shift" in args
+	$WorldEnvironment.environment.glow_enabled = not "--no-glow" in args
+	if "--no-fireflies" in args:
+		$Fireflies.free()
+	if "--report-lamps" in args:
+		_report_lamps.call_deferred()
+	$Hud/StatusButton.pressed.connect(open_status)
+	director.time_changed.connect(sky.apply)
+	sky.apply(720)
+	var at := args.find("--minute")
+	if at >= 0 and at + 1 < args.size():
+		director.force_minute = int(args[at + 1])
+	digimon.visible = false
+	if "--offline" in args:
+		director.wander = false
+		director.apply_snapshot(FarmDirector.DEMO_SNAPSHOT)
+	else:
+		director.connect_bridge(bridge)
+	if "--open-status" in args:
+		open_status()
+	if "--report-ui" in args:
+		_report_ui.call_deferred()
+
+
+## Renders the window's content at exactly 1920x1080, whatever size the window got (the screen may be too small for
+## it): the picture tests and perf.gd measure that size. The game itself scales its 2D to the window (canvas_items).
+static func render_at_1080p(window: Window) -> void:
+	window.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	window.content_scale_size = Vector2i(1920, 1080)
+
+
+## Opens the sheet of the Digimon on the farm (if there is one).
+func open_status() -> void:
+	var list: Array = director.last_snapshot.get("digimon", [])
+	if list.is_empty() or status_menu.visible:
+		return
+	status_menu.show_digimon(list[0], director.minute_of_day, int(director.last_snapshot.get("days", 0)))
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("open_status"):
+		open_status()
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if _digimon_screen_rect().has_point(event.position):
+			open_status()
+			get_viewport().set_input_as_handled()
+
+
+## The Digimon's box on screen: a click inside it hits the sprite. It comes from the current frame (the billboard
+## faces the camera, which does not turn sideways, so the quad stays in the node's XY plane).
+func _digimon_screen_rect() -> Rect2:
+	if not digimon.visible or digimon.sprite_frames == null:
+		return Rect2()
+	var texture := digimon.sprite_frames.get_frame_texture(digimon.animation, digimon.frame)
+	if texture == null:
+		return Rect2()
+	var low := digimon.offset * digimon.pixel_size
+	var high := low + texture.get_size() * digimon.pixel_size
+	var rect := Rect2(camera.unproject_position(digimon.to_global(Vector3(low.x, low.y, 0))), Vector2.ZERO)
+	rect = rect.expand(camera.unproject_position(digimon.to_global(Vector3(high.x, high.y, 0))))
+	rect = rect.expand(camera.unproject_position(digimon.to_global(Vector3(low.x, high.y, 0))))
+	rect = rect.expand(camera.unproject_position(digimon.to_global(Vector3(high.x, low.y, 0))))
+	return rect.grow(6.0)
+
+
+func _report_ui() -> void:
+	await get_tree().process_frame
+	# In pixels of the rendered picture: with --render-1080p the canvas is the picture; otherwise it is stretched.
+	var r := status_menu.panel_rect()
+	if get_window().content_scale_mode != Window.CONTENT_SCALE_MODE_VIEWPORT:
+		r = get_viewport().get_final_transform() * r
+	print("ui status_panel %.1f %.1f %.1f %.1f" % [r.position.x, r.position.y, r.size.x, r.size.y])
+	var picture := get_viewport().get_texture()
+	print("ui window %d %d picture %d %d" % [get_window().size.x, get_window().size.y, picture.get_width(),
+			picture.get_height()])
+
+
+func _report_lamps() -> void:
+	for light in find_children("*", "OmniLight3D"):
+		var at := camera.unproject_position(light.global_position)
+		print("lamp %s %.1f %.1f" % [light.name, at.x, at.y])
+		var ground: Vector3 = light.global_position * Vector3(1, 0, 1)
+		var base := camera.unproject_position(ground)
+		print("lamp_base %s %.1f %.1f" % [light.name, base.x, base.y])
+
+
+func _build_fence() -> void:
+	var wood := preload("res://art/materials/fence.tres")
+	var post := BoxMesh.new()
+	post.size = Vector3(0.18, 1.0, 0.18)
+	post.material = wood
+	var half := FIELD / 2.0
+	var corners := [Vector3(-half.x, 0, -half.y), Vector3(half.x, 0, -half.y),
+			Vector3(half.x, 0, half.y), Vector3(-half.x, 0, half.y)]
+	for side in 4:
+		var a: Vector3 = corners[side]
+		var b: Vector3 = corners[(side + 1) % 4]
+		var length := a.distance_to(b)
+		var count := int(round(length / POST_SPACING))
+		for i in count:
+			var p := MeshInstance3D.new()
+			p.mesh = post
+			p.position = a.lerp(b, float(i) / count) + Vector3(0, 0.5, 0)
+			$Fence.add_child(p)
+		for height in [0.35, 0.75]:
+			var rail := MeshInstance3D.new()
+			var box := BoxMesh.new()
+			box.size = Vector3(length, 0.1, 0.06)
+			box.material = wood
+			rail.mesh = box
+			rail.position = (a + b) / 2.0 + Vector3(0, height, 0)
+			rail.rotation.y = -atan2(b.z - a.z, b.x - a.x)
+			$Fence.add_child(rail)

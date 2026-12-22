@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="Shader" path="res://shaders/tilt_shift.gdshader" id="1"]
+
+[sub_resource type="ShaderMaterial" id="tilt_shift"]
+render_priority = 127
+shader = ExtResource("1")
+shader_parameter/focus_center = 0.55
+shader_parameter/focus_band = 0.18
+shader_parameter/max_blur_px = 6.0
+shader_parameter/depth_weight = 0.5
+shader_parameter/focus_distance = 14.0
+shader_parameter/ramp = 0.35
+
+[sub_resource type="QuadMesh" id="screen"]
+size = Vector2(2, 2)
+
+[node name="PostFx" type="MeshInstance3D"]
+cast_shadow = 0
+extra_cull_margin = 16384.0
+mesh = SubResource("screen")
+surface_material_override/0 = SubResource("tilt_shift")

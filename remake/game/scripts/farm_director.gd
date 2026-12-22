@@ -1,0 +1,138 @@
+class_name FarmDirector
+extends Node
+## Turns the recompiled game's farm (OracleBridge snapshots) into the scene: which Digimon stands on the farm, and
+## the time of day for the light. The Digimon wanders inside the fence; the walk is seeded by its species index, so
+## the same species always takes the same path.
+
+signal time_changed(minute_of_day: int)
+
+const SPEED := 0.6  ## metres a second
+const WALK_AREA := Rect2(-10.0, -6.0, 20.0, 12.0)  ## inside the 24 x 16 m fence, 2 m from it
+## The farm of the slice save, for pictures without the game (--offline).
+const DEMO_SNAPSHOT := {"minute_of_day": 530, "minutes": 530, "scene": 3, "year": 0, "money": 10000, "days": 0,
+		"digimon": [{"species": 14, "name": "BOTAMON", "sprite_base": "m007_botamon", "stage": 1, "satiety": 4,
+			"hp": 320, "tp": 11, "max_hp": 320, "max_tp": 11, "attack": 10, "defense": 11, "wisdom": 11,
+			"speed": 11, "injured": false, "sick": false, "near_death": false}]}
+
+@export var digimon: DigimonSprite
+@export var status_label: Label
+@export var sheet: StatusMenu  ## kept in step with every snapshot while it is open
+
+var current_species := ""
+var last_snapshot := {}  ## the latest snapshot applied
+var minute_of_day := 0  ## the minute the light shows (force_minute or the game's)
+var force_minute := -1:  ## >= 0: the light shows this minute instead of the game's
+	set(value):
+		force_minute = value
+		if value >= 0:
+			_emit_time(value)
+var wander := true
+var hidden := false  ## keeps the Digimon out of the picture whatever the snapshots say
+
+var _bridge: OracleBridge
+var _last_minute := -1
+var _rng := RandomNumberGenerator.new()
+var _target := Vector3.ZERO
+var _pause := 0.0
+var _error_check := 0.0
+var _log: FileAccess
+
+
+## Starts the game behind the bridge; on failure the HUD shows why and the farm stays empty.
+func connect_bridge(bridge: OracleBridge) -> bool:
+	_bridge = bridge
+	if not bridge.snapshot_updated.is_connected(apply_snapshot):
+		bridge.snapshot_updated.connect(apply_snapshot)
+	if bridge.start():
+		_show_status("")
+		return true
+	_show_status(tr("NO_GAME") % bridge.last_error())
+	return false
+
+
+## Writes one JSON line per applied snapshot: the game's frame and clock, the Digimon, and the sheet as shown.
+func start_log(path: String) -> bool:
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	_log = FileAccess.open(path, FileAccess.WRITE)
+	return _log != null
+
+
+func apply_snapshot(s: Dictionary) -> void:
+	_apply(s)
+	var list: Array = s.get("digimon", [])
+	if sheet and not list.is_empty():
+		sheet.refresh(list[0], minute_of_day, int(s.get("days", 0)))
+	if _log:
+		_log.store_line(JSON.stringify({"frame": s.get("frame", -1), "scene": s.get("scene", -1),
+				"minutes": s.get("minutes", 0),
+				"minute_of_day": minute_of_day, "days": s.get("days", 0),
+				"digimon": list[0] if not list.is_empty() else null,
+				"sheet": sheet.shown() if sheet and sheet.visible else null,
+				"godot_frame": Engine.get_process_frames(), "ticks_msec": Time.get_ticks_msec()}))
+
+
+func _apply(s: Dictionary) -> void:
+	last_snapshot = s
+	_emit_time(force_minute if force_minute >= 0 else int(s.get("minute_of_day", 0)))
+	var list: Array = s.get("digimon", [])
+	if list.is_empty():
+		current_species = ""
+		if digimon:
+			digimon.visible = false
+		return
+	var d: Dictionary = list[0]
+	var base := String(d.get("sprite_base", ""))
+	if base == current_species or digimon == null:
+		return
+	if RomCache.ensure(PackedStringArray([base])) and digimon.load_species(base):
+		current_species = base
+		digimon.play(&"anim_0")
+		digimon.visible = not hidden
+		_rng.seed = int(d.get("species", 0))
+		_target = digimon.position
+		_pause = _rng.randf_range(1.0, 3.0)
+	else:
+		current_species = ""
+		digimon.visible = false
+		_show_status(tr("NO_SPRITE") % [base, RomCache.last_error])
+
+
+func _process(delta: float) -> void:
+	if _bridge != null:
+		_error_check -= delta
+		if _error_check <= 0.0:
+			_error_check = 0.5
+			var error := _bridge.last_error()
+			if not error.is_empty():
+				_show_status(tr("NO_GAME") % error)
+	if not wander or digimon == null or current_species.is_empty():
+		return
+	if _pause > 0.0:
+		_pause -= delta
+		return
+	var to := _target - digimon.position
+	var step := SPEED * delta
+	if to.length() <= step:
+		digimon.position = _target
+		_pause = _rng.randf_range(1.0, 3.0)
+		_target = Vector3(_rng.randf_range(WALK_AREA.position.x, WALK_AREA.end.x), 0.0,
+				_rng.randf_range(WALK_AREA.position.y, WALK_AREA.end.y))
+		return
+	digimon.position += to.normalized() * step
+	if absf(to.x) > 0.01:
+		digimon.flip_h = to.x < 0.0  # the sheets face right
+
+
+func _emit_time(minute: int) -> void:
+	minute_of_day = minute
+	if minute != _last_minute:
+		_last_minute = minute
+		time_changed.emit(minute)
+
+
+func _show_status(text: String) -> void:
+	if status_label:
+		status_label.text = text
+		status_label.visible = not text.is_empty()
+	if not text.is_empty():
+		push_warning("farm: " + text)

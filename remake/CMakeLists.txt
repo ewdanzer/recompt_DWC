@@ -1,0 +1,172 @@
+# The HD-2D remake's C++ (docs/plano-remake-hd2d.md): the Godot extension and its tests.
+# The Godot editor comes from tools/setup_godot.sh (build/godot/godot) or DWC_GODOT; without it the Godot tests are
+# not registered.
+
+set(DWC_GODOT "$ENV{GODOT}" CACHE FILEPATH "Godot 4.8 editor binary (default: build/godot/godot)")
+if(NOT DWC_GODOT AND EXISTS "${PROJECT_SOURCE_DIR}/build/godot/godot")
+  set(DWC_GODOT "${PROJECT_SOURCE_DIR}/build/godot/godot")
+endif()
+set(DWC_REMAKE_PROJECT "${CMAKE_CURRENT_SOURCE_DIR}/game")
+
+# godot-cpp (MIT): the C++ bindings for Godot's extension interface, for the API of Godot 4.8.
+include(FetchContent)
+set(GODOTCPP_API_VERSION 4.8 CACHE STRING "" FORCE)
+set(GODOTCPP_TARGET template_debug CACHE STRING "" FORCE)
+# Our code uses the standard library, which reports errors by exception (std::filesystem, std::thread).
+set(GODOTCPP_DISABLE_EXCEPTIONS OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(godot-cpp
+  GIT_REPOSITORY https://github.com/godotengine/godot-cpp.git
+  GIT_TAG 10.0.1-stable
+  GIT_SHALLOW TRUE)
+FetchContent_MakeAvailable(godot-cpp)
+target_compile_options(godot-cpp PRIVATE -w)  # third-party code: not our warnings
+
+# The extension: libdwc_remake.so, copied into the Godot project (remake/game/bin/, git-ignored) after each build.
+add_library(dwc_remake SHARED
+  gdext/register_types.cpp
+  gdext/remake_info.cpp
+  gdext/oracle_bridge.cpp)
+target_link_libraries(dwc_remake PRIVATE godot::cpp remake_oracle)
+set_target_properties(dwc_remake PROPERTIES CXX_VISIBILITY_PRESET hidden)
+add_custom_command(TARGET dwc_remake POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E make_directory "${DWC_REMAKE_PROJECT}/bin"
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:dwc_remake> "${DWC_REMAKE_PROJECT}/bin/"
+  VERBATIM)
+
+# The oracle side (no Godot): reads the recompiled game's state for the slice (docs/plano-remake-hd2d.md, M1).
+find_package(Threads REQUIRED)
+add_library(remake_oracle STATIC
+  oracle/farm_snapshot.cpp
+  oracle/oracle_client.cpp)
+target_include_directories(remake_oracle PUBLIC oracle)
+target_link_libraries(remake_oracle PUBLIC Threads::Threads)
+set_target_properties(remake_oracle PROPERTIES POSITION_INDEPENDENT_CODE ON)  # linked into the Godot extension
+
+if(YDIE_BUILD_TESTS)
+  add_executable(test_farm_snapshot oracle/tests/test_farm_snapshot.cpp)
+  target_link_libraries(test_farm_snapshot PRIVATE remake_oracle)
+  add_test(NAME remake_farm_snapshot COMMAND test_farm_snapshot)
+  add_executable(test_oracle_client oracle/tests/test_oracle_client.cpp)
+  target_link_libraries(test_oracle_client PRIVATE remake_oracle)
+  add_test(NAME remake_oracle_client COMMAND test_oracle_client)
+  if(YDIE_ROM AND YDIE_BUILD_RUNTIME)
+    # The slice's save, made once by the recompiled game (remake/tools/make_slice_save.sh), under build/.
+    set(DWC_SLICE_SAVE "${CMAKE_BINARY_DIR}/remake/slice.sav")
+    add_test(NAME remake_slice_save
+             COMMAND sh -c "[ -s \"$2\" ] || bash \"$0\" \"$1\" \"$3\" \"$2\""
+                     "${CMAKE_CURRENT_SOURCE_DIR}/tools/make_slice_save.sh" $<TARGET_FILE:dwc-native>
+                     "${DWC_SLICE_SAVE}" "${YDIE_ROM}")
+    set_tests_properties(remake_slice_save PROPERTIES FIXTURES_SETUP remake_slice_save TIMEOUT 120)
+    add_test(NAME remake_farm_snapshot_oracle
+             COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/oracle/tests/farm_oracle.sh" $<TARGET_FILE:dwc-native>
+                     "${YDIE_ROM}" "${DWC_SLICE_SAVE}" $<TARGET_FILE:test_farm_snapshot>
+                     "${CMAKE_BINARY_DIR}/remake/farm-oracle")
+    set_tests_properties(remake_farm_snapshot_oracle PROPERTIES FIXTURES_REQUIRED remake_slice_save TIMEOUT 120
+                         SKIP_RETURN_CODE 77)
+    # It kills dwc-native on purpose: run it in a process namespace of its own, so that no mistake can signal the
+    # user's other processes (unshare from util-linux; without it, the test runs as is).
+    find_program(DWC_UNSHARE unshare)
+    set(DWC_ISOLATED)
+    if(DWC_UNSHARE)
+      set(DWC_ISOLATED "${DWC_UNSHARE}" --user --map-root-user --pid --fork --kill-child)
+    endif()
+    add_test(NAME remake_oracle_client_live
+             COMMAND ${DWC_ISOLATED} $<TARGET_FILE:test_oracle_client> $<TARGET_FILE:dwc-native> "${YDIE_ROM}" "${DWC_SLICE_SAVE}"
+                     "${PROJECT_SOURCE_DIR}/tests/scenarios/continue_to_base.txt")
+    set_tests_properties(remake_oracle_client_live PROPERTIES FIXTURES_REQUIRED remake_slice_save TIMEOUT 120
+                         SKIP_RETURN_CODE 77)
+  endif()
+endif()
+
+# The ROM side: reads the player's ROM for the remake (species, sprites), never anything from the repository.
+if(TARGET ydie_rom)
+  find_package(ZLIB REQUIRED)
+  add_library(remake_rom STATIC
+    rom/species_table.cpp
+    rom/nitro_sprite.cpp
+    rom/png.cpp
+    rom/upscale.cpp
+    ${PROJECT_SOURCE_DIR}/third_party/xbrz/xbrz.cpp)
+  target_include_directories(remake_rom PUBLIC rom PRIVATE ${PROJECT_SOURCE_DIR}/third_party/xbrz)
+  target_link_libraries(remake_rom PUBLIC ntr_common ydie_rom PRIVATE ZLIB::ZLIB)
+  set_source_files_properties(${PROJECT_SOURCE_DIR}/third_party/xbrz/xbrz.cpp PROPERTIES COMPILE_OPTIONS -w)
+  if(YDIE_BUILD_TESTS)
+    add_executable(test_nitro_sprite rom/tests/test_nitro_sprite.cpp)
+    target_link_libraries(test_nitro_sprite PRIVATE remake_rom)
+    add_test(NAME remake_nitro_sprite COMMAND test_nitro_sprite)
+  endif()
+  add_executable(remake-extract rom/extract_main.cpp)
+  target_link_libraries(remake-extract PRIVATE remake_rom)
+  if(YDIE_BUILD_TESTS AND YDIE_ROM AND YDIE_BUILD_RUNTIME)
+    find_program(DWC_PYTHON3 python3)
+    # A decoded cell of the slice's Digimon must appear, exactly, in 60 shots of the base.
+    add_test(NAME remake_nitro_sprite_oracle
+             COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/rom/tests/sprite_in_screens.py"
+                     $<TARGET_FILE:dwc-native> "${YDIE_ROM}" "${CMAKE_BINARY_DIR}/remake/slice.sav"
+                     $<TARGET_FILE:remake-extract> "${CMAKE_BINARY_DIR}/remake/sprite-oracle")
+    set_tests_properties(remake_nitro_sprite_oracle PROPERTIES FIXTURES_REQUIRED remake_slice_save TIMEOUT 180
+                         SKIP_RETURN_CODE 77)
+    add_test(NAME remake_extract
+             COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/rom/tests/test_extract.py"
+                     $<TARGET_FILE:remake-extract> "${YDIE_ROM}" "${CMAKE_BINARY_DIR}/remake/extract-test")
+    set_tests_properties(remake_extract PROPERTIES TIMEOUT 120)
+  endif()
+  if(YDIE_BUILD_TESTS AND YDIE_ROM)
+    add_executable(test_species_table rom/tests/test_species_table.cpp)
+    target_link_libraries(test_species_table PRIVATE remake_rom)
+    add_test(NAME remake_species_table COMMAND test_species_table "${YDIE_ROM}")
+  endif()
+endif()
+
+if(YDIE_BUILD_TESTS AND DWC_GODOT)
+  # Godot loads extensions from the project's .godot/extension_list.cfg, which only an import writes.
+  add_test(NAME remake_godot_import COMMAND "${DWC_GODOT}" --headless --path "${DWC_REMAKE_PROJECT}" --import)
+  set_tests_properties(remake_godot_import PROPERTIES FIXTURES_SETUP remake_godot_project TIMEOUT 120)
+  add_test(NAME remake_godot
+           COMMAND "${DWC_GODOT}" --headless --path "${DWC_REMAKE_PROJECT}" -s res://tests/run_tests.gd)
+  # The bridge's live test uses the slice save (made by remake_slice_save when there is a ROM).
+  set_tests_properties(remake_godot PROPERTIES FIXTURES_REQUIRED "remake_godot_project;remake_slice_save" TIMEOUT 300)
+  # The ROM cache (RomCache) runs this build's extractor on the configured ROM.
+  if(TARGET remake-extract)
+    set(DWC_REMAKE_ENV "DWC_ROM=${YDIE_ROM};DWC_REMAKE_EXTRACT=$<TARGET_FILE:remake-extract>")
+    set_tests_properties(remake_godot PROPERTIES ENVIRONMENT "${DWC_REMAKE_ENV}")
+  endif()
+  # Pictures of the scenes (Godot's movie writer): they open windows, so they carry the label "display".
+  find_program(DWC_PYTHON3 python3)
+  add_test(NAME remake_farm_shots
+           COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/shots.py" farm "${DWC_GODOT}"
+                   "${DWC_REMAKE_PROJECT}" "${CMAKE_BINARY_DIR}/remake/shots")
+  set_tests_properties(remake_farm_shots PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 300
+                       SKIP_RETURN_CODE 77 LABELS display)
+  add_test(NAME remake_sky_shots
+           COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/shots.py" sky "${DWC_GODOT}"
+                   "${DWC_REMAKE_PROJECT}" "${CMAKE_BINARY_DIR}/remake/shots-sky")
+  set_tests_properties(remake_sky_shots PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 300
+                       SKIP_RETURN_CODE 77 LABELS display)
+  add_test(NAME remake_post_shots
+           COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/shots.py" post "${DWC_GODOT}"
+                   "${DWC_REMAKE_PROJECT}" "${CMAKE_BINARY_DIR}/remake/shots-post")
+  set_tests_properties(remake_post_shots PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 400
+                       SKIP_RETURN_CODE 77 LABELS display)
+  add_test(NAME remake_menu_shots
+           COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/shots.py" menu "${DWC_GODOT}"
+                   "${DWC_REMAKE_PROJECT}" "${CMAKE_BINARY_DIR}/remake/shots-menu")
+  set_tests_properties(remake_menu_shots PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 300
+                       SKIP_RETURN_CODE 77 LABELS display)
+  # The vertical slice end to end, with the recompiled game behind the bridge.
+  add_test(NAME remake_slice_acceptance
+           COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/slice_acceptance.py" "${DWC_GODOT}"
+                   "${DWC_REMAKE_PROJECT}" "${CMAKE_BINARY_DIR}/remake/acceptance")
+  set_tests_properties(remake_slice_acceptance PROPERTIES FIXTURES_REQUIRED "remake_godot_project;remake_slice_save"
+                       TIMEOUT 400 RUN_SERIAL ON SKIP_RETURN_CODE 77 LABELS display)
+  # Frame times on this machine's GPU (60 fps budget); run alone (RUN_SERIAL), it measures the machine.
+  add_test(NAME remake_perf
+           COMMAND "${DWC_GODOT}" --path "${DWC_REMAKE_PROJECT}" --resolution 1920x1080 -s res://tests/perf.gd
+                   -- --offline)
+  set_tests_properties(remake_perf PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 120 RUN_SERIAL ON
+                       LABELS "display;perf")
+  if(TARGET remake-extract)
+    set_tests_properties(remake_farm_shots remake_sky_shots remake_post_shots remake_menu_shots remake_perf
+                         remake_slice_acceptance PROPERTIES ENVIRONMENT "${DWC_REMAKE_ENV}")
+  endif()
+endif()

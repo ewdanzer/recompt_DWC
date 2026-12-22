@@ -1,0 +1,160 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/farm.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/digimon_sprite.gd" id="2"]
+[ext_resource type="Material" path="res://art/materials/grass.tres" id="3"]
+[ext_resource type="Material" path="res://art/materials/dirt.tres" id="4"]
+[ext_resource type="Material" path="res://art/materials/fence.tres" id="5"]
+[ext_resource type="Material" path="res://art/materials/roof.tres" id="6"]
+[ext_resource type="Script" path="res://scripts/farm_director.gd" id="7"]
+[ext_resource type="Script" path="res://scripts/sky.gd" id="8"]
+[ext_resource type="PackedScene" path="res://scenes/post_fx.tscn" id="9"]
+[ext_resource type="PackedScene" path="res://scenes/particles/leaves.tscn" id="10"]
+[ext_resource type="PackedScene" path="res://scenes/particles/fireflies.tscn" id="11"]
+[ext_resource type="PackedScene" path="res://ui/hud.tscn" id="12"]
+
+[sub_resource type="ProceduralSkyMaterial" id="sky_material"]
+sky_top_color = Color(0.36, 0.56, 0.85, 1)
+sky_horizon_color = Color(0.72, 0.8, 0.9, 1)
+ground_horizon_color = Color(0.72, 0.8, 0.9, 1)
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_material")
+
+[sub_resource type="Environment" id="environment"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 2
+ambient_light_color = Color(0.8, 0.86, 0.95, 1)
+ambient_light_energy = 0.5
+tonemap_mode = 2
+glow_enabled = true
+glow_intensity = 0.8
+glow_bloom = 0.1
+glow_hdr_threshold = 1.0
+
+[sub_resource type="StandardMaterial3D" id="lamp_glass"]
+albedo_color = Color(1, 0.85, 0.55, 1)
+emission_enabled = true
+emission = Color(1, 0.78, 0.45, 1)
+emission_energy_multiplier = 3.0
+
+[sub_resource type="SphereMesh" id="lamp_bulb"]
+radius = 0.12
+height = 0.24
+material = SubResource("lamp_glass")
+
+[sub_resource type="BoxMesh" id="lamp_pole"]
+size = Vector3(0.08, 2.1, 0.08)
+material = ExtResource("5")
+
+[sub_resource type="PlaneMesh" id="ground"]
+size = Vector2(60, 40)
+material = ExtResource("3")
+
+[sub_resource type="PlaneMesh" id="dirt_patch"]
+size = Vector2(6, 4)
+material = ExtResource("4")
+
+[sub_resource type="BoxMesh" id="barn_walls"]
+size = Vector3(4, 2.4, 3)
+material = ExtResource("5")
+
+[sub_resource type="PrismMesh" id="barn_roof"]
+size = Vector3(4.6, 1.4, 3.4)
+material = ExtResource("6")
+
+[node name="Farm" type="Node3D"]
+script = ExtResource("1")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("environment")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.25, 0.433013, 0, 0.866025, 0.5, -0.5, -0.433013, 0.75, 0, 10, 0)
+shadow_enabled = true
+shadow_blur = 1.5
+directional_shadow_mode = 1
+directional_shadow_max_distance = 40.0
+
+[node name="Sky" type="Node" parent="." node_paths=PackedStringArray("sun", "world", "lamps", "leaves", "fireflies")]
+script = ExtResource("8")
+sun = NodePath("../Sun")
+world = NodePath("../WorldEnvironment")
+lamps = NodePath("../Lamps")
+leaves = NodePath("../Leaves")
+fireflies = NodePath("../Fireflies")
+
+[node name="Lamps" type="Node3D" parent="."]
+visible = false
+
+[node name="BarnLamp" type="OmniLight3D" parent="Lamps"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 2.1, -3.3)
+light_color = Color(1, 0.8, 0.5, 1)
+light_energy = 2.0
+shadow_enabled = true
+omni_range = 5.0
+
+[node name="Bulb" type="MeshInstance3D" parent="Lamps/BarnLamp"]
+mesh = SubResource("lamp_bulb")
+cast_shadow = 0
+
+[node name="FieldLamp" type="OmniLight3D" parent="Lamps"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 2.2, 0.5)
+light_color = Color(1, 0.8, 0.5, 1)
+light_energy = 1.5
+shadow_enabled = true
+shadow_caster_mask = 4294967293
+omni_range = 6.0
+
+[node name="Bulb" type="MeshInstance3D" parent="Lamps/FieldLamp"]
+mesh = SubResource("lamp_bulb")
+cast_shadow = 0
+
+[node name="LampPole" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 1.05, 0.62)
+layers = 2
+mesh = SubResource("lamp_pole")
+
+[node name="Leaves" parent="." instance=ExtResource("10")]
+
+[node name="Fireflies" parent="." instance=ExtResource("11")]
+
+[node name="Camera" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.819152, 0.573576, 0, -0.573576, 0.819152, 0, 8.03007, 11.4682)
+fov = 30.0
+
+[node name="PostFx" parent="Camera" instance=ExtResource("9")]
+
+[node name="Ground" type="MeshInstance3D" parent="."]
+mesh = SubResource("ground")
+
+[node name="DirtPatch" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.005, 0)
+mesh = SubResource("dirt_patch")
+
+[node name="Fence" type="Node3D" parent="."]
+
+[node name="Barn" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 0, -5)
+
+[node name="Walls" type="MeshInstance3D" parent="Barn"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+mesh = SubResource("barn_walls")
+
+[node name="Roof" type="MeshInstance3D" parent="Barn"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.1, 0)
+mesh = SubResource("barn_roof")
+
+[node name="Digimon" type="AnimatedSprite3D" parent="."]
+script = ExtResource("2")
+
+[node name="OracleBridge" type="OracleBridge" parent="."]
+
+[node name="FarmDirector" type="Node" parent="." node_paths=PackedStringArray("digimon", "status_label", "sheet")]
+script = ExtResource("7")
+digimon = NodePath("../Digimon")
+status_label = NodePath("../Hud/Status")
+sheet = NodePath("../Hud/StatusMenu")
+
+[node name="Hud" parent="." instance=ExtResource("12")]
