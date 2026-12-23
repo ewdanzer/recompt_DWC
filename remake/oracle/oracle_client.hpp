@@ -7,22 +7,15 @@
 
 #include <atomic>
 #include <cstdint>
-#include <filesystem>
 #include <mutex>
 #include <optional>
 #include <string>
 #include <thread>
 
+#include "control_process.hpp"
 #include "farm_snapshot.hpp"
 
 namespace remake::oracle {
-
-struct OracleConfig {
-    std::filesystem::path dwc_native, rom, save, input_script;
-    int speed = 1;                       // game frames per tick (60 ticks a second), 1 to 16
-    uint32_t fast_forward_to_scene = 3;  // run at full speed until this scene (3 = the base), then at `speed`
-    uint32_t fast_forward_limit = 6000;  // ...or until this frame
-};
 
 class OracleClient {
 public:
@@ -45,10 +38,7 @@ private:
     void stopped(const std::string& why);
 
     OracleConfig config_;
-    std::filesystem::path work_;  // temporary folder: the save's copy, dwc-native's log
-    std::atomic<pid_t> pid_{-1};
-    bool reaped_ = true;  // dwc-native's end was collected (waitpid)
-    int fd_ = -1;         // our end of the socket that is dwc-native's standard input and output
+    ControlProcess process_;
     std::thread thread_;
     std::atomic<bool> running_{false}, stopping_{false};
     std::atomic<int> speed_{1};

@@ -31,5 +31,15 @@ HINT_WISDOM,Strength of and resistance to special moves.,Força e resistência n
 HINT_SPEED,Who acts first and how often.,Quem age primeiro e com que frequência.
 HINT_STATE,Injured or sick Digimon cannot enter tournaments.,Digimon ferido ou doente não pode entrar nos torneios.
 HINT_CLOSE,Back to the farm.,Volta para a fazenda.
+WASTE,Waste,Sujeira
+HINT_WASTE,Waste on the floor of its pen. Clean it up.,Sujeira no chão do cercado. Limpe-a.
+FEED,Feed (%d),Alimentar (%d)
+HINT_FEED,Puts one portion of food on the floor (4 points of satiety).,Põe uma porção de comida no chão (4 pontos de saciedade).
+CLEAN,Clean,Limpar
+HINT_CLEAN,Takes the waste away from its pen.,Tira a sujeira do cercado.
+REFUSAL_NO_FOOD,No food left,Não há comida
+REFUSAL_FULL,It is full,Está satisfeito
+REFUSAL_NOTHING_TO_CLEAN,Nothing to clean,Não há sujeira
+DAY_STARTED,Day %d,Dia %d
 NO_GAME,No connection to the game: %s,Sem conexão com o jogo: %s
 NO_SPRITE,No sprite for %s: %s,Sem sprite para %s: %s

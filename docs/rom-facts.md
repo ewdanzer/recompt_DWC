@@ -311,7 +311,7 @@ Cada ficha tem `0x1D4` bytes, em palavras de 32 bits:
 | Deslocamento | Conteúdo |
 |---|---|
 | `+0x00` | espécie; os dados dela ficam em `0x020C1978 + 0x84·espécie` (tabela abaixo) |
-| `+0x08` | saciedade: cai 1 a cada 120 minutos; em 0, fome |
+| `+0x08` | saciedade: de 0 a 6 no Botamon; as regras estão em "Cuidado na base" |
 | `+0x58`–`+0x74` | HP, TP, HP e TP máximos, ataque, defesa, sabedoria, velocidade |
 | `+0x140`, `+0x144` | doente; à beira da morte. Impedem de lutar |
 | `+0x13C` | também impede; por eliminação, ferido (não observado) |
@@ -367,3 +367,76 @@ base por `tests/scenarios/continue_to_base.txt`, com o relógio de teste, a RAM 
 - espécie 14 (`BOTAMON`, estágio 1), saciedade 4;
 - HP 320/320, TP 11/11, ataque 10, defesa 11, sabedoria 11, velocidade 11;
 - nem ferido nem doente.
+
+### Cuidado na base
+
+Pesquisado em 2026-12-22 com o save da fatia na base (minuto 518, quadro 1801 de `continue_to_base.txt`) e o
+relógio de teste. Cada linha marcada com um nome é conferida por `python3 -I remake/tools/care_probe.py --check`
+(`--only <nome>`; teste `remake_care_facts`). A sonda roda numa cópia do save: **o jogo salva sozinho a cada virada do
+dia**, e `tools/player.py` usa o arquivo que recebe.
+
+Contadores da ficha (palavras de 32 bits), todos +1 a cada 2 minutos jogados, nos minutos ímpares (`counters`):
+
+| Campo | O que é |
+|---|---|
+| `+0x194` | relógio da fome: nunca volta a 0 com o dia nem com a refeição; a noite soma 540 de uma vez (`day`) |
+| `+0x17C` | tempo desde a última refeição: para em 240 e fica em 0 enquanto o Digimon come |
+| `+0x178` | fase da fome: só conta com `+0x17C` em 240 (até lá guarda o valor); ao chegar a 120, a saciedade cai 1 e ela volta a 0 (`phase`) |
+| `+0x198` | tempo desde a última sujeira: volta a 0 quando sai uma; a noite também soma 540 |
+| `+0x19C` | mordidas da refeição em curso, de 0 a 3 |
+| `+0x0C` | volta a 0 às 22:00, mas sobe de outro jeito depois de comer; não serve de relógio |
+
+Relógio e dia (`day`):
+
+- Às 22:00 (minuto 1320 do dia) a cena passa a 15 (calendário), que espera **um toque** na tela de baixo.
+- Os minutos já estão nas 7:00 do dia seguinte (+540) quando a base volta. Os dias (`+0x1B98`) sobem cerca de 2 minutos
+  depois.
+
+Fome (`day`, `feed`):
+
+- A saciedade cai 1 **720 minutos depois do fim da última refeição** (também do começo do save e da digivolução) e,
+  dali em diante, **a cada 240 minutos** dentro do mesmo dia. Exemplos: sem comer, 4→3 no minuto 1214 e, no dia
+  seguinte, 3→2 às 7:16 e 2→1 às 11:16; com uma refeição terminada no minuto 600, 6→5 no minuto 1320. Ela não passa
+  de 0.
+- Quem marca a queda é `+0x178` (`phase`): `+0x17C` sobe até 240 (480 minutos) e, a partir daí, `+0x178` conta até
+  120 (mais 240 minutos). Escrever `+0x178` muda a próxima queda (60 → 120 minutos depois; com `+0x17C` em 200 e
+  `+0x178` em 110, 100 minutos depois). A primeira mordida de uma refeição põe os dois em 0. `+0x194` e `+0x0C` não
+  entram na conta.
+- A noite (`night`): `+0x17C` vai a 240, `+0x178` soma 540 (módulo 120) e a saciedade perde as quedas que esses 540
+  trariam, menos 2. Com `+0x178` abaixo de 60 às 22:00 são 2 pontos; de 60 em diante, 3. Ela não fica abaixo de 3:
+  se já estava abaixo, sobe a 3 (de 0 a 5 → 3 e 6 → 4 com `+0x178` em 0; 6 → 3 com 64). Sonda com `+0x178` escrito
+  às 21:40: 59 às 22:00 custa 2 e 64 custa 3.
+- Não visto: o que acontece em saciedade 0 (um dia inteiro em 0 não mudou nada visível).
+
+Alimentar (`feed`, `leftover`):
+
+- O gesto é tocar na comida da barra (65, 183), esperar e tocar num ponto vazio do chão (108, 108 no começo da
+  fatia). Tocar no Digimon só o seleciona (`+0x1C` = 1).
+- O estoque (`estado + 0x10CC`, comida, proteína, curativo e remédio em 16 bits) perde 1 na hora.
+- O Digimon anda até a comida (no teste, 10 minutos) e come uma mordida a cada 4 minutos. A cada 4 mordidas (a
+  quarta leva 6 minutos), a saciedade sobe 1: 18 minutos por ponto.
+- Uma porção vale 4 pontos, e a saciedade para em 6. O que sobra fica no chão, e o Digimon come o resto quando a
+  saciedade estiver abaixo de 6 (com 5, foi comer depois de 12 minutos).
+- Não achado: quando a sobra estraga.
+
+Sujeira (`day`, `clean`):
+
+- Tabela em `*(estado + 0x9C)`: 41 entradas de 24 bytes, cada uma com tipo (`0x23` para a sujeira; vazia `0x3F` ou
+  `0xFFFFFFFF`), x e y em `fx32`, uma palavra, a marca de ativa e a espécie de quem fez.
+- Uma sujeira sai quando `+0x198` passa de 180, alguns minutos depois, quando o Digimon decide (visto com `+0x198`
+  entre 184 e 197). Com a noite somando 540, sempre sai uma no começo do dia.
+- Limpar: a ferramenta de limpeza (118, 183), depois um toque na sujeira, nas coordenadas da tabela. A entrada deixa
+  de estar ativa.
+- Não achado: o que a sujeira faz com a doença (`+0x1B4` não mudou em 3 dias com até 8 sujeiras).
+
+Idade e vida:
+
+- Nenhum campo da ficha sobe 1 na virada do dia: o jogo não guarda a idade ali.
+- `+0x180` não é a vida: vale 374 no save, 37 por volta das 20:46, 370 às 22:00 e 397 no dia seguinte.
+- No começo do terceiro dia, o Botamon vira Koromon (espécie 21, estágio 2), com ou sem refeição. A digivolução zera
+  os contadores e muda `+0x180`.
+- Não achados: a idade, o tempo de vida e o significado de `+0x184`, `+0x18C` (sobe enquanto falta comida), `+0x1A4`
+  e `+0x1A8`.
+
+Também não é sujeira: `estado + 0x1B96` (16 bits) conta minutos reais de jogo, +1 a cada 3 600 quadros
+(`arm9:0x0207A71C`), até 59 999.

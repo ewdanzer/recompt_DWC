@@ -1,7 +1,7 @@
 class_name FarmDirector
 extends Node
-## Turns the recompiled game's farm (OracleBridge snapshots) into the scene: which Digimon stands on the farm, and
-## the time of day for the light. The Digimon wanders inside the fence; the walk is seeded by its species index, so
+## Turns the farm's snapshots (FarmCore, or the recompiled game's through OracleBridge) into the scene: which Digimon
+## stands on the farm, and the time of day for the light. The Digimon wanders inside the fence; the walk is seeded by its species index, so
 ## the same species always takes the same path.
 
 signal time_changed(minute_of_day: int)
@@ -17,6 +17,7 @@ const DEMO_SNAPSHOT := {"minute_of_day": 530, "minutes": 530, "scene": 3, "year"
 @export var digimon: DigimonSprite
 @export var status_label: Label
 @export var sheet: StatusMenu  ## kept in step with every snapshot while it is open
+@export var day_label: Label  ## "Day N" for 2 seconds when a day starts on the core's farm
 
 var current_species := ""
 var last_snapshot := {}  ## the latest snapshot applied
@@ -30,6 +31,8 @@ var wander := true
 var hidden := false  ## keeps the Digimon out of the picture whatever the snapshots say
 
 var _bridge: OracleBridge
+var _core: FarmCore
+var _day_left := 0.0
 var _last_minute := -1
 var _rng := RandomNumberGenerator.new()
 var _target := Vector3.ZERO
@@ -50,6 +53,35 @@ func connect_bridge(bridge: OracleBridge) -> bool:
 	return false
 
 
+## Runs the farm on the remake's core: the slice save's farm, on the game's clock. Names and sprites come from the
+## ROM cache's species table (made with the slice Digimon's sprite set when it is missing).
+func connect_core(core: FarmCore) -> void:
+	_core = core
+	var slice_base := String(DEMO_SNAPSHOT["digimon"][0]["sprite_base"])
+	if RomCache.ensure(PackedStringArray([slice_base])):
+		core.species_json = ProjectSettings.globalize_path(RomCache.CACHE.path_join("species.json"))
+	if not core.snapshot_updated.is_connected(apply_snapshot):
+		core.snapshot_updated.connect(apply_snapshot)
+	if not core.event.is_connected(_on_core_event):
+		core.event.connect(_on_core_event)
+	core.start_new()
+	_show_status("")
+	apply_snapshot(core.snapshot())
+
+
+## Days since the year's first, from the clock (1 440 minutes a day). The snapshot's "days" is the original's counter,
+## which does not go up at the end of a season's last day: the banner and the sheet count every day.
+static func day_index(s: Dictionary) -> int:
+	return int(s.get("minutes", 0)) / 1440
+
+
+func _on_core_event(kind: String, _digimon: int) -> void:
+	if kind == "day_started" and day_label and _core:
+		day_label.text = tr("DAY_STARTED") % (day_index(_core.snapshot()) + 1)
+		day_label.visible = true
+		_day_left = 2.0
+
+
 ## Writes one JSON line per applied snapshot: the game's frame and clock, the Digimon, and the sheet as shown.
 func start_log(path: String) -> bool:
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
@@ -61,7 +93,9 @@ func apply_snapshot(s: Dictionary) -> void:
 	_apply(s)
 	var list: Array = s.get("digimon", [])
 	if sheet and not list.is_empty():
-		sheet.refresh(list[0], minute_of_day, int(s.get("days", 0)))
+		sheet.refresh(list[0], minute_of_day, day_index(s))
+	elif sheet and list.is_empty():
+		sheet.close()  # its Digimon is no longer on the farm
 	if _log:
 		_log.store_line(JSON.stringify({"frame": s.get("frame", -1), "scene": s.get("scene", -1),
 				"minutes": s.get("minutes", 0),
@@ -98,6 +132,10 @@ func _apply(s: Dictionary) -> void:
 
 
 func _process(delta: float) -> void:
+	if _day_left > 0.0:
+		_day_left -= delta
+		if _day_left <= 0.0 and day_label:
+			day_label.visible = false
 	if _bridge != null:
 		_error_check -= delta
 		if _error_check <= 0.0:

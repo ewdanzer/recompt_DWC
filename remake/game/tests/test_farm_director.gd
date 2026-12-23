@@ -51,6 +51,7 @@ func test_force_minute_wins_over_the_game() -> bool:
 func test_scene_opens_and_shows_the_bridge_error() -> bool:
 	var tree := Engine.get_main_loop() as SceneTree
 	var farm: Node = load("res://scenes/farm.tscn").instantiate()
+	farm.source = "oracle"
 	farm.get_node("OracleBridge").dwc_native_path = "/nonexistent/dwc-native"
 	tree.root.add_child(farm)
 	await tree.process_frame  # the runner starts before the root joins the tree: _ready comes with the first frame
@@ -79,3 +80,75 @@ func test_live_species_within_10_seconds() -> Variant:
 	farm.free()
 	print("farm director: species %s" % species)
 	return species == "m007_botamon"
+
+
+## Without --oracle the farm runs on the remake's core: no dwc-native, the Botamon, and a clock that moves.
+func test_farm_runs_on_the_core_without_the_game() -> bool:
+	var tree := Engine.get_main_loop() as SceneTree
+	var farm: Node = load("res://scenes/farm.tscn").instantiate()
+	farm.get_node("OracleBridge").dwc_native_path = "/nonexistent/dwc-native"  # its error would show if it started
+	tree.root.add_child(farm)
+	await tree.process_frame
+	var director: FarmDirector = farm.get_node("FarmDirector")
+	var core: FarmCore = farm.get_node("FarmCore")
+	var bridge: OracleBridge = farm.get_node("OracleBridge")
+	var before := int(director.last_snapshot.get("minutes", -1))
+	var ok: bool = before >= 520 and before < 560 and director.last_snapshot.get("frame", 0) == -1
+	core.advance(2.0)
+	var moved := int(director.last_snapshot.get("minutes", 0)) - before
+	ok = ok and (moved == 9 or moved == 10)
+	ok = ok and bridge.last_error() == "" and bridge.snapshot().is_empty()
+	ok = ok and not (farm.get_node("Hud/Status") as Label).visible
+	if RomCache.can_extract():
+		ok = ok and director.current_species == "m007_botamon" and (farm.get_node("Digimon") as Node3D).visible
+	if not ok:
+		print("farm on the core: before %d, moved %d, bridge error '%s', species '%s'" % [before, moved,
+				bridge.last_error(), director.current_species])
+	farm.free()
+	return ok
+
+
+func test_day_started_shows_the_day() -> bool:
+	TranslationServer.set_locale("pt")
+	var tree := Engine.get_main_loop() as SceneTree
+	var farm: Node = load("res://scenes/farm.tscn").instantiate()
+	farm.source = "offline"
+	tree.root.add_child(farm)
+	await tree.process_frame
+	var core: FarmCore = farm.get_node("FarmCore")
+	var day: Label = farm.get_node("Hud/Day")
+	var ok := not day.visible
+	core.paused = false
+	for i in 14:
+		core.advance(12.5)  # 60 minutes each: 22:00 passes
+	ok = ok and day.visible and day.text == "Dia 2"
+	if not ok:
+		print("day banner: visible %s, text '%s', farm %s" % [day.visible, day.text, core.snapshot()])
+	farm.free()
+	return ok
+
+
+## The days counter of the original does not go up at the end of a season's last day; the banner and the sheet count
+## every day (from the minutes): the 8th night (the end of the season's last day) shows "Day 9".
+func test_day_counts_the_season_end() -> bool:
+	TranslationServer.set_locale("en")
+	var tree := Engine.get_main_loop() as SceneTree
+	var farm: Node = load("res://scenes/farm.tscn").instantiate()
+	farm.source = "offline"
+	tree.root.add_child(farm)
+	await tree.process_frame
+	var core: FarmCore = farm.get_node("FarmCore")
+	var day: Label = farm.get_node("Hud/Day")
+	core.paused = false
+	core.minutes_per_second = 60.0
+	while int(core.snapshot()["minutes"]) < 8 * 1440:
+		core.advance(1.0)  # 60 minutes each
+	var banner := day.text
+	farm.open_status()
+	var sheet: StatusMenu = farm.get_node("Hud/StatusMenu")
+	var clock := String(sheet.shown().get("clock", ""))
+	var ok := banner == "Day 9" and clock.begins_with("Day 9,")
+	if not ok:
+		print("season end: banner '%s', sheet '%s', farm %s" % [banner, clock, core.snapshot()])
+	farm.free()
+	return ok

@@ -18,6 +18,8 @@ constexpr uint32_t kSpeciesTable = 0x020C1978;   // 0x84 bytes each: +0x00 name,
 constexpr uint32_t kSpeciesEntrySize = 0x84;
 constexpr uint32_t kMaxSpecies = 512;            // far above the real count; guards a garbage species number
 constexpr uint32_t kMaxName = 32;
+constexpr uint32_t kRecordSize = 0x1C4;         // the record's fields read here end at +0x1C0
+constexpr uint32_t kWasteSlots = 41, kWasteSlotSize = 24;  // the waste table: kind, x, y, -, active, species
 
 uint32_t u32(RamReader& ram, uint32_t address) {
     std::vector<uint8_t> b = ram.read(address, 4);
@@ -57,12 +59,24 @@ FarmSnapshot read_farm(RamReader& ram, uint64_t frame) {
         s.year = u32(ram, state + 0x08);
         s.money = u32(ram, state + 0x1574);
         s.days = u32(ram, state + 0x1B98);
+        if (std::vector<uint8_t> b = ram.read(state + 0x10CC, 8); b.size() == 8) {
+            auto u16 = [&b](int i) { return uint32_t(b[2 * i]) | uint32_t(b[2 * i + 1]) << 8; };
+            s.stock = Stock{u16(0), u16(1), u16(2), u16(3)};
+        }
+        if (uint32_t table = u32(ram, state + 0x9C)) {
+            std::vector<uint8_t> w = ram.read(table, kWasteSlots * kWasteSlotSize);
+            for (uint32_t i = 0; w.size() == kWasteSlots * kWasteSlotSize && i < kWasteSlots; i++) {
+                uint32_t active;
+                std::memcpy(&active, w.data() + i * kWasteSlotSize + 0x10, 4);
+                s.waste += active != 0;
+            }
+        }
     }
     const uint32_t list = u32(ram, kDigimonList);
     if (list == 0 || u32(ram, list + 0x04) == 0) return s;
     const uint32_t record = u32(ram, list + 0x0C);
-    std::vector<uint8_t> r = ram.read(record, 0x148);
-    if (r.size() != 0x148) return s;
+    std::vector<uint8_t> r = ram.read(record, kRecordSize);
+    if (r.size() != kRecordSize) return s;
     auto field = [&r](uint32_t offset) {
         uint32_t v;
         std::memcpy(&v, r.data() + offset, 4);
@@ -82,6 +96,13 @@ FarmSnapshot read_farm(RamReader& ram, uint64_t frame) {
     d.injured = field(0x13C) != 0;
     d.sick = field(0x140) != 0;
     d.near_death = field(0x144) != 0;
+    d.care.hunger_ticks = field(0x0C);
+    d.care.hunger_clock = field(0x194);
+    d.care.since_meal = field(0x17C);
+    d.care.since_waste = field(0x198);
+    d.care.bites = field(0x19C);
+    d.care.life = field(0x180);
+    d.care.record_address = record;
     if (d.species < kMaxSpecies) {
         const uint32_t entry = kSpeciesTable + kSpeciesEntrySize * d.species;
         d.name = c_string(ram, u32(ram, entry + 0x00));

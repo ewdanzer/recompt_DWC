@@ -79,7 +79,20 @@ autowrap_mode = 3
 
 [node name="Footer" type="HBoxContainer" parent="Panel/Column"]
 layout_mode = 2
+theme_override_constants/separation = 16
 alignment = 2
+
+[node name="Feed" type="Button" parent="Panel/Column/Footer"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "FEED"
+
+[node name="Clean" type="Button" parent="Panel/Column/Footer"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "CLEAN"
 
 [node name="Close" type="Button" parent="Panel/Column/Footer"]
 unique_name_in_owner = true

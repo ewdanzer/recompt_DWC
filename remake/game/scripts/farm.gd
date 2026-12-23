@@ -1,6 +1,7 @@
 extends Node3D
-## The farm: a fenced field of 24 x 16 m, a barn, and the Digimon the recompiled game has on its farm.
-## User arguments for the picture tests: --offline (no game: the slice save's farm, standing still), --hide-digimon,
+## The farm: a fenced field of 24 x 16 m, a barn, and its Digimon. The farm runs on the remake's own rules (FarmCore);
+## --oracle follows the recompiled game instead (OracleBridge, development).
+## User arguments for the picture tests: --offline (the core's slice save farm, standing still), --hide-digimon,
 ## --minute N (the light at minute N of the day, whatever the game's clock says), --no-shadows, --no-tilt-shift,
 ## --no-glow, --no-fireflies, --report-lamps (prints "lamp <name> <x> <y>" and "lamp_base <name> <x> <y>": each lamp
 ## and the ground under it on screen, in pixels),
@@ -13,10 +14,15 @@ const POST_SPACING := 2.0
 @onready var digimon: DigimonSprite = $Digimon
 @onready var director: FarmDirector = $FarmDirector
 @onready var bridge: OracleBridge = $OracleBridge
+@onready var core: FarmCore = $FarmCore
 @onready var sky: FarmSky = $Sky
 @onready var sun: DirectionalLight3D = $Sun
 @onready var camera: Camera3D = $Camera
 @onready var status_menu: StatusMenu = $Hud/StatusMenu
+
+## Where the farm comes from: "core" (the remake's rules, the default), "oracle" (the recompiled game: --oracle) or
+## "offline" (the core standing still, for pictures: --offline). Empty: from the command line.
+var source := ""
 
 
 func _ready() -> void:
@@ -39,11 +45,15 @@ func _ready() -> void:
 	if at >= 0 and at + 1 < args.size():
 		director.force_minute = int(args[at + 1])
 	digimon.visible = false
-	if "--offline" in args:
-		director.wander = false
-		director.apply_snapshot(FarmDirector.DEMO_SNAPSHOT)
-	else:
+	if source.is_empty():
+		source = "oracle" if "--oracle" in args else ("offline" if "--offline" in args else "core")
+	if source == "oracle":
 		director.connect_bridge(bridge)
+	else:
+		core.paused = source == "offline"
+		director.wander = source != "offline"
+		status_menu.core = core
+		director.connect_core(core)
 	if "--open-status" in args:
 		open_status()
 	if "--report-ui" in args:
@@ -63,7 +73,7 @@ func open_status() -> void:
 	var list: Array = director.last_snapshot.get("digimon", [])
 	if list.is_empty() or status_menu.visible:
 		return
-	status_menu.show_digimon(list[0], director.minute_of_day, int(director.last_snapshot.get("days", 0)))
+	status_menu.show_digimon(list[0], director.minute_of_day, FarmDirector.day_index(director.last_snapshot))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -100,6 +110,12 @@ func _report_ui() -> void:
 	if get_window().content_scale_mode != Window.CONTENT_SCALE_MODE_VIEWPORT:
 		r = get_viewport().get_final_transform() * r
 	print("ui status_panel %.1f %.1f %.1f %.1f" % [r.position.x, r.position.y, r.size.x, r.size.y])
+	var buttons := status_menu.button_rects()
+	for button in buttons:
+		var b: Rect2 = buttons[button]
+		if get_window().content_scale_mode != Window.CONTENT_SCALE_MODE_VIEWPORT:
+			b = get_viewport().get_final_transform() * b
+		print("ui %s_button %.1f %.1f %.1f %.1f" % [button, b.position.x, b.position.y, b.size.x, b.size.y])
 	var picture := get_viewport().get_texture()
 	print("ui window %d %d picture %d %d" % [get_window().size.x, get_window().size.y, picture.get_width(),
 			picture.get_height()])

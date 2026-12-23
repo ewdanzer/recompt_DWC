@@ -25,6 +25,7 @@ func _initialize() -> void:
 	_dir = args[at + 1]
 	TranslationServer.set_locale("en")
 	_farm = load("res://scenes/farm.tscn").instantiate()
+	_farm.source = "oracle"  # the slice follows the recompiled game
 	var bridge: OracleBridge = _farm.get_node("OracleBridge")
 	bridge.speed = 16
 	root.add_child(_farm)

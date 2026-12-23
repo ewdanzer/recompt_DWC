@@ -32,7 +32,8 @@ def expected_sheet(line):
     return {"name": name, "stage": STAGES[d["stage"]], "hp": f"{d['hp']} / {d['max_hp']}",
             "tp": f"{d['tp']} / {d['max_tp']}", "satiety": str(d["satiety"]), "attack": str(d["attack"]),
             "defense": str(d["defense"]), "wisdom": str(d["wisdom"]), "speed": str(d["speed"]), "state": state,
-            "clock": f"Day {line['days'] + 1}, {minute // 60:02d}:{minute % 60:02d}"}
+            "waste": str(d["waste"]) if "waste" in d else "\u2014",  # the recompiled game's snapshot has no waste
+            "clock": f"Day {line['minutes'] // 1440 + 1}, {minute // 60:02d}:{minute % 60:02d}"}
 
 
 def main():

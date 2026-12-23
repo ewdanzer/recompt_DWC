@@ -29,6 +29,15 @@ func _farm() -> Node:
 	return farm
 
 
+## The farm on the remake's core, standing still (--offline): the sheet's buttons act on it.
+func _core_farm() -> Node:
+	var farm: Node = load("res://scenes/farm.tscn").instantiate()
+	farm.source = "offline"
+	_tree().root.add_child(farm)
+	await _tree().process_frame
+	return farm
+
+
 func _key(keycode: Key) -> InputEventKey:
 	var event := InputEventKey.new()
 	event.keycode = keycode
@@ -146,5 +155,135 @@ func test_menu_stays_inside_16_9_at_three_window_sizes() -> bool:
 			print("status menu at %s: %s outside %s" % [size, on_window, area])
 		ok = ok and inside
 	root.size = old
+	farm.free()
+	return ok
+
+
+func test_feed_spends_food_and_updates_the_button() -> bool:
+	TranslationServer.set_locale("pt")
+	var farm: Node = await _core_farm()
+	var menu: StatusMenu = farm.get_node("Hud/StatusMenu")
+	farm.open_status()
+	var feed: Button = menu.get_node("%Feed")
+	var ok := feed.visible and feed.text == "Alimentar (50)" and not feed.disabled
+	ok = ok and "Sujeira" in _texts(menu) and "0" in _texts(menu)
+	feed.pressed.emit()
+	ok = ok and feed.text == "Alimentar (49)" and farm.get_node("FarmCore").snapshot()["stock"]["food"] == 49
+	if not ok:
+		print("feed button: %s, disabled %s; texts %s" % [feed.text, feed.disabled, _texts(menu)])
+	farm.free()
+	return ok
+
+
+func test_no_food_disables_feed_with_the_reason() -> bool:
+	TranslationServer.set_locale("pt")
+	var farm: Node = await _core_farm()
+	var core: FarmCore = farm.get_node("FarmCore")
+	for i in 50:
+		core.feed(0)
+	var menu: StatusMenu = farm.get_node("Hud/StatusMenu")
+	farm.open_status()
+	var feed: Button = menu.get_node("%Feed")
+	feed.grab_focus()
+	var hint: Label = menu.get_node("%Hint")
+	var ok := feed.disabled and feed.text == "Alimentar (0)" and hint.text == "Não há comida"
+	ok = ok and feed.tooltip_text == "Não há comida"
+	if not ok:
+		print("feed button: %s, disabled %s, hint %s" % [feed.text, feed.disabled, hint.text])
+	farm.free()
+	return ok
+
+
+func test_clean_is_disabled_without_waste_and_cleans() -> bool:
+	TranslationServer.set_locale("pt")
+	var farm: Node = await _core_farm()
+	var core: FarmCore = farm.get_node("FarmCore")
+	var menu: StatusMenu = farm.get_node("Hud/StatusMenu")
+	farm.open_status()
+	var clean: Button = menu.get_node("%Clean")
+	var ok := clean.visible and clean.text == "Limpar" and clean.disabled and clean.tooltip_text == "Não há sujeira"
+	core.paused = false
+	for i in 8:
+		core.advance(12.5)  # 60 minutes each: the first waste comes at 14:33
+	ok = ok and not clean.disabled and core.snapshot()["digimon"][0]["waste"] == 1
+	clean.pressed.emit()
+	ok = ok and clean.disabled and core.snapshot()["digimon"][0]["waste"] == 0
+	if not ok:
+		print("clean button: disabled %s; farm %s" % [clean.disabled, core.snapshot()])
+	farm.free()
+	return ok
+
+
+func test_focus_reaches_the_buttons() -> bool:
+	var farm: Node = await _core_farm()
+	var menu: StatusMenu = farm.get_node("Hud/StatusMenu")
+	var viewport := farm.get_viewport()
+	farm.open_status()
+	viewport.push_input(_key(KEY_LEFT))
+	viewport.push_input(_key(KEY_LEFT))
+	var after_left := viewport.gui_get_focus_owner()
+	var ok := after_left == menu.get_node("%Feed")
+	viewport.push_input(_key(KEY_UP))
+	var owner := viewport.gui_get_focus_owner()
+	ok = ok and owner is PanelContainer  # the last row
+	if not ok:
+		print("focus after left, left: %s; after up: %s" % [after_left, owner])
+	farm.free()
+	return ok
+
+
+# Review Focus 4: the sheet of a Digimon that is no longer on the farm closes.
+func test_sheet_closes_when_its_digimon_is_gone() -> bool:
+	var farm: Node = await _core_farm()
+	var menu: StatusMenu = farm.get_node("Hud/StatusMenu")
+	farm.open_status()
+	var ok := menu.visible
+	farm.get_node("FarmDirector").apply_snapshot({"minute_of_day": 600, "minutes": 600, "digimon": []})
+	ok = ok and not menu.visible
+	farm.free()
+	return ok
+
+
+func test_no_buttons_on_the_recompiled_game() -> bool:
+	var farm: Node = load("res://scenes/farm.tscn").instantiate()
+	farm.source = "oracle"
+	farm.get_node("OracleBridge").dwc_native_path = "/nonexistent/dwc-native"
+	_tree().root.add_child(farm)
+	await _tree().process_frame
+	farm.get_node("FarmDirector").apply_snapshot(FarmDirector.DEMO_SNAPSHOT)
+	farm.open_status()
+	var menu: StatusMenu = farm.get_node("Hud/StatusMenu")
+	var ok: bool = menu.visible and not menu.get_node("%Feed").visible and not menu.get_node("%Clean").visible
+	farm.free()
+	return ok
+
+
+func _joypad(viewport: Viewport, button: JoyButton) -> void:
+	for pressed in [true, false]:
+		var event := InputEventJoypadButton.new()
+		event.button_index = button
+		event.pressed = pressed
+		viewport.push_input(event)
+
+
+## A controller feeds through the sheet: Y opens it, left twice walks from Close to Feed, A presses, B closes.
+func test_controller_feeds_through_the_sheet() -> bool:
+	var farm: Node = await _core_farm()
+	var menu: StatusMenu = farm.get_node("Hud/StatusMenu")
+	var viewport := farm.get_viewport()
+	var core: FarmCore = farm.get_node("FarmCore")
+	_joypad(viewport, JOY_BUTTON_Y)
+	var opened := menu.visible
+	_joypad(viewport, JOY_BUTTON_DPAD_LEFT)
+	var first := viewport.gui_get_focus_owner()
+	_joypad(viewport, JOY_BUTTON_DPAD_LEFT)
+	var second := viewport.gui_get_focus_owner()
+	_joypad(viewport, JOY_BUTTON_A)
+	var food := int(core.snapshot()["stock"]["food"])
+	_joypad(viewport, JOY_BUTTON_B)
+	var ok := opened and second == menu.get_node("%Feed") and food == 49 and not menu.visible
+	if not ok:
+		print("controller: opened %s, focus %s then %s, food %d, still open %s" % [opened, first, second, food,
+				menu.visible])
 	farm.free()
 	return ok

@@ -25,8 +25,9 @@ target_compile_options(godot-cpp PRIVATE -w)  # third-party code: not our warnin
 add_library(dwc_remake SHARED
   gdext/register_types.cpp
   gdext/remake_info.cpp
-  gdext/oracle_bridge.cpp)
-target_link_libraries(dwc_remake PRIVATE godot::cpp remake_oracle)
+  gdext/oracle_bridge.cpp
+  gdext/farm_core.cpp)
+target_link_libraries(dwc_remake PRIVATE godot::cpp remake_oracle remake_core)
 set_target_properties(dwc_remake PROPERTIES CXX_VISIBILITY_PRESET hidden)
 add_custom_command(TARGET dwc_remake POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E make_directory "${DWC_REMAKE_PROJECT}/bin"
@@ -37,18 +38,52 @@ add_custom_command(TARGET dwc_remake POST_BUILD
 find_package(Threads REQUIRED)
 add_library(remake_oracle STATIC
   oracle/farm_snapshot.cpp
-  oracle/oracle_client.cpp)
+  oracle/control_process.cpp
+  oracle/oracle_client.cpp
+  oracle/oracle_session.cpp)
 target_include_directories(remake_oracle PUBLIC oracle)
 target_link_libraries(remake_oracle PUBLIC Threads::Threads)
 set_target_properties(remake_oracle PROPERTIES POSITION_INDEPENDENT_CODE ON)  # linked into the Godot extension
 
+# The rules of the remake (docs/plano-remake-hd2d.md, section 4): plain C++, no Godot, no clock, no randomness of
+# the system. Linked into the Godot extension.
+add_library(remake_core STATIC
+  core/calendar.cpp
+  core/commands.cpp
+  core/care.cpp
+  core/farm.cpp)
+target_include_directories(remake_core PUBLIC core)
+set_target_properties(remake_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 if(YDIE_BUILD_TESTS)
+  add_executable(test_calendar core/tests/test_calendar.cpp)
+  target_link_libraries(test_calendar PRIVATE remake_core)
+  add_test(NAME remake_core_calendar COMMAND test_calendar)
+  add_executable(test_care core/tests/test_care.cpp)
+  target_link_libraries(test_care PRIVATE remake_core)
+  add_test(NAME remake_core_care COMMAND test_care)
+  add_executable(test_commands core/tests/test_commands.cpp)
+  target_link_libraries(test_commands PRIVATE remake_core)
+  add_test(NAME remake_core_commands COMMAND test_commands)
+  find_program(DWC_PYTHON3 python3)
+  add_test(NAME remake_core_determinism
+           COMMAND ${DWC_PYTHON3} -I "${CMAKE_CURRENT_SOURCE_DIR}/core/tests/no_system_clock.py"
+                   "${CMAKE_CURRENT_SOURCE_DIR}/core")
+  add_executable(test_core_oracle core/tests/test_core_oracle.cpp)
+  target_link_libraries(test_core_oracle PRIVATE remake_core remake_oracle)
+  add_executable(care_day_oracle core/tests/care_day_oracle.cpp)
+  target_link_libraries(care_day_oracle PRIVATE remake_core remake_oracle)
+  add_executable(remake-care-replay core/tests/care_replay.cpp)
+  target_link_libraries(remake-care-replay PRIVATE remake_core)
   add_executable(test_farm_snapshot oracle/tests/test_farm_snapshot.cpp)
   target_link_libraries(test_farm_snapshot PRIVATE remake_oracle)
   add_test(NAME remake_farm_snapshot COMMAND test_farm_snapshot)
   add_executable(test_oracle_client oracle/tests/test_oracle_client.cpp)
   target_link_libraries(test_oracle_client PRIVATE remake_oracle)
   add_test(NAME remake_oracle_client COMMAND test_oracle_client)
+  add_executable(test_oracle_session oracle/tests/test_oracle_session.cpp)
+  target_link_libraries(test_oracle_session PRIVATE remake_oracle)
+  add_test(NAME remake_oracle_session COMMAND test_oracle_session)
   if(YDIE_ROM AND YDIE_BUILD_RUNTIME)
     # The slice's save, made once by the recompiled game (remake/tools/make_slice_save.sh), under build/.
     set(DWC_SLICE_SAVE "${CMAKE_BINARY_DIR}/remake/slice.sav")
@@ -74,6 +109,30 @@ if(YDIE_BUILD_TESTS)
              COMMAND ${DWC_ISOLATED} $<TARGET_FILE:test_oracle_client> $<TARGET_FILE:dwc-native> "${YDIE_ROM}" "${DWC_SLICE_SAVE}"
                      "${PROJECT_SOURCE_DIR}/tests/scenarios/continue_to_base.txt")
     set_tests_properties(remake_oracle_client_live PROPERTIES FIXTURES_REQUIRED remake_slice_save TIMEOUT 120
+                         SKIP_RETURN_CODE 77)
+    add_test(NAME remake_oracle_session_live
+             COMMAND ${DWC_ISOLATED} $<TARGET_FILE:test_oracle_session> $<TARGET_FILE:dwc-native> "${YDIE_ROM}"
+                     "${DWC_SLICE_SAVE}" "${PROJECT_SOURCE_DIR}/tests/scenarios/continue_to_base.txt")
+    set_tests_properties(remake_oracle_session_live PROPERTIES FIXTURES_REQUIRED remake_slice_save TIMEOUT 120
+                         SKIP_RETURN_CODE 77)
+    # The core against the recompiled game: the same state, the same played minutes, the same result.
+    add_test(NAME remake_core_oracle
+             COMMAND $<TARGET_FILE:test_core_oracle> $<TARGET_FILE:dwc-native> "${YDIE_ROM}" "${DWC_SLICE_SAVE}"
+                     "${PROJECT_SOURCE_DIR}/tests/scenarios/continue_to_base.txt")
+    set_tests_properties(remake_core_oracle PROPERTIES FIXTURES_REQUIRED remake_slice_save TIMEOUT 600
+                         SKIP_RETURN_CODE 77)
+    # A day of care in both, block by block (docs/plano-remake-cuidado.md, task 8).
+    add_test(NAME remake_care_day
+             COMMAND $<TARGET_FILE:care_day_oracle> $<TARGET_FILE:dwc-native> "${YDIE_ROM}" "${DWC_SLICE_SAVE}"
+                     "${PROJECT_SOURCE_DIR}/tests/scenarios/continue_to_base.txt")
+    set_tests_properties(remake_care_day PROPERTIES FIXTURES_REQUIRED remake_slice_save TIMEOUT 600
+                         SKIP_RETURN_CODE 77)
+    # The care facts of docs/rom-facts.md ("Cuidado na base"), each checked in the recompiled game.
+    find_program(DWC_PYTHON3 python3)
+    add_test(NAME remake_care_facts
+             COMMAND ${DWC_PYTHON3} -I "${CMAKE_CURRENT_SOURCE_DIR}/tools/care_probe.py" --check
+                     --native $<TARGET_FILE:dwc-native> --rom "${YDIE_ROM}" --save "${DWC_SLICE_SAVE}")
+    set_tests_properties(remake_care_facts PROPERTIES FIXTURES_REQUIRED remake_slice_save TIMEOUT 600
                          SKIP_RETURN_CODE 77)
   endif()
 endif()
@@ -159,6 +218,12 @@ if(YDIE_BUILD_TESTS AND DWC_GODOT)
                    "${DWC_REMAKE_PROJECT}" "${CMAKE_BINARY_DIR}/remake/acceptance")
   set_tests_properties(remake_slice_acceptance PROPERTIES FIXTURES_REQUIRED "remake_godot_project;remake_slice_save"
                        TIMEOUT 400 RUN_SERIAL ON SKIP_RETURN_CODE 77 LABELS display)
+  # Basic care through the sheet on the core, against the core alone; no dwc-native may run meanwhile (RUN_SERIAL).
+  add_test(NAME remake_care_acceptance
+           COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/care_acceptance.py" "${DWC_GODOT}"
+                   "${DWC_REMAKE_PROJECT}" "${CMAKE_BINARY_DIR}/remake/care-acceptance" $<TARGET_FILE:remake-care-replay>)
+  set_tests_properties(remake_care_acceptance PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 300
+                       RUN_SERIAL ON SKIP_RETURN_CODE 77 LABELS display)
   # Frame times on this machine's GPU (60 fps budget); run alone (RUN_SERIAL), it measures the machine.
   add_test(NAME remake_perf
            COMMAND "${DWC_GODOT}" --path "${DWC_REMAKE_PROJECT}" --resolution 1920x1080 -s res://tests/perf.gd

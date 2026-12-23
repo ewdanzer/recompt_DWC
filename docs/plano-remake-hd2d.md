@@ -85,7 +85,7 @@ Nada dele roda na versão publicada. Ele entra de duas formas:
 
 | Como | O quê |
 |---|---|
-| **Gabarito** (testes que comparam o núcleo com o original) | Relógio e calendário (1 440 min por dia, 8 dias por estação, 4 estações por ano), fome (−1 a cada 120 min), doença e "à beira da morte", tempo de vida e volta a ovo, crescimento por treino, requisitos de evolução, simulação da batalha automática, calendário de títulos e regras do campeonato |
+| **Gabarito** (testes que comparam o núcleo com o original) | Relógio e calendário (1 440 min por dia, 8 dias por estação, 4 estações por ano), fome (docs/rom-facts.md, "Cuidado na base"), doença e "à beira da morte", tempo de vida e volta a ovo, crescimento por treino, requisitos de evolução, simulação da batalha automática, calendário de títulos e regras do campeonato |
 | **Dados** (extraídos da ROM no primeiro uso) | Tabela de espécies, golpes, requisitos de evolução, textos em inglês, sprites, sons |
 
 ### O que é descartado ou reescrito
@@ -764,11 +764,11 @@ O foco começa no botão Fechar.
 
 ### Depois da fatia: a ordem da fila
 
-1. **Tempo e cuidado básico no `remake/core/`**: o primeiro sistema a migrar, para o jogador já interagir com o
-   Digimon.
-   - O que entra: calendário (1 440 min por dia, 8 dias por estação, 4 estações por ano, dia jogado das 7:00 às
-     22:00), fome (−1 a cada 120 min), alimentar, limpar (o contador de sujeira na ficha ainda tem de ser achado,
-     com o gabarito) e idade.
+1. **Tempo e cuidado básico no `remake/core/`** (feito: docs/notes/cuidado.md): o primeiro sistema a migrar, para o
+   jogador já interagir com o Digimon.
+   - O que entrou: calendário (1 440 min por dia, 8 dias por estação, 4 estações por ano, dia jogado das 7:00 às
+     22:00), fome, a noite, alimentar e limpar. As regras achadas estão em docs/rom-facts.md, "Cuidado na base"; o
+     plano é docs/plano-remake-cuidado.md. A idade ficou de fora: o original não a guarda na ficha.
    - Cada regra é testada contra o original: estado escrito com `write`, avanço com `run` e comparação.
    - A fazenda troca o `OracleBridge` pelo núcleo, e a ficha ganha **Alimentar** e **Limpar**. Tem plano próprio.
 2. **Esquema JSON de espécies e evoluções e formato de save v1**, logo em seguida, porque destravam os pacotes de

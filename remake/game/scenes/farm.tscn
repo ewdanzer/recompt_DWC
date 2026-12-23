@@ -151,10 +151,13 @@ script = ExtResource("2")
 
 [node name="OracleBridge" type="OracleBridge" parent="."]
 
-[node name="FarmDirector" type="Node" parent="." node_paths=PackedStringArray("digimon", "status_label", "sheet")]
+[node name="FarmCore" type="FarmCore" parent="."]
+
+[node name="FarmDirector" type="Node" parent="." node_paths=PackedStringArray("digimon", "status_label", "sheet", "day_label")]
 script = ExtResource("7")
 digimon = NodePath("../Digimon")
 status_label = NodePath("../Hud/Status")
 sheet = NodePath("../Hud/StatusMenu")
+day_label = NodePath("../Hud/Day")
 
 [node name="Hud" parent="." instance=ExtResource("12")]

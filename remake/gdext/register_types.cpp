@@ -5,6 +5,7 @@
 #include <godot_cpp/core/defs.hpp>
 #include <godot_cpp/godot.hpp>
 
+#include "farm_core.hpp"
 #include "oracle_bridge.hpp"
 #include "remake_info.hpp"
 
@@ -16,6 +17,7 @@ void initialize(godot::ModuleInitializationLevel level) {
     }
     GDREGISTER_CLASS(remake::RemakeInfo);
     GDREGISTER_CLASS(remake::OracleBridge);
+    GDREGISTER_CLASS(remake::FarmCore);
 }
 
 void uninitialize(godot::ModuleInitializationLevel) {}
