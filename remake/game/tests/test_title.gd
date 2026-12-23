@@ -1,0 +1,145 @@
+extends RefCounted
+## The title screen (Title): Continue with the save's day and time, New game (asking first over a save), Quit (not in
+## the browser), the save's warning line, and the unknown species' silhouette and ID. Each test has its own folder
+## user://test_title_<name>/; the player's user://save is never touched.
+
+const Files := preload("res://tests/test_save_files.gd")
+
+
+func _tree() -> SceneTree:
+	return Engine.get_main_loop() as SceneTree
+
+
+## The test's folder, empty (the same cleaning as the save tests, under user://test_title_).
+func _fresh(name: String) -> String:
+	var dir := "user://test_title_" + name
+	_remove_tree(dir)
+	DirAccess.make_dir_recursive_absolute(dir)
+	return dir
+
+
+func _remove_tree(path: String) -> void:
+	if not path.begins_with("user://test_title_") or not DirAccess.dir_exists_absolute(path):
+		return
+	for sub in DirAccess.get_directories_at(path):
+		_remove_tree(path.path_join(sub))
+	for file in DirAccess.get_files_at(path):
+		DirAccess.remove_absolute(path.path_join(file))
+	DirAccess.remove_absolute(path)
+
+
+## A save at `minutes` (from the new game's 520, in whole hours of play at 600 minutes a second), written into `dir`.
+func _save_at(dir: String, minutes: int) -> String:
+	var core := FarmCore.new()
+	core.start(dir.path_join("making"))
+	core.paused = false
+	core.minutes_per_second = 600.0
+	while int(core.snapshot()["minutes"]) < minutes:
+		core.advance(minf(0.1, (minutes - int(core.snapshot()["minutes"])) / 600.0 + 0.0001))
+	core.save()
+	core.free()
+	var text := Files._read(dir.path_join("making/farm.json"))
+	for file in DirAccess.get_files_at(dir.path_join("making")):
+		DirAccess.remove_absolute(dir.path_join("making").path_join(file))
+	DirAccess.remove_absolute(dir.path_join("making"))
+	return text
+
+
+func _title(dir: String, web := false) -> Title:
+	Title.save_dir = dir
+	Title.web = web
+	var title: Title = load("res://scenes/title.tscn").instantiate()
+	title.open_farm = false
+	_tree().root.add_child(title)
+	await _tree().process_frame
+	return title
+
+
+func _done(title: Title) -> void:
+	Title.save_dir = "user://save"
+	Title.web = false
+	title.free()
+
+
+func test_without_a_save_new_game_has_the_focus() -> bool:
+	var title := await _title(_fresh("none"))
+	var ok: bool = not title.get_node("%Continue").visible and title.get_node("%NewGame").has_focus()
+	ok = ok and title.get_node("%Quit").visible and not title.get_node("%Warning").visible
+	ok = ok and title.get_node("%Name").text == "DWC Remake"
+	_done(title)
+	return ok
+
+
+func test_continue_shows_the_day_and_time() -> bool:
+	var dir := _fresh("continue")
+	Files._write(dir.path_join("farm.json"), _save_at(dir, 1440 + 600))
+	var title := await _title(dir)
+	var button: Button = title.get_node("%Continue")
+	var ok: bool = button.visible and button.has_focus() and button.text.contains("2") and button.text.contains("10:00")
+	if not ok:
+		print("title: continue '%s' visible %s" % [button.text, button.visible])
+	_done(title)
+	return ok
+
+
+func test_new_game_over_a_save_asks_first() -> bool:
+	var dir := _fresh("new_game")
+	var old := _save_at(dir, 700)
+	Files._write(dir.path_join("farm.json"), old)
+	var title := await _title(dir)
+	var opened := []
+	title.farm_requested.connect(func() -> void: opened.append(true))
+	var confirm: ConfirmationDialog = title.get_node("%Confirm")
+	title.get_node("%NewGame").pressed.emit()
+	var ok: bool = confirm.visible and opened.is_empty()
+	confirm.get_cancel_button().pressed.emit()
+	await _tree().process_frame  # the dialog hides itself deferred
+	ok = ok and not confirm.visible and opened.is_empty() and Files._read(dir.path_join("farm.json")) == old
+	ok = ok and not FileAccess.file_exists(dir.path_join("farm.bak.json"))
+	title.get_node("%NewGame").pressed.emit()
+	confirm.get_ok_button().pressed.emit()
+	var saved: Variant = JSON.parse_string(Files._read(dir.path_join("farm.json")))
+	ok = ok and opened.size() == 1 and Files._read(dir.path_join("farm.bak.json")) == old
+	ok = ok and saved is Dictionary and int(saved["farm"]["clock"]["minutes"]) == 520
+	_done(title)
+	return ok
+
+
+func test_restored_backup_shows_the_warning_with_the_day() -> bool:
+	var dir := _fresh("restored")
+	Files._write(dir.path_join("farm.bak.json"), _save_at(dir, 1440 + 660))
+	Files._write(dir.path_join("farm.json"), '{"vers')
+	var title := await _title(dir)
+	var warning: Label = title.get_node("%Warning")
+	var ok: bool = warning.visible and warning.text.contains("2") and warning.text.contains("11:00")
+	ok = ok and title.get_node("%Continue").visible and not FileAccess.file_exists(dir.path_join("farm.broken-1.json"))
+	if not ok:
+		print("title: warning '%s' visible %s" % [warning.text, warning.visible])
+	_done(title)
+	return ok
+
+
+func test_no_quit_in_the_browser() -> bool:
+	var title := await _title(_fresh("web"), true)
+	var ok: bool = not title.get_node("%Quit").visible and title.get_node("%NewGame").visible
+	_done(title)
+	return ok
+
+
+func test_unknown_species_shows_a_silhouette_and_its_id() -> bool:
+	var ghost := {"species": "ghostmon", "unknown": true, "name": "", "sprite_base": "", "stage": 2, "satiety": 3,
+			"hp": 100, "tp": 5, "max_hp": 100, "max_tp": 5, "attack": 5, "defense": 5, "wisdom": 5, "speed": 5,
+			"injured": false, "sick": false, "near_death": false}
+	var director := FarmDirector.new()
+	director.digimon = DigimonSprite.new()
+	director.add_child(director.digimon)
+	director.apply_snapshot({"minute_of_day": 600, "minutes": 600, "digimon": [ghost]})
+	var ok: bool = director.digimon.silhouette and director.digimon.visible and director.digimon.sprite_frames != null
+	director.free()
+	var sheet: StatusMenu = load("res://ui/status_menu.tscn").instantiate()
+	_tree().root.add_child(sheet)
+	await _tree().process_frame
+	sheet.show_digimon(ghost, 600, 0)
+	ok = ok and sheet.shown()["name"] == "ghostmon"
+	sheet.free()
+	return ok

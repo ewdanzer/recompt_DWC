@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "remake/schema/farm",
+  "title": "A farm",
+  "description": "The core's farm (remake/core/farm.hpp): new_game.json, and the farm member of a save. Care parameters are not here: they come from the species table on load.",
+  "type": "object",
+  "required": ["clock", "money", "stock", "digimon", "waste"],
+  "additionalProperties": false,
+  "properties": {
+    "clock": {
+      "type": "object",
+      "required": ["minutes", "year", "days"],
+      "additionalProperties": false,
+      "properties": {
+        "minutes": {"description": "since the year's start (32 days of 1440)", "type": "integer", "minimum": 0, "maximum": 46079},
+        "year": {"type": "integer", "minimum": 0, "maximum": 3},
+        "days": {"description": "the original's day counter", "type": "integer", "minimum": 0, "maximum": 9999}
+      }
+    },
+    "money": {"type": "integer", "minimum": 0, "maximum": 2147483647},
+    "stock": {
+      "type": "object",
+      "required": ["food", "protein", "bandages", "medicine"],
+      "additionalProperties": false,
+      "properties": {
+        "food": {"$ref": "#/$defs/count"},
+        "protein": {"$ref": "#/$defs/count"},
+        "bandages": {"$ref": "#/$defs/count"},
+        "medicine": {"$ref": "#/$defs/count"}
+      }
+    },
+    "digimon": {"type": "array", "items": {"$ref": "#/$defs/digimon"}},
+    "waste": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["digimon", "species", "minutes"],
+        "additionalProperties": false,
+        "properties": {
+          "digimon": {"description": "index in digimon", "$ref": "#/$defs/number"},
+          "species": {"$ref": "#/$defs/id"},
+          "minutes": {"$ref": "#/$defs/number"}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+    "count": {"type": "integer", "minimum": 0, "maximum": 65535},
+    "number": {"type": "integer", "minimum": 0, "maximum": 2147483647},
+    "flag": {"type": "boolean"},
+    "digimon": {
+      "type": "object",
+      "required": ["species", "stage", "satiety", "hunger_clock", "next_hunger", "since_waste", "food_on_floor",
+                   "eating", "meal_timer", "hp", "tp", "max_hp", "max_tp", "attack", "defense", "wisdom", "speed",
+                   "injured", "sick", "near_death"],
+      "additionalProperties": false,
+      "properties": {
+        "species": {"$ref": "#/$defs/id"},
+        "stage": {"type": "integer", "minimum": 0, "maximum": 6},
+        "satiety": {"$ref": "#/$defs/number"},
+        "hunger_clock": {"$ref": "#/$defs/number"},
+        "next_hunger": {"$ref": "#/$defs/number"},
+        "since_waste": {"$ref": "#/$defs/number"},
+        "food_on_floor": {"$ref": "#/$defs/number"},
+        "eating": {"$ref": "#/$defs/flag"},
+        "meal_timer": {"$ref": "#/$defs/number"},
+        "hp": {"$ref": "#/$defs/number"},
+        "tp": {"$ref": "#/$defs/number"},
+        "max_hp": {"$ref": "#/$defs/number"},
+        "max_tp": {"$ref": "#/$defs/number"},
+        "attack": {"$ref": "#/$defs/number"},
+        "defense": {"$ref": "#/$defs/number"},
+        "wisdom": {"$ref": "#/$defs/number"},
+        "speed": {"$ref": "#/$defs/number"},
+        "injured": {"$ref": "#/$defs/flag"},
+        "sick": {"$ref": "#/$defs/flag"},
+        "near_death": {"$ref": "#/$defs/flag"}
+      }
+    }
+  }
+}

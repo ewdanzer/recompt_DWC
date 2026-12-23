@@ -7,6 +7,8 @@ extends AnimatedSprite3D
 const TEXELS_PER_METER := 32.0
 
 var sprite_base := ""
+## True while the dark ellipse stands in for the cells (show_silhouette).
+var silhouette := false
 
 
 func _init() -> void:
@@ -69,4 +71,28 @@ func load_species(base: String, hd: bool = true) -> bool:
 	pixel_size = 1.0 / TEXELS_PER_METER / scale
 	offset = Vector2(-left * scale, 0)
 	sprite_base = base
+	silhouette = false
 	return true
+
+
+## A dark ellipse in place of the cells, for a species the game does not know or whose sprites are missing. Drawn
+## here with Image (no art file); one animation, "anim_0", of one frame, standing on the node's origin like the cells.
+func show_silhouette() -> void:
+	const W := 28
+	const H := 22
+	var image := Image.create_empty(W, H, false, Image.FORMAT_RGBA8)
+	var half := Vector2(W, H) / 2.0
+	for y in H:
+		for x in W:
+			var p := (Vector2(x, y) + Vector2(0.5, 0.5) - half) / half
+			image.set_pixel(x, y, Color(0.07, 0.08, 0.12, 1.0) if p.length_squared() <= 1.0 else Color(0, 0, 0, 0))
+	var frames := SpriteFrames.new()
+	frames.add_animation(&"anim_0")
+	frames.add_frame(&"anim_0", ImageTexture.create_from_image(image))
+	if frames.has_animation(&"default"):
+		frames.remove_animation(&"default")
+	sprite_frames = frames
+	pixel_size = 1.0 / TEXELS_PER_METER
+	offset = Vector2(-W / 2.0, 0)
+	sprite_base = ""
+	silhouette = true

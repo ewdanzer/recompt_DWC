@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "remake/schema/species",
+  "title": "A species layer",
+  "description": "The base layer (extracted from the player's ROM) or the remake layer (this repository). A remake entry with an id the base has overrides only the fields it brings; a new id adds a species, which must then be complete (checked after the layers are joined).",
+  "type": "object",
+  "required": ["layer", "format", "species"],
+  "additionalProperties": false,
+  "properties": {
+    "layer": {"enum": ["base", "remake"]},
+    "format": {"const": 1},
+    "extractor": {"description": "remake-extract's format, in the base layer", "type": "integer", "minimum": 1},
+    "species": {"type": "array", "items": {"$ref": "#/$defs/species"}}
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+    "species": {
+      "type": "object",
+      "required": ["id"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "index": {"description": "the original's index (base layer only)", "type": "integer", "minimum": 0, "maximum": 65535},
+        "name": {"type": "string"},
+        "sprite_base": {"$ref": "#/$defs/id"},
+        "stage": {"description": "0 Digitama, 1 Baby I, 2 Baby II, 3 Rookie, 4 Champion, 5 Ultimate, 6 Mega", "type": "integer", "minimum": 0, "maximum": 6},
+        "care": {
+          "description": "Care parameters confirmed in the original (docs/rom-facts.md, Registro da espécie)",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "max_satiety": {"description": "species entry +0x1C: the most satiety it eats up to", "type": "integer", "minimum": 1, "maximum": 255}
+          }
+        }
+      }
+    }
+  }
+}

@@ -28,6 +28,7 @@ FLOOR = (108, 108)  # an empty spot of the floor near the Digimon at the slice's
 SATIETY, DAY_TICKS, SINCE_MEAL, HUNGER_CLOCK, SINCE_WASTE, BITES = 0x08, 0x0C, 0x17C, 0x194, 0x198, 0x19C
 HUNGER_PHASE = 0x178  # counts only while +0x17C is at 240; at 120 satiety drops 1 and it goes back to 0
 WASTE_SLOTS, WASTE_SLOT_SIZE, WASTE_KIND = 41, 24, 0x23
+SPECIES_TABLE, SPECIES_SIZE = 0x020C1978, 0x84  # arm9: the species table (docs/rom-facts.md, "Registro da espécie")
 
 
 class Base:
@@ -58,6 +59,19 @@ class Base:
 
     def minutes(self):
         return self.g.u32(MINUTES)
+
+    def species_entry(self):
+        return SPECIES_TABLE + SPECIES_SIZE * self.field(0x00)
+
+    def species_field(self, offset, size):
+        word = self.g.u32(self.species_entry() + (offset & ~3))
+        return (word >> (8 * (offset & 3))) & ((1 << (8 * size)) - 1)
+
+    def write_species_field(self, offset, size, value):
+        """Writes a byte, half-word or word of this Digimon's species entry, keeping the bytes around it."""
+        address = self.species_entry() + (offset & ~3)
+        shift, mask = 8 * (offset & 3), ((1 << (8 * size)) - 1) << (8 * (offset & 3))
+        self.g.write(address, (self.g.u32(address) & ~mask & 0xFFFFFFFF) | ((value << shift) & mask))
 
     def scene(self):
         return self.g.u32(SCENE)
@@ -257,6 +271,112 @@ def exp_phase(args, c):
         b.close()
 
 
+def meal_end(b):
+    """Waits for a meal to start (+0x17C back to 0) and to end; returns the minute it ended."""
+    b.run_until(lambda: b.field(SINCE_MEAL) == 0, 1500, step=6)
+    b.run_until(lambda: b.field(SINCE_MEAL) != 0, 2500, step=6)
+    return b.minutes()
+
+
+def exp_species_max_satiety(args, c):
+    """The species entry's byte +0x1C is the most satiety its Digimon eats up to (6 for Botamon): one portion from
+    satiety 2 stops at the written value, with food left on the floor."""
+    for written, expected in ((None, 6), (4, 4)):
+        b = Base(args)
+        try:
+            c.check("Botamon's +0x1C", b.species_field(0x1C, 1) == 6, f"{b.species_field(0x1C, 1)}")
+            if written is not None:
+                b.write_species_field(0x1C, 1, written)
+            b.g.run(60)
+            b.write(SATIETY, 2)
+            b.feed()
+            meal_end(b)
+            c.check(f"+0x1C {written or 6}: a portion from 2 stops at {expected}", b.field(SATIETY) == expected,
+                    f"satiety {b.field(SATIETY)} at minute {b.minutes()}")
+        finally:
+            b.close()
+
+
+def exp_species_life(args, c):
+    """The species entry's half-words +0x20 and +0x22 (360 and 420 for Botamon) are the range of the record's life
+    +0x180 at birth (arm9:0x020618E8: +0x20 plus a draw below +0x22 - +0x20): 374 in the slice. They are not the
+    hunger: with +0x20 at 200, the first drop after a meal still comes 720 minutes later."""
+    for written in (None, 200):
+        b = Base(args)
+        try:
+            low, high, life = b.species_field(0x20, 2), b.species_field(0x22, 2), b.field(0x180)
+            c.check("Botamon's life range", (low, high) == (360, 420) and low <= life < high,
+                    f"+0x20 {low}, +0x22 {high}, record +0x180 {life}")
+            if written is not None:
+                b.write_species_field(0x20, 2, written)
+            b.g.run(60)
+            b.feed()
+            ended = meal_end(b)
+            sat = b.field(SATIETY)
+            b.run_until(lambda: b.field(SATIETY) != sat or b.minutes() >= 1318, 12000, step=12)
+            took = b.minutes() - ended
+            c.check(f"+0x20 {written or 360}: first drop still 720 minutes after the meal",
+                    b.field(SATIETY) == sat - 1 and abs(took - 720) <= 3,
+                    f"meal ended at {ended} with satiety {sat}; {b.field(SATIETY)} at {b.minutes()} ({took} minutes)")
+        finally:
+            b.close()
+
+
+def exp_species_evolve(args, c):
+    """The species entry's word +0x28 (1440 for Botamon) is when it evolves: with 30 written, the Botamon of the slice
+    is a Koromon (species 21, stage 2) after the night. What it is compared with in the record was not seen."""
+    b = Base(args)
+    try:
+        c.check("Botamon's +0x28", b.species_field(0x28, 4) == 1440, f"{b.species_field(0x28, 4)}")
+        b.write_species_field(0x28, 4, 30)
+        b.g.write(MINUTES, 1300)
+        b.run_until(lambda: b.scene() == 15, 1000)
+        b.pass_calendar()
+        b.run_until(lambda: b.scene() == 3 and b.minutes() % 1440 >= 430, 3000, step=6)
+        got = (b.field(0x00), b.species_field(0x0C, 4))
+        c.check("+0x28 30: a Koromon after the night", got == (21, 2), f"species, stage {got}")
+    finally:
+        b.close()
+
+
+def observe_day(args, write=None):
+    """A played day from the base, then the night: (minute, satiety, +0x17C, +0x178, waste, stage, species) every 12
+    frames while something changes, after writing `write` = (offset, size, value) in the species entry."""
+    b = Base(args)
+    trace = []
+    try:
+        if write:
+            b.write_species_field(*write)
+        def sample():
+            row = (b.field(SATIETY), b.field(SINCE_MEAL), b.field(HUNGER_PHASE), len(b.waste()), b.field(0x00),
+                   b.species_field(0x0C, 4))
+            if not trace or trace[-1][1:] != row:
+                trace.append((b.minutes(),) + row)
+        while b.scene() == 3 and b.minutes() % 1440 < 1318:
+            sample()
+            b.g.run(12)
+        b.run_until(lambda: b.scene() == 15, 1000)
+        b.pass_calendar()
+        b.run_until(lambda: b.scene() == 3 and b.minutes() % 1440 >= 430, 3000, step=6)
+        sample()
+        return trace
+    finally:
+        b.close()
+
+
+def species_unknown(offset, size, value):
+    def exp(args, c):
+        control = observe_day(args)
+        written = observe_day(args, (offset, size, value))
+        same = control == written
+        first = next((i for i, (a, w) in enumerate(zip(control, written)) if a != w), None)
+        detail = "the same day" if same else f"differs from {control[first] if first is not None else control[-1]} " \
+                                            f"-> {written[first] if first is not None else written[-1]}"
+        c.check(f"+0x{offset:02X} = {value}", True, detail)
+    exp.__doc__ = f"Explores the species entry's +0x{offset:02X}: a day with {value} written, against a day without."
+    return exp
+
+
 def exp_night(args, c):
     """The night: +0x17C to 240, +0x178 + 540 (mod 120), and satiety loses the drops those 540 bring minus 2 (2 points
     with +0x178 below 60 at 22:00, 3 from 60 on), never below 3 (raised to 3 when lower)."""
@@ -280,7 +400,12 @@ def exp_night(args, c):
 
 
 EXPERIMENTS = {"counters": exp_counters, "day": exp_day, "feed": exp_feed, "leftover": exp_leftover,
-               "clean": exp_clean, "phase": exp_phase, "night": exp_night}
+               "clean": exp_clean, "phase": exp_phase, "night": exp_night,
+               "species_max_satiety": exp_species_max_satiety, "species_life": exp_species_life,
+               "species_evolve": exp_species_evolve}
+# Exploration only (not run by --check): the species entry's fields with no known meaning yet.
+EXPLORE = {"species_x24": species_unknown(0x24, 2, 2),
+           "species_x26": species_unknown(0x26, 2, 2), "species_x28": species_unknown(0x28, 4, 30)}
 
 
 def main():
@@ -288,6 +413,7 @@ def main():
     p.add_argument("--check", action="store_true")
     p.add_argument("--list", action="store_true")
     p.add_argument("--only", choices=sorted(EXPERIMENTS))
+    p.add_argument("--explore", choices=sorted(EXPLORE))
     p.add_argument("--native", default=os.path.join(ROOT, "build", "dev", "dwc-native"))
     p.add_argument("--rom", default=os.path.join(ROOT, "rom", "YDIE.nds"))
     p.add_argument("--save", default=os.path.join(ROOT, "build", "dev", "remake", "slice.sav"))
@@ -301,6 +427,10 @@ def main():
             print(f"skipped: {path} not found")
             return 77
     c = Checks()
+    if args.explore:
+        print(f"{args.explore}:", flush=True)
+        EXPLORE[args.explore](args, c)
+        return 0
     for name, fn in EXPERIMENTS.items():
         if args.only and name != args.only:
             continue

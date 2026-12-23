@@ -8,12 +8,13 @@
 #include <string>
 
 #include "farm.hpp"
+#include "species_fixture.hpp"
 
 using namespace remake::core;
 
 int main(int argc, char** argv) {
     uint32_t until = 0;
-    Farm f = Farm::slice();
+    Farm f = slice_farm();
     for (int i = 1; i < argc; i++) {
         if (std::strcmp(argv[i], "--until") == 0 && i + 1 < argc) {
             until = uint32_t(std::strtoul(argv[++i], nullptr, 10));

@@ -55,9 +55,9 @@ void test_hunger_day(const oracle::OracleConfig& config) {
         CHECK(false);
         return;
     }
-    s.run(26);  // minute 520: the counters tick on the next odd minute (Farm::slice)
+    s.run(26);  // minute 520: the counters tick on the next odd minute (new_game.json)
     oracle::FarmSnapshot o = oracle::read_farm(s, s.frame());
-    core::Farm f = core::Farm::slice();
+    core::Farm f = slice_farm();
     CHECK(o.minutes == f.clock.minutes && !o.digimon.empty());
     if (o.minutes != f.clock.minutes || o.digimon.empty()) return;
     CHECK(o.digimon[0].satiety == f.digimon[0].satiety && o.digimon[0].care.hunger_clock == f.digimon[0].hunger_clock);
@@ -65,7 +65,7 @@ void test_hunger_day(const oracle::OracleConfig& config) {
     CHECK(o.stock.food == f.stock.food && o.stock.protein == f.stock.protein && o.stock.bandages == f.stock.bandages &&
           o.stock.medicine == f.stock.medicine);
     CHECK(o.money == f.money && o.year == f.clock.year && o.days == f.clock.days);
-    CHECK(o.digimon[0].species == f.digimon[0].species && o.digimon[0].stage == f.digimon[0].stage &&
+    CHECK(core::species_id(o.digimon[0].name) == f.digimon[0].species && o.digimon[0].stage == f.digimon[0].stage &&
           o.digimon[0].max_hp == f.digimon[0].max_hp && o.digimon[0].attack == f.digimon[0].attack &&
           o.digimon[0].defense == f.digimon[0].defense && o.digimon[0].wisdom == f.digimon[0].wisdom &&
           o.digimon[0].speed == f.digimon[0].speed && o.digimon[0].tp == f.digimon[0].tp);
@@ -120,7 +120,7 @@ void test_commands(const oracle::OracleConfig& config) {
         CHECK(false);
         return;
     }
-    core::Farm f = core::Farm::slice();
+    core::Farm f = slice_farm();
     s.run(26);
     Follow follow{s, f, 520};
     oracle::FarmSnapshot o;

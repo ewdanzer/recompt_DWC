@@ -1,14 +1,20 @@
 // FarmCore: the remake's own farm (remake/core/) as a Godot node, in place of OracleBridge
 // (docs/plano-remake-cuidado.md, task 6). The clock runs on the frame's delta, at most 60 minutes a frame.
+// It keeps the save's files (docs/desenho-remake-especies-save.md, "Save v1"): farm.json, its backup farm.bak.json,
+// the broken ones set aside as farm.broken-<n>.json and the copy farm.v<N>.json made before a migration.
 #pragma once
 
-#include <map>
+#include <optional>
+#include <string>
 
 #include <godot_cpp/classes/node.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/string.hpp>
 
 #include "farm.hpp"
+#include "farm_json.hpp"
+#include "save.hpp"
+#include "species.hpp"
 
 namespace remake {
 
@@ -23,7 +29,15 @@ public:
     void set_paused(bool value) { paused_ = value; }
     bool get_paused() const { return paused_; }
 
-    void start_new();                    // the slice save at the base: core::Farm::slice()
+    void start_new();                    // the new game's farm (remake/data/remake/new_game.json), no save
+    // The load table over save_dir's farm.json and farm.bak.json; sets aside what it is told to, then plays. Returns
+    // {"outcome": "new_game"|"loaded"|"loaded_edited"|"migrated"|"restored_backup"|"both_broken", "saved_at",
+    // "day" (from 1), "minute_of_day"}. From then on save() and the autosave write to save_dir.
+    godot::Dictionary start(const godot::String& save_dir);
+    godot::Dictionary peek(const godot::String& save_dir);  // start's summary, touching nothing; {"outcome": "new_game"}
+    bool save();  // farm.json.tmp, then farm.json -> farm.bak.json, then .tmp -> farm.json; false without a save_dir
+    void start_new_game(const godot::String& save_dir);  // farm.json becomes the backup; the new game; save()
+    godot::String last_error() const { return last_error_; }
     godot::Dictionary snapshot() const;  // OracleBridge's keys ("frame" is -1), the stock and the care fields
     godot::String feed(int digimon);     // "" or the refusal: "no_food", "full", "no_such_digimon"
     godot::String clean(int digimon);    // "" or "nothing_to_clean", "no_such_digimon"
@@ -36,9 +50,17 @@ protected:
 
 private:
     void emit_events(const std::vector<core::Event>& events);
+    core::LoadPlan plan(const godot::String& save_dir);  // reads the two files (over 4 MiB: broken, unread)
+    void set_aside(const godot::String& from);           // to farm.broken-<n>.json, the lowest free n from 1
+    godot::Dictionary summary(const core::LoadPlan&) const;
+    bool fail(const std::string& error);  // last_error_, the save_failed signal; false
+
+    const core::SpeciesTable& table();  // the base layer at species_json over the compiled-in remake layer
 
     godot::String species_json_;
-    std::map<uint32_t, std::pair<godot::String, godot::String>> species_;  // index -> name, sprite base
+    std::optional<core::SpeciesTable> table_;
+    godot::String last_error_;
+    godot::String save_dir_;  // "" when the farm does not save (tests, --offline)
     double minutes_per_second_ = 4.8;  // 12.5 frames a minute at 60 frames a second, as the original
     bool paused_ = false;
     bool started_ = false;

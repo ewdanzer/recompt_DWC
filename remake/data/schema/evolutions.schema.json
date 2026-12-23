@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "remake/schema/evolutions",
+  "title": "An evolution layer",
+  "description": "Who evolves into whom and when. Only the schema for now: the data comes with training and evolution (docs/plano-remake-hd2d.md, item 4).",
+  "type": "object",
+  "required": ["layer", "format", "evolutions"],
+  "additionalProperties": false,
+  "properties": {
+    "layer": {"enum": ["base", "remake"]},
+    "format": {"const": 1},
+    "evolutions": {"type": "array", "items": {"$ref": "#/$defs/evolution"}}
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+    "evolution": {
+      "type": "object",
+      "required": ["from", "to", "priority", "requirements"],
+      "additionalProperties": false,
+      "properties": {
+        "from": {"$ref": "#/$defs/id"},
+        "to": {"$ref": "#/$defs/id"},
+        "priority": {"description": "when several are met, the highest wins", "type": "integer", "minimum": 0, "maximum": 1000},
+        "requirements": {"type": "array", "items": {"$ref": "#/$defs/requirement"}}
+      }
+    },
+    "requirement": {
+      "oneOf": [
+        {"type": "object", "required": ["kind", "type", "min"], "additionalProperties": false,
+         "properties": {"kind": {"const": "battles"}, "type": {"$ref": "#/$defs/id"}, "min": {"type": "integer", "minimum": 1, "maximum": 9999}}},
+        {"type": "object", "required": ["kind", "min"], "additionalProperties": false,
+         "properties": {"kind": {"const": "egg_returns"}, "min": {"type": "integer", "minimum": 1, "maximum": 99}}},
+        {"type": "object", "required": ["kind", "stat", "min"], "additionalProperties": false,
+         "properties": {"kind": {"const": "stat"}, "stat": {"enum": ["hp", "tp", "attack", "defense", "wisdom", "speed"]}, "min": {"type": "integer", "minimum": 0, "maximum": 65535}}},
+        {"type": "object", "required": ["kind", "min"], "additionalProperties": false,
+         "properties": {"kind": {"const": "age_days"}, "min": {"type": "integer", "minimum": 0, "maximum": 9999}}},
+        {"type": "object", "required": ["kind", "value"], "additionalProperties": false,
+         "properties": {"kind": {"const": "personality"}, "value": {"$ref": "#/$defs/id"}}}
+      ]
+    }
+  }
+}

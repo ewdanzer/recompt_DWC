@@ -2,6 +2,9 @@
 
 #include <cstring>
 
+#include "json.hpp"
+#include "species.hpp"
+
 namespace remake::rom {
 
 namespace {
@@ -18,6 +21,8 @@ public:
     bool contains(uint32_t address, uint32_t size = 1) const {
         return address >= image_.ram_addr && uint64_t(address - image_.ram_addr) + size <= image_.static_image.size();
     }
+
+    uint8_t u8(uint32_t address) const { return image_.static_image[address - image_.ram_addr]; }
 
     uint32_t u32(uint32_t address) const {
         uint32_t v;
@@ -56,10 +61,38 @@ std::vector<SpeciesEntry> read_species(const ntr::Rom& rom) {
         e.name = image.name(name);
         e.sprite_base = image.name(sprite);
         e.stage = image.u32(entry + 0x0C);
+        e.max_satiety = image.u8(entry + 0x1C);
         if (e.name.empty() || e.sprite_base.empty()) break;
         out.push_back(std::move(e));
     }
     return out;
+}
+
+std::string base_layer_json(const std::vector<SpeciesEntry>& species) {
+    namespace json = remake::core::json;
+    std::vector<std::pair<std::string, uint32_t>> names;
+    for (const auto& e : species) names.emplace_back(e.name, e.index);
+    const std::vector<std::string> ids = remake::core::base_ids(names);
+    json::Value list = json::Value::array();
+    for (size_t i = 0; i < species.size(); i++) {
+        const SpeciesEntry& e = species[i];
+        json::Value care = json::Value::object();
+        care.set("max_satiety", int64_t(e.max_satiety));
+        json::Value s = json::Value::object();
+        s.set("id", ids[i]);
+        s.set("index", int64_t(e.index));
+        s.set("name", e.name);
+        s.set("sprite_base", e.sprite_base);
+        s.set("stage", int64_t(e.stage));
+        s.set("care", care);
+        list.push(s);
+    }
+    json::Value layer = json::Value::object();
+    layer.set("layer", "base");
+    layer.set("format", int64_t(1));
+    layer.set("extractor", int64_t(kBaseLayerExtractor));
+    layer.set("species", list);
+    return json::write(layer);
 }
 
 }  // namespace remake::rom

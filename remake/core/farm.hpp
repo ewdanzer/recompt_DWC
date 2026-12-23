@@ -33,9 +33,6 @@ public:
     std::vector<Waste> waste;
     uint32_t money = 0;  // carried: no rule of this plan spends or earns it
 
-    // The slice save at the base, minute 520 (frame 1827 of continue_to_base.txt): docs/rom-facts.md.
-    static Farm slice();
-
     // One portion of food (4 points) put down for this Digimon, as the original's food tool: the stock loses 1 at
     // once and the Digimon eats it within step.
     CommandResult feed(uint32_t digimon);

@@ -1,7 +1,8 @@
 // remake-extract: reads the player's ROM for the remake. Everything it writes is derived from the ROM: it goes to
 // build/ or to the game's user data folder, never into the repository.
 //   remake-extract <rom> <dir> [--species <sprite_base>...]
-//       <dir>/species.json, and per sprite set (default: all): <dir>/sprites/<base>/{sheet.png, sheet_hd.png, anim.json}
+//       <dir>/data/species.json (the base layer), and per sprite set (default: all):
+//       <dir>/sprites/<base>/{sheet.png, sheet_hd.png, anim.json}
 //   remake-extract cells <rom> <sprite_base> <dir>
 //       every cell of digimon/<base>_{main,sub} as <side>_<NNN>.png
 // A ROM that is not the known game exits with code 2 and writes nothing.
@@ -53,15 +54,6 @@ void write_text(const fs::path& path, const std::string& text) {
 void write_png(const fs::path& path, const Rgba8Image& image) {
     std::string error;
     if (!remake::rom::write_png_rgba(path, image, error)) throw std::runtime_error(error);
-}
-
-std::string json_string(const std::string& s) {
-    std::string out = "\"";
-    for (char c : s) {
-        if (c == '"' || c == '\\') out += '\\';
-        out += c;
-    }
-    return out + "\"";
 }
 
 void blit(Rgba8Image& sheet, const Rgba8Image& image, int x, int y) {
@@ -119,16 +111,8 @@ void write_sprite(const ntr::Rom& rom, const std::string& base, const fs::path& 
 
 int extract(const ntr::Rom& rom, const fs::path& out, std::vector<std::string> bases) {
     const std::vector<remake::rom::SpeciesEntry> species = remake::rom::read_species(rom);
-    fs::create_directories(out);
-    std::ostringstream json;
-    json << "[";
-    for (size_t i = 0; i < species.size(); i++) {
-        const auto& e = species[i];
-        json << (i ? ",\n " : "\n ") << "{\"index\": " << e.index << ", \"name\": " << json_string(e.name)
-             << ", \"sprite_base\": " << json_string(e.sprite_base) << ", \"stage\": " << e.stage << "}";
-    }
-    json << "\n]\n";
-    write_text(out / "species.json", json.str());
+    fs::create_directories(out / "data");
+    write_text(out / "data" / "species.json", remake::rom::base_layer_json(species));
 
     if (bases.empty()) {
         std::set<std::string> seen;

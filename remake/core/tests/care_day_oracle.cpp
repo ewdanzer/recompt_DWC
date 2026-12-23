@@ -40,7 +40,7 @@ int main(int argc, char** argv) {
     config.input_script = argv[4];
     oracle::OracleSession s;
     if (!start(s, config)) return 1;
-    core::Farm f = core::Farm::slice();
+    core::Farm f = slice_farm();
     s.run(26);
     Follow follow{s, f, 520};
     oracle::FarmSnapshot o;

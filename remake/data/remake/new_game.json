@@ -1,0 +1,30 @@
+{
+  "clock": {"minutes": 520, "year": 0, "days": 0},
+  "money": 10000,
+  "stock": {"food": 50, "protein": 10, "bandages": 10, "medicine": 10},
+  "digimon": [
+    {
+      "species": "botamon",
+      "stage": 1,
+      "satiety": 4,
+      "hunger_clock": 13,
+      "next_hunger": 360,
+      "since_waste": 13,
+      "food_on_floor": 0,
+      "eating": false,
+      "meal_timer": 0,
+      "hp": 320,
+      "tp": 11,
+      "max_hp": 320,
+      "max_tp": 11,
+      "attack": 10,
+      "defense": 11,
+      "wisdom": 11,
+      "speed": 11,
+      "injured": false,
+      "sick": false,
+      "near_death": false
+    }
+  ],
+  "waste": []
+}

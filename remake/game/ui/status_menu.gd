@@ -103,6 +103,8 @@ func _fill(d: Dictionary, minute_of_day: int, days: int) -> void:
 	_days = days
 	var raw := String(d.get("name", ""))
 	_name.text = raw.substr(0, 1).to_upper() + raw.substr(1).to_lower()
+	if d.get("unknown", false):
+		_name.text = str(d.get("species", ""))  # a species the table does not know: its ID
 	_stage.text = tr("STAGE_%d" % int(d.get("stage", 0)))
 	var minute := posmod(minute_of_day, 1440)
 	_clock.text = tr("DAY_TIME") % [days + 1, minute / 60, minute % 60]

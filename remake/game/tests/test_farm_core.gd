@@ -1,6 +1,8 @@
 extends RefCounted
 ## FarmCore: the remake's own farm (remake/core/) in Godot, in place of the recompiled game's.
 
+const Files := preload("res://tests/test_save_files.gd")
+
 
 func _core() -> FarmCore:
 	var core := FarmCore.new()
@@ -22,7 +24,7 @@ func test_snapshot_has_the_bridge_keys() -> bool:
 		ok = ok and d.has(key)
 	var stock: Dictionary = s.get("stock", {})
 	ok = ok and stock == {"food": 50, "protein": 10, "bandages": 10, "medicine": 10}
-	ok = ok and d["satiety"] == 4 and d["max_satiety"] == 6 and d["species"] == 14 and d["name"] == ""
+	ok = ok and d["satiety"] == 4 and d["max_satiety"] == 6 and d["species"] == "botamon" and d["name"] == ""
 	core.free()
 	return ok
 
@@ -127,7 +129,8 @@ func test_paused_clock_stays() -> bool:
 func test_names_from_the_species_table() -> bool:
 	var path := OS.get_user_data_dir().path_join("test_farm_core_species.json")
 	var f := FileAccess.open(path, FileAccess.WRITE)
-	f.store_string('[{"index": 14, "name": "TESTMON", "sprite_base": "m000_test", "stage": 1}]')
+	f.store_string('{"layer": "base", "format": 1, "extractor": 2, "species": [{"id": "botamon", "index": 14, ' +
+			'"name": "TESTMON", "sprite_base": "m000_test", "stage": 1, "care": {"max_satiety": 6}}]}')
 	f.close()
 	var core := FarmCore.new()
 	core.species_json = path
@@ -136,4 +139,37 @@ func test_names_from_the_species_table() -> bool:
 	var ok: bool = d["name"] == "TESTMON" and d["sprite_base"] == "m000_test"
 	core.free()
 	DirAccess.remove_absolute(path)
+	return ok
+
+
+func test_unknown_species_is_kept_and_shown_as_unknown() -> bool:
+	var dir: String = Files._fresh("unknown")
+	var layer := dir.path_join("species.json")
+	Files._write(layer, '{"layer": "base", "format": 1, "extractor": 2, "species": [{"id": "botamon", "index": 14, ' +
+			'"name": "BOTAMON", "sprite_base": "m007_botamon", "stage": 1, "care": {"max_satiety": 6}}]}')
+	var maker := FarmCore.new()
+	maker.species_json = layer
+	maker.start(dir)
+	maker.save()
+	maker.free()
+	var text: String = Files._read(dir.path_join("farm.json"))
+	var ghost := text.replace('"species": "botamon"', '"species": "ghostmon"').replace('"stage": 1', '"stage": 2')
+	Files._write(dir.path_join("farm.json"), ghost)
+	var core := FarmCore.new()
+	core.species_json = layer
+	var r: Dictionary = core.start(dir)
+	var d: Dictionary = core.snapshot().get("digimon", [{}])[0]
+	var ok: bool = ghost != text and r.get("outcome", "") == "loaded_edited"
+	ok = ok and d.get("species", "") == "ghostmon" and d.get("unknown", false) == true and d.get("name", "?") == ""
+	ok = ok and d.get("stage", 0) == 2 and core.save() and Files._read(dir.path_join("farm.json")).contains('"ghostmon"')
+	core.free()
+	return ok
+
+
+func test_missing_species_layer_is_reported() -> bool:
+	var core := FarmCore.new()
+	core.species_json = "user://test_save_missing/nothing.json"
+	core.start_new()
+	var ok: bool = not core.snapshot().is_empty() and core.last_error().contains("nothing.json")
+	core.free()
 	return ok

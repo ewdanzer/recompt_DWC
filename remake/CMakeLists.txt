@@ -47,11 +47,26 @@ set_target_properties(remake_oracle PROPERTIES POSITION_INDEPENDENT_CODE ON)  # 
 
 # The rules of the remake (docs/plano-remake-hd2d.md, section 4): plain C++, no Godot, no clock, no randomness of
 # the system. Linked into the Godot extension.
+# remake/data/ (schemas, the remake layer) compiled in: remake::core::data_file (core/data_files.hpp).
+file(GLOB_RECURSE REMAKE_DATA_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/data/*.json")
+set(REMAKE_DATA_CPP "${CMAKE_CURRENT_BINARY_DIR}/generated/remake_data.cpp")
+add_custom_command(OUTPUT "${REMAKE_DATA_CPP}"
+  COMMAND "${CMAKE_COMMAND}" "-DBASE=${CMAKE_CURRENT_SOURCE_DIR}/data" "-DOUT=${REMAKE_DATA_CPP}"
+          -P "${CMAKE_CURRENT_SOURCE_DIR}/data/embed_data.cmake"
+  DEPENDS ${REMAKE_DATA_FILES} "${CMAKE_CURRENT_SOURCE_DIR}/data/embed_data.cmake"
+  COMMENT "Compiling in remake/data"
+  VERBATIM)
 add_library(remake_core STATIC
   core/calendar.cpp
   core/commands.cpp
   core/care.cpp
-  core/farm.cpp)
+  core/farm.cpp
+  core/json.cpp
+  core/schema.cpp
+  core/species.cpp
+  core/farm_json.cpp
+  core/save.cpp
+  "${REMAKE_DATA_CPP}")
 target_include_directories(remake_core PUBLIC core)
 set_target_properties(remake_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
@@ -62,6 +77,21 @@ if(YDIE_BUILD_TESTS)
   add_executable(test_care core/tests/test_care.cpp)
   target_link_libraries(test_care PRIVATE remake_core)
   add_test(NAME remake_core_care COMMAND test_care)
+  add_executable(test_json core/tests/test_json.cpp)
+  target_link_libraries(test_json PRIVATE remake_core)
+  add_test(NAME remake_core_json COMMAND test_json)
+  add_executable(test_schema core/tests/test_schema.cpp)
+  target_link_libraries(test_schema PRIVATE remake_core)
+  add_test(NAME remake_core_schema COMMAND test_schema)
+  add_executable(test_species core/tests/test_species.cpp)
+  target_link_libraries(test_species PRIVATE remake_core)
+  add_test(NAME remake_core_species COMMAND test_species)
+  add_executable(test_farm_json core/tests/test_farm_json.cpp)
+  target_link_libraries(test_farm_json PRIVATE remake_core)
+  add_test(NAME remake_core_farm_json COMMAND test_farm_json)
+  add_executable(test_save core/tests/test_save.cpp)
+  target_link_libraries(test_save PRIVATE remake_core)
+  add_test(NAME remake_core_save COMMAND test_save)
   add_executable(test_commands core/tests/test_commands.cpp)
   target_link_libraries(test_commands PRIVATE remake_core)
   add_test(NAME remake_core_commands COMMAND test_commands)
@@ -147,7 +177,7 @@ if(TARGET ydie_rom)
     rom/upscale.cpp
     ${PROJECT_SOURCE_DIR}/third_party/xbrz/xbrz.cpp)
   target_include_directories(remake_rom PUBLIC rom PRIVATE ${PROJECT_SOURCE_DIR}/third_party/xbrz)
-  target_link_libraries(remake_rom PUBLIC ntr_common ydie_rom PRIVATE ZLIB::ZLIB)
+  target_link_libraries(remake_rom PUBLIC ntr_common ydie_rom remake_core PRIVATE ZLIB::ZLIB)
   set_source_files_properties(${PROJECT_SOURCE_DIR}/third_party/xbrz/xbrz.cpp PROPERTIES COMPILE_OPTIONS -w)
   if(YDIE_BUILD_TESTS)
     add_executable(test_nitro_sprite rom/tests/test_nitro_sprite.cpp)
@@ -174,6 +204,9 @@ if(TARGET ydie_rom)
     add_executable(test_species_table rom/tests/test_species_table.cpp)
     target_link_libraries(test_species_table PRIVATE remake_rom)
     add_test(NAME remake_species_table COMMAND test_species_table "${YDIE_ROM}")
+    add_executable(test_species_layer rom/tests/test_species_layer.cpp)
+    target_link_libraries(test_species_layer PRIVATE remake_rom)
+    add_test(NAME remake_species_layer COMMAND test_species_layer "${YDIE_ROM}")
   endif()
 endif()
 
@@ -224,6 +257,12 @@ if(YDIE_BUILD_TESTS AND DWC_GODOT)
                    "${DWC_REMAKE_PROJECT}" "${CMAKE_BINARY_DIR}/remake/care-acceptance" $<TARGET_FILE:remake-care-replay>)
   set_tests_properties(remake_care_acceptance PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 300
                        RUN_SERIAL ON SKIP_RETURN_CODE 77 LABELS display)
+  # The save end to end from the title screen, twice, against the core alone; the player's save is left alone.
+  add_test(NAME remake_save_acceptance
+           COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/save_acceptance.py" "${DWC_GODOT}"
+                   "${DWC_REMAKE_PROJECT}" "${CMAKE_BINARY_DIR}/remake/save-acceptance" $<TARGET_FILE:remake-care-replay>)
+  set_tests_properties(remake_save_acceptance PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 300
+                       RUN_SERIAL ON SKIP_RETURN_CODE 77 LABELS display)
   # Frame times on this machine's GPU (60 fps budget); run alone (RUN_SERIAL), it measures the machine.
   add_test(NAME remake_perf
            COMMAND "${DWC_GODOT}" --path "${DWC_REMAKE_PROJECT}" --resolution 1920x1080 -s res://tests/perf.gd
@@ -232,6 +271,6 @@ if(YDIE_BUILD_TESTS AND DWC_GODOT)
                        LABELS "display;perf")
   if(TARGET remake-extract)
     set_tests_properties(remake_farm_shots remake_sky_shots remake_post_shots remake_menu_shots remake_perf
-                         remake_slice_acceptance PROPERTIES ENVIRONMENT "${DWC_REMAKE_ENV}")
+                         remake_slice_acceptance remake_save_acceptance PROPERTIES ENVIRONMENT "${DWC_REMAKE_ENV}")
   endif()
 endif()

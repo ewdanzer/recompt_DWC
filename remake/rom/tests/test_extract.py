@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""remake-extract's output for the slice's Digimon: species.json, the sheet in 1x and in xBRZ 4x, anim.json; the same
+"""remake-extract's output for the slice's Digimon: the base layer data/species.json, the sheet in 1x and in xBRZ 4x, anim.json; the same
 bytes on every run; a changed ROM refused.
     test_extract.py <remake-extract> <rom> <work folder>
 """
@@ -33,15 +33,20 @@ def main():
         runs.append(out)
     a, b = runs
     sprite = a / "sprites" / "m007_botamon"
-    files = [a / "species.json", sprite / "sheet.png", sprite / "sheet_hd.png", sprite / "anim.json"]
-    check(all(f.is_file() for f in files), "species.json, sheet.png, sheet_hd.png and anim.json exist")
+    files = [a / "data" / "species.json", sprite / "sheet.png", sprite / "sheet_hd.png", sprite / "anim.json"]
+    check(all(f.is_file() for f in files), "data/species.json, sheet.png, sheet_hd.png and anim.json exist")
+    check(not (a / "species.json").exists(), "no species.json of the old format at the top")
     if not all(f.is_file() for f in files):
         return 1
 
-    species = json.loads((a / "species.json").read_text())
-    check(len(species) == 228, f"species.json lists the 228 entries ({len(species)})")
-    check(species[14] == {"index": 14, "name": "BOTAMON", "sprite_base": "m007_botamon", "stage": 1},
-          f"entry 14 is Botamon ({species[14]})")
+    layer = json.loads((a / "data" / "species.json").read_text())
+    head = {k: layer.get(k) for k in ("layer", "format", "extractor")}
+    check(head == {"layer": "base", "format": 1, "extractor": 2}, f"a base layer of format 1, extractor 2 ({head})")
+    species = layer.get("species", [])
+    check(len(species) == 228, f"data/species.json lists the 228 entries ({len(species)})")
+    botamon = {"id": "botamon", "index": 14, "name": "BOTAMON", "sprite_base": "m007_botamon", "stage": 1,
+               "care": {"max_satiety": 6}}
+    check(len(species) > 14 and species[14] == botamon, f"entry 14 is Botamon ({species[14] if species else None})")
 
     w, h, _, _ = read_png(sprite / "sheet.png")
     hw, hh, channels, rows = read_png(sprite / "sheet_hd.png")

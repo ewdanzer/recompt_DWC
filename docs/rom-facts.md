@@ -340,6 +340,24 @@ A tabela tem **228 entradas**:
   `m330_geograymon` e `m331_seadramon`. Para que servem não foi visto.
 - Na entrada 228, os ponteiros de nome e de sprite já apontam para bytes que não são texto: a tabela acaba ali.
 
+#### Registro da espécie
+
+O resto do registro, conferido escrevendo nele com o jogo rodando (`remake/tools/care_probe.py`, a partir do save da
+fatia) e lendo `arm9:0x020618E8`, que cria a ficha de um Digimon a partir do registro. Valores vistos em Punimon,
+Botamon e Poyomon (estágio 1), Koromon e Pyokomon (estágio 2) e Gabumon (estágio 3):
+
+| Campo | Estágio 1 / 2 / 3 | O que é | Como se vê |
+|---|---|---|---|
+| byte `+0x1C` | 6 / 8 / 10 | **saciedade máxima**: o Digimon come até ela. O jogo lê o registro na hora (com 4 escrito, uma porção a partir de 2 para em 4) | `care_probe.py --check --only species_max_satiety` |
+| byte `+0x1E` | 12 / 12 / 14 | copiado para a ficha `+0x10` ao nascer; uso não visto | `arm9:0x020618E8` |
+| u16 `+0x20`, `+0x22` | 360–420 / 600–660 / 960–1020 | **faixa da vida**: ao nascer, a ficha `+0x180` recebe `+0x20` mais um sorteio abaixo de `+0x22 − +0x20` (374 no Botamon da fatia). **Não é a fome**: com `+0x20` em 200, a primeira queda depois de uma refeição continua 720 minutos depois | `--only species_life` |
+| u16 `+0x24`, `+0x26` | 30, 60 / 30, 60 / 60, 120 | sem efeito observado num dia jogado e na noite, com 2 escrito em cada | `care_probe.py --explore species_x24` (e `species_x26`) |
+| u32 `+0x28` | 1440 / 5760 / 11520 | **prazo da evolução**: com 30 escrito, o Botamon da fatia vira Koromon (21, estágio 2) na noite. Com qual contador da ficha ele se compara não foi visto | `--only species_evolve` |
+| `+0x30` em diante | — | índices das tabelas de atributos usadas ao nascer (HP, TP, ataque…: `arm9:0x020618E8`) | — |
+
+O intervalo da fome depois de uma refeição (360 unidades do relógio de fome, 720 minutos: os 240 de `+0x17C` mais os
+120 da fase `+0x178`) não está no registro, e a ficha não guarda cópia dele: no núcleo, continua constante.
+
 ### Sprites dos Digimon
 
 Lidos por `remake/rom/nitro_sprite.cpp` e conferidos contra a tela da base (`remake_nitro_sprite_oracle`):

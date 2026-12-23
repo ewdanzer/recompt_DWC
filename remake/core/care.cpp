@@ -68,9 +68,9 @@ void eat_minute(Farm& farm, int32_t index, std::vector<Event>& events) {
         d.food_on_floor--;
         d.next_hunger = d.hunger_clock + kHungerAfterMeal;
         events.push_back(Event{EventKind::Ate, index, farm.clock.minutes});
-        d.eating = d.food_on_floor > 0 && d.satiety < d.max_satiety;
+        d.eating = d.food_on_floor > 0 && d.satiety < d.care.max_satiety;  // species entry +0x1C
         d.meal_timer = d.eating ? kMinutesPerPoint : 0;
-    } else if (!d.eating && d.food_on_floor > 0 && d.satiety < d.max_satiety) {
+    } else if (!d.eating && d.food_on_floor > 0 && d.satiety < d.care.max_satiety) {
         start_meal(d);  // food on the floor and room for it: it goes back to it
     }
 }

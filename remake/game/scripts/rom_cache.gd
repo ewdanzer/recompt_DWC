@@ -4,6 +4,8 @@ extends RefCounted
 ## Nothing there may enter the repository. Paths: DWC_ROM and DWC_REMAKE_EXTRACT, else the repository's defaults.
 
 const CACHE := "user://rom_cache"
+## remake-extract's format of the base layer (data/species.json, "extractor"): a cache with another is extracted again.
+const LAYER_FORMAT := 2
 
 static var last_error := ""
 
@@ -37,9 +39,21 @@ static func can_extract() -> bool:
 	return true
 
 
-## Extracts the sprite sets that are not in the cache yet. False (and last_error) when that fails.
+## True when the base layer at `path` exists and was written by this extractor format (LAYER_FORMAT).
+static func layer_is_current(path: String) -> bool:
+	if not FileAccess.file_exists(path):
+		return false
+	var layer: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not layer is Dictionary:
+		return false
+	var extractor: Variant = layer.get("extractor")
+	return (extractor is int or extractor is float) and int(extractor) == LAYER_FORMAT
+
+
+## Extracts the base layer and the sprite sets that are not in the cache yet (all again when the layer is from another
+## extractor format). False (and last_error) when that fails.
 static func ensure(bases: PackedStringArray) -> bool:
-	var complete := FileAccess.file_exists(CACHE.path_join("species.json"))
+	var complete := layer_is_current(CACHE.path_join("data/species.json"))
 	for base in bases:
 		for file in ["sheet.png", "sheet_hd.png", "anim.json"]:
 			complete = complete and FileAccess.file_exists(sprite_dir(base).path_join(file))

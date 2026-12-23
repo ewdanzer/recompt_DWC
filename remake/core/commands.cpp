@@ -15,7 +15,7 @@ CommandResult Farm::feed(uint32_t index) {
     if (index >= digimon.size()) return CommandResult{Refusal::NoSuchDigimon, {}};
     if (stock.food == 0) return CommandResult{Refusal::NoFood, {}};
     Digimon& d = digimon[index];
-    if (d.satiety >= d.max_satiety) return CommandResult{Refusal::Full, {}};
+    if (d.satiety >= d.care.max_satiety) return CommandResult{Refusal::Full, {}};  // species entry +0x1C
     stock.food--;
     d.food_on_floor += kPortion;
     if (!d.eating) start_meal(d);

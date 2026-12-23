@@ -12,6 +12,7 @@
 #include "farm.hpp"
 #include "farm_snapshot.hpp"
 #include "oracle_session.hpp"
+#include "species_fixture.hpp"
 
 namespace remake::oracle_test {
 

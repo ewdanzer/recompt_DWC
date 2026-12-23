@@ -771,8 +771,8 @@ O foco começa no botão Fechar.
      plano é docs/plano-remake-cuidado.md. A idade ficou de fora: o original não a guarda na ficha.
    - Cada regra é testada contra o original: estado escrito com `write`, avanço com `run` e comparação.
    - A fazenda troca o `OracleBridge` pelo núcleo, e a ficha ganha **Alimentar** e **Limpar**. Tem plano próprio.
-2. **Esquema JSON de espécies e evoluções e formato de save v1**, logo em seguida, porque destravam os pacotes de
-   arte e os Digimon novos.
+2. **Esquema JSON de espécies e evoluções e formato de save v1** (feito: docs/notes/especies-save.md), logo em
+   seguida, porque destravam os pacotes de arte e os Digimon novos.
    - Esquemas em `remake/data/schema/{species,evolutions,moves}.schema.json`.
    - Camada `base` extraída da ROM: `species.json` com atributos e evoluções.
    - IDs em texto e save versionado (JSON com soma de verificação) com migração prevista.

@@ -42,4 +42,17 @@ REFUSAL_FULL,It is full,Está satisfeito
 REFUSAL_NOTHING_TO_CLEAN,Nothing to clean,Não há sujeira
 DAY_STARTED,Day %d,Dia %d
 NO_GAME,No connection to the game: %s,Sem conexão com o jogo: %s
+SAVE_FAILED,Could not save: %s,Não foi possível salvar: %s
 NO_SPRITE,No sprite for %s: %s,Sem sprite para %s: %s
+TITLE_CONTINUE,"Continue (Day %d, %02d:%02d)","Continuar (Dia %d, %02d:%02d)"
+TITLE_NEW_GAME,New game,Novo jogo
+TITLE_QUIT,Quit,Sair
+HINT_CONTINUE,Back to the farm where you left it,Voltar à fazenda de onde parou
+HINT_NEW_GAME,"Start over; a save you have is kept as the backup","Começar de novo; o save atual fica como reserva"
+HINT_QUIT,Close the game,Fechar o jogo
+TITLE_CONFIRM,Start a new game? The current save becomes the backup.,Começar um jogo novo? O save atual vira a reserva.
+TITLE_CONFIRM_OK,New game,Novo jogo
+TITLE_CONFIRM_CANCEL,Cancel,Cancelar
+SAVE_RESTORED,"Restored the save of Day %d, %02d:%02d","Restaurado o save do Dia %d, %02d:%02d"
+SAVE_EDITED,Save edited outside the game,Save editado fora do jogo
+SAVE_BROKEN,Broken save set aside; new game,Save estragado guardado à parte; jogo novo

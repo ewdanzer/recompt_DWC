@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "remake/schema/data",
+  "title": "The remake layer's data version and aliases",
+  "description": "data_version goes into each save. An alias takes an old species id to its new one: an id is never renamed without one.",
+  "type": "object",
+  "required": ["format", "data_version", "aliases"],
+  "additionalProperties": false,
+  "properties": {
+    "format": {"const": 1},
+    "data_version": {"type": "integer", "minimum": 1},
+    "aliases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["from", "to"],
+        "additionalProperties": false,
+        "properties": {"from": {"$ref": "#/$defs/id"}, "to": {"$ref": "#/$defs/id"}}
+      }
+    }
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"}
+  }
+}

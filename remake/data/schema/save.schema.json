@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "remake/schema/save",
+  "title": "A save",
+  "description": "user://save/farm.json (docs/desenho-remake-especies-save.md, \"Save v1\"). The farm is checked by farm.schema.json when it is read.",
+  "type": "object",
+  "required": ["version", "checksum", "data_version", "saved_at", "farm"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {"type": "integer", "minimum": 0},
+    "checksum": {"description": "CRC-32 of the canonical form of the save without this member", "type": "integer", "minimum": 0, "maximum": 4294967295},
+    "data_version": {"description": "data.json's data_version when it was saved", "type": "integer", "minimum": 1},
+    "saved_at": {"description": "local time, ISO 8601, only to show", "type": "string"},
+    "farm": {"type": "object"}
+  }
+}

@@ -53,20 +53,41 @@ func connect_bridge(bridge: OracleBridge) -> bool:
 	return false
 
 
-## Runs the farm on the remake's core: the slice save's farm, on the game's clock. Names and sprites come from the
-## ROM cache's species table (made with the slice Digimon's sprite set when it is missing).
-func connect_core(core: FarmCore) -> void:
+## Runs the farm on the remake's core, on the game's clock: the save in save_dir (and saving there), or the new game's
+## farm without saving when save_dir is empty. Names and sprites come from the ROM cache's base layer (made with the
+## slice Digimon's sprite set when it is missing). Returns FarmCore.start's summary ({} without a save_dir).
+func connect_core(core: FarmCore, save_dir := "") -> Dictionary:
 	_core = core
 	var slice_base := String(DEMO_SNAPSHOT["digimon"][0]["sprite_base"])
 	if RomCache.ensure(PackedStringArray([slice_base])):
-		core.species_json = ProjectSettings.globalize_path(RomCache.CACHE.path_join("species.json"))
+		core.species_json = ProjectSettings.globalize_path(RomCache.CACHE.path_join("data/species.json"))
 	if not core.snapshot_updated.is_connected(apply_snapshot):
 		core.snapshot_updated.connect(apply_snapshot)
 	if not core.event.is_connected(_on_core_event):
 		core.event.connect(_on_core_event)
-	core.start_new()
+	if not core.save_failed.is_connected(_on_save_failed):
+		core.save_failed.connect(_on_save_failed)
+	var loaded := {}
+	if save_dir.is_empty():
+		core.start_new()
+	else:
+		loaded = core.start(save_dir)
 	_show_status("")
 	apply_snapshot(core.snapshot())
+	return loaded
+
+
+func _on_save_failed(error: String) -> void:
+	_show_status(tr("SAVE_FAILED") % error)
+
+
+## A line on the HUD for `seconds` (the load's warning); a later status line is left alone.
+func show_notice(text: String, seconds := 8.0) -> void:
+	_show_status(text)
+	if is_inside_tree():
+		get_tree().create_timer(seconds).timeout.connect(func() -> void:
+			if status_label and status_label.text == text:
+				_show_status(""))
 
 
 ## Days since the year's first, from the clock (1 440 minutes a day). The snapshot's "days" is the original's counter,
@@ -116,19 +137,22 @@ func _apply(s: Dictionary) -> void:
 		return
 	var d: Dictionary = list[0]
 	var base := String(d.get("sprite_base", ""))
-	if base == current_species or digimon == null:
+	# A species the table does not know (or with no sprite set) stands as a silhouette, keyed by its ID.
+	var unknown: bool = d.get("unknown", false) or base.is_empty()
+	var key := "silhouette:" + str(d.get("species", "")) if unknown else base
+	if key == current_species or digimon == null:
 		return
-	if RomCache.ensure(PackedStringArray([base])) and digimon.load_species(base):
-		current_species = base
-		digimon.play(&"anim_0")
-		digimon.visible = not hidden
-		_rng.seed = int(d.get("species", 0))
-		_target = digimon.position
-		_pause = _rng.randf_range(1.0, 3.0)
-	else:
-		current_species = ""
-		digimon.visible = false
+	if unknown:
+		digimon.show_silhouette()
+	elif not (RomCache.ensure(PackedStringArray([base])) and digimon.load_species(base)):
 		_show_status(tr("NO_SPRITE") % [base, RomCache.last_error])
+		digimon.show_silhouette()
+	current_species = key
+	digimon.play(&"anim_0")
+	digimon.visible = not hidden
+	_rng.seed = str(d.get("species", "")).hash()
+	_target = digimon.position
+	_pause = _rng.randf_range(1.0, 3.0)
 
 
 func _process(delta: float) -> void:

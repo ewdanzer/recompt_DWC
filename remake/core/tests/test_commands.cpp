@@ -3,6 +3,7 @@
 #include <initializer_list>
 
 #include "farm.hpp"
+#include "species_fixture.hpp"
 
 using namespace remake::core;
 
@@ -36,7 +37,7 @@ uint32_t next_change(Farm& f, uint32_t limit) {
 // Satiety 4 (not hungry): the first point 40 minutes after the food is down, then one every 18 minutes, up to 6;
 // the rest of the portion stays on the floor; the next drop comes 360 hunger-clock units after the last point.
 void test_feed_not_hungry() {
-    Farm f = Farm::slice();
+    Farm f = slice_farm();
     const CommandResult r = f.feed(0);
     CHECK(r.refusal == Refusal::None && r.events.empty());
     CHECK(f.stock.food == 49 && f.digimon[0].food_on_floor == 4 && f.digimon[0].satiety == 4);
@@ -52,7 +53,7 @@ void test_feed_not_hungry() {
 
 // Satiety 0 (hungry): it goes at once, the first point 24 minutes later; one portion is 4 points.
 void test_feed_hungry() {
-    Farm f = Farm::slice();
+    Farm f = slice_farm();
     f.digimon[0].satiety = 0;
     CHECK(f.feed(0).refusal == Refusal::None);
     uint32_t minutes[4];
@@ -65,14 +66,14 @@ void test_feed_hungry() {
 // The leftover is eaten when satiety is below the maximum again (the probe writes 5, as here): the Digimon notices on
 // the next minute and goes 40 minutes later.
 void test_leftover() {
-    Farm f = Farm::slice();
+    Farm f = slice_farm();
     f.feed(0);
     f.step(100);  // to 6 at 578, 2 points left
     CHECK(f.clock.minutes == 620 && f.digimon[0].satiety == 6 && f.digimon[0].food_on_floor == 2);
     f.digimon[0].satiety = 5;
     CHECK(next_change(f, 100) == 620 + 1 + 40 && f.digimon[0].satiety == 6 && f.digimon[0].food_on_floor == 1);
     // the natural drop comes 720 minutes after the last point (21:37 here, too late to eat before the night)
-    Farm g = Farm::slice();
+    Farm g = slice_farm();
     g.feed(0);
     CHECK(next_change(g, 100) == 560 && next_change(g, 100) == 578 && next_change(g, 800) == 577 + 720);
 }
@@ -80,7 +81,7 @@ void test_leftover() {
 // The night stops a meal; in the morning (satiety 3) the Digimon goes back to the food on the floor. Nothing was
 // eaten yesterday, so the hunger schedule still drops at 07:15 (hunger clock 960), before the first point at 07:40.
 void test_food_over_the_night() {
-    Farm f = Farm::slice();
+    Farm f = slice_farm();
     f.step(1300 - 520);
     f.feed(0);
     f.step(20);
@@ -91,15 +92,15 @@ void test_food_over_the_night() {
 
 // Review Focus 3: each refusal leaves the farm as it was.
 void test_refusals() {
-    Farm f = Farm::slice();
+    Farm f = slice_farm();
     f.stock.food = 0;
     Farm before = f;
     CHECK(f.feed(0).refusal == Refusal::NoFood && f == before);
-    f = Farm::slice();
+    f = slice_farm();
     f.digimon[0].satiety = 6;
     before = f;
     CHECK(f.feed(0).refusal == Refusal::Full && f == before);
-    f = Farm::slice();
+    f = slice_farm();
     before = f;
     CHECK(f.clean(0).refusal == Refusal::NothingToClean && f == before);
     CHECK(f.feed(5).refusal == Refusal::NoSuchDigimon && f == before);
@@ -110,7 +111,7 @@ void test_refusals() {
 
 // A waste when the counter reaches 190; clean removes every waste of that Digimon.
 void test_clean() {
-    Farm f = Farm::slice();
+    Farm f = slice_farm();
     f.digimon[0].since_waste = 189;
     std::vector<Event> e = f.step(1);  // minute 521 ticks
     CHECK(f.waste.size() == 1 && count(e, EventKind::Soiled) == 1 && f.waste[0].digimon == 0);
@@ -127,7 +128,7 @@ void test_clean() {
 // Review Focus 2: with a portion on the floor, one big step is the same as many small ones.
 void test_big_step_with_food() {
     for (uint32_t satiety : {0u, 4u}) {
-        Farm big = Farm::slice();
+        Farm big = slice_farm();
         big.digimon[0].satiety = satiety;
         big.feed(0);
         Farm small = big;

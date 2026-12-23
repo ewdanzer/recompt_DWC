@@ -1,0 +1,114 @@
+// Species IDs and the layered species table (docs/plano-remake-especies-save.md, task 4).
+#include <cstdio>
+#include <string>
+
+#include "species.hpp"
+
+using namespace remake::core;
+
+static int failures = 0;
+#define CHECK(cond)                                                                    \
+    do {                                                                               \
+        if (!(cond)) {                                                                 \
+            std::fprintf(stderr, "%s:%d: CHECK failed: %s\n", __FILE__, __LINE__, #cond); \
+            failures++;                                                                \
+        }                                                                              \
+    } while (0)
+
+namespace {
+
+const char* kBase = R"({"layer": "base", "format": 1, "extractor": 2, "species": [
+    {"id": "botamon", "index": 14, "name": "BOTAMON", "sprite_base": "m007_botamon", "stage": 1, "care": {"max_satiety": 6}},
+    {"id": "koromon", "index": 21, "name": "KOROMON", "sprite_base": "m106_koromon", "stage": 2, "care": {"max_satiety": 8}},
+    {"id": "pyokomon", "index": 27, "name": "PYOKOMON", "sprite_base": "m108_pyokomon", "stage": 2, "care": {"max_satiety": 8}}]})";
+const char* kNoRemake = R"({"layer": "remake", "format": 1, "species": []})";
+const char* kNoAliases = R"({"format": 1, "data_version": 3, "aliases": []})";
+
+std::optional<SpeciesTable> load(const std::string& base, const std::string& remake, const std::string& data,
+                                 std::string& error) {
+    return SpeciesTable::load(base, remake, data, error);
+}
+
+bool fails_with(const std::string& base, const std::string& remake, const std::string& data,
+                std::initializer_list<const char*> words) {
+    std::string error;
+    const bool failed = !load(base, remake, data, error);
+    bool all = failed;
+    for (const char* w : words) all = all && error.find(w) != std::string::npos;
+    if (!all) std::fprintf(stderr, "expected an error with those words, got \"%s\"\n", error.c_str());
+    return all;
+}
+
+void test_ids() {
+    CHECK(species_id("BOTAMON") == "botamon");
+    CHECK(species_id("DIGITAMA_0") == "digitama_0");
+    CHECK(species_id("WAR-GREYMON") == "war_greymon");
+    CHECK(base_ids({{"BOTAMON", 14}, {"OREMON", 224}, {"OREMON", 225}}) ==
+          std::vector<std::string>({"botamon", "oremon_224", "oremon_225"}));
+}
+
+void test_layers_join() {
+    std::string error;
+    const auto t = load(kBase, R"({"layer": "remake", "format": 1, "species": [{"id": "botamon", "name": "Botamon"},
+        {"id": "newmon", "name": "NEWMON", "sprite_base": "x001_newmon", "stage": 3, "care": {"max_satiety": 10}}]})",
+                        kNoAliases, error);
+    CHECK(t.has_value());
+    if (!t) {
+        std::fprintf(stderr, "%s\n", error.c_str());
+        return;
+    }
+    const Species* b = t->find("botamon");
+    CHECK(b && b->name == "Botamon" && b->stage == 1 && b->care.max_satiety == 6 && b->index == 14u &&
+          b->sprite_base == "m007_botamon");
+    const Species* n = t->find("newmon");
+    CHECK(n && n->stage == 3 && n->care.max_satiety == 10 && !n->index.has_value());
+    CHECK(t->all().size() == 4 && t->data_version() == 3);
+    CHECK(t->find("nothing") == nullptr);
+    CHECK(fails_with(kBase, R"({"layer": "remake", "format": 1, "species": [{"id": "newmon", "name": "NEWMON",
+        "stage": 3, "care": {"max_satiety": 10}}]})", kNoAliases, {"joined", "newmon", "sprite_base"}));
+}
+
+void test_bad_layers() {
+    CHECK(fails_with(R"({"layer": "base", "format": 1, "species": [{"id": "botamon", "name": "B", "sprite_base": "b",
+        "stage": 9, "care": {"max_satiety": 6}}]})", kNoRemake, kNoAliases, {"base", "species[0].stage", "maximum 6"}));
+    CHECK(fails_with(kBase, R"({"layer": "remake", "format": 1, "species": [{"id": "botamon"}, {"id": "botamon"}]})",
+                     kNoAliases, {"remake", "duplicate", "botamon"}));
+    CHECK(fails_with("{\"layer\": ", kNoRemake, kNoAliases, {"base"}));
+    CHECK(fails_with(kBase, kNoRemake, R"({"format": 1, "aliases": []})", {"data", "data_version"}));
+}
+
+void test_aliases() {
+    std::string error;
+    const auto t = load(kBase, kNoRemake, R"({"format": 1, "data_version": 1,
+        "aliases": [{"from": "oldmon", "to": "botamon"}]})", error);
+    CHECK(t && t->find("oldmon") == t->find("botamon") && t->find("oldmon") != nullptr);
+    CHECK(t && t->resolve("oldmon") == "botamon" && t->resolve("koromon") == "koromon");
+    CHECK(fails_with(kBase, kNoRemake, R"({"format": 1, "data_version": 1,
+        "aliases": [{"from": "oldmon", "to": "nothing"}]})", {"oldmon", "nothing"}));
+    CHECK(fails_with(kBase, kNoRemake, R"({"format": 1, "data_version": 1,
+        "aliases": [{"from": "a", "to": "b"}, {"from": "b", "to": "botamon"}]})", {"alias"}));
+    CHECK(fails_with(kBase, kNoRemake, R"({"format": 1, "data_version": 1,
+        "aliases": [{"from": "koromon", "to": "botamon"}]})", {"koromon"}));
+}
+
+void test_first_of_stage_and_empty_base() {
+    std::string error;
+    const auto t = load(kBase, kNoRemake, kNoAliases, error);
+    CHECK(t && t->first_of_stage(2) && t->first_of_stage(2)->id == "koromon" && t->first_of_stage(5) == nullptr);
+    const auto empty = SpeciesTable::load("", error);
+    CHECK(empty.has_value() && empty->all().empty() && empty->data_version() >= 1);
+    if (!empty) std::fprintf(stderr, "%s\n", error.c_str());
+}
+
+}  // namespace
+
+int main() {
+    test_ids();
+    test_layers_join();
+    test_bad_layers();
+    test_aliases();
+    test_first_of_stage_and_empty_base();
+    if (failures) std::fprintf(stderr, "%d check(s) failed\n", failures);
+    else std::printf("species: all checks passed\n");
+    return failures ? 1 : 0;
+}

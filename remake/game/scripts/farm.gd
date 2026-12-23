@@ -5,8 +5,9 @@ extends Node3D
 ## --minute N (the light at minute N of the day, whatever the game's clock says), --no-shadows, --no-tilt-shift,
 ## --no-glow, --no-fireflies, --report-lamps (prints "lamp <name> <x> <y>" and "lamp_base <name> <x> <y>": each lamp
 ## and the ground under it on screen, in pixels),
-## --open-status (the Digimon's sheet open), --report-ui (prints "ui status_panel <x> <y> <w> <h>", in pixels) and
-## --render-1080p (the content rendered at exactly 1920x1080, see render_at_1080p).
+## --open-status (the Digimon's sheet open), --report-ui (prints "ui status_panel <x> <y> <w> <h>", in pixels),
+## --render-1080p (the content rendered at exactly 1920x1080, see render_at_1080p) and --save-dir DIR (load and save
+## the farm there; without it, and without the title screen's, the farm starts new and does not save).
 
 const FIELD := Vector2(24.0, 16.0)
 const POST_SPACING := 2.0
@@ -23,6 +24,11 @@ const POST_SPACING := 2.0
 ## Where the farm comes from: "core" (the remake's rules, the default), "oracle" (the recompiled game: --oracle) or
 ## "offline" (the core standing still, for pictures: --offline). Empty: from the command line.
 var source := ""
+## Where the farm is saved (farm.json and its backup): the title screen's Title.save_dir, or --save-dir. Empty: the
+## farm does not save.
+var save_dir := ""
+## The warning the title screen showed about the save; the real load's shows on the farm only when it differs.
+var shown_warning := ""
 
 
 func _ready() -> void:
@@ -47,13 +53,18 @@ func _ready() -> void:
 	digimon.visible = false
 	if source.is_empty():
 		source = "oracle" if "--oracle" in args else ("offline" if "--offline" in args else "core")
+	var dir_at := args.find("--save-dir")
+	if save_dir.is_empty() and dir_at >= 0 and dir_at + 1 < args.size():
+		save_dir = args[dir_at + 1]
 	if source == "oracle":
 		director.connect_bridge(bridge)
 	else:
 		core.paused = source == "offline"
 		director.wander = source != "offline"
 		status_menu.core = core
-		director.connect_core(core)
+		var warning := Title.warning_text(director.connect_core(core, save_dir))
+		if not warning.is_empty() and warning != shown_warning:
+			director.show_notice(warning)
 	if "--open-status" in args:
 		open_status()
 	if "--report-ui" in args:
@@ -74,6 +85,11 @@ func open_status() -> void:
 	if list.is_empty() or status_menu.visible:
 		return
 	status_menu.show_digimon(list[0], director.minute_of_day, FarmDirector.day_index(director.last_snapshot))
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and source != "oracle" and core:
+		core.save()
 
 
 func _unhandled_input(event: InputEvent) -> void:
