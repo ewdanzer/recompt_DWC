@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "remake/schema/pack",
+  "title": "An art pack's pack.json",
+  "description": "remake/packs/README.md. The text fields are also checked in code: not empty, at most 200 bytes, no control characters; the species list is not empty and names each ID once.",
+  "type": "object",
+  "required": ["format", "name", "version", "author", "license", "species"],
+  "additionalProperties": false,
+  "properties": {
+    "format": {"const": 1},
+    "name": {"type": "string"},
+    "version": {"type": "string"},
+    "author": {"type": "string"},
+    "license": {"type": "string"},
+    "species": {"description": "the species IDs this pack has art for: species/<id>/", "type": "array", "items": {"$ref": "#/$defs/id"}}
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"}
+  }
+}

@@ -26,7 +26,8 @@ add_library(dwc_remake SHARED
   gdext/register_types.cpp
   gdext/remake_info.cpp
   gdext/oracle_bridge.cpp
-  gdext/farm_core.cpp)
+  gdext/farm_core.cpp
+  gdext/pack_reader.cpp)
 target_link_libraries(dwc_remake PRIVATE godot::cpp remake_oracle remake_core)
 set_target_properties(dwc_remake PROPERTIES CXX_VISIBILITY_PRESET hidden)
 add_custom_command(TARGET dwc_remake POST_BUILD
@@ -66,6 +67,7 @@ add_library(remake_core STATIC
   core/species.cpp
   core/farm_json.cpp
   core/save.cpp
+  core/pack.cpp
   "${REMAKE_DATA_CPP}")
 target_include_directories(remake_core PUBLIC core)
 set_target_properties(remake_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -92,6 +94,9 @@ if(YDIE_BUILD_TESTS)
   add_executable(test_save core/tests/test_save.cpp)
   target_link_libraries(test_save PRIVATE remake_core)
   add_test(NAME remake_core_save COMMAND test_save)
+  add_executable(test_pack core/tests/test_pack.cpp)
+  target_link_libraries(test_pack PRIVATE remake_core)
+  add_test(NAME remake_core_pack COMMAND test_pack)
   add_executable(test_commands core/tests/test_commands.cpp)
   target_link_libraries(test_commands PRIVATE remake_core)
   add_test(NAME remake_core_commands COMMAND test_commands)

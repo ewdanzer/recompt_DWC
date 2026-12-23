@@ -1,0 +1,121 @@
+class_name ArtPacks
+extends RefCounted
+## Art packs (remake/packs/README.md): folders in packs_dir, each with pack.json and species/<id>/albedo.png and
+## anim.json. A species' art comes, in this order, from the first pack (folders in name order) that lists it and whose
+## files pass the checks, from the local upscale of the ROM cache (sheet_hd.png), then from the original sheet
+## (sheet.png). Packs come from strangers: only their PNG and JSON files are read, after PackReader (the core's checks)
+## and the size limits below; never Godot resources or scripts.
+
+## Where the player puts packs. Tests point it at their own folder.
+static var packs_dir := "user://packs"
+
+const MAX_TEXT_BYTES := 1 << 20  ## pack.json and anim.json (the core's kMaxPackTextBytes)
+const MAX_IMAGE_BYTES := 64 << 20  ## an albedo.png or sheet file
+
+## The packs found by scan(), in folder-name order: {"folder", "name", "version", "author", "license",
+## "species": PackedStringArray}.
+var packs: Array[Dictionary] = []
+## Why a pack, or a species' art in a pack, was skipped: "<folder>: pack.json: ..." or "<folder>: <id>: ...".
+var problems := PackedStringArray()
+
+
+## Reads every pack.json in packs_dir (a missing folder has no packs). Folders that start with "." are left alone.
+func scan() -> void:
+	packs.clear()
+	problems.clear()
+	if not DirAccess.dir_exists_absolute(packs_dir):
+		return
+	var folders := DirAccess.get_directories_at(packs_dir)
+	folders.sort()
+	for folder in folders:
+		if folder.begins_with("."):
+			continue
+		var read := _read(packs_dir.path_join(folder).path_join("pack.json"), MAX_TEXT_BYTES)
+		if read.has("error"):
+			problems.append("%s: pack.json: %s" % [folder, read["error"]])
+			continue
+		var manifest := PackReader.read_manifest(read["bytes"])
+		if manifest.has("error"):
+			problems.append("%s: %s" % [folder, manifest["error"]])
+			continue
+		manifest["folder"] = folder
+		packs.append(manifest)
+
+
+## A species' art from the packs: {"source": "pack", "pack": its name, "folder", "image": Image, "anim"}, or {} when
+## no pack has art for it that passes the checks. A pack whose files for it fail adds a line to `problems`, and the
+## next pack is tried.
+func from_packs(species_id: String) -> Dictionary:
+	for pack in packs:
+		if not (pack["species"] as PackedStringArray).has(species_id):
+			continue
+		var dir := packs_dir.path_join(pack["folder"]).path_join("species").path_join(species_id)
+		var art := load_sheet(dir.path_join("albedo.png"), dir.path_join("anim.json"), false)
+		if art.has("error"):
+			problems.append("%s: %s: %s" % [pack["folder"], species_id, art["error"]])
+			continue
+		art["source"] = "pack"
+		art["pack"] = pack["name"]
+		art["folder"] = pack["folder"]
+		return art
+	return {}
+
+
+## A sprite set's art from the ROM cache in `cache_dir`: the local upscale ("source": "upscaled"), else the original
+## sheet ("original"); {"error"} when neither loads (the upscale's error) or there is no sprite set.
+static func from_cache(sprite_base: String, cache_dir: String) -> Dictionary:
+	if sprite_base.is_empty():
+		return {"error": "no sprite set in the ROM"}
+	var dir := cache_dir.path_join("sprites").path_join(sprite_base)
+	var upscaled := load_sheet(dir.path_join("sheet_hd.png"), dir.path_join("anim.json"), false)
+	if not upscaled.has("error"):
+		upscaled["source"] = "upscaled"
+		return upscaled
+	var original := load_sheet(dir.path_join("sheet.png"), dir.path_join("anim.json"), true)
+	if not original.has("error"):
+		original["source"] = "original"
+		return original
+	return upscaled
+
+
+## The art the farm draws: from_packs, else from_cache.
+func choose(species_id: String, sprite_base: String, cache_dir: String) -> Dictionary:
+	var art := from_packs(species_id)
+	return art if not art.is_empty() else from_cache(sprite_base, cache_dir)
+
+
+## An image and its anim.json, both checked: {"image": Image, "anim": PackReader.read_anim's}, or {"error"}. The PNG's
+## size is read from its header and checked against the cells (and the side limit) before the image is decoded.
+## `original`: the image holds the cells at 1 pixel per texel (the cache's sheet.png), not at scale_hd.
+static func load_sheet(image_path: String, anim_path: String, original: bool) -> Dictionary:
+	var anim_read := _read(anim_path, MAX_TEXT_BYTES)
+	if anim_read.has("error"):
+		return {"error": "anim.json: " + anim_read["error"]}
+	var image_read := _read(image_path, MAX_IMAGE_BYTES)
+	var image_name := image_path.get_file()
+	if image_read.has("error"):
+		return {"error": "%s: %s" % [image_name, image_read["error"]]}
+	var bytes: PackedByteArray = image_read["bytes"]
+	var size := PackReader.png_size(bytes.slice(0, 24))
+	if size == Vector2i.ZERO:
+		return {"error": image_name + " is not a PNG"}
+	var anim := PackReader.read_anim(anim_read["bytes"], size.x, size.y, original)
+	if anim.has("error"):
+		return anim
+	var image := Image.new()
+	if image.load_png_from_buffer(bytes) != OK or image.get_size() != size:
+		return {"error": image_name + " does not decode"}
+	return {"image": image, "anim": anim}
+
+
+## A file's bytes, {"bytes"}, or {"error"} when it is missing or larger than `limit`.
+static func _read(path: String, limit: int) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {"error": "missing"}
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return {"error": "cannot be read (%s)" % error_string(FileAccess.get_open_error())}
+	var length := f.get_length()
+	if length > limit:
+		return {"error": "larger than %d bytes" % limit}
+	return {"bytes": f.get_buffer(length)}

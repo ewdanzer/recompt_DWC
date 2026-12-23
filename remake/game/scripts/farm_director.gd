@@ -1,8 +1,9 @@
 class_name FarmDirector
 extends Node
 ## Turns the farm's snapshots (FarmCore, or the recompiled game's through OracleBridge) into the scene: which Digimon
-## stands on the farm, and the time of day for the light. The Digimon wanders inside the fence; the walk is seeded by its species index, so
-## the same species always takes the same path.
+## stands on the farm, drawn from an art pack, the local upscale or the original sheet (ArtPacks), and the time of day
+## for the light. The Digimon wanders inside the fence; the walk is seeded by its species ID, so the same species
+## always takes the same path.
 
 signal time_changed(minute_of_day: int)
 
@@ -10,7 +11,7 @@ const SPEED := 0.6  ## metres a second
 const WALK_AREA := Rect2(-10.0, -6.0, 20.0, 12.0)  ## inside the 24 x 16 m fence, 2 m from it
 ## The farm of the slice save, for pictures without the game (--offline).
 const DEMO_SNAPSHOT := {"minute_of_day": 530, "minutes": 530, "scene": 3, "year": 0, "money": 10000, "days": 0,
-		"digimon": [{"species": 14, "name": "BOTAMON", "sprite_base": "m007_botamon", "stage": 1, "satiety": 4,
+		"digimon": [{"species": "botamon", "name": "BOTAMON", "sprite_base": "m007_botamon", "stage": 1, "satiety": 4,
 			"hp": 320, "tp": 11, "max_hp": 320, "max_tp": 11, "attack": 10, "defense": 11, "wisdom": 11,
 			"speed": 11, "injured": false, "sick": false, "near_death": false}]}
 
@@ -19,6 +20,8 @@ const DEMO_SNAPSHOT := {"minute_of_day": 530, "minutes": 530, "scene": 3, "year"
 @export var sheet: StatusMenu  ## kept in step with every snapshot while it is open
 @export var day_label: Label  ## "Day N" for 2 seconds when a day starts on the core's farm
 
+## What the Digimon shows: its sprite set in the ROM cache ("m007_botamon"), "pack:<folder>:<species ID>" or
+## "silhouette:<species ID>"; "" with no Digimon.
 var current_species := ""
 var last_snapshot := {}  ## the latest snapshot applied
 var minute_of_day := 0  ## the minute the light shows (force_minute or the game's)
@@ -39,6 +42,9 @@ var _target := Vector3.ZERO
 var _pause := 0.0
 var _error_check := 0.0
 var _log: FileAccess
+var _shown := ""  ## the species, sprite set and unknown flag of the Digimon drawn
+var _art_packs: ArtPacks
+var _told := 0  ## lines of art_packs().problems already shown
 
 
 ## Starts the game behind the bridge; on failure the HUD shows why and the farm stays empty.
@@ -132,27 +138,65 @@ func _apply(s: Dictionary) -> void:
 	var list: Array = s.get("digimon", [])
 	if list.is_empty():
 		current_species = ""
+		_shown = ""
 		if digimon:
 			digimon.visible = false
 		return
 	var d: Dictionary = list[0]
-	var base := String(d.get("sprite_base", ""))
-	# A species the table does not know (or with no sprite set) stands as a silhouette, keyed by its ID.
-	var unknown: bool = d.get("unknown", false) or base.is_empty()
-	var key := "silhouette:" + str(d.get("species", "")) if unknown else base
-	if key == current_species or digimon == null:
+	var id := str(d.get("species", ""))
+	var unknown: bool = d.get("unknown", false)
+	# A species the table does not know has no sprite set of its own: only a pack can draw it.
+	var base := "" if unknown else String(d.get("sprite_base", ""))
+	var shown := "%s|%s|%s" % [id, base, unknown]
+	if shown == _shown or digimon == null:
 		return
-	if unknown:
-		digimon.show_silhouette()
-	elif not (RomCache.ensure(PackedStringArray([base])) and digimon.load_species(base)):
-		_show_status(tr("NO_SPRITE") % [base, RomCache.last_error])
-		digimon.show_silhouette()
-	current_species = key
+	_shown = shown
+	_show_art(id, base)
 	digimon.play(&"anim_0")
 	digimon.visible = not hidden
 	_rng.seed = str(d.get("species", "")).hash()
 	_target = digimon.position
 	_pause = _rng.randf_range(1.0, 3.0)
+
+
+## The art packs, read from ArtPacks.packs_dir the first time a Digimon is drawn.
+func art_packs() -> ArtPacks:
+	if _art_packs == null:
+		_art_packs = ArtPacks.new()
+		_art_packs.scan()
+	return _art_packs
+
+
+## Draws species `id` in ArtPacks' order: a pack, then the ROM cache's sprite set `base` (extracted when missing), else
+## the silhouette. A pack that was skipped is told on the HUD.
+func _show_art(id: String, base: String) -> void:
+	var art := art_packs().from_packs(id)
+	if art.is_empty() and not base.is_empty():
+		# The cache may still hold the original sheet when the upscale is gone and the ROM cannot be extracted again.
+		var extracted := RomCache.ensure(PackedStringArray([base]))
+		art = ArtPacks.from_cache(base, RomCache.CACHE)
+		if art.has("error"):
+			_show_status(tr("NO_SPRITE") % [base, art["error"] if extracted else RomCache.last_error])
+	_tell_pack_problems()
+	if art.is_empty() or art.has("error"):
+		digimon.show_silhouette()
+		current_species = "silhouette:" + id
+	else:
+		digimon.show_art(art)
+		current_species = "pack:%s:%s" % [art["folder"], id] if art["source"] == "pack" else base
+
+
+## The problems of the art packs not shown yet: the first on the HUD (with how many more), all in the log.
+func _tell_pack_problems() -> void:
+	var problems := art_packs().problems
+	if _told >= problems.size():
+		return
+	var fresh := problems.slice(_told)
+	_told = problems.size()
+	for line in fresh.slice(1):
+		push_warning("farm: art pack: " + line)
+	var text: String = tr("PACK_PROBLEM") % fresh[0]
+	show_notice(text if fresh.size() == 1 else text + " " + tr("PACK_MORE") % (fresh.size() - 1))
 
 
 func _process(delta: float) -> void:

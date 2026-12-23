@@ -112,9 +112,8 @@ std::optional<SpeciesTable> SpeciesTable::load(std::string_view base, std::strin
     SpeciesTable t;
     t.data_version_ = data_layer->find("data_version")->as_int();
     for (const Entry& e : joined) {
-        const char* missing = !e.name ? "name" : !e.sprite_base ? "sprite_base" : !e.stage ? "stage"
-                                                                              : !e.max_satiety ? "care.max_satiety"
-                                                                                               : nullptr;
+        // No sprite_base is fine: a species the ROM does not have gets its art only from art packs.
+        const char* missing = !e.name ? "name" : !e.stage ? "stage" : !e.max_satiety ? "care.max_satiety" : nullptr;
         if (missing) {
             error = "joined: " + e.id + " lacks " + missing;
             return std::nullopt;
@@ -123,7 +122,7 @@ std::optional<SpeciesTable> SpeciesTable::load(std::string_view base, std::strin
         s.id = e.id;
         s.index = e.index;
         s.name = *e.name;
-        s.sprite_base = *e.sprite_base;
+        s.sprite_base = e.sprite_base.value_or("");
         s.stage = *e.stage;
         s.care.max_satiety = *e.max_satiety;
         t.by_id_[s.id] = t.species_.size();

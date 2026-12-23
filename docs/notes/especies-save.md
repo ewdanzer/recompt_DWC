@@ -12,6 +12,7 @@ Plano: `docs/plano-remake-especies-save.md`.
 - **`remake`**: fica no repositório, em `remake/data/remake/species.json`, e por enquanto está vazia.
   - Sobrepõe a `base` campo a campo, pelo `id`.
   - Os apelidos de IDs renomeados ficam em `remake/data/remake/data.json`.
+  - Uma espécie nova pode vir sem `sprite_base`: a arte dela vem só de pacotes (`remake/packs/README.md`).
 - **Esquemas**: `remake/data/schema/*.schema.json` (espécies, evoluções, dados, fazenda e save).
   - São compilados no `remake_core` junto com a camada `remake` e o `new_game.json`.
   - O validador é próprio (`remake/core/schema.cpp`) e aceita só o subconjunto do JSON Schema que os arquivos usam.

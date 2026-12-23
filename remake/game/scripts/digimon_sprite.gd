@@ -1,12 +1,14 @@
 class_name DigimonSprite
 extends AnimatedSprite3D
-## A Digimon on the farm: its cells from the ROM cache as the frames of a Y-axis billboard with sharp pixels.
-## One texel of the original sprite is 1/32 m. The bottom of the cells (all of them aligned on their anchor) stands
-## on the node's origin.
+## A Digimon on the farm: its cells (from an art pack or the ROM cache, as ArtPacks chooses) as the frames of a Y-axis
+## billboard with sharp pixels. One texel of the original sprite is 1/32 m. The bottom of the cells (all of them
+## aligned on their anchor) stands on the node's origin.
 
 const TEXELS_PER_METER := 32.0
 
-var sprite_base := ""
+var sprite_base := ""  ## the ROM cache's sprite set shown by load_species; "" otherwise
+## Where the frames came from: "pack", "upscaled" (the local upscale), "original", "silhouette", or "" before any.
+var source := ""
 ## True while the dark ellipse stands in for the cells (show_silhouette).
 var silhouette := false
 
@@ -19,21 +21,26 @@ func _init() -> void:
 	centered = false
 
 
-## Builds the frames from sheet(_hd).png and anim.json; false when the cache does not have this sprite set.
+## Builds the frames from the ROM cache's sheet(_hd).png and anim.json; false when the cache does not have this
+## sprite set or its files do not pass the checks (ArtPacks.load_sheet).
 func load_species(base: String, hd: bool = true) -> bool:
 	var dir := RomCache.sprite_dir(base)
-	var anim_path := dir.path_join("anim.json")
-	var sheet_path := dir.path_join("sheet_hd.png" if hd else "sheet.png")
-	if not FileAccess.file_exists(anim_path) or not FileAccess.file_exists(sheet_path):
+	var art := ArtPacks.load_sheet(dir.path_join("sheet_hd.png" if hd else "sheet.png"), dir.path_join("anim.json"),
+			not hd)
+	if art.has("error"):
 		return false
-	var anim: Variant = JSON.parse_string(FileAccess.get_file_as_string(anim_path))
-	if typeof(anim) != TYPE_DICTIONARY or anim.get("cells", []).is_empty():
-		return false
-	var image := Image.load_from_file(sheet_path)
-	if image == null or image.is_empty():
-		return false
-	var sheet := ImageTexture.create_from_image(image)
-	var scale := int(anim["scale_hd"]) if hd else 1
+	art["source"] = "upscaled" if hd else "original"
+	show_art(art)
+	sprite_base = base
+	return true
+
+
+## Shows art that ArtPacks chose and checked ({"image", "anim", "source"}): one animation per entry of anim.json,
+## named anim_0, anim_1...; one texel of the original stays 1/32 m whatever the image's scale.
+func show_art(art: Dictionary) -> void:
+	var anim: Dictionary = art["anim"]
+	var sheet := ImageTexture.create_from_image(art["image"])
+	var scale := int(anim["scale"])
 	var cells: Array = anim["cells"]
 
 	# Every frame gets the same size, with the anchor at the same place: pad each cell to the union of all of them.
@@ -70,9 +77,9 @@ func load_species(base: String, hd: bool = true) -> bool:
 	sprite_frames = frames
 	pixel_size = 1.0 / TEXELS_PER_METER / scale
 	offset = Vector2(-left * scale, 0)
-	sprite_base = base
+	sprite_base = ""
+	source = String(art.get("source", ""))
 	silhouette = false
-	return true
 
 
 ## A dark ellipse in place of the cells, for a species the game does not know or whose sprites are missing. Drawn
@@ -95,4 +102,5 @@ func show_silhouette() -> void:
 	pixel_size = 1.0 / TEXELS_PER_METER
 	offset = Vector2(-W / 2.0, 0)
 	sprite_base = ""
+	source = "silhouette"
 	silhouette = true

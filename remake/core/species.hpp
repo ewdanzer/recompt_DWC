@@ -22,7 +22,7 @@ struct CareParams {
 struct Species {
     std::string id;
     std::optional<uint32_t> index;  // the original's, in the base layer only (for the extractor and the tests)
-    std::string name, sprite_base;
+    std::string name, sprite_base;  // sprite_base: the ROM's sprite set; empty for a species the ROM lacks
     uint32_t stage = 0;
     CareParams care;
 };
@@ -35,10 +35,11 @@ std::vector<std::string> base_ids(const std::vector<std::pair<std::string, uint3
 class SpeciesTable {
 public:
     // Validates each layer (species.schema.json; data.schema.json for `data`), joins remake over base by id, checks
-    // every joined entry has name, sprite_base, stage and care, and checks the aliases (the target exists, is not an
-    // alias itself, and the alias does not hide a species). nullopt and `error` ("base: species[0].stage: maximum 6",
-    // "joined: newmon lacks sprite_base", "remake: duplicate id botamon") when anything fails. An empty base text is
-    // an empty base layer.
+    // every joined entry has name, stage and care, and checks the aliases (the target exists, is not an alias itself,
+    // and the alias does not hide a species). nullopt and `error` ("base: species[0].stage: maximum 6",
+    // "joined: newmon lacks name", "remake: duplicate id botamon") when anything fails. An empty base text is an
+    // empty base layer. An entry without sprite_base (a species the ROM does not have) gets an empty one: its art
+    // comes only from art packs.
     static std::optional<SpeciesTable> load(std::string_view base, std::string_view remake, std::string_view data,
                                             std::string& error);
     // The remake layer and data.json compiled in from remake/data/remake/.

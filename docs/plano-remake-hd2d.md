@@ -776,7 +776,7 @@ O foco começa no botão Fechar.
    - Esquemas em `remake/data/schema/{species,evolutions,moves}.schema.json`.
    - Camada `base` extraída da ROM: `species.json` com atributos e evoluções.
    - IDs em texto e save versionado (JSON com soma de verificação) com migração prevista.
-3. Carregador de pacotes (`pack.json`) e a ordem pacote → ampliação local → original.
+3. Carregador de pacotes (`pack.json`) e a ordem pacote → ampliação local → original (feito: docs/notes/pacotes.md).
 4. Depois:
    - treino e guia de evolução;
    - batalha automática com ordens (gabarito: `ov019`);

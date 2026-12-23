@@ -43,6 +43,8 @@ REFUSAL_NOTHING_TO_CLEAN,Nothing to clean,Não há sujeira
 DAY_STARTED,Day %d,Dia %d
 NO_GAME,No connection to the game: %s,Sem conexão com o jogo: %s
 SAVE_FAILED,Could not save: %s,Não foi possível salvar: %s
+PACK_PROBLEM,Art pack skipped: %s,Pacote de arte ignorado: %s
+PACK_MORE,(and %d more in the log),(e mais %d no registro)
 NO_SPRITE,No sprite for %s: %s,Sem sprite para %s: %s
 TITLE_CONTINUE,"Continue (Day %d, %02d:%02d)","Continuar (Dia %d, %02d:%02d)"
 TITLE_NEW_GAME,New game,Novo jogo

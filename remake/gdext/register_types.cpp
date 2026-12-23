@@ -7,6 +7,7 @@
 
 #include "farm_core.hpp"
 #include "oracle_bridge.hpp"
+#include "pack_reader.hpp"
 #include "remake_info.hpp"
 
 namespace {
@@ -18,6 +19,7 @@ void initialize(godot::ModuleInitializationLevel level) {
     GDREGISTER_CLASS(remake::RemakeInfo);
     GDREGISTER_CLASS(remake::OracleBridge);
     GDREGISTER_CLASS(remake::FarmCore);
+    GDREGISTER_CLASS(remake::PackReader);
 }
 
 void uninitialize(godot::ModuleInitializationLevel) {}

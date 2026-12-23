@@ -7,6 +7,8 @@ extends SceneTree
 
 
 func _initialize() -> void:
+	# No test reads the player's art packs: a folder that does not exist, unless a test points elsewhere.
+	ArtPacks.packs_dir = "user://test_packs_none"
 	_run_all()
 
 

@@ -64,8 +64,12 @@ void test_layers_join() {
     CHECK(n && n->stage == 3 && n->care.max_satiety == 10 && !n->index.has_value());
     CHECK(t->all().size() == 4 && t->data_version() == 3);
     CHECK(t->find("nothing") == nullptr);
-    CHECK(fails_with(kBase, R"({"layer": "remake", "format": 1, "species": [{"id": "newmon", "name": "NEWMON",
-        "stage": 3, "care": {"max_satiety": 10}}]})", kNoAliases, {"joined", "newmon", "sprite_base"}));
+    // A species without a sprite set in the ROM: its art comes only from art packs (remake/packs/README.md).
+    const auto no_sprite = load(kBase, R"({"layer": "remake", "format": 1, "species": [{"id": "newmon",
+        "name": "NEWMON", "stage": 3, "care": {"max_satiety": 10}}]})", kNoAliases, error);
+    CHECK(no_sprite && no_sprite->find("newmon") && no_sprite->find("newmon")->sprite_base.empty());
+    CHECK(fails_with(kBase, R"({"layer": "remake", "format": 1, "species": [{"id": "newmon", "sprite_base": "x",
+        "stage": 3, "care": {"max_satiety": 10}}]})", kNoAliases, {"joined", "newmon", "name"}));
 }
 
 void test_bad_layers() {

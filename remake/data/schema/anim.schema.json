@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "remake/schema/anim",
+  "title": "A sprite set's anim.json",
+  "description": "Written by remake-extract next to sheet.png and sheet_hd.png, and by art packs next to albedo.png. Cells are in original texels (1/32 m); the image holds them at scale_hd pixels per texel (sheet.png at 1). Durations are in frames of 1/60 s. Also checked in code: cells and animations not empty, every animation has frames, every frame names a cell that exists, the cells fit in the image.",
+  "type": "object",
+  "required": ["scale_hd", "cells", "animations"],
+  "additionalProperties": false,
+  "properties": {
+    "scale_hd": {"type": "integer", "minimum": 1, "maximum": 16},
+    "cells": {"type": "array", "items": {"$ref": "#/$defs/cell"}},
+    "animations": {"type": "array", "items": {"$ref": "#/$defs/animation"}}
+  },
+  "$defs": {
+    "cell": {
+      "type": "object",
+      "required": ["x", "y", "w", "h", "origin_x", "origin_y"],
+      "additionalProperties": false,
+      "properties": {
+        "x": {"type": "integer", "minimum": 0, "maximum": 8192},
+        "y": {"type": "integer", "minimum": 0, "maximum": 8192},
+        "w": {"type": "integer", "minimum": 1, "maximum": 8192},
+        "h": {"type": "integer", "minimum": 1, "maximum": 8192},
+        "origin_x": {"description": "where the anchor is, from the cell's left edge; may fall outside it", "type": "integer", "minimum": -8192, "maximum": 8192},
+        "origin_y": {"type": "integer", "minimum": -8192, "maximum": 8192}
+      }
+    },
+    "animation": {
+      "type": "object",
+      "required": ["frames"],
+      "additionalProperties": false,
+      "properties": {
+        "frames": {"type": "array", "items": {"$ref": "#/$defs/frame"}}
+      }
+    },
+    "frame": {
+      "type": "object",
+      "required": ["cell", "duration"],
+      "additionalProperties": false,
+      "properties": {
+        "cell": {"type": "integer", "minimum": 0, "maximum": 65535},
+        "duration": {"type": "integer", "minimum": 0, "maximum": 65535}
+      }
+    }
+  }
+}

@@ -1,0 +1,106 @@
+# Pacotes de arte
+
+Um pacote troca a arte de um Digimon ou dá arte a um Digimon que a ROM não tem. O jogo acha a arte pelo ID da
+espécie (`botamon`, `koromon`, `oremon_224`…; regra dos IDs em `docs/notes/especies-save.md`). Nenhum pacote entra
+no git.
+
+## Onde colocar
+
+Cada pacote é uma pasta dentro de `packs/`, na pasta de dados do jogo:
+
+| Sistema | Pasta |
+|---|---|
+| Linux | `~/.local/share/godot/app_userdata/DWC Remake/packs/` |
+| Windows | `%APPDATA%\Godot\app_userdata\DWC Remake\packs\` |
+
+- As pastas são lidas quando a fazenda abre. Depois de trocar um pacote, reabra o jogo.
+- Pastas cujo nome começa com `.` e arquivos soltos em `packs/` são ignorados.
+
+## Estrutura
+
+```
+meu_pacote/
+  pack.json
+  species/<id>/albedo.png     a folha com as células da espécie
+  species/<id>/anim.json      onde estão as células e como elas se animam
+```
+
+Os nomes `normal.png` e `emissive.png` em `species/<id>/` estão reservados para relevo e brilho, que ainda não são
+lidos.
+
+## `pack.json`
+
+```json
+{
+  "format": 1,
+  "name": "Luz Suave",
+  "version": "1.0",
+  "author": "Alguém",
+  "license": "CC-BY-4.0",
+  "species": ["botamon", "koromon"]
+}
+```
+
+| Campo | Regra |
+|---|---|
+| `format` | `1`. Um formato mais novo é recusado com o aviso de que o jogo é mais velho que o pacote |
+| `name`, `version`, `author`, `license` | texto obrigatório, de 1 a 200 bytes, sem caracteres de controle |
+| `species` | os IDs que o pacote cobre, cada um uma vez, pelo menos um. Um ID que o jogo não conhece é aceito, mas só aparece se uma espécie com esse ID existir |
+
+Não há outros campos. Esquema: `remake/data/schema/pack.schema.json`.
+
+## `anim.json`
+
+É o mesmo formato que o `remake-extract` grava para os sprites da ROM (esquema: `remake/data/schema/anim.schema.json`):
+
+```json
+{
+  "scale_hd": 4,
+  "cells": [{"x": 0, "y": 0, "w": 16, "h": 16, "origin_x": 8, "origin_y": 12}],
+  "animations": [{"frames": [{"cell": 0, "duration": 8}]}]
+}
+```
+
+- **Texel**: as células são medidas em texels do sprite original, e um texel ocupa 1/32 m no mundo.
+- **`scale_hd`**: quantos pixels do `albedo.png` cabem em um texel, de 1 a 16. Uma arte desenhada 8× maior que o
+  original usa `8` e fica do mesmo tamanho na fazenda.
+- **`x`, `y`, `w`, `h`**: o retângulo da célula, em texels; no `albedo.png` ele fica multiplicado por `scale_hd`.
+- **`origin_x`, `origin_y`**: o ponto da célula que pisa no chão, contado do canto superior esquerdo. Pode cair fora
+  da célula.
+- **`animations`**: cada animação lista quadros. Cada quadro tem uma célula e uma duração em quadros de 1/60 s.
+  A fazenda toca a primeira animação.
+
+## Que arte aparece
+
+Para cada Digimon, nesta ordem:
+
+1. O primeiro pacote, em ordem alfabética do nome da pasta, que lista a espécie e cujos arquivos passam nas
+   verificações. Para dar prioridade a um pacote, renomeie a pasta (por exemplo, `00_meu_pacote`).
+2. A ampliação local do sprite da ROM (xBRZ 4×, feita no primeiro uso).
+3. O sprite original da ROM, sem ampliação, quando falta a ampliada.
+4. Uma silhueta escura.
+
+## O que é recusado
+
+Um pacote vem de terceiros. O jogo lê dele só PNG e JSON, e nada num pacote roda como código. Recusa:
+
+- JSON fora da regra estrita do remake: sem comentários, frações, chaves repetidas, texto depois do objeto ou UTF-8
+  inválido;
+- `pack.json` ou `anim.json` com mais de 1 MiB, `albedo.png` com mais de 64 MiB ou com mais de 8192 pixels de lado.
+  O tamanho é lido do cabeçalho do PNG, antes de decodificar a imagem;
+- um `albedo.png` que não é PNG ou que não decodifica;
+- uma célula que sai da imagem, um quadro que aponta para uma célula que não existe, uma animação sem quadros.
+
+Um pacote recusado, ou a arte recusada de uma espécie, aparece na linha de avisos da fazenda ("Pacote de arte
+ignorado: …") e no registro. O jogo passa para a fonte seguinte da lista acima.
+
+## Digimon que a ROM não tem
+
+A espécie entra na camada `remake` (`remake/data/remake/species.json`) sem `sprite_base`, e a arte vem de um pacote
+com o mesmo ID:
+
+```json
+{"id": "novomon", "name": "NOVOMON", "stage": 3, "care": {"max_satiety": 10}}
+```
+
+Sem pacote, ela aparece como silhueta.
