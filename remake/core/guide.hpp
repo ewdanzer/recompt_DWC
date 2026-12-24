@@ -1,0 +1,44 @@
+// The evolution guide's view (docs/desenho-remake-ciclo-treino.md, "Guia", in the spirit of Cyber Sleuth): the cards
+// of a species' paths, with what the farm has seen and walked revealing names and numbers.
+#pragma once
+
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "calendar.hpp"
+#include "farm.hpp"
+#include "growth_data.hpp"
+
+namespace remake::core {
+
+struct RequirementView {
+    Requirement::Kind kind = Requirement::Affinity;
+    Category what = Category::Virus;
+    std::optional<int32_t> value;  // nullopt: "??" (the path not walked on this farm and the requirement not met)
+    int64_t current = 0;           // the Digimon's value (0 without one)
+    bool met = false;
+};
+
+struct PathView {
+    std::string to;
+    bool seen = false;      // the target's name and sprite show; else a silhouette and "???"
+    bool is_default = false;
+    bool taken = false;     // some Digimon of this farm walked it
+    std::optional<uint32_t> needs_rank;  // the lowest rank whose stage reaches the target, when the farm's does not
+    std::vector<RequirementView> requirements;
+};
+
+struct GuideView {
+    std::string species;
+    std::optional<Clock> deadline;  // deadline_at, for the Digimon's own species
+    std::vector<PathView> paths;    // in the order they are tried, the defaults last
+};
+
+// The cards of `species`, with the values of farm.digimon[digimon] or, with nullopt, zeros (a seen species looked
+// at from the guide).
+GuideView guide_view(const Farm&, std::optional<uint32_t> digimon, std::string_view species, const GrowthData&);
+
+}  // namespace remake::core

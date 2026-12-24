@@ -9,6 +9,7 @@ namespace remake::core {
 namespace {
 
 constexpr std::string_view kIdPattern = "^[a-z][a-z0-9_]*$";
+constexpr std::string_view kHex64Pattern = "^[0-9a-f]{16}$";  // a 64-bit number (the farm's generator)
 constexpr std::string_view kRefPrefix = "#/$defs/";
 
 const std::set<std::string_view> kKeywords = {
@@ -21,6 +22,17 @@ bool is_id(const std::string& s) {
     for (const char c : s)
         if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_')) return false;
     return true;
+}
+
+bool is_hex64(const std::string& s) {
+    if (s.size() != 16) return false;
+    for (const char c : s)
+        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return false;
+    return true;
+}
+
+bool matches(const std::string& pattern, const std::string& s) {
+    return pattern == kIdPattern ? is_id(s) : is_hex64(s);
 }
 
 std::string type_name(json::Value::Type t) {
@@ -92,7 +104,8 @@ bool check(const json::Value& s, const json::Value& root, const std::string& whe
             for (size_t i = 0; i < v.items().size(); i++)
                 if (!check(v.items()[i], root, where + "|" + std::to_string(i), error)) return false;
         } else if (key == "pattern") {
-            if (v.as_string() != kIdPattern) return bad("pattern " + v.as_string() + " is outside the subset");
+            if (v.as_string() != kIdPattern && v.as_string() != kHex64Pattern)
+                return bad("pattern " + v.as_string() + " is outside the subset");
         }
     }
     return true;
@@ -135,7 +148,8 @@ void validate_at(const json::Value& s, const json::Value& root, const json::Valu
         if (const json::Value* m = s.find("maximum"); m && doc.as_int() > m->as_int())
             out.push_back({path, "maximum " + std::to_string(m->as_int())});
     }
-    if (doc.type() == json::Value::Type::String && s.find("pattern") && !is_id(doc.as_string()))
+    if (const json::Value* p = s.find("pattern");
+        p && doc.type() == json::Value::Type::String && !matches(p->as_string(), doc.as_string()))
         out.push_back({path, "pattern"});
     if (doc.type() == json::Value::Type::Object) {
         if (const json::Value* required = s.find("required"))
@@ -225,6 +239,29 @@ std::string describe(const std::vector<SchemaError>& errors) {
         out += (e.path.empty() ? std::string("(root)") : e.path) + ": " + e.rule;
     }
     return out;
+}
+
+std::optional<json::Value> read_layer(std::string_view text, std::string_view schema_name, std::string_view label,
+                                      std::string& error) {
+    json::ParseError parse_error;
+    const auto value = json::parse(text, &parse_error);
+    if (!value) {
+        error = std::string(label) + ": line " + std::to_string(parse_error.line) + " column " +
+                std::to_string(parse_error.column) + ": " + parse_error.message;
+        return std::nullopt;
+    }
+    std::string schema_error;
+    const auto schema = Schema::builtin(schema_name, schema_error);
+    if (!schema) {
+        error = std::string(label) + ": " + schema_error;
+        return std::nullopt;
+    }
+    const auto errors = schema->validate(*value);
+    if (!errors.empty()) {
+        error = std::string(label) + ": " + describe(errors);
+        return std::nullopt;
+    }
+    return value;
 }
 
 }  // namespace remake::core

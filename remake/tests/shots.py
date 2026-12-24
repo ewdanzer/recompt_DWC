@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Pictures of the remake's scenes through Godot's movie writer (needs a display), and what the tests measure in them.
     shots.py farm|sky|post|menu <godot> <project folder> <work folder>
-menu: the Digimon's sheet open (--open-status, --report-ui) at 1920x1080, with its Feed and Clean buttons.
+menu: the Digimon's sheet open (--open-status, --report-ui) at 1920x1080, with its Train, Guide, Feed and Clean
+      buttons.
 post: tilt-shift (--no-tilt-shift), the glow around a lamp at 21:30 (--no-glow, --report-lamps), no shadow of the
       lamp's own pole, fireflies at night
 and none at noon (--no-fireflies).
@@ -254,7 +255,7 @@ def menu(godot, project, work):
     box = (int(x), int(y), int(x + pw) - 1, int(y + ph) - 1)
     changed = len(differing(shown, closed, box))
     check(changed >= 0.8 * pw * ph, f"the sheet is drawn where it says ({100 * changed / (pw * ph):.0f}% of its box changed)")
-    for button in ("feed", "clean"):
+    for button in ("train", "guide", "feed", "clean"):
         rects = [tuple(float(v) for v in line.split()[2:6]) for line in lines if line.startswith(f"ui {button}_button ")]
         check(len(rects) == 1, f"the scene reports where the {button} button is ({rects})")
         if not rects:

@@ -102,11 +102,11 @@ int main(int argc, char** argv) {
     }
     const bool end_same = !o.digimon.empty() && o.minutes == f.clock.minutes && o.days == f.clock.days &&
                           o.digimon[0].satiety == f.digimon[0].satiety && o.stock.food == f.stock.food &&
-                          o.waste == f.waste.size() && o.digimon[0].care.hunger_clock == f.digimon[0].hunger_clock;
+                          o.waste == f.waste.size() && o.digimon[0].care.stage_clock == f.digimon[0].stage_clock;
     std::printf("end at minute %u, day %u: original satiety %u, food %u, waste %u, hunger clock %u; core %u %u %zu %u\n",
                 o.minutes, o.days, o.digimon.empty() ? 0 : o.digimon[0].satiety, o.stock.food, o.waste,
-                o.digimon.empty() ? 0 : o.digimon[0].care.hunger_clock, f.digimon[0].satiety, f.stock.food,
-                f.waste.size(), f.digimon[0].hunger_clock);
+                o.digimon.empty() ? 0 : o.digimon[0].care.stage_clock, f.digimon[0].satiety, f.stock.food,
+                f.waste.size(), f.digimon[0].stage_clock);
     CHECK(end_same && f.clock.minutes >= kEnd);
     CHECK(fed >= 1 && cleaned >= 2);
     if (failures) {

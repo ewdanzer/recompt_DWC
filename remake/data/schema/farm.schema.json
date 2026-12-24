@@ -4,7 +4,7 @@
   "title": "A farm",
   "description": "The core's farm (remake/core/farm.hpp): new_game.json, and the farm member of a save. Care parameters are not here: they come from the species table on load.",
   "type": "object",
-  "required": ["clock", "money", "stock", "digimon", "waste"],
+  "required": ["clock", "money", "stock", "digimon", "waste", "facilities", "rank", "rng", "guide"],
   "additionalProperties": false,
   "properties": {
     "clock": {
@@ -12,7 +12,12 @@
       "required": ["minutes", "year", "days"],
       "additionalProperties": false,
       "properties": {
-        "minutes": {"description": "since the year's start (32 days of 1440)", "type": "integer", "minimum": 0, "maximum": 46079},
+        "minutes": {
+          "description": "since the year's start (32 days of 1440)",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 46079
+        },
         "year": {"type": "integer", "minimum": 0, "maximum": 3},
         "days": {"description": "the original's day counter", "type": "integer", "minimum": 0, "maximum": 9999}
       }
@@ -42,6 +47,45 @@
           "minutes": {"$ref": "#/$defs/number"}
         }
       }
+    },
+    "facilities": {
+      "description": "the cages: a kind of the facility layer and its upgrade level",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "level"],
+        "additionalProperties": false,
+        "properties": {"id": {"$ref": "#/$defs/id"}, "level": {"type": "integer", "minimum": 0, "maximum": 2}}
+      }
+    },
+    "rank": {"description": "the tamer's rank", "type": "integer", "minimum": 0, "maximum": 7},
+    "rng": {
+      "description": "the generator's state (splitmix64), 16 hex digits",
+      "type": "string",
+      "pattern": "^[0-9a-f]{16}$"
+    },
+    "early_check_day": {
+      "description": "day of the year + 32 * year of the last early evolution check",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 127
+    },
+    "guide": {
+      "type": "object",
+      "required": ["seen", "paths"],
+      "additionalProperties": false,
+      "properties": {
+        "seen": {"type": "array", "items": {"$ref": "#/$defs/id"}},
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["from", "to"],
+            "additionalProperties": false,
+            "properties": {"from": {"$ref": "#/$defs/id"}, "to": {"$ref": "#/$defs/id"}}
+          }
+        }
+      }
     }
   },
   "$defs": {
@@ -51,15 +95,16 @@
     "flag": {"type": "boolean"},
     "digimon": {
       "type": "object",
-      "required": ["species", "stage", "satiety", "hunger_clock", "next_hunger", "since_waste", "food_on_floor",
+      "required": ["species", "stage", "satiety", "stage_clock", "next_hunger", "since_waste", "food_on_floor",
                    "eating", "meal_timer", "hp", "tp", "max_hp", "max_tp", "attack", "defense", "wisdom", "speed",
-                   "injured", "sick", "near_death"],
+                   "injured", "sick", "near_death", "affinity", "ap", "generation", "care_mistakes", "battles",
+                   "wins", "renown", "fatigue", "deadline_extended", "deadline_override", "hatch_at"],
       "additionalProperties": false,
       "properties": {
         "species": {"$ref": "#/$defs/id"},
         "stage": {"type": "integer", "minimum": 0, "maximum": 6},
         "satiety": {"$ref": "#/$defs/number"},
-        "hunger_clock": {"$ref": "#/$defs/number"},
+        "stage_clock": {"$ref": "#/$defs/number"},
         "next_hunger": {"$ref": "#/$defs/number"},
         "since_waste": {"$ref": "#/$defs/number"},
         "food_on_floor": {"$ref": "#/$defs/number"},
@@ -75,8 +120,50 @@
         "speed": {"$ref": "#/$defs/number"},
         "injured": {"$ref": "#/$defs/flag"},
         "sick": {"$ref": "#/$defs/flag"},
-        "near_death": {"$ref": "#/$defs/flag"}
+        "near_death": {"$ref": "#/$defs/flag"},
+        "affinity": {
+          "description": "the 11 counters (+0x108..+0x130); they can go below 0",
+          "type": "object",
+          "required": ["virus", "vaccine", "data", "dragon", "beast", "aquatic", "bird", "machine", "holy",
+                       "insect_plant", "dark"],
+          "additionalProperties": false,
+          "properties": {
+            "virus": {"$ref": "#/$defs/counter"},
+            "vaccine": {"$ref": "#/$defs/counter"},
+            "data": {"$ref": "#/$defs/counter"},
+            "dragon": {"$ref": "#/$defs/counter"},
+            "beast": {"$ref": "#/$defs/counter"},
+            "aquatic": {"$ref": "#/$defs/counter"},
+            "bird": {"$ref": "#/$defs/counter"},
+            "machine": {"$ref": "#/$defs/counter"},
+            "holy": {"$ref": "#/$defs/counter"},
+            "insect_plant": {"$ref": "#/$defs/counter"},
+            "dark": {"$ref": "#/$defs/counter"}
+          }
+        },
+        "ap": {
+          "type": "object",
+          "required": ["heat", "cold", "thunder", "light", "darkness"],
+          "additionalProperties": false,
+          "properties": {
+            "heat": {"$ref": "#/$defs/counter"},
+            "cold": {"$ref": "#/$defs/counter"},
+            "thunder": {"$ref": "#/$defs/counter"},
+            "light": {"$ref": "#/$defs/counter"},
+            "darkness": {"$ref": "#/$defs/counter"}
+          }
+        },
+        "generation": {"type": "integer", "minimum": 0, "maximum": 100},
+        "care_mistakes": {"type": "integer", "minimum": 0, "maximum": 255},
+        "battles": {"$ref": "#/$defs/number"},
+        "wins": {"$ref": "#/$defs/number"},
+        "renown": {"$ref": "#/$defs/number"},
+        "fatigue": {"$ref": "#/$defs/number"},
+        "deadline_override": {"$ref": "#/$defs/number"},
+        "hatch_at": {"$ref": "#/$defs/number"},
+        "deadline_extended": {"$ref": "#/$defs/flag"}
       }
-    }
+    },
+    "counter": {"type": "integer", "minimum": -1000000, "maximum": 1000000}
   }
 }

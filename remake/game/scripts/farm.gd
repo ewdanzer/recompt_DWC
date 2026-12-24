@@ -5,7 +5,8 @@ extends Node3D
 ## --minute N (the light at minute N of the day, whatever the game's clock says), --no-shadows, --no-tilt-shift,
 ## --no-glow, --no-fireflies, --report-lamps (prints "lamp <name> <x> <y>" and "lamp_base <name> <x> <y>": each lamp
 ## and the ground under it on screen, in pixels),
-## --open-status (the Digimon's sheet open), --report-ui (prints "ui status_panel <x> <y> <w> <h>", in pixels),
+## --open-status (the Digimon's sheet open), --open-training and --open-guide (the sheet with that panel over it),
+## --report-ui (prints "ui status_panel <x> <y> <w> <h>", in pixels),
 ## --render-1080p (the content rendered at exactly 1920x1080, see render_at_1080p) and --save-dir DIR (load and save
 ## the farm there; without it, and without the title screen's, the farm starts new and does not save).
 
@@ -65,8 +66,12 @@ func _ready() -> void:
 		var warning := Title.warning_text(director.connect_core(core, save_dir))
 		if not warning.is_empty() and warning != shown_warning:
 			director.show_notice(warning)
-	if "--open-status" in args:
+	if "--open-status" in args or "--open-training" in args or "--open-guide" in args:
 		open_status()
+	if "--open-training" in args:
+		status_menu.open_training()
+	elif "--open-guide" in args:
+		status_menu.open_guide()
 	if "--report-ui" in args:
 		_report_ui.call_deferred()
 

@@ -1,4 +1,5 @@
 // The farm in JSON, the new game's farm and species applied on load (docs/plano-remake-especies-save.md, task 5).
+#include <array>
 #include <cstdio>
 #include <string>
 
@@ -26,8 +27,14 @@ std::optional<SpeciesTable> table(const char* base, const char* data = nullptr) 
 }
 
 const char* kKoromonLayer = R"({"layer": "base", "format": 1, "species": [
-    {"id": "botamon", "name": "BOTAMON", "sprite_base": "m007_botamon", "stage": 1, "care": {"max_satiety": 6}},
-    {"id": "koromon", "name": "KOROMON", "sprite_base": "m106_koromon", "stage": 2, "care": {"max_satiety": 8}}]})";
+    {"id": "botamon", "name": "BOTAMON", "sprite_base": "m007_botamon", "stage": 1, "care": {"max_satiety": 6},
+     "deadline": 1440, "size": 12,
+     "stat_levels": {"hp": 1, "tp": 0, "attack": 0, "defense": 0, "wisdom": 0, "speed": 0,
+                     "heat": 1, "cold": 0, "thunder": 0, "light": 0, "darkness": 0}},
+    {"id": "koromon", "name": "KOROMON", "sprite_base": "m106_koromon", "stage": 2, "care": {"max_satiety": 8},
+     "deadline": 5760, "size": 12,
+     "stat_levels": {"hp": 2, "tp": 0, "attack": 0, "defense": 0, "wisdom": 0, "speed": 0,
+                     "heat": 2, "cold": 0, "thunder": 0, "light": 0, "darkness": 0}}]})";
 
 // The farm of slice_farm() as JSON, with the first Digimon's species, stage and satiety changed.
 json::Value with_digimon(const std::string& species, int64_t stage, int64_t satiety) {
@@ -50,11 +57,50 @@ void test_new_game_equals_the_old_slice() {
     if (f.digimon.size() != 1) return;
     const Digimon& d = f.digimon[0];
     CHECK(d.species == "botamon" && d.stage == 1 && d.satiety == 4 && d.care.max_satiety == 6);
-    CHECK(d.hunger_clock == 13 && d.next_hunger == 360 && d.since_waste == 13);
+    CHECK(d.stage_clock == 13 && d.next_hunger == 360 && d.since_waste == 13);
     CHECK(d.food_on_floor == 0 && !d.eating && d.meal_timer == 0);
     CHECK(d.hp == 320 && d.max_hp == 320 && d.tp == 11 && d.max_tp == 11);
     CHECK(d.attack == 10 && d.defense == 11 && d.wisdom == 11 && d.speed == 11);
     CHECK(!d.injured && !d.sick && !d.near_death && !d.unknown_species);
+    // the growth fields of the slice's record (docs/rom-facts.md, "Evolução"): counters 0, AP 13 11 10 10 10
+    CHECK((d.affinity == std::array<int32_t, 11>{}));
+    CHECK(d.heat == 13 && d.cold == 11 && d.darkness == 10 && d.light == 10 && d.thunder == 10);
+    CHECK(d.generation == 0 && d.care_mistakes == 0 && d.battles == 0 && d.wins == 0 && d.renown == 0 &&
+          d.fatigue == 0 && !d.deadline_extended && d.deadline_override == 0 && d.hatch_at == 0);
+    const std::vector<Facility> cages = {{"mini_ice", 0}, {"empty_lot", 0}, {"playground", 0}, {"mini_infirmary", 0},
+                                         {"mini_mountain", 0}};
+    CHECK(f.facilities == cages && f.rank == 0 && f.rng == 0x9E3779B97F4A7C15ull && !f.early_check_day);
+    CHECK(f.guide.seen == std::vector<std::string>{"botamon"} && f.guide.paths.empty());
+}
+
+void test_round_trip_of_the_growth_fields() {
+    Farm f = slice_farm();
+    Digimon& d = f.digimon[0];
+    d.affinity[8] = 21;
+    d.affinity[9] = -7;  // an affinity can go below 0
+    d.heat = 30, d.cold = 9, d.thunder = 11, d.light = 12, d.darkness = 13;
+    d.generation = 2, d.care_mistakes = 1, d.battles = 4, d.wins = 3, d.renown = 60, d.fatigue = 7;
+    d.deadline_extended = true, d.deadline_override = 5760, d.hatch_at = 1234;
+    f.facilities[1].level = 2;
+    f.rank = 3;
+    f.rng = 0xFFFFFFFFFFFFFFFFull;  // past what a JSON integer of the core holds
+    f.early_check_day = 33;
+    f.guide.seen = {"botamon", "koromon"};
+    f.guide.paths = {{"botamon", "koromon"}};
+    std::string error;
+    const auto back = farm_from_json(farm_to_json(f), botamon_table(), error);
+    if (!back) std::fprintf(stderr, "%s\n", error.c_str());
+    CHECK(back && *back == f);
+    const json::Value v = farm_to_json(f);
+    CHECK(v.find("rng")->as_string() == "ffffffffffffffff");
+    CHECK(v.find("digimon")->items()[0].find("affinity")->find("insect_plant")->as_int() == -7);
+    json::Value bad_rng = v;
+    bad_rng.set("rng", "xyz");
+    CHECK(!farm_from_json(bad_rng, botamon_table(), error));
+    json::Value no_day = v;
+    no_day.erase("early_check_day");
+    const auto without = farm_from_json(no_day, botamon_table(), error);
+    CHECK(without && !without->early_check_day);
 }
 
 void test_round_trip() {
@@ -119,6 +165,7 @@ void test_errors() {
 int main() {
     test_new_game_equals_the_old_slice();
     test_round_trip();
+    test_round_trip_of_the_growth_fields();
     test_unknown_species();
     test_alias();
     test_errors();

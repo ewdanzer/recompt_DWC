@@ -7,7 +7,7 @@
       "species": "botamon",
       "stage": 1,
       "satiety": 4,
-      "hunger_clock": 13,
+      "stage_clock": 13,
       "next_hunger": 360,
       "since_waste": 13,
       "food_on_floor": 0,
@@ -23,8 +23,41 @@
       "speed": 11,
       "injured": false,
       "sick": false,
-      "near_death": false
+      "near_death": false,
+      "affinity": {
+        "virus": 0,
+        "vaccine": 0,
+        "data": 0,
+        "dragon": 0,
+        "beast": 0,
+        "aquatic": 0,
+        "bird": 0,
+        "machine": 0,
+        "holy": 0,
+        "insect_plant": 0,
+        "dark": 0
+      },
+      "ap": {"heat": 13, "cold": 11, "thunder": 10, "light": 10, "darkness": 10},
+      "generation": 0,
+      "care_mistakes": 0,
+      "battles": 0,
+      "wins": 0,
+      "renown": 0,
+      "fatigue": 0,
+      "deadline_extended": false,
+      "deadline_override": 0,
+      "hatch_at": 0
     }
   ],
-  "waste": []
+  "waste": [],
+  "facilities": [
+    {"id": "mini_ice", "level": 0},
+    {"id": "empty_lot", "level": 0},
+    {"id": "playground", "level": 0},
+    {"id": "mini_infirmary", "level": 0},
+    {"id": "mini_mountain", "level": 0}
+  ],
+  "rank": 0,
+  "rng": "9e3779b97f4a7c15",
+  "guide": {"seen": ["botamon"], "paths": []}
 }

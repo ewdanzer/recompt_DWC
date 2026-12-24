@@ -20,19 +20,67 @@
       "additionalProperties": false,
       "properties": {
         "id": {"$ref": "#/$defs/id"},
-        "index": {"description": "the original's index (base layer only)", "type": "integer", "minimum": 0, "maximum": 65535},
+        "index": {
+          "description": "the original's index (base layer only)",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
         "name": {"type": "string"},
         "sprite_base": {"$ref": "#/$defs/id"},
-        "stage": {"description": "0 Digitama, 1 Baby I, 2 Baby II, 3 Rookie, 4 Champion, 5 Ultimate, 6 Mega", "type": "integer", "minimum": 0, "maximum": 6},
+        "stage": {
+          "description": "0 Digitama, 1 Baby I, 2 Baby II, 3 Rookie, 4 Champion, 5 Ultimate, 6 Mega",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6
+        },
         "care": {
           "description": "Care parameters confirmed in the original (docs/rom-facts.md, Registro da espécie)",
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "max_satiety": {"description": "species entry +0x1C: the most satiety it eats up to", "type": "integer", "minimum": 1, "maximum": 255}
+            "max_satiety": {
+              "description": "species entry +0x1C: the most satiety it eats up to",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 255
+            }
+          }
+        },
+        "deadline": {
+          "description": "species entry +0x28: the stage clock's value past which it evolves or leaves (docs/rom-facts.md, Evolução)",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "size": {
+          "description": "species entry +0x1D: what it takes of the farm's capacity",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "stat_levels": {
+          "description": "species entry +0x30..+0x40: the row of the stat table each stat's range starts at (rules.json)",
+          "type": "object",
+          "required": ["hp", "tp", "attack", "defense", "wisdom", "speed", "heat", "cold", "thunder", "light",
+                       "darkness"],
+          "additionalProperties": false,
+          "properties": {
+            "hp": {"$ref": "#/$defs/level"},
+            "tp": {"$ref": "#/$defs/level"},
+            "attack": {"$ref": "#/$defs/level"},
+            "defense": {"$ref": "#/$defs/level"},
+            "wisdom": {"$ref": "#/$defs/level"},
+            "speed": {"$ref": "#/$defs/level"},
+            "heat": {"$ref": "#/$defs/level"},
+            "cold": {"$ref": "#/$defs/level"},
+            "thunder": {"$ref": "#/$defs/level"},
+            "light": {"$ref": "#/$defs/level"},
+            "darkness": {"$ref": "#/$defs/level"}
           }
         }
       }
-    }
+    },
+    "level": {"type": "integer", "minimum": 0, "maximum": 24}
   }
 }

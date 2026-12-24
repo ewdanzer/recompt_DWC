@@ -778,7 +778,9 @@ O foco começa no botão Fechar.
    - IDs em texto e save versionado (JSON com soma de verificação) com migração prevista.
 3. Carregador de pacotes (`pack.json`) e a ordem pacote → ampliação local → original (feito: docs/notes/pacotes.md).
 4. Depois:
-   - treino e guia de evolução;
+   - treino e guia de evolução (feito: docs/notes/ciclo-treino.md). O que entrou: treino com prévia, evolução por
+     requisitos e prazo com a tabela da ROM, volta a ovo e nascimento, a volta do HP, o guia de evolução e o save v2.
+     O desenho é docs/desenho-remake-ciclo-treino.md e o plano, docs/plano-remake-ciclo-treino.md;
    - batalha automática com ordens (gabarito: `ov019`);
    - caça com mira e tensão da corda;
    - Windows, e a web se o M0 aprovar.

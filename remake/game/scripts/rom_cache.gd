@@ -3,9 +3,12 @@ extends RefCounted
 ## What the remake reads from the player's ROM, extracted once by remake-extract into user://rom_cache/.
 ## Nothing there may enter the repository. Paths: DWC_ROM and DWC_REMAKE_EXTRACT, else the repository's defaults.
 
-const CACHE := "user://rom_cache"
-## remake-extract's format of the base layer (data/species.json, "extractor"): a cache with another is extracted again.
-const LAYER_FORMAT := 2
+## The cache's folder; tests point it at a folder of their own.
+static var cache_dir := "user://rom_cache"
+## remake-extract's format of the base layer (data/*.json, "extractor"): a cache with another is extracted again.
+const LAYER_FORMAT := 3
+## The base layer's files, all from the same extraction.
+const LAYER_FILES: Array[String] = ["species.json", "evolutions.json", "facilities.json", "rules.json"]
 
 static var last_error := ""
 
@@ -24,8 +27,13 @@ static func extract_path() -> String:
 	return path if not path.is_empty() else repo_path("build/dev/remake/remake-extract")
 
 
+## The absolute path of a base-layer file (one of LAYER_FILES) in the cache.
+static func layer_path(file: String) -> String:
+	return ProjectSettings.globalize_path(cache_dir.path_join("data").path_join(file))
+
+
 static func sprite_dir(sprite_base: String) -> String:
-	return CACHE.path_join("sprites").path_join(sprite_base)
+	return cache_dir.path_join("sprites").path_join(sprite_base)
 
 
 ## True when the ROM and the extractor are there; otherwise last_error says what is missing.
@@ -50,18 +58,26 @@ static func layer_is_current(path: String) -> bool:
 	return (extractor is int or extractor is float) and int(extractor) == LAYER_FORMAT
 
 
-## Extracts the base layer and the sprite sets that are not in the cache yet (all again when the layer is from another
-## extractor format). False (and last_error) when that fails.
-static func ensure(bases: PackedStringArray) -> bool:
-	var complete := layer_is_current(CACHE.path_join("data/species.json"))
+## True when the cache holds the current base layer and every file of these sprite sets: ensure has nothing to do.
+static func has_all(bases: PackedStringArray) -> bool:
+	var complete := true
+	for file in LAYER_FILES:
+		complete = complete and layer_is_current(cache_dir.path_join("data").path_join(file))
 	for base in bases:
 		for file in ["sheet.png", "sheet_hd.png", "anim.json"]:
 			complete = complete and FileAccess.file_exists(sprite_dir(base).path_join(file))
-	if complete:
+	return complete
+
+
+## Extracts the base layer and the sprite sets that are not in the cache yet (all again when the layer is from another
+## extractor format). False (and last_error) when that fails. It waits for remake-extract (a quarter of a second or
+## more), so in play FarmDirector calls it on a thread of its own.
+static func ensure(bases: PackedStringArray) -> bool:
+	if has_all(bases):
 		return true
 	if not can_extract():
 		return false
-	var args := PackedStringArray([rom_path(), ProjectSettings.globalize_path(CACHE)])
+	var args := PackedStringArray([rom_path(), ProjectSettings.globalize_path(cache_dir)])
 	if not bases.is_empty():
 		args.append("--species")
 		args.append_array(bases)

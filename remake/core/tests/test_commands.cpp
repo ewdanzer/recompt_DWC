@@ -46,7 +46,7 @@ void test_feed_not_hungry() {
     e = f.step(1);
     CHECK(f.digimon[0].satiety == 5 && count(e, EventKind::Ate) == 1 && e.back().minutes == 560);
     CHECK(next_change(f, 100) == 578 && f.digimon[0].satiety == 6);
-    CHECK(f.digimon[0].food_on_floor == 2 && f.digimon[0].hunger_clock == 42 && f.digimon[0].next_hunger == 402);
+    CHECK(f.digimon[0].food_on_floor == 2 && f.digimon[0].stage_clock == 42 && f.digimon[0].next_hunger == 402);
     e = f.step(200);
     CHECK(f.digimon[0].satiety == 6 && f.digimon[0].food_on_floor == 2 && count(e, EventKind::Ate) == 0);
 }

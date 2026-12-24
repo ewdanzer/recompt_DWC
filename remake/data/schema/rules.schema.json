@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "remake/schema/rules",
+  "title": "The growth rules",
+  "description": "The tables the growth rules read (docs/rom-facts.md, Evolução and Treino), from the player's ROM: the stat table (a range is rows n to n+3), the ranks (most stage, farm capacity), the deadline an extension sets by the current stage, and the training modifiers by category and by facility effect. Counts (25 rows, 8 ranks, 8 stages) are checked when it is loaded.",
+  "type": "object",
+  "required": ["layer", "format", "stat_table", "ranks", "extension_by_stage", "modifiers"],
+  "additionalProperties": false,
+  "properties": {
+    "layer": {"enum": ["base", "remake"]},
+    "format": {"const": 1},
+    "extractor": {"description": "remake-extract's format, in the base layer", "type": "integer", "minimum": 1},
+    "stat_table": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["hp", "tp", "attack", "defense", "wisdom", "speed", "ap"],
+        "additionalProperties": false,
+        "properties": {
+          "hp": {"$ref": "#/$defs/number"},
+          "tp": {"$ref": "#/$defs/number"},
+          "attack": {"$ref": "#/$defs/number"},
+          "defense": {"$ref": "#/$defs/number"},
+          "wisdom": {"$ref": "#/$defs/number"},
+          "speed": {"$ref": "#/$defs/number"},
+          "ap": {"$ref": "#/$defs/number"}
+        }
+      }
+    },
+    "ranks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["max_stage", "capacity"],
+        "additionalProperties": false,
+        "properties": {
+          "max_stage": {"type": "integer", "minimum": 0, "maximum": 6},
+          "capacity": {"$ref": "#/$defs/number"}
+        }
+      }
+    },
+    "extension_by_stage": {"type": "array", "items": {"$ref": "#/$defs/number"}},
+    "modifiers": {
+      "type": "object",
+      "required": ["virus", "vaccine", "data", "dragon", "beast", "aquatic", "bird", "machine", "holy",
+                   "insect_plant", "dark", "heat", "cold", "thunder", "light", "darkness", "hp", "tp", "attack",
+                   "defense", "wisdom", "speed", "effect_satiety", "effect_hp", "effect_battles", "effect_fatigue"],
+      "additionalProperties": false,
+      "properties": {
+        "virus": {"$ref": "#/$defs/modifier"},
+        "vaccine": {"$ref": "#/$defs/modifier"},
+        "data": {"$ref": "#/$defs/modifier"},
+        "dragon": {"$ref": "#/$defs/modifier"},
+        "beast": {"$ref": "#/$defs/modifier"},
+        "aquatic": {"$ref": "#/$defs/modifier"},
+        "bird": {"$ref": "#/$defs/modifier"},
+        "machine": {"$ref": "#/$defs/modifier"},
+        "holy": {"$ref": "#/$defs/modifier"},
+        "insect_plant": {"$ref": "#/$defs/modifier"},
+        "dark": {"$ref": "#/$defs/modifier"},
+        "heat": {"$ref": "#/$defs/modifier"},
+        "cold": {"$ref": "#/$defs/modifier"},
+        "thunder": {"$ref": "#/$defs/modifier"},
+        "light": {"$ref": "#/$defs/modifier"},
+        "darkness": {"$ref": "#/$defs/modifier"},
+        "hp": {"$ref": "#/$defs/modifier"},
+        "tp": {"$ref": "#/$defs/modifier"},
+        "attack": {"$ref": "#/$defs/modifier"},
+        "defense": {"$ref": "#/$defs/modifier"},
+        "wisdom": {"$ref": "#/$defs/modifier"},
+        "speed": {"$ref": "#/$defs/modifier"},
+        "effect_satiety": {"$ref": "#/$defs/modifier"},
+        "effect_hp": {"$ref": "#/$defs/modifier"},
+        "effect_battles": {"$ref": "#/$defs/modifier"},
+        "effect_fatigue": {"$ref": "#/$defs/modifier"}
+      }
+    }
+  },
+  "$defs": {
+    "number": {"type": "integer", "minimum": 0, "maximum": 1000000},
+    "modifier": {
+      "description": "summer and winter are added (the original's seasons 1 and 3), level1/level2 multiply for an upgraded facility, jitter j adds -j..j-1",
+      "type": "object",
+      "required": ["summer", "winter", "level1", "level2", "jitter"],
+      "additionalProperties": false,
+      "properties": {
+        "summer": {"$ref": "#/$defs/small"},
+        "winter": {"$ref": "#/$defs/small"},
+        "level1": {"$ref": "#/$defs/small"},
+        "level2": {"$ref": "#/$defs/small"},
+        "jitter": {"$ref": "#/$defs/small"}
+      }
+    },
+    "small": {"type": "integer", "minimum": -10000, "maximum": 10000}
+  }
+}

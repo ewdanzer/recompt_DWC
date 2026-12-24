@@ -1,14 +1,16 @@
 class_name StatusMenu
 extends Control
 ## The Digimon's sheet: name, stage, satiety, waste, HP and TP, the four stats, its condition, and the game's day and
-## time. On the remake's own farm (core set) it also has Feed (N) and Clean, which act on FarmCore; a button that
-## would be refused is disabled, and its hint says why.
+## time. On the remake's own farm (core set) it also shows what growth brings (each stat's range, when it evolves,
+## the affinities and AP, generation, fatigue, battles), and has Train, Guide, Feed (N) and Clean, which act on
+## FarmCore; a button that would be refused is disabled, and its hint says why. Train and Guide open their panels over
+## the sheet. An egg shows only when it hatches.
 ## Controller, keyboard and mouse: focus starts on Close; up and down walk the rows (each shows a hint), left and right
-## the buttons; ui_cancel (B/Circle, Esc, right click) or open_status again closes it.
+## the buttons; ui_cancel (B/Circle, Esc, right click) or open_status again closes it (an open panel first).
 
 signal closed
 
-## Rows: key of the label, key of the hint, how the value is shown.
+## Rows of the left column: key of the label, key of the hint, how the value is shown.
 const ROWS := [
 	["HP", "HINT_HP", "bar_hp"],
 	["TP", "HINT_TP", "bar_tp"],
@@ -19,34 +21,50 @@ const ROWS := [
 	["WISDOM", "HINT_WISDOM", "wisdom"],
 	["SPEED", "HINT_SPEED", "speed"],
 	["STATE", "HINT_STATE", "state"],
+	["EVOLVES", "HINT_EVOLVES", "deadline"],
+	["HATCHES", "HINT_HATCHES", "hatch"],
 ]
+## Rows of the right column, shown when the snapshot has growth (the remake's farm).
+const SIDE_ROWS := [
+	["GENERATION", "HINT_GENERATION", "generation"],
+	["FATIGUE", "HINT_FATIGUE", "fatigue"],
+	["BATTLES", "HINT_BATTLES", "battles"],
+]
+const GROWTH_KINDS := ["deadline", "affinity", "ap", "generation", "fatigue", "battles"]
+## The deadline row's label and hint by what the deadline brings (FarmCore's "deadline_outcome").
+const DEADLINE_ROW := {"evolve": ["EVOLVES", "HINT_EVOLVES"], "lose": ["DEADLINE_LOSE", "HINT_DEADLINE_LOSE"],
+		"extend": ["DEADLINE_EXTEND", "HINT_DEADLINE_EXTEND"], "blocked": ["DEADLINE_BLOCKED", "HINT_DEADLINE_BLOCKED"]}
 const STATE_COLORS := {"STATE_HEALTHY": Color(0.55, 0.9, 0.6), "STATE_INJURED": Color(1, 0.75, 0.35),
 		"STATE_SICK": Color(0.85, 0.7, 1), "STATE_NEAR_DEATH": Color(1, 0.45, 0.45)}
+const AFFINITY_SCALE := 20  ## the affinity bars are full at this value, or at the largest one when it is higher
 
 @onready var _panel: PanelContainer = %Panel
 @onready var _name: Label = %Name
 @onready var _stage: Label = %Stage
 @onready var _clock: Label = %Clock
 @onready var _rows: VBoxContainer = %Rows
+@onready var _side: VBoxContainer = %Side
 @onready var _hint: Label = %Hint
 @onready var _close: Button = %Close
+@onready var _train: Button = %Train
+@onready var _guide: Button = %Guide
 @onready var _feed: Button = %Feed
 @onready var _clean: Button = %Clean
+@onready var _training: TrainingPanel = %TrainingPanel
+@onready var _guide_panel: GuidePanel = %GuidePanel
 
 ## The remake's farm the buttons act on; null (the recompiled game, or no farm) hides them.
-var core: FarmCore:
-	set(value):
-		core = value
-		if is_node_ready():
-			_feed.visible = core != null
-			_clean.visible = core != null
+var core: FarmCore
 var digimon_index := 0  ## which Digimon of the farm the sheet shows
 
-var _values := {}  # row value kind -> Label
-var _bars := {}  # "bar_hp"/"bar_tp" -> ProgressBar
-var _row_nodes: Array[PanelContainer] = []
+var _values := {}  # value kind ("satiety", "affinity_holy") -> Label
+var _bars := {}  # "bar_hp"/"bar_tp"/"affinity_<id>" -> ProgressBar
+var _row_of := {}  # row kind ("satiety", "affinity") -> its PanelContainer
+var _labels := {}  # row kind -> its label
+var _row_nodes: Array[PanelContainer] = []  # every row, in focus order
 var _minute := 0
 var _days := 0
+var _opener: Button  ## the button whose panel is open; focus goes back to it
 
 const REFUSALS := {"no_food": "REFUSAL_NO_FOOD", "full": "REFUSAL_FULL", "nothing_to_clean": "REFUSAL_NOTHING_TO_CLEAN"}
 
@@ -57,25 +75,21 @@ func _ready() -> void:
 	_close.pressed.connect(close)
 	_close.focus_entered.connect(func() -> void: _hint.text = tr("HINT_CLOSE"))
 	for row in ROWS:
-		_add_row(row[0], row[1], row[2])
-	# Wrap around: down from Close goes to the first row, up from the first row back to Close.
-	_close.focus_neighbor_bottom = _close.get_path_to(_row_nodes[0])
-	_close.focus_neighbor_top = _close.get_path_to(_row_nodes[-1])
-	_row_nodes[0].focus_neighbor_top = _row_nodes[0].get_path_to(_close)
-	_row_nodes[-1].focus_neighbor_bottom = _row_nodes[-1].get_path_to(_close)
-	_feed.visible = core != null
-	_clean.visible = core != null
-	# Left and right walk Feed, Clean and Close round (a disabled button still takes focus: its hint says why).
-	var footer: Array[Button] = [_feed, _clean, _close]
-	for i in footer.size():
-		footer[i].focus_neighbor_left = footer[i].get_path_to(footer[i - 1])
-		footer[i].focus_neighbor_right = footer[i].get_path_to(footer[(i + 1) % footer.size()])
-	for button in [_feed, _clean]:
-		button.focus_neighbor_bottom = button.get_path_to(_row_nodes[0])
-		button.focus_neighbor_top = button.get_path_to(_row_nodes[-1])
+		_add_row(_rows, row[0], row[1], row[2])
+	_add_block("AFFINITIES", "HINT_AFFINITIES", "affinity", GrowthText.AFFINITIES, true)
+	_add_block("AP_TITLE", "HINT_AP", "ap", GrowthText.AP, false)
+	for row in SIDE_ROWS:
+		_add_row(_side, row[0], row[1], row[2])
+	for button in [_train, _guide, _feed, _clean]:
+		button.visible = false
 		button.focus_entered.connect(func() -> void: _hint.text = button.tooltip_text)
+	_train.pressed.connect(open_training)
+	_guide.pressed.connect(open_guide)
 	_feed.pressed.connect(func() -> void: _command(_feed, core.feed(digimon_index)))
 	_clean.pressed.connect(func() -> void: _command(_clean, core.clean(digimon_index)))
+	_training.closed.connect(_panel_closed)
+	_guide_panel.closed.connect(_panel_closed)
+	_link_focus()
 
 
 func show_digimon(d: Dictionary, minute_of_day: int, days: int) -> void:
@@ -90,43 +104,117 @@ func refresh(d: Dictionary, minute_of_day: int, days: int) -> void:
 		_fill(d, minute_of_day, days)
 
 
-## The texts on the sheet, by field: what the player reads.
+## The texts on the sheet the player can see, by field: what the player reads.
 func shown() -> Dictionary:
 	var out := {"name": _name.text, "stage": _stage.text, "clock": _clock.text}
 	for kind in _values:
-		out[kind.trim_prefix("bar_")] = _values[kind].text
+		if _row_visible(kind):
+			out[kind.trim_prefix("bar_")] = _values[kind].text
 	return out
+
+
+## Whether the row of a value kind is shown ("affinity_holy" lives in the "affinity" row).
+func _row_visible(kind: String) -> bool:
+	var row: Control = _row_of.get(kind, _row_of.get(kind.get_slice("_", 0)))
+	return row != null and row.visible and row.get_parent().visible
 
 
 func _fill(d: Dictionary, minute_of_day: int, days: int) -> void:
 	_minute = minute_of_day
 	_days = days
 	var raw := String(d.get("name", ""))
-	_name.text = raw.substr(0, 1).to_upper() + raw.substr(1).to_lower()
+	_name.text = GrowthText.display_name(raw)
 	if d.get("unknown", false):
 		_name.text = str(d.get("species", ""))  # a species the table does not know: its ID
 	_stage.text = tr("STAGE_%d" % int(d.get("stage", 0)))
 	var minute := posmod(minute_of_day, 1440)
 	_clock.text = tr("DAY_TIME") % [days + 1, minute / 60, minute % 60]
+	var egg: bool = d.get("is_egg", false)
+	var growth := d.has("affinity")
+	for kind in _row_of:
+		_row_of[kind].visible = (kind == "hatch") if egg else (kind != "hatch" and (growth or not kind in GROWTH_KINDS))
+	_side.visible = growth and not egg
+	if egg:
+		var hatch: Variant = d.get("hatch_at")
+		_values["hatch"].text = tr("HATCH_AT") % int(hatch["day"]) if hatch is Dictionary else "—"
+	else:
+		_fill_values(d)
+	for button in [_train, _guide, _feed, _clean]:
+		button.visible = core != null and not egg
+	if core != null and not egg:
+		_fill_buttons(d)
+	_link_focus()
+
+
+func _fill_values(d: Dictionary) -> void:
+	var ranges: Dictionary = d.get("ranges", {})
 	for kind in ["bar_hp", "bar_tp"]:
 		var stat := "hp" if kind == "bar_hp" else "tp"
 		var value := int(d.get(stat, 0))
-		var maximum := maxi(1, int(d.get("max_" + stat, 0)))
-		_bars[kind].max_value = maximum
+		var maximum := int(d.get("max_" + stat, 0))
+		_bars[kind].max_value = maxi(1, maximum)
 		_bars[kind].value = value
-		_values[kind].text = "%d / %d" % [value, int(d.get("max_" + stat, 0))]
-	for stat in ["satiety", "attack", "defense", "wisdom", "speed"]:
-		_values[stat].text = str(int(d.get(stat, 0)))
+		var range: Variant = ranges.get(stat)  # the range of the maximum
+		_values[kind].text = "%d / %d" % [value, maximum]
+		if range is Array and range.size() == 2:
+			_values[kind].text = tr("BAR_RANGE") % [value, maximum, int(range[0]), int(range[1])]
+	_values["satiety"].text = str(int(d.get("satiety", 0)))
+	for stat in ["attack", "defense", "wisdom", "speed"]:
+		_values[stat].text = _ranged(int(d.get(stat, 0)), ranges.get(stat))
 	var state := condition(d)
 	_values["state"].text = tr(state)
 	_values["state"].add_theme_color_override("font_color", STATE_COLORS[state])
 	_values["waste"].text = str(int(d["waste"])) if d.has("waste") else "—"
-	if core != null:
-		_fill_buttons(d)
+	if not d.has("affinity"):
+		return
+	var deadline: Variant = d.get("deadline")
+	var row: Array = DEADLINE_ROW.get(String(d.get("deadline_outcome", "evolve")), DEADLINE_ROW["evolve"])
+	_labels["deadline"].text = tr(row[0])
+	_row_of["deadline"].set_meta(&"hint", row[1])
+	_values["deadline"].text = "—"
+	if deadline is Dictionary:
+		var at := int(deadline["minute_of_day"])
+		_values["deadline"].text = tr("DEADLINE_AT") % [int(deadline["day"]), at / 60, at % 60]
+	var affinity: Dictionary = d["affinity"]
+	var top := AFFINITY_SCALE
+	for id in GrowthText.AFFINITIES:
+		top = maxi(top, int(affinity.get(id, 0)))
+	for id in GrowthText.AFFINITIES:
+		var value := int(affinity.get(id, 0))
+		_values["affinity_" + id].text = str(value)
+		_bars["affinity_" + id].max_value = top
+		_bars["affinity_" + id].value = maxi(0, value)
+	for id in GrowthText.AP:
+		_values["ap_" + id].text = _ranged(int(d.get(id, 0)), ranges.get(id))
+	_values["generation"].text = str(int(d.get("generation", 0)))
+	_values["fatigue"].text = str(int(d.get("fatigue", 0)))
+	_values["battles"].text = tr("BATTLES_VALUE") % [int(d.get("wins", 0)), int(d.get("battles", 0))]
 
 
-## Feed (N) with the food in stock, Clean; each disabled when the farm would refuse it, with the reason as its hint.
+## "value (min–max)" with the species' range (the AP and stats stop at its top), else the value alone.
+func _ranged(value: int, range: Variant) -> String:
+	if range is Array and range.size() == 2:
+		return tr("STAT_RANGE") % [value, int(range[0]), int(range[1])]
+	return str(value)
+
+
+## Train and Guide, Feed (N) with the food in stock, Clean; each disabled when the farm would refuse it, with the
+## reason as its hint. The training refusals follow Farm::train's order (remake/core/training.cpp).
 func _fill_buttons(d: Dictionary) -> void:
+	var no_data: bool = core.preview(digimon_index, "").get("refusal", "") == "no_data"
+	var train_refusal := ""
+	if no_data:
+		train_refusal = "REFUSAL_NO_DATA"
+	elif not core.facilities().any(func(f: Dictionary) -> bool: return f["trains"]):
+		train_refusal = "REFUSAL_NO_TRAINING"
+	elif d.get("injured", false) or d.get("sick", false) or d.get("near_death", false):
+		train_refusal = "REFUSAL_UNWELL"
+	elif int(d.get("hp", 0)) <= int(d.get("max_hp", 0)) / 10:
+		train_refusal = "REFUSAL_TOO_WEAK"
+	_train.text = tr("TRAIN")
+	_set_button(_train, train_refusal, "HINT_TRAIN")
+	_guide.text = tr("GUIDE")
+	_set_button(_guide, "REFUSAL_NO_DATA" if no_data else "", "HINT_GUIDE")
 	var food := int(core.snapshot().get("stock", {}).get("food", 0))
 	_feed.text = tr("FEED") % food
 	var feed_refusal := ""
@@ -155,14 +243,48 @@ func _command(button: Button, refusal: String) -> void:
 		button.tooltip_text = tr(REFUSALS.get(refusal, refusal))
 		_hint.text = button.tooltip_text
 	else:
-		var list: Array = core.snapshot().get("digimon", [])
-		if digimon_index < list.size():
-			refresh(list[digimon_index], _minute, _days)
+		_refresh_from_core()
 
 
-## Where the Feed and Clean buttons are, in the canvas's coordinates.
+func _refresh_from_core() -> void:
+	var list: Array = core.snapshot().get("digimon", [])
+	if digimon_index < list.size():
+		refresh(list[digimon_index], _minute, _days)
+
+
+## Opens the training panel over the sheet (the Train button; refused training is told there).
+func open_training() -> void:
+	if core != null and visible:
+		_opener = _train
+		_training.open(core, digimon_index)
+
+
+## Opens the evolution guide over the sheet (the Guide button).
+func open_guide() -> void:
+	if core != null and visible:
+		_opener = _guide
+		_guide_panel.open(core, digimon_index)
+
+
+## A panel closed: the sheet shows what it changed and focus goes back to the button that opened it.
+func _panel_closed() -> void:
+	if not visible:
+		return
+	_refresh_from_core()
+	if _opener and _opener.visible:
+		_opener.grab_focus()
+	else:
+		_close.grab_focus()
+
+
+func _panel_open() -> bool:
+	return _training.visible or _guide_panel.visible
+
+
+## Where the Train, Guide, Feed and Clean buttons are, in the canvas's coordinates.
 func button_rects() -> Dictionary:
-	return {"feed": _feed.get_global_rect(), "clean": _clean.get_global_rect()}
+	return {"train": _train.get_global_rect(), "guide": _guide.get_global_rect(), "feed": _feed.get_global_rect(),
+		"clean": _clean.get_global_rect()}
 
 
 ## The worst of the Digimon's flags, as a translation key.
@@ -179,6 +301,8 @@ static func condition(d: Dictionary) -> String:
 func close() -> void:
 	if not visible:
 		return
+	_training.visible = false
+	_guide_panel.visible = false
 	visible = false
 	closed.emit()
 
@@ -189,23 +313,60 @@ func panel_rect() -> Rect2:
 
 
 func _input(event: InputEvent) -> void:
-	if visible and (event.is_action_pressed("ui_cancel") or event.is_action_pressed("open_status")):
+	if visible and not _panel_open() and (event.is_action_pressed("ui_cancel") or event.is_action_pressed("open_status")):
 		close()
 		get_viewport().set_input_as_handled()
 
 
-func _add_row(label_key: String, hint_key: String, kind: String) -> void:
+## Up and down walk the visible rows (the left column, then the right) and Close round; left and right walk the
+## visible buttons round. A disabled button still takes focus: its hint says why.
+func _link_focus() -> void:
+	var ring: Array[Control] = []
+	for row in _row_nodes:
+		if row.visible and row.get_parent().visible:
+			ring.append(row)
+	var last_row: Control = ring[-1] if not ring.is_empty() else _close
+	ring.append(_close)
+	for i in ring.size():
+		ring[i].focus_neighbor_top = ring[i].get_path_to(ring[i - 1])
+		ring[i].focus_neighbor_bottom = ring[i].get_path_to(ring[(i + 1) % ring.size()])
+	var footer: Array[Button] = []
+	for button in [_train, _guide, _feed, _clean, _close]:
+		if button.visible:
+			footer.append(button)
+	for i in footer.size():
+		var button := footer[i]
+		button.focus_neighbor_left = button.get_path_to(footer[i - 1])
+		button.focus_neighbor_right = button.get_path_to(footer[(i + 1) % footer.size()])
+		button.focus_neighbor_top = button.get_path_to(last_row)
+		button.focus_neighbor_bottom = button.get_path_to(ring[0])
+
+
+func _new_row(hint_key: String) -> PanelContainer:
 	var row := PanelContainer.new()
 	row.theme_type_variation = &"StatRow"
 	row.focus_mode = Control.FOCUS_ALL
 	row.mouse_filter = Control.MOUSE_FILTER_STOP
+	row.set_meta(&"hint", hint_key)  # the deadline row changes it
+	row.focus_entered.connect(func() -> void:
+		row.theme_type_variation = &"StatRowFocused"
+		_hint.text = tr(String(row.get_meta(&"hint"))))
+	row.focus_exited.connect(func() -> void: row.theme_type_variation = &"StatRow")
+	row.mouse_entered.connect(row.grab_focus)
+	_row_nodes.append(row)
+	return row
+
+
+func _add_row(parent: VBoxContainer, label_key: String, hint_key: String, kind: String) -> void:
+	var row := _new_row(hint_key)
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", 20)
 	row.add_child(line)
 	var label := Label.new()
 	label.text = tr(label_key)
-	label.custom_minimum_size.x = 230
+	label.custom_minimum_size.x = 230 if parent == _rows else 200
 	line.add_child(label)
+	_labels[kind] = label
 	if kind.begins_with("bar_"):
 		var bar := ProgressBar.new()
 		bar.theme_type_variation = &"HpBar" if kind == "bar_hp" else &"TpBar"
@@ -221,13 +382,45 @@ func _add_row(label_key: String, hint_key: String, kind: String) -> void:
 		line.add_child(spacer)
 	var value := Label.new()
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	value.custom_minimum_size.x = 260
+	value.custom_minimum_size.x = 260 if parent == _rows else 200
 	line.add_child(value)
 	_values[kind] = value
-	row.focus_entered.connect(func() -> void:
-		row.theme_type_variation = &"StatRowFocused"
-		_hint.text = tr(hint_key))
-	row.focus_exited.connect(func() -> void: row.theme_type_variation = &"StatRow")
-	row.mouse_entered.connect(row.grab_focus)
-	_rows.add_child(row)
-	_row_nodes.append(row)
+	_row_of[kind] = row
+	parent.add_child(row)
+
+
+## A row of the right column with a title and a grid: each category's name, a bar when `bars`, and its value.
+func _add_block(label_key: String, hint_key: String, kind: String, ids: Array, bars: bool) -> void:
+	var row := _new_row(hint_key)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 4)
+	row.add_child(column)
+	var title := Label.new()
+	title.text = tr(label_key)
+	column.add_child(title)
+	var grid := GridContainer.new()
+	grid.columns = 6 if bars else 4
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 2)
+	column.add_child(grid)
+	for id in ids:
+		var name := Label.new()
+		name.text = GrowthText.category(id)
+		name.theme_type_variation = &"Muted"
+		name.custom_minimum_size.x = 150
+		grid.add_child(name)
+		if bars:
+			var bar := ProgressBar.new()
+			bar.theme_type_variation = &"TpBar"
+			bar.show_percentage = false
+			bar.custom_minimum_size = Vector2(70, 14)
+			bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			grid.add_child(bar)
+			_bars[kind + "_" + id] = bar
+		var value := Label.new()
+		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		value.custom_minimum_size.x = 60
+		grid.add_child(value)
+		_values[kind + "_" + id] = value
+	_row_of[kind] = row
+	_side.add_child(row)

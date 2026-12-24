@@ -352,8 +352,8 @@ Botamon e Poyomon (estágio 1), Koromon e Pyokomon (estágio 2) e Gabumon (está
 | byte `+0x1E` | 12 / 12 / 14 | copiado para a ficha `+0x10` ao nascer; uso não visto | `arm9:0x020618E8` |
 | u16 `+0x20`, `+0x22` | 360–420 / 600–660 / 960–1020 | **faixa da vida**: ao nascer, a ficha `+0x180` recebe `+0x20` mais um sorteio abaixo de `+0x22 − +0x20` (374 no Botamon da fatia). **Não é a fome**: com `+0x20` em 200, a primeira queda depois de uma refeição continua 720 minutos depois | `--only species_life` |
 | u16 `+0x24`, `+0x26` | 30, 60 / 30, 60 / 60, 120 | sem efeito observado num dia jogado e na noite, com 2 escrito em cada | `care_probe.py --explore species_x24` (e `species_x26`) |
-| u32 `+0x28` | 1440 / 5760 / 11520 | **prazo da evolução**: com 30 escrito, o Botamon da fatia vira Koromon (21, estágio 2) na noite. Com qual contador da ficha ele se compara não foi visto | `--only species_evolve` |
-| `+0x30` em diante | — | índices das tabelas de atributos usadas ao nascer (HP, TP, ataque…: `arm9:0x020618E8`) | — |
+| u32 `+0x28` | 1440 / 5760 / 11520 | **prazo da evolução**: com 30 escrito, o Botamon da fatia vira Koromon (21, estágio 2) na noite. Ele se compara com o relógio do estágio, a ficha `+0x194` ("Evolução") | `--only species_evolve` |
+| `+0x30` em diante | — | níveis dos atributos na tabela `arm9:0x020CA60C` ("Evolução": faixas; os AP começam 3 linhas abaixo) | — |
 
 O intervalo da fome depois de uma refeição (360 unidades do relógio de fome, 720 minutos: os 240 de `+0x17C` mais os
 120 da fase `+0x178`) não está no registro, e a ficha não guarda cópia dele: no núcleo, continua constante.
@@ -397,7 +397,7 @@ Contadores da ficha (palavras de 32 bits), todos +1 a cada 2 minutos jogados, no
 
 | Campo | O que é |
 |---|---|
-| `+0x194` | relógio da fome: nunca volta a 0 com o dia nem com a refeição; a noite soma 540 de uma vez (`day`) |
+| `+0x194` | relógio do estágio: nunca volta a 0 com o dia nem com a refeição; a noite soma 540 de uma vez (`day`). É ele que a evolução compara com o prazo ("Evolução") |
 | `+0x17C` | tempo desde a última refeição: para em 240 e fica em 0 enquanto o Digimon come |
 | `+0x178` | fase da fome: só conta com `+0x17C` em 240 (até lá guarda o valor); ao chegar a 120, a saciedade cai 1 e ela volta a 0 (`phase`) |
 | `+0x198` | tempo desde a última sujeira: volta a 0 quando sai uma; a noite também soma 540 |
@@ -453,8 +453,121 @@ Idade e vida:
 - `+0x180` não é a vida: vale 374 no save, 37 por volta das 20:46, 370 às 22:00 e 397 no dia seguinte.
 - No começo do terceiro dia, o Botamon vira Koromon (espécie 21, estágio 2), com ou sem refeição. A digivolução zera
   os contadores e muda `+0x180`.
-- Não achados: a idade, o tempo de vida e o significado de `+0x184`, `+0x18C` (sobe enquanto falta comida), `+0x1A4`
-  e `+0x1A8`.
+- Não achados: o tempo de vida (a volta a ovo depende do prazo, em "Evolução") e o significado de `+0x184`, `+0x18C`
+  (sobe enquanto falta comida), `+0x1A4` e `+0x1A8`.
 
 Também não é sujeira: `estado + 0x1B96` (16 bits) conta minutos reais de jogo, +1 a cada 3 600 quadros
 (`arm9:0x0207A71C`), até 59 999.
+
+### Evolução (`ov018`)
+
+Pesquisado em 2026-12-23 com o save da fatia, lendo o código e conferindo no jogo o que vai marcado com um nome
+(`python3 -I remake/tools/growth_probe.py --check --only <nome>`). As tabelas inteiras ficam fora do git: o extrator
+do remake as lê da ROM.
+
+**Tabela** em `arm9:0x020E0620`: 179 entradas de 12 bytes, uma por espécie de 8 a 186 (índice = espécie − 8), com
+a quantidade de candidatos, um ponteiro para eles e um ponteiro para a lista dos antecessores (quantidade e espécies,
+que `arm9:0x02062404` usa para sortear a linhagem de um Digimon que nasce num estágio alto). A imagem estática só
+tem zeros ali: `__sinit_02098f88` copia cada entrada de dados fixos do ARM9 na partida. 178 espécies têm de 1 a 5
+candidatos (477 ao todo). Não têm padrão 38 das 51 espécies Ultimate (a 160 não tem candidato nenhum) e as 37 Mega
+(187 a 223, fora da tabela).
+
+Cada candidato tem 60 bytes, em ordem de prioridade:
+
+| Campo | Conteúdo |
+|---|---|
+| `+0x00` | espécie de destino |
+| `+0x04` (u16) | 0: por requisitos; 1: **padrão**, só vale no prazo |
+| `+0x06`–`+0x1A` (u16) | mínimos dos 11 contadores da ficha, nesta ordem: Vaccine, Data, Virus, Dragon, Beast, Aquatic, Bird, InsectPlant, Holy, Dark, Machine |
+| `+0x1C`–`+0x30` (u16) | mínimos de atributo em porcentagem (de uma tabela por espécie em `arm9:0x020CA60C`); nenhum candidato usa |
+| `+0x32` | mínimo de batalhas no estágio (ficha `+0x24`) |
+| `+0x34` | mínimo de vitórias em % (ficha `+0x28` ÷ `+0x24`, arredondado) |
+| `+0x36` | mínimo da geração (byte da ficha `+0x44`) |
+| `+0x38` | erros de cuidado (byte da ficha `+0x45`): teto nos candidatos por requisitos (nenhum usa), piso nos padrões |
+
+Zero num campo quer dizer "sem requisito". Requisitos por estágio de origem: Baby I só usa contadores; batalhas
+aparecem a partir de Baby II, vitórias % a partir de Champion e geração em Rookie e Ultimate. Os padrões com piso de
+erros de cuidado (3 ou 4) levam a espécies "malcriadas" (Numemon, Scumon, Bakemon, Geremon, Raremon…) e vêm antes do
+padrão normal.
+
+**Decisão**: `ov018:0x0211A288` [A] (objeto do Digimon, modo) percorre os candidatos e para no primeiro que cumpre
+todos os requisitos; o destino vai para `objeto + 0x1E8`.
+
+- Modo 1, no prazo: quando o relógio do estágio (ficha `+0x194`) passa do prazo da espécie (registro `+0x28`,
+  copiado para `objeto + 0x428`). Os padrões contam. Prazo por estágio, na unidade do relógio (um tique a cada 2 minutos
+  jogados, mais 540 na noite): Baby I 1 440, Baby II 5 760, Rookie
+  11 520, Champion 17 280, Ultimate 24 480. Escrever 1 500 em `+0x194` de manhã faz o Botamon virar Koromon na hora
+  (`stage_clock`).
+- Modo 0, antecipado: uma vez a cada entrada na base (marca `objeto + 0x45A`). Só os candidatos por requisitos.
+  Com Holy em 20 e uma noite, o Botamon vira Tokomon na manhã seguinte, longe do prazo (`evolve_early`).
+- Nenhum dos dois roda depois das 21:30 (`ov018:0x0211E698`) e o modo 1 exige outras condições da base
+  (`ov018:0x0211F080`).
+- Ramos do Botamon (`evolve_branch`): Holy 20 → Tokomon (24); Dark 20 → Pagumon (26); os dois → Tokomon, o primeiro
+  da lista; Holy 19 → Koromon, o padrão.
+- O rank do tamer (`estado + 4`, `+0xAF4`) limita o estágio (`arm9:0x020E324C`, de 0x24 em 0x24 bytes: 3, 3, 4, 4,
+  5, 5, 6, 6) e a capacidade da fazenda (`arm9:0x020E323C`: 64 a 192), somada pelo byte `+0x1D` do registro de cada
+  Digimon (12 a 32). Fazenda cheia: mensagem e nada muda.
+- Destino barrado pelo rank (o estágio atual já é o máximo): com a prorrogação usada (`+0x54`), volta 3 (ovo); no
+  modo 0, marca `+0x54` e prorroga; no modo 1, prorroga só com `+0x20` em 50 ou mais, senão volta 0. A prorrogação põe
+  o prazo em `ov018:0x0212FEDC[estágio atual]`, que `__sinit_ov018_0212f7d4` preenche na partida com o prazo (u16
+  `+0x28`) da espécie 0 e da primeira espécie dos estágios 2 a 6 (20, 34, 72, 136 e 187): 60, 5 760, 11 520, 17 280,
+  24 480, 30 240 e 0 no estágio 6 (`extension_table`). Ao criar o objeto, o prazo é esse quando `+0x54` está marcado. O rank é um u16 (0 na fatia). A capacidade soma o byte `+0x1D` das espécies
+  dos outros Digimon da fazenda mais o do destino; cheia, volta 0 no modo 1 e 2 no modo 0.
+- No modo 1, antes de aceitar, o jogo pode trocar o destino pela linhagem guardada na ficha (`+0x14C`–`+0x15C` e
+  `+0x164`–`+0x174`, uma por estágio, `0xE4` = nenhuma), com sorteio de 1 em 2 ou 1 em 3. Só foi lido.
+- Sem candidato no prazo: se a linhagem do estágio existe, vira ela; senão, com `+0x54` em 0 e `+0x20` acima de 49,
+  o prazo é prorrogado uma vez (`+0x54` = 1). Se nada disso vale, `ov018:0x0211E034` decide a volta a ovo (estado
+  21): ela acontece em Ultimate e Mega, com mais de 9 batalhas no estágio ou quando o limite do rank já foi usado. O
+  ovo é a espécie 1 a 7 pela geração (0 → 1 … 6 ou mais → 7), e a geração sobe 1 (até 100). Com o limite do rank
+  escrito como 1, o Botamon da fatia some na manhã seguinte com o aviso "… is lost…" e a fazenda fica vazia
+  (`egg_rank`); para onde vai o ovo não foi visto. Fora desses casos,
+  `objeto + 0x1E8` recebe −1 (efeito não visto).
+- A evolução (estado 12) cria a ficha nova (`arm9:0x020618E8`) e leva parte da antiga (`arm9:0x02062584`): batalhas,
+  vitórias, `+0x1C` e os erros de cuidado voltam a 0 (`ov018:0x0211EA90`).
+
+Campos da ficha que a evolução usa (os outros estão em "Ficha do Digimon"):
+
+| Campo | O que é |
+|---|---|
+| `+0x1C` | 0 a 100; o treino mexe nele (efeito 2); tocar no Digimon põe 1 |
+| `+0x20` | 0 a 100; sobe com vitórias (+3, +10, +3 ou +1, pelo tipo de luta: `ov019:0x02115C90`) |
+| `+0x24`, `+0x28` | batalhas e vitórias no estágio; a luta soma 1 a cada participante e 1 ao vencedor |
+| byte `+0x44` | geração: quantas vezes voltou a ovo |
+| byte `+0x45` | erros de cuidado no estágio; adoecer soma 2 (`ov018:0x0211C560`). Outras causas não achadas |
+| `+0x48` | 0 a 100; perder uma luta soma 10, treinar com fome soma 3, o treino mexe (efeito 5). Nome não achado |
+| `+0x108`–`+0x130` | os 11 contadores: Virus, Vaccine, Data, Dragon, Beast, Aquatic, Bird, Machine, Holy, InsectPlant, Dark (a ordem dos textos 19 a 29 de `ui/txt/txt_list_txt.dat`) |
+| `+0x194` | relógio do estágio: +1 a cada 2 minutos jogados (nos ímpares) e +540 na noite; volta a 0 na evolução |
+
+### Treino (`ov018`)
+
+O treino acontece quando o jogador **solta o Digimon numa jaula**: o estado 7 da máquina do Digimon (queda,
+`ov018:0x0212076C`) pousa, faz a ação da jaula (estado 9) e, se o HP passa de uma fração do máximo e ele não está
+ferido, doente nem à beira da morte, entra no estado 11 (`ov018:0x02121C14`), uma sessão por queda. A fração é 1/10:
+o HP atual precisa passar do máximo ÷ 10 (`ov018:0x02120E80`). Isso foi lido no
+código; arrastar o Digimon de uma jaula a outra pela sonda ainda não deu certo.
+
+- A jaula (`objeto + 0x120`) tem um tipo (`+0x04`, de 0 a 36; o nome do tipo `k` é o texto 494 + `k` de
+  `txt_list_txt.dat`, de Empty Lot a Mini Mountain) e um nível de melhoria (byte `+0x61`). A fazenda da fatia tem
+  Mini Ice (35, a do Botamon), Empty Lot (0), Playground (1), Mini Infirmary (15) e Mini Mountain (36). A tabela `arm9:0x020C9888` dá, por tipo, 4 ponteiros:
+  três resultados com peso e uma lista de efeitos. A jaula do Botamon da fatia é do tipo 35, sem treino.
+- `arm9:0x0204F410` sorteia o resultado: canal do sorteio = tipo + 3, valor módulo 100, contra os pesos acumulados
+  (quase sempre 70, 20 e 10; acima da soma, o treino falha, texto 5). Cada resultado é uma lista de pares (categoria,
+  quantidade), em geral um ganho e uma perda na categoria oposta: Gym dá ataque +7 e defesa −7 (70 %), ataque +10 e
+  defesa −9 (20 %) ou Data +6 e Vaccine −6 (10 %); Volcano dá Dragon +6 e Beast −6, Heat AP +10 e Cold AP −10, ou
+  Dragon +10 e Beast −10. Tipos como Hot Springs, Zoo, Ranch e Lid não treinam.
+- `ov018:0x0211B77C` [A] aplica cada par. As 22 categorias: 0 a 10 os contadores (ficha `+0x108`…), 11 a 15 os AP de
+  calor, frio, trovão, luz e trevas (`+0x78`, `+0x7C`, `+0x88`, `+0x84`, `+0x80`) e 16 a 21 HP máximo, TP máximo,
+  ataque, defesa, sabedoria e velocidade (`+0x60`…`+0x74`). AP e atributos param nos limites da ficha (pares a
+  partir de `+0xB0`); o HP vai de 10 em 10.
+- Antes de aplicar, a quantidade muda: com `arm9:0x0207B3C0` em 1 (provavelmente o verão) soma 2 (10 no HP); o nível
+  1 da jaula multiplica por 2 e o 2 por 3; e soma uma variação de −j a j − 1 do sorteio (canal categoria + 150), com
+  j = 4 nos contadores, 20 no HP e 2 no resto.
+- A lista de efeitos usa `ov018:0x0211C0EC`, pares (tipo, quantidade), com os ajustes das mesmas tabelas a partir da
+  posição 22 (22 + tipo): o nível multiplica o custo de HP por 2 ou 3, a variação do HP é de 50 e o inverno soma 1 ao
+  efeito 5. Os tipos: 0 saciedade, 1 HP atual
+  (não abaixo de 1), 2 a ficha `+0x1C`, 3 `ov018:0x0211DF98`, 4 batalhas, 5 a ficha `+0x48`. O Empty Lot custa 1 de
+  saciedade e 120 de HP e soma 1 em `+0x48`; o Volcano, 240 de HP.
+- O HP atual sobe 1 a cada 8 minutos jogados, até o máximo, e 10 na noite; `+0x48` fica onde está de dia e de noite, e
+  `+0x1C` cai 1 a cada 48 minutos (`hp_regen`).
+- O treino soma o modificador da estação também nas perdas (−7 vira −5) e troca 0 por −1; a variação só entra se não
+  zerar a quantidade. As afinidades não têm limite no ganho e podem ficar negativas.

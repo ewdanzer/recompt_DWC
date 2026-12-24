@@ -60,7 +60,7 @@ void test_hunger_day(const oracle::OracleConfig& config) {
     core::Farm f = slice_farm();
     CHECK(o.minutes == f.clock.minutes && !o.digimon.empty());
     if (o.minutes != f.clock.minutes || o.digimon.empty()) return;
-    CHECK(o.digimon[0].satiety == f.digimon[0].satiety && o.digimon[0].care.hunger_clock == f.digimon[0].hunger_clock);
+    CHECK(o.digimon[0].satiety == f.digimon[0].satiety && o.digimon[0].care.stage_clock == f.digimon[0].stage_clock);
     CHECK(o.digimon[0].care.since_waste == f.digimon[0].since_waste && o.waste == f.waste.size());
     CHECK(o.stock.food == f.stock.food && o.stock.protein == f.stock.protein && o.stock.bandages == f.stock.bandages &&
           o.stock.medicine == f.stock.medicine);
@@ -92,11 +92,11 @@ void test_hunger_day(const oracle::OracleConfig& config) {
         const bool night_applied = core::minute_of_day(f.clock) != core::kDayStart;
         const bool days_settled = core::minute_of_day(f.clock) >= core::kDayStart + 5;
         const bool same = o.minutes == f.clock.minutes && (!days_settled || o.days == f.clock.days) &&
-                          (!night_applied || (od.satiety == cd.satiety && od.care.hunger_clock == cd.hunger_clock));
+                          (!night_applied || (od.satiety == cd.satiety && od.care.stage_clock == cd.stage_clock));
         if (!same && differences_shown++ < 8) {
             std::fprintf(stderr, "frame %llu: original minute %u days %u satiety %u clock %u; core %u %u %u %u\n",
-                         (unsigned long long)s.frame(), o.minutes, o.days, od.satiety, od.care.hunger_clock,
-                         f.clock.minutes, f.clock.days, cd.satiety, cd.hunger_clock);
+                         (unsigned long long)s.frame(), o.minutes, o.days, od.satiety, od.care.stage_clock,
+                         f.clock.minutes, f.clock.days, cd.satiety, cd.stage_clock);
         }
         CHECK(same);
         const uint32_t apart = o.waste > f.waste.size() ? o.waste - uint32_t(f.waste.size())
@@ -107,7 +107,7 @@ void test_hunger_day(const oracle::OracleConfig& config) {
         if (o.minutes >= core::kMinutesPerDay + 8 * 60) break;
     }
     std::printf("hunger day: %u blocks to minute %u; satiety %u, hunger clock %u, %u waste, %u drop(s) in the core\n",
-                blocks, o.minutes, f.digimon[0].satiety, f.digimon[0].hunger_clock, o.waste, drops);
+                blocks, o.minutes, f.digimon[0].satiety, f.digimon[0].stage_clock, o.waste, drops);
     CHECK(o.waste == f.waste.size());
     CHECK(o.minutes >= core::kMinutesPerDay + 8 * 60);
 }

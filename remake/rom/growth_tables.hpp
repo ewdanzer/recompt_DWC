@@ -1,0 +1,60 @@
+// The growth tables of the player's ROM (docs/rom-facts.md, "Evolução" and "Treino"; docs/desenho-remake-ciclo-treino.md,
+// "Camada base"): the evolution candidates, the facility kinds and the rules, and the base-layer documents that carry
+// them. Nothing of it is in the repository.
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "ntr/rom.hpp"
+#include "species_table.hpp"
+
+namespace remake::rom {
+
+// One candidate of arm9:0x020E0620's table, in the game's order. affinity_min in the game's category order (virus,
+// vaccine, data, dragon, beast, aquatic, bird, machine, holy, insect_plant, dark); 0 = no requirement.
+struct Candidate {
+    uint32_t from = 0, to = 0;
+    bool is_default = false;
+    std::array<int32_t, 11> affinity_min{};
+    uint32_t battles = 0, win_rate = 0, generation = 0, care_mistakes = 0;
+};
+std::vector<Candidate> read_evolutions(const ntr::Rom&);  // species 8..186, each in table order
+
+struct Gain {
+    uint32_t category = 0;  // the game's 22 categories
+    int32_t amount = 0;
+};
+struct Outcome {
+    uint32_t weight = 0;
+    std::vector<Gain> gains;
+};
+struct Effect {
+    uint32_t kind = 0;  // 0 satiety, 1 HP, 4 battles, 5 fatigue (2, 3 and 6 are left out)
+    int32_t amount = 0;
+};
+struct FacilityKind {
+    uint32_t index = 0;
+    std::string name;  // ui/txt/txt_list_txt.dat, entry 494 + index
+    std::vector<Outcome> outcomes;  // the ones with a weight
+    std::vector<Effect> effects;
+};
+std::vector<FacilityKind> read_facilities(const ntr::Rom&);  // the 37 kinds of arm9:0x020C9888
+
+struct Rules {
+    std::array<std::array<uint32_t, 7>, 25> stat_table{};  // hp tp attack defense wisdom speed ap
+    std::array<std::pair<uint32_t, uint32_t>, 8> ranks{};   // (most stage, farm capacity)
+    std::array<uint32_t, 7> extension_by_stage{};            // as __sinit_ov018_0212f7d4 fills ov018:0x0212FEDC
+    std::array<std::array<int32_t, 5>, 28> modifiers{};      // summer winter level1 level2 jitter; 22 + effect kind
+};
+Rules read_rules(const ntr::Rom&, const std::vector<SpeciesEntry>& species);
+
+// The base-layer documents (remake/data/schema/{evolutions,facilities,rules}.schema.json), IDs by core::base_ids.
+std::string evolutions_layer_json(const std::vector<Candidate>&, const std::vector<SpeciesEntry>&);
+std::string facilities_layer_json(const std::vector<FacilityKind>&);
+std::string rules_layer_json(const Rules&);
+
+}  // namespace remake::rom

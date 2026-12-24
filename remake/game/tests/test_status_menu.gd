@@ -1,6 +1,9 @@
 extends RefCounted
 ## StatusMenu: the Digimon's sheet, opened from the farm (Task 14).
 
+const Growth := preload("res://tests/growth_layers.gd")
+const Files := preload("res://tests/test_save_files.gd")
+
 const BOTAMON := {"species": 14, "name": "BOTAMON", "sprite_base": "m007_botamon", "stage": 1, "satiety": 4,
 		"hp": 320, "tp": 11, "max_hp": 320, "max_tp": 11, "attack": 10, "defense": 11, "wisdom": 11, "speed": 11,
 		"injured": false, "sick": false, "near_death": false}
@@ -136,12 +139,20 @@ func test_cancel_closes_and_focus_moves() -> bool:
 
 
 func test_menu_stays_inside_16_9_at_three_window_sizes() -> bool:
+	return await _inside_16_9(await _farm()) and await _inside_16_9(await _core_farm())
+
+
+## The sheet of `farm` (freed here) stays inside the 16:9 area at three window sizes; on the core's farm it has both
+## columns.
+func _inside_16_9(farm: Node) -> bool:
 	var root := _tree().root
 	var old := root.size
-	var farm: Node = await _farm()
 	var menu: StatusMenu = farm.get_node("Hud/StatusMenu")
 	farm.open_status()
 	var ok := true
+	if farm.source == "offline" and not menu.get_node("%Side").visible:
+		print("status menu on the core's farm without its second column")
+		ok = false
 	for size in [Vector2i(1920, 1080), Vector2i(2560, 1080), Vector2i(3840, 2160)]:
 		root.size = size
 		await _tree().process_frame
@@ -286,4 +297,175 @@ func test_controller_feeds_through_the_sheet() -> bool:
 		print("controller: opened %s, focus %s then %s, food %d, still open %s" % [opened, first, second, food,
 				menu.visible])
 	farm.free()
+	return ok
+
+
+## The sheet alone, on a core made from the growth fixture, showing its Digimon at 07:00 of day 1.
+func _growth_sheet(dir: String) -> Array:
+	var core := Growth.core(dir)
+	var menu: StatusMenu = load("res://ui/status_menu.tscn").instantiate()
+	_tree().root.add_child(menu)
+	await _tree().process_frame
+	menu.core = core
+	menu.show_digimon(core.snapshot()["digimon"][0], 420, 0)
+	return [menu, core]
+
+
+func test_growth_rows() -> bool:
+	TranslationServer.set_locale("pt")
+	var pair: Array = await _growth_sheet("user://test_status_growth_rows")
+	var menu: StatusMenu = pair[0]
+	var core: FarmCore = pair[1]
+	var d: Dictionary = core.snapshot()["digimon"][0]
+	var s := menu.shown()
+	var attack: Array = d["ranges"]["attack"]
+	var heat: Array = d["ranges"]["heat"]
+	var hp: Array = d["ranges"]["hp"]
+	var ok: bool = s.get("affinity_holy") == "0" and s.get("affinity_insect_plant") == "0"
+	ok = ok and s.get("ap_heat") == "%d (%d–%d)" % [d["heat"], heat[0], heat[1]]
+	ok = ok and s.get("hp") == "%d / %d (%d–%d)" % [d["hp"], d["max_hp"], hp[0], hp[1]]
+	ok = ok and s.get("attack") == "%d (%d–%d)" % [d["attack"], attack[0], attack[1]]
+	ok = ok and s.get("generation") == "0" and s.get("fatigue") == "0" and s.get("battles") == "0 vencidas de 0"
+	ok = ok and s.get("deadline") == "no dia 3 por volta das 07:00" and not s.has("hatch")
+	var texts := _texts(menu)
+	ok = ok and "Afinidades" in texts and "Sagrado" in texts and "Calor" in texts and "Evolui" in texts
+	var train: Button = menu.get_node("%Train")
+	var guide: Button = menu.get_node("%Guide")
+	ok = ok and train.visible and train.text == "Treinar" and not train.disabled and guide.visible and not guide.disabled
+	if not ok:
+		print("growth rows: %s" % [s])
+	menu.free()
+	core.free()
+	return ok
+
+
+func test_egg_shows_only_when_it_hatches() -> bool:
+	TranslationServer.set_locale("pt")
+	var pair: Array = await _growth_sheet("user://test_status_egg")
+	var menu: StatusMenu = pair[0]
+	var core: FarmCore = pair[1]
+	menu.show_digimon({"species": "digitama", "name": "DIGITAMA", "stage": 0, "is_egg": true,
+		"hatch_at": {"day": 2, "minute_of_day": 420}, "satiety": 0, "waste": 0}, 1000, 0)
+	var s := menu.shown()
+	var ok: bool = s.get("hatch") == "no dia 2 às 07:00" and not s.has("satiety") and not s.has("affinity_holy")
+	ok = ok and not s.has("deadline") and s.get("stage") == "Digitama"
+	for button in ["%Train", "%Guide", "%Feed", "%Clean"]:
+		ok = ok and not menu.get_node(button).visible
+	ok = ok and menu.get_viewport().gui_get_focus_owner() == menu.get_node("%Close")
+	menu.show_digimon(core.snapshot()["digimon"][0], 420, 0)
+	ok = ok and menu.shown().has("satiety") and not menu.shown().has("hatch") and menu.get_node("%Train").visible
+	if not ok:
+		print("egg sheet: %s" % [s])
+	menu.free()
+	core.free()
+	return ok
+
+
+func test_train_opens_the_panel_and_the_sheet_follows() -> bool:
+	TranslationServer.set_locale("pt")
+	var pair: Array = await _growth_sheet("user://test_status_train")
+	var menu: StatusMenu = pair[0]
+	var core: FarmCore = pair[1]
+	var train: Button = menu.get_node("%Train")
+	var panel: TrainingPanel = menu.get_node("%TrainingPanel")
+	train.grab_focus()
+	train.pressed.emit()
+	var viewport := menu.get_viewport()
+	var ok: bool = panel.visible and panel.is_ancestor_of(viewport.gui_get_focus_owner())
+	panel.get_node("%Accept").pressed.emit()
+	viewport.push_input(_key(KEY_ESCAPE))  # closes the panel, not the sheet
+	ok = ok and not panel.visible and menu.visible and menu.shown().get("fatigue") == "1"
+	ok = ok and viewport.gui_get_focus_owner() == train
+	if not ok:
+		print("train from the sheet: panel %s, sheet %s, focus %s" % [panel.visible, menu.shown(),
+				viewport.gui_get_focus_owner()])
+	menu.free()
+	core.free()
+	return ok
+
+
+func test_too_weak_disables_train_with_the_reason() -> bool:
+	TranslationServer.set_locale("pt")
+	var pair: Array = await _growth_sheet("user://test_status_weak")
+	var menu: StatusMenu = pair[0]
+	var core: FarmCore = pair[1]
+	for i in 10:
+		core.train(0, "empty_lot")
+	menu.refresh(core.snapshot()["digimon"][0], 420, 0)
+	var train: Button = menu.get_node("%Train")
+	train.grab_focus()
+	var ok: bool = train.disabled and train.tooltip_text == "Fraco demais para treinar: espere o HP voltar"
+	ok = ok and menu.get_node("%Hint").text == train.tooltip_text
+	if not ok:
+		print("train button: disabled %s, tooltip %s" % [train.disabled, train.tooltip_text])
+	menu.free()
+	core.free()
+	return ok
+
+
+func test_guide_opens_and_cancel_returns_to_the_sheet() -> bool:
+	TranslationServer.set_locale("pt")
+	var pair: Array = await _growth_sheet("user://test_status_guide")
+	var menu: StatusMenu = pair[0]
+	var core: FarmCore = pair[1]
+	var guide: Button = menu.get_node("%Guide")
+	var panel: GuidePanel = menu.get_node("%GuidePanel")
+	guide.grab_focus()
+	guide.pressed.emit()
+	var ok: bool = panel.visible and panel.title_text() == "Guia de evolução: Botamon" and panel.cards().size() == 3
+	menu.get_viewport().push_input(_key(KEY_ESCAPE))
+	ok = ok and not panel.visible and menu.visible and menu.get_viewport().gui_get_focus_owner() == guide
+	menu.close()
+	ok = ok and not menu.visible
+	if not ok:
+		print("guide from the sheet: panel %s, sheet %s" % [panel.visible, menu.visible])
+	menu.free()
+	core.free()
+	return ok
+
+
+func test_without_growth_data_train_and_guide_say_so() -> bool:
+	TranslationServer.set_locale("pt")
+	var core := FarmCore.new()
+	core.start_new()
+	var menu: StatusMenu = load("res://ui/status_menu.tscn").instantiate()
+	_tree().root.add_child(menu)
+	await _tree().process_frame
+	menu.core = core
+	menu.show_digimon(core.snapshot()["digimon"][0], 420, 0)
+	var train: Button = menu.get_node("%Train")
+	var guide: Button = menu.get_node("%Guide")
+	var ok: bool = train.disabled and guide.disabled and train.tooltip_text == "Ainda sem os dados de crescimento (falta a ROM)"
+	ok = ok and guide.tooltip_text == train.tooltip_text and menu.shown().get("deadline") == "—"
+	if not ok:
+		print("no data: %s %s %s" % [train.disabled, guide.disabled, menu.shown()])
+	menu.free()
+	core.free()
+	return ok
+
+
+## A Numemon at rank 0 goes back to an egg at its deadline: the sheet's row says so, label and hint, not "Evolui".
+func test_rookie_at_rank_0_says_it_goes_back_to_an_egg() -> bool:
+	TranslationServer.set_locale("pt")
+	var core := Growth.core_as(Files._fresh("status_rookie"), "numemon", 3)
+	var menu: StatusMenu = load("res://ui/status_menu.tscn").instantiate()
+	_tree().root.add_child(menu)
+	await _tree().process_frame
+	menu.core = core
+	var d: Dictionary = core.snapshot()["digimon"][0]
+	menu.show_digimon(d, 420, 0)
+	var at: Dictionary = d["deadline"]
+	var minute := int(at["minute_of_day"])
+	var texts := _texts(menu)
+	var ok: bool = "Volta a ser ovo" in texts and not "Evolui" in texts
+	ok = ok and menu.shown().get("deadline") == "no dia %d por volta das %02d:%02d" % [int(at["day"]), minute / 60,
+			minute % 60]
+	menu._row_of["deadline"].grab_focus()
+	await _tree().process_frame
+	var hint: String = menu.get_node("%Hint").text
+	ok = ok and hint == "A menos que cumpra antes um caminho do Guia que o rank permita."
+	if not ok:
+		print("sheet of the Rookie: %s, hint %s" % [menu.shown(), hint])
+	menu.free()
+	core.free()
 	return ok

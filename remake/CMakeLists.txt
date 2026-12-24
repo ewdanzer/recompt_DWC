@@ -63,6 +63,10 @@ add_library(remake_core STATIC
   core/care.cpp
   core/farm.cpp
   core/json.cpp
+  core/growth_data.cpp
+  core/training.cpp
+  core/evolution.cpp
+  core/guide.cpp
   core/schema.cpp
   core/species.cpp
   core/farm_json.cpp
@@ -88,6 +92,18 @@ if(YDIE_BUILD_TESTS)
   add_executable(test_species core/tests/test_species.cpp)
   target_link_libraries(test_species PRIVATE remake_core)
   add_test(NAME remake_core_species COMMAND test_species)
+  add_executable(test_growth_data core/tests/test_growth_data.cpp)
+  target_link_libraries(test_growth_data PRIVATE remake_core)
+  add_test(NAME remake_core_growth_data COMMAND test_growth_data)
+  add_executable(test_training core/tests/test_training.cpp)
+  target_link_libraries(test_training PRIVATE remake_core)
+  add_test(NAME remake_core_training COMMAND test_training)
+  add_executable(test_evolution core/tests/test_evolution.cpp)
+  target_link_libraries(test_evolution PRIVATE remake_core)
+  add_test(NAME remake_core_evolution COMMAND test_evolution)
+  add_executable(test_guide core/tests/test_guide.cpp)
+  target_link_libraries(test_guide PRIVATE remake_core)
+  add_test(NAME remake_core_guide COMMAND test_guide)
   add_executable(test_farm_json core/tests/test_farm_json.cpp)
   target_link_libraries(test_farm_json PRIVATE remake_core)
   add_test(NAME remake_core_farm_json COMMAND test_farm_json)
@@ -108,6 +124,8 @@ if(YDIE_BUILD_TESTS)
   target_link_libraries(test_core_oracle PRIVATE remake_core remake_oracle)
   add_executable(care_day_oracle core/tests/care_day_oracle.cpp)
   target_link_libraries(care_day_oracle PRIVATE remake_core remake_oracle)
+  add_executable(growth_oracle core/tests/growth_oracle.cpp)
+  target_link_libraries(growth_oracle PRIVATE remake_core remake_oracle)
   add_executable(remake-care-replay core/tests/care_replay.cpp)
   target_link_libraries(remake-care-replay PRIVATE remake_core)
   add_executable(test_farm_snapshot oracle/tests/test_farm_snapshot.cpp)
@@ -162,6 +180,13 @@ if(YDIE_BUILD_TESTS)
                      "${PROJECT_SOURCE_DIR}/tests/scenarios/continue_to_base.txt")
     set_tests_properties(remake_care_day PROPERTIES FIXTURES_REQUIRED remake_slice_save TIMEOUT 600
                          SKIP_RETURN_CODE 77)
+    # Evolution in both: four cases from the slice, through the night (docs/plano-remake-ciclo-treino.md, task 9).
+    add_test(NAME remake_growth_oracle
+             COMMAND $<TARGET_FILE:growth_oracle> $<TARGET_FILE:dwc-native> "${YDIE_ROM}" "${DWC_SLICE_SAVE}"
+                     "${PROJECT_SOURCE_DIR}/tests/scenarios/continue_to_base.txt"
+                     "${CMAKE_BINARY_DIR}/remake/extract-test/a")
+    set_tests_properties(remake_growth_oracle PROPERTIES FIXTURES_REQUIRED "remake_slice_save;remake_base_layer"
+                         TIMEOUT 1800 LABELS long SKIP_RETURN_CODE 77)
     # The care facts of docs/rom-facts.md ("Cuidado na base"), each checked in the recompiled game.
     find_program(DWC_PYTHON3 python3)
     add_test(NAME remake_care_facts
@@ -169,6 +194,14 @@ if(YDIE_BUILD_TESTS)
                      --native $<TARGET_FILE:dwc-native> --rom "${YDIE_ROM}" --save "${DWC_SLICE_SAVE}")
     set_tests_properties(remake_care_facts PROPERTIES FIXTURES_REQUIRED remake_slice_save TIMEOUT 600
                          SKIP_RETURN_CODE 77)
+    # The growth facts of docs/rom-facts.md ("Evolução", "Treino"), each checked in the recompiled game: about
+    # 1.5 minutes a game session, 15 sessions.
+    add_test(NAME remake_growth_facts
+             COMMAND ${DWC_PYTHON3} -I "${CMAKE_CURRENT_SOURCE_DIR}/tools/growth_probe.py" --check
+                     --native $<TARGET_FILE:dwc-native> --rom "${YDIE_ROM}" --save "${DWC_SLICE_SAVE}"
+                     --base "${CMAKE_BINARY_DIR}/remake/extract-test/a")
+    set_tests_properties(remake_growth_facts PROPERTIES FIXTURES_REQUIRED "remake_slice_save;remake_base_layer" TIMEOUT 1800
+                         LABELS long SKIP_RETURN_CODE 77)
   endif()
 endif()
 
@@ -177,6 +210,8 @@ if(TARGET ydie_rom)
   find_package(ZLIB REQUIRED)
   add_library(remake_rom STATIC
     rom/species_table.cpp
+    rom/game_text.cpp
+    rom/growth_tables.cpp
     rom/nitro_sprite.cpp
     rom/png.cpp
     rom/upscale.cpp
@@ -203,7 +238,7 @@ if(TARGET ydie_rom)
     add_test(NAME remake_extract
              COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/rom/tests/test_extract.py"
                      $<TARGET_FILE:remake-extract> "${YDIE_ROM}" "${CMAKE_BINARY_DIR}/remake/extract-test")
-    set_tests_properties(remake_extract PROPERTIES TIMEOUT 120)
+    set_tests_properties(remake_extract PROPERTIES TIMEOUT 120 FIXTURES_SETUP remake_base_layer)
   endif()
   if(YDIE_BUILD_TESTS AND YDIE_ROM)
     add_executable(test_species_table rom/tests/test_species_table.cpp)
@@ -212,6 +247,9 @@ if(TARGET ydie_rom)
     add_executable(test_species_layer rom/tests/test_species_layer.cpp)
     target_link_libraries(test_species_layer PRIVATE remake_rom)
     add_test(NAME remake_species_layer COMMAND test_species_layer "${YDIE_ROM}")
+    add_executable(test_growth_layer rom/tests/test_growth_layer.cpp)
+    target_link_libraries(test_growth_layer PRIVATE remake_rom)
+    add_test(NAME remake_growth_layer COMMAND test_growth_layer "${YDIE_ROM}")
   endif()
 endif()
 
@@ -267,6 +305,12 @@ if(YDIE_BUILD_TESTS AND DWC_GODOT)
            COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/save_acceptance.py" "${DWC_GODOT}"
                    "${DWC_REMAKE_PROJECT}" "${CMAKE_BINARY_DIR}/remake/save-acceptance" $<TARGET_FILE:remake-care-replay>)
   set_tests_properties(remake_save_acceptance PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 300
+                       RUN_SERIAL ON SKIP_RETURN_CODE 77 LABELS display)
+  # Training and evolution end to end from the title screen, twice, on the growth fixture's layers.
+  add_test(NAME remake_growth_acceptance
+           COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/growth_acceptance.py" "${DWC_GODOT}"
+                   "${DWC_REMAKE_PROJECT}" "${CMAKE_BINARY_DIR}/remake/growth-acceptance")
+  set_tests_properties(remake_growth_acceptance PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 300
                        RUN_SERIAL ON SKIP_RETURN_CODE 77 LABELS display)
   # Frame times on this machine's GPU (60 fps budget); run alone (RUN_SERIAL), it measures the machine.
   add_test(NAME remake_perf

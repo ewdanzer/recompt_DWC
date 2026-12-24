@@ -70,6 +70,9 @@ void test_each_keyword() {
     CHECK(accepts_refuses(R"({"maximum": 6})", "6", "7", "", "maximum 6"));
     CHECK(accepts_refuses(R"({"pattern": "^[a-z][a-z0-9_]*$"})", "\"oremon_224\"", "\"Botamon\"", "", "pattern"));
     CHECK(accepts_refuses(R"({"pattern": "^[a-z][a-z0-9_]*$"})", "\"a\"", "\"9a\"", "", "pattern"));
+    CHECK(accepts_refuses(R"({"pattern": "^[0-9a-f]{16}$"})", "\"9e3779b97f4a7c15\"", "\"9E3779B97F4A7C15\"", "",
+                          "pattern"));
+    CHECK(accepts_refuses(R"({"pattern": "^[0-9a-f]{16}$"})", "\"0000000000000000\"", "\"00\"", "", "pattern"));
     CHECK(accepts_refuses(R"({"$defs": {"n": {"type": "integer"}}, "items": {"$ref": "#/$defs/n"}})", "[1]",
                           "[null]", "[0]", "type integer"));
     CHECK(accepts_refuses(R"({"oneOf": [{"type": "integer"}, {"type": "string"}]})", "1", "true", "",
@@ -116,6 +119,8 @@ void test_builtin_files() {
     CHECK(builtin("species").has_value());
     CHECK(builtin("evolutions").has_value());
     CHECK(builtin("data").has_value());
+    CHECK(builtin("facilities").has_value());
+    CHECK(builtin("rules").has_value());
     std::string error;
     CHECK(!Schema::builtin("nothing", error) && !error.empty());
     CHECK(data_file("schema/nothing.json").empty());
@@ -132,23 +137,103 @@ void test_evolutions() {
     const auto s = builtin("evolutions");
     CHECK(s.has_value());
     if (!s) return;
-    const json::Value all = j(R"({"layer": "remake", "format": 1, "evolutions": [{"from": "botamon", "to": "koromon",
-        "priority": 10, "requirements": [
-            {"kind": "battles", "type": "vaccine", "min": 3},
-            {"kind": "egg_returns", "min": 1},
-            {"kind": "stat", "stat": "wisdom", "min": 50},
-            {"kind": "age_days", "min": 2},
-            {"kind": "personality", "value": "brave"}]}]})");
+    const json::Value all = j(R"({"layer": "remake", "format": 2, "evolutions": [{"from": "botamon", "to": "tokomon",
+        "priority": 30, "default": false, "requirements": [
+            {"kind": "affinity", "affinity": "holy", "min": 20},
+            {"kind": "affinity", "affinity": "insect_plant", "min": -5},
+            {"kind": "battles", "min": 3},
+            {"kind": "win_rate", "min": 50},
+            {"kind": "egg_returns", "min": 100},
+            {"kind": "care_mistakes", "max": 0},
+            {"kind": "stat", "stat": "wisdom", "min": 50}]},
+        {"from": "botamon", "to": "numemon", "priority": 20, "default": true, "requirements": [
+            {"kind": "care_mistakes", "min": 3}]}]})");
     const auto ok = s->validate(all);
     if (!ok.empty()) std::fprintf(stderr, "%s\n", describe(ok).c_str());
     CHECK(ok.empty());
-    const auto luck = s->validate(j(R"({"layer": "remake", "format": 1, "evolutions": [{"from": "a", "to": "b",
-        "priority": 0, "requirements": [{"kind": "stat", "stat": "luck", "min": 1}]}]})"));
+    const auto luck = s->validate(j(R"({"layer": "remake", "format": 2, "evolutions": [{"from": "a", "to": "b",
+        "priority": 0, "default": false, "requirements": [{"kind": "stat", "stat": "luck", "min": 1}]}]})"));
     CHECK(luck.size() == 1 && luck[0].path == "evolutions[0].requirements[0]" &&
           luck[0].rule == "oneOf: no alternative matches");
-    const auto no_to = s->validate(j(R"({"layer": "remake", "format": 1, "evolutions": [{"from": "a",
-        "priority": 0, "requirements": []}]})"));
+    // format 1's battles (with a type) is gone
+    const auto old = s->validate(j(R"({"layer": "remake", "format": 2, "evolutions": [{"from": "a", "to": "b",
+        "priority": 0, "default": false, "requirements": [{"kind": "battles", "type": "x", "min": 1}]}]})"));
+    CHECK(old.size() == 1 && old[0].path == "evolutions[0].requirements[0]" &&
+          old[0].rule == "oneOf: no alternative matches");
+    const auto no_to = s->validate(j(R"({"layer": "remake", "format": 2, "evolutions": [{"from": "a",
+        "priority": 0, "default": false, "requirements": []}]})"));
     CHECK(no_to.size() == 1 && no_to[0].path == "evolutions[0]" && no_to[0].rule == "required to");
+    CHECK(!s->validate(j(R"({"layer": "remake", "format": 1, "evolutions": []})")).empty());
+}
+
+void test_species_growth_fields() {
+    const auto s = builtin("species");
+    CHECK(s.has_value());
+    if (!s) return;
+    const char* levels = R"("stat_levels": {"hp": 1, "tp": 0, "attack": 0, "defense": 0, "wisdom": 0, "speed": 0,
+        "heat": 1, "cold": 0, "thunder": 0, "light": 0, "darkness": 0})";
+    const auto ok = s->validate(j(std::string(R"({"layer": "base", "format": 1, "species": [{"id": "a",
+        "deadline": 1440, "size": 12, )") + levels + "}]}"));
+    if (!ok.empty()) std::fprintf(stderr, "%s\n", describe(ok).c_str());
+    CHECK(ok.empty());
+    const auto high = s->validate(j(R"({"layer": "base", "format": 1, "species": [{"id": "a", "stat_levels": {
+        "hp": 25, "tp": 0, "attack": 0, "defense": 0, "wisdom": 0, "speed": 0,
+        "heat": 0, "cold": 0, "thunder": 0, "light": 0, "darkness": 0}}]})"));
+    CHECK(high.size() == 1 && high[0].path == "species[0].stat_levels.hp" && high[0].rule == "maximum 24");
+    const auto short_levels = s->validate(j(R"({"layer": "base", "format": 1, "species": [{"id": "a",
+        "stat_levels": {"hp": 1}}]})"));
+    CHECK(!short_levels.empty());
+}
+
+void test_facilities() {
+    const auto s = builtin("facilities");
+    CHECK(s.has_value());
+    if (!s) return;
+    const auto ok = s->validate(j(R"({"layer": "base", "format": 1, "facilities": [
+        {"id": "empty_lot", "index": 0, "name": "Empty Lot",
+         "outcomes": [{"weight": 70, "gains": [{"category": "defense", "amount": 5}, {"category": "attack", "amount": -4}]},
+                      {"weight": 20, "gains": [{"category": "insect_plant", "amount": 6}]},
+                      {"weight": 10, "gains": [{"category": "light", "amount": 6}]}],
+         "effects": [{"kind": "satiety", "amount": -1}, {"kind": "hp", "amount": -120},
+                     {"kind": "fatigue", "amount": 1}, {"kind": "battles", "amount": 1}]},
+        {"id": "mini_ice", "index": 35, "name": "Mini Ice", "outcomes": [], "effects": []}]})"));
+    if (!ok.empty()) std::fprintf(stderr, "%s\n", describe(ok).c_str());
+    CHECK(ok.empty());
+    const auto luck = s->validate(j(R"({"layer": "base", "format": 1, "facilities": [{"id": "a", "index": 0,
+        "name": "A", "outcomes": [{"weight": 70, "gains": [{"category": "luck", "amount": 1}]}], "effects": []}]})"));
+    CHECK(luck.size() == 1 && luck[0].path == "facilities[0].outcomes[0].gains[0].category" && luck[0].rule == "enum");
+    const auto effect = s->validate(j(R"({"layer": "base", "format": 1, "facilities": [{"id": "a", "index": 0,
+        "name": "A", "outcomes": [], "effects": [{"kind": "mood", "amount": 1}]}]})"));
+    CHECK(effect.size() == 1 && effect[0].path == "facilities[0].effects[0].kind");
+}
+
+std::string rules_text(bool with_holy) {
+    const char* categories[] = {"virus", "vaccine", "data", "dragon", "beast", "aquatic", "bird", "machine", "holy",
+                                "insect_plant", "dark", "heat", "cold", "thunder", "light", "darkness", "hp", "tp",
+                                "attack", "defense", "wisdom", "speed", "effect_satiety", "effect_hp",
+                                "effect_battles", "effect_fatigue"};
+    std::string modifiers;
+    for (const char* c : categories) {
+        if (!with_holy && std::string(c) == "holy") continue;
+        if (!modifiers.empty()) modifiers += ", ";
+        modifiers += std::string("\"") + c + R"(": {"summer": 2, "winter": 0, "level1": 2, "level2": 3, "jitter": 4})";
+    }
+    return std::string(R"({"layer": "base", "format": 1,
+        "stat_table": [{"hp": 200, "tp": 10, "attack": 10, "defense": 10, "wisdom": 10, "speed": 10, "ap": 10}],
+        "ranks": [{"max_stage": 3, "capacity": 64}],
+        "extension_by_stage": [0, 5760],
+        "modifiers": {)") + modifiers + "}}";
+}
+
+void test_rules() {
+    const auto s = builtin("rules");
+    CHECK(s.has_value());
+    if (!s) return;
+    const auto ok = s->validate(j(rules_text(true)));
+    if (!ok.empty()) std::fprintf(stderr, "%s\n", describe(ok).c_str());
+    CHECK(ok.empty());
+    const auto no_holy = s->validate(j(rules_text(false)));
+    CHECK(no_holy.size() == 1 && no_holy[0].path == "modifiers" && no_holy[0].rule == "required holy");
 }
 
 }  // namespace
@@ -159,6 +244,9 @@ int main() {
     test_error_path_in_a_species_layer();
     test_builtin_files();
     test_evolutions();
+    test_species_growth_fields();
+    test_facilities();
+    test_rules();
     if (failures) std::fprintf(stderr, "%d check(s) failed\n", failures);
     else std::printf("schema: all checks passed\n");
     return failures ? 1 : 0;

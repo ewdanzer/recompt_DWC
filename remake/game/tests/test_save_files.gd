@@ -4,6 +4,12 @@ extends RefCounted
 ## user://save is never touched.
 
 
+## A save of the first version, as the build before the growth data wrote it: remake/core/tests/test_save.cpp's
+## kV1Farm (Botamon eating at 11:40, food on the floor, waste) with its checksum: the slice save's few values that
+## test and docs/plano-remake-hd2d.md already hold, no table from the ROM.
+const V1_SAVE := '{"version": 1, "data_version": 1, "saved_at": "2026-12-23T10:00:00", "farm": {"clock": {"minutes": 700, "year": 0, "days": 0}, "money": 10000, "stock": {"food": 48, "protein": 10, "bandages": 10, "medicine": 10}, "digimon": [{"species": "botamon", "stage": 1, "satiety": 4, "hunger_clock": 103, "next_hunger": 360, "since_waste": 2, "food_on_floor": 6, "eating": true, "meal_timer": 3, "hp": 320, "tp": 11, "max_hp": 320, "max_tp": 11, "attack": 10, "defense": 11, "wisdom": 11, "speed": 11, "injured": false, "sick": false, "near_death": false}], "waste": [{"digimon": 0, "species": "botamon", "minutes": 690}]}, "checksum": 230139696}'
+
+
 ## The test's folder, empty.
 static func _fresh(name: String) -> String:
 	var dir := "user://test_save_" + name
@@ -127,15 +133,15 @@ func test_leftover_tmp_is_not_read() -> bool:
 
 
 func test_newer_save_is_set_aside_before_any_write() -> bool:
-	var text := _save_text("newer", 2).replace('"version": 1', '"version": 2')
+	var text := _save_text("newer", 2).replace('"version": 2', '"version": 3')
 	var dir := _fresh("newer")
 	_write(dir.path_join("farm.json"), text)
 	var core := FarmCore.new()
 	var r: Dictionary = core.start(dir)
 	var aside := dir.path_join("farm.broken-1.json")
-	var ok: bool = text.contains('"version": 2') and r.get("outcome", "") == "both_broken" and _read(aside) == text
+	var ok: bool = text.contains('"version": 3') and r.get("outcome", "") == "both_broken" and _read(aside) == text
 	ok = ok and core.save() and _read(aside) == text
-	ok = ok and _read(dir.path_join("farm.json")).contains('"version": 1')
+	ok = ok and _read(dir.path_join("farm.json")).contains('"version": 2')
 	core.free()
 	return ok
 
@@ -224,10 +230,10 @@ func test_file_over_4_mib_is_broken_unread() -> bool:
 	return ok
 
 
-func test_layer_is_current_wants_extractor_2() -> bool:
+func test_layer_is_current_wants_extractor_3() -> bool:
 	var dir := _fresh("layer")
 	var path := dir.path_join("species.json")
-	var ok: bool = RomCache.LAYER_FORMAT == 2 and not RomCache.layer_is_current(path)
+	var ok: bool = RomCache.LAYER_FORMAT == 3 and not RomCache.layer_is_current(path)
 	_write(path, '{"layer": "base", "format": 1, "extractor": 1, "species": []}')
 	ok = ok and not RomCache.layer_is_current(path)
 	_write(path, '{"layer": "base", "format": 1, "species": []}')
@@ -235,5 +241,36 @@ func test_layer_is_current_wants_extractor_2() -> bool:
 	_write(path, "[1, 2]")
 	ok = ok and not RomCache.layer_is_current(path)
 	_write(path, '{"layer": "base", "format": 1, "extractor": 2, "species": []}')
+	ok = ok and not RomCache.layer_is_current(path)
+	_write(path, '{"layer": "base", "format": 1, "extractor": 3, "species": []}')
 	ok = ok and RomCache.layer_is_current(path)
+	return ok
+
+
+## A v1 save opens as v2: the start says "migrated" and copies the v1 file to farm.v1.json byte for byte, the farm is
+## the v1 one; the first save writes version 2 and rotates the v1 file to farm.bak.json, leaving farm.v1.json as it
+## was; the next start loads the v2 save and does not copy again.
+func test_v1_save_opens_as_v2() -> bool:
+	var dir := _fresh("v1")
+	_write(dir.path_join("farm.json"), V1_SAVE)
+	var core := FarmCore.new()
+	var start := core.start(dir)
+	var s := core.snapshot()
+	var d: Dictionary = s["digimon"][0]
+	var ok: bool = start["outcome"] == "migrated" and _read(dir.path_join("farm.v1.json")) == V1_SAVE
+	ok = ok and s["minutes"] == 700 and d["species"] == "botamon" and d["satiety"] == 4 and d["hp"] == 320
+	ok = ok and d["affinity"]["holy"] == 0 and d["generation"] == 0
+	var wrote := core.save()
+	ok = ok and wrote
+	var saved: Variant = JSON.parse_string(_read(dir.path_join("farm.json")))
+	ok = ok and saved is Dictionary and int(saved["version"]) == 2
+	ok = ok and _read(dir.path_join("farm.v1.json")) == V1_SAVE and _read(dir.path_join("farm.bak.json")) == V1_SAVE
+	var again := FarmCore.new()
+	var second := again.start(dir)
+	ok = ok and second["outcome"] == "loaded" and _read(dir.path_join("farm.v1.json")) == V1_SAVE
+	if not ok:
+		print("v1 save: start %s, second %s, files %s" % [start, second, DirAccess.get_files_at(dir)])
+	core.free()
+	again.free()
+	_fresh("v1")
 	return ok

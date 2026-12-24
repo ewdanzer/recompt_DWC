@@ -152,3 +152,157 @@ func test_day_counts_the_season_end() -> bool:
 		print("season end: banner '%s', sheet '%s', farm %s" % [banner, clock, core.snapshot()])
 	farm.free()
 	return ok
+
+
+const Growth := preload("res://tests/growth_layers.gd")
+const Files := preload("res://tests/test_save_files.gd")
+
+
+## A director without a sprite, with a status line, on a core made from the growth fixture (layers set before
+## connect_core, which keeps them).
+func _noticing(dir: String, deadline := 1440) -> Array:
+	var director := FarmDirector.new()
+	director.status_label = Label.new()
+	director.add_child(director.status_label)
+	var core := Growth.core(dir, deadline)
+	director.connect_core(core)
+	return [director, core]
+
+
+func test_evolution_is_told_and_the_sprite_swaps() -> bool:
+	TranslationServer.set_locale("pt")
+	var pair := _noticing("user://test_director_evolved", 30)
+	var director: FarmDirector = pair[0]
+	var core: FarmCore = pair[1]
+	var ok: bool = core.snapshot()["digimon"][0]["species"] == "botamon"
+	for i in 20:
+		core.advance(12.5)
+	ok = ok and director.status_label.text == "Botamon evoluiu para Koromon!"
+	ok = ok and director.last_snapshot["digimon"][0]["species"] == "koromon"
+	TranslationServer.set_locale("en")
+	core.lost.emit(0, "digitama")
+	ok = ok and director.status_label.text == "Koromon went back to an egg"
+	core.blocked.emit(0, "numemon")
+	ok = ok and director.status_label.text == "The farm is full: Koromon cannot become Numemon"
+	if not ok:
+		print("notices: %s; farm %s" % [director.status_label.text, core.snapshot()["digimon"]])
+	TranslationServer.set_locale("pt")
+	director.free()
+	core.free()
+	return ok
+
+
+func test_egg_stands_still() -> bool:
+	var director := _director()
+	director.current_species = "silhouette:digitama"
+	director.last_snapshot = {"digimon": [{"species": "digitama", "stage": 0, "is_egg": true}]}
+	var before := director.digimon.position
+	for i in 30:
+		director._process(0.5)
+	var ok := director.digimon.position == before
+	director.last_snapshot = {"digimon": [{"species": "botamon", "stage": 1, "is_egg": false}]}
+	for i in 30:
+		director._process(0.5)
+	ok = ok and director.digimon.position != before
+	director.free()
+	return ok
+
+
+func test_egg_and_new_form_take_their_own_sprite_sets() -> Variant:
+	if not RomCache.can_extract():
+		return "skip: " + RomCache.last_error
+	var director := _director()
+	director.apply_snapshot(BOTAMON)
+	var first := director.current_species
+	director.apply_snapshot({"minute_of_day": 600, "minutes": 600, "digimon": [{"species": "koromon",
+		"name": "KOROMON", "sprite_base": "m102_koromon", "stage": 2}]})
+	await _settled(director)  # extracted in the background when the cache lacks it
+	var second := director.current_species
+	director.apply_snapshot({"minute_of_day": 600, "minutes": 600, "digimon": [{"species": "digitama_1",
+		"name": "DIGITAMA", "sprite_base": "e001_digitama", "stage": 0, "is_egg": true}]})
+	await _settled(director)
+	var ok := first == "m007_botamon" and second == "m102_koromon" and director.current_species == "e001_digitama"
+	if not ok:
+		print("sprite sets: %s, %s, %s" % [first, second, director.current_species])
+	director.free()
+	return ok
+
+
+## A stand-in for remake-extract (ROM CACHE --species BASE) in `dir`: it waits a second, then copies the test sprite
+## set it was given into the cache, or fails for "m999_fails". Its path, for DWC_REMAKE_EXTRACT and DWC_ROM.
+func _slow_extractor(dir: String) -> String:
+	var staging := dir.path_join("staging")
+	DirAccess.make_dir_recursive_absolute(staging)
+	var cells := []
+	for i in 2:
+		cells.append('{"x": %d, "y": 0, "w": 8, "h": 6, "origin_x": 4, "origin_y": 5}' % (i * 8))
+	Files._write(staging.path_join("anim.json"), '{"scale_hd": 4, "cells": [%s], "animations": [{"frames": [{"cell": 0, "duration": 8}, {"cell": 1, "duration": 8}]}]}' % ", ".join(cells))
+	for hd in [false, true]:
+		var image := Image.create_empty(64 if hd else 16, 24 if hd else 6, false, Image.FORMAT_RGBA8)
+		image.fill(Color.GREEN)
+		image.save_png(staging.path_join("sheet_hd.png" if hd else "sheet.png"))
+	var from := ProjectSettings.globalize_path(staging)
+	var script := ProjectSettings.globalize_path(dir.path_join("extract.sh"))
+	Files._write(script, "\n".join(["#!/bin/sh", "sleep 1",
+		'[ "$4" = "m999_fails" ] && { echo "no such sprite set: $4"; exit 1; }',
+		'mkdir -p "$2/sprites/$4" && cp "%s/sheet.png" "%s/sheet_hd.png" "%s/anim.json" "$2/sprites/$4/"' % [from, from, from],
+		""]))
+	OS.execute("chmod", PackedStringArray(["+x", script]))
+	return script
+
+
+## A sprite set the cache lacks: the first drawing waits for it (the farm is loading), but one met in play (an
+## evolution, an egg, a hatching) is extracted in the background, the silhouette shown meanwhile and the sprite when
+## the extractor is done; a failure is told on the status line. The cache and the extractor are the test's own.
+func test_sprite_set_met_in_play_is_extracted_in_the_background() -> bool:
+	TranslationServer.set_locale("en")
+	var dir := Files._fresh("director_background")
+	var env := {"DWC_ROM": OS.get_environment("DWC_ROM"), "DWC_REMAKE_EXTRACT": OS.get_environment("DWC_REMAKE_EXTRACT")}
+	var cache := RomCache.cache_dir
+	RomCache.cache_dir = dir.path_join("cache")
+	DirAccess.make_dir_recursive_absolute(RomCache.cache_dir.path_join("data"))
+	for file in RomCache.LAYER_FILES:
+		Files._write(RomCache.cache_dir.path_join("data").path_join(file), '{"extractor": %d}' % RomCache.LAYER_FORMAT)
+	var script := _slow_extractor(dir)
+	OS.set_environment("DWC_ROM", script)
+	OS.set_environment("DWC_REMAKE_EXTRACT", script)
+	var director := _director()
+	director.status_label = Label.new()
+	director.add_child(director.status_label)
+	director.apply_snapshot({"minute_of_day": 600, "minutes": 600, "digimon": [{"species": "botamon",
+		"name": "BOTAMON", "sprite_base": "m998_first", "stage": 1}]})
+	var ok := director.current_species == "m998_first"
+	var start := Time.get_ticks_msec()
+	director.apply_snapshot({"minute_of_day": 600, "minutes": 600, "digimon": [{"species": "koromon",
+		"name": "KOROMON", "sprite_base": "m997_next", "stage": 2}]})
+	var took := Time.get_ticks_msec() - start
+	ok = ok and took < 500 and director.current_species == "silhouette:koromon" and director.extracting()
+	await _settled(director)
+	var drawn := director.current_species
+	ok = ok and drawn == "m997_next"
+	director.apply_snapshot({"minute_of_day": 600, "minutes": 600, "digimon": [{"species": "pagumon",
+		"name": "PAGUMON", "sprite_base": "m999_fails", "stage": 2}]})
+	await _settled(director)
+	var status := director.status_label.text
+	ok = ok and director.current_species == "silhouette:pagumon" and "m999_fails" in status
+	if not ok:
+		print("background extraction: took %d ms, drawn %s, then %s, status '%s'" % [took, drawn,
+				director.current_species, status])
+	director.free()
+	for key in env:
+		OS.set_environment(key, env[key])
+	RomCache.cache_dir = cache
+	Files._fresh("director_background")
+	return ok
+
+
+## Runs the director's frames (it is not in the tree) until its background extraction is done, at most 10 s.
+func _settled(director: FarmDirector) -> void:
+	var start := Time.get_ticks_msec()
+	while director.extracting() and Time.get_ticks_msec() - start < 10000:
+		await _tree().process_frame
+		director._process(0.0)
+
+
+func _tree() -> SceneTree:
+	return Engine.get_main_loop() as SceneTree

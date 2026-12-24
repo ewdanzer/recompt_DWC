@@ -85,14 +85,7 @@ func show_art(art: Dictionary) -> void:
 ## A dark ellipse in place of the cells, for a species the game does not know or whose sprites are missing. Drawn
 ## here with Image (no art file); one animation, "anim_0", of one frame, standing on the node's origin like the cells.
 func show_silhouette() -> void:
-	const W := 28
-	const H := 22
-	var image := Image.create_empty(W, H, false, Image.FORMAT_RGBA8)
-	var half := Vector2(W, H) / 2.0
-	for y in H:
-		for x in W:
-			var p := (Vector2(x, y) + Vector2(0.5, 0.5) - half) / half
-			image.set_pixel(x, y, Color(0.07, 0.08, 0.12, 1.0) if p.length_squared() <= 1.0 else Color(0, 0, 0, 0))
+	var image := silhouette_image()
 	var frames := SpriteFrames.new()
 	frames.add_animation(&"anim_0")
 	frames.add_frame(&"anim_0", ImageTexture.create_from_image(image))
@@ -100,7 +93,20 @@ func show_silhouette() -> void:
 		frames.remove_animation(&"default")
 	sprite_frames = frames
 	pixel_size = 1.0 / TEXELS_PER_METER
-	offset = Vector2(-W / 2.0, 0)
+	offset = Vector2(-image.get_width() / 2.0, 0)
 	sprite_base = ""
 	source = "silhouette"
 	silhouette = true
+
+
+## The silhouette's ellipse, 28 x 22 texels in `color` (the guide draws it lighter, on its dark cards).
+static func silhouette_image(color := Color(0.07, 0.08, 0.12, 1.0)) -> Image:
+	const W := 28
+	const H := 22
+	var image := Image.create_empty(W, H, false, Image.FORMAT_RGBA8)
+	var half := Vector2(W, H) / 2.0
+	for y in H:
+		for x in W:
+			var p := (Vector2(x, y) + Vector2(0.5, 0.5) - half) / half
+			image.set_pixel(x, y, color if p.length_squared() <= 1.0 else Color(0, 0, 0, 0))
+	return image

@@ -17,10 +17,19 @@ static int failures = 0;
 
 namespace {
 
-const char* kBase = R"({"layer": "base", "format": 1, "extractor": 2, "species": [
-    {"id": "botamon", "index": 14, "name": "BOTAMON", "sprite_base": "m007_botamon", "stage": 1, "care": {"max_satiety": 6}},
-    {"id": "koromon", "index": 21, "name": "KOROMON", "sprite_base": "m106_koromon", "stage": 2, "care": {"max_satiety": 8}},
-    {"id": "pyokomon", "index": 27, "name": "PYOKOMON", "sprite_base": "m108_pyokomon", "stage": 2, "care": {"max_satiety": 8}}]})";
+const char* kBase = R"({"layer": "base", "format": 1, "extractor": 3, "species": [
+    {"id": "botamon", "index": 14, "name": "BOTAMON", "sprite_base": "m007_botamon", "stage": 1, "care": {"max_satiety": 6},
+     "deadline": 1440, "size": 12,
+     "stat_levels": {"hp": 1, "tp": 0, "attack": 0, "defense": 0, "wisdom": 0, "speed": 0,
+                     "heat": 1, "cold": 0, "thunder": 0, "light": 0, "darkness": 0}},
+    {"id": "koromon", "index": 21, "name": "KOROMON", "sprite_base": "m106_koromon", "stage": 2, "care": {"max_satiety": 8},
+     "deadline": 5760, "size": 12,
+     "stat_levels": {"hp": 2, "tp": 0, "attack": 0, "defense": 0, "wisdom": 0, "speed": 0,
+                     "heat": 2, "cold": 0, "thunder": 0, "light": 0, "darkness": 0}},
+    {"id": "pyokomon", "index": 27, "name": "PYOKOMON", "sprite_base": "m108_pyokomon", "stage": 2, "care": {"max_satiety": 8},
+     "deadline": 5760, "size": 12,
+     "stat_levels": {"hp": 2, "tp": 0, "attack": 0, "defense": 0, "wisdom": 0, "speed": 0,
+                     "heat": 2, "cold": 0, "thunder": 0, "light": 0, "darkness": 0}}]})";
 const char* kNoRemake = R"({"layer": "remake", "format": 1, "species": []})";
 const char* kNoAliases = R"({"format": 1, "data_version": 3, "aliases": []})";
 
@@ -50,7 +59,10 @@ void test_ids() {
 void test_layers_join() {
     std::string error;
     const auto t = load(kBase, R"({"layer": "remake", "format": 1, "species": [{"id": "botamon", "name": "Botamon"},
-        {"id": "newmon", "name": "NEWMON", "sprite_base": "x001_newmon", "stage": 3, "care": {"max_satiety": 10}}]})",
+        {"id": "newmon", "name": "NEWMON", "sprite_base": "x001_newmon", "stage": 3, "care": {"max_satiety": 10},
+     "deadline": 11520, "size": 12,
+     "stat_levels": {"hp": 4, "tp": 0, "attack": 0, "defense": 0, "wisdom": 0, "speed": 0,
+                     "heat": 4, "cold": 0, "thunder": 0, "light": 0, "darkness": 0}}]})",
                         kNoAliases, error);
     CHECK(t.has_value());
     if (!t) {
@@ -66,10 +78,31 @@ void test_layers_join() {
     CHECK(t->find("nothing") == nullptr);
     // A species without a sprite set in the ROM: its art comes only from art packs (remake/packs/README.md).
     const auto no_sprite = load(kBase, R"({"layer": "remake", "format": 1, "species": [{"id": "newmon",
-        "name": "NEWMON", "stage": 3, "care": {"max_satiety": 10}}]})", kNoAliases, error);
+        "name": "NEWMON", "stage": 3, "care": {"max_satiety": 10},
+     "deadline": 11520, "size": 12,
+     "stat_levels": {"hp": 4, "tp": 0, "attack": 0, "defense": 0, "wisdom": 0, "speed": 0,
+                     "heat": 4, "cold": 0, "thunder": 0, "light": 0, "darkness": 0}}]})", kNoAliases, error);
     CHECK(no_sprite && no_sprite->find("newmon") && no_sprite->find("newmon")->sprite_base.empty());
     CHECK(fails_with(kBase, R"({"layer": "remake", "format": 1, "species": [{"id": "newmon", "sprite_base": "x",
         "stage": 3, "care": {"max_satiety": 10}}]})", kNoAliases, {"joined", "newmon", "name"}));
+}
+
+void test_new_fields_are_required() {
+    std::string error;
+    const auto t = load(kBase, kNoRemake, kNoAliases, error);
+    const Species* b = t ? t->find("botamon") : nullptr;
+    CHECK(b && b->deadline == 1440 && b->size == 12 && b->stat_levels[0] == 1 && b->stat_levels[6] == 1 &&
+          b->stat_levels[2] == 0);
+    // a base layer of the old extractor (2) lacks them: the Godot side extracts again
+    CHECK(fails_with(R"({"layer": "base", "format": 1, "extractor": 2, "species": [{"id": "botamon", "name": "B",
+        "stage": 1, "care": {"max_satiety": 6}}]})", kNoRemake, kNoAliases, {"joined: botamon lacks deadline"}));
+    CHECK(fails_with(R"({"layer": "base", "format": 1, "species": [{"id": "botamon", "name": "B", "stage": 1,
+        "care": {"max_satiety": 6},
+     "deadline": 1440}]})", kNoRemake, kNoAliases, {"joined: botamon lacks size"}));
+    CHECK(fails_with(R"({"layer": "base", "format": 1, "species": [{"id": "botamon", "name": "B", "stage": 1,
+        "care": {"max_satiety": 6},
+     "deadline": 1440, "size": 12}]})", kNoRemake, kNoAliases,
+                     {"joined: botamon lacks stat_levels"}));
 }
 
 void test_bad_layers() {
@@ -109,6 +142,7 @@ void test_first_of_stage_and_empty_base() {
 int main() {
     test_ids();
     test_layers_join();
+    test_new_fields_are_required();
     test_bad_layers();
     test_aliases();
     test_first_of_stage_and_empty_base();

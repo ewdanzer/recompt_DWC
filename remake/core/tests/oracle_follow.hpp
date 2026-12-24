@@ -132,14 +132,14 @@ struct Follow {
         const bool days_settled = core::minute_of_day(f.clock) >= core::kDayStart + 5;
         const bool ok = o.minutes == f.clock.minutes && o.stock.food == f.stock.food &&
                         (!days_settled || o.days == f.clock.days) &&
-                        o.digimon[0].care.hunger_clock == f.digimon[0].hunger_clock && sat_ok && waste_ok;
+                        o.digimon[0].care.stage_clock == f.digimon[0].stage_clock && sat_ok && waste_ok;
         blocks++;
         windowed += sat_o != sat_c || o.waste != waste_c;
         if (!ok && shown++ < 10)
             std::fprintf(stderr, "frame %llu: original minute %u food %u satiety %u waste %u clock %u; core %u %u %u %zu %u\n",
                          (unsigned long long)s.frame(), o.minutes, o.stock.food, sat_o, o.waste,
-                         o.digimon[0].care.hunger_clock, f.clock.minutes, f.stock.food, sat_c, f.waste.size(),
-                         f.digimon[0].hunger_clock);
+                         o.digimon[0].care.stage_clock, f.clock.minutes, f.stock.food, sat_c, f.waste.size(),
+                         f.digimon[0].stage_clock);
         CHECK(ok);
     }
 

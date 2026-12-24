@@ -2,6 +2,7 @@
 // the player's ROM, the remake layer of this repository over it, and aliases for renamed IDs.
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <map>
 #include <optional>
@@ -25,6 +26,10 @@ struct Species {
     std::string name, sprite_base;  // sprite_base: the ROM's sprite set; empty for a species the ROM lacks
     uint32_t stage = 0;
     CareParams care;
+    uint32_t deadline = 0;  // the stage clock's value past which it evolves or leaves (docs/rom-facts.md, "Evolução")
+    uint32_t size = 0;      // what it takes of the farm's capacity
+    // the stat table row each range starts at: hp tp attack defense wisdom speed heat cold thunder light darkness
+    std::array<uint32_t, 11> stat_levels{};
 };
 
 // Frozen: lower case, and every byte outside [a-z0-9_] becomes '_'. Changing it breaks every save.
@@ -35,7 +40,7 @@ std::vector<std::string> base_ids(const std::vector<std::pair<std::string, uint3
 class SpeciesTable {
 public:
     // Validates each layer (species.schema.json; data.schema.json for `data`), joins remake over base by id, checks
-    // every joined entry has name, stage and care, and checks the aliases (the target exists, is not an alias itself,
+    // every joined entry has name, stage, care, deadline, size and stat_levels, and checks the aliases (the target exists, is not an alias itself,
     // and the alias does not hide a species). nullopt and `error` ("base: species[0].stage: maximum 6",
     // "joined: newmon lacks name", "remake: duplicate id botamon") when anything fails. An empty base text is an
     // empty base layer. An entry without sprite_base (a species the ROM does not have) gets an empty one: its art

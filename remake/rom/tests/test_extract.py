@@ -33,20 +33,39 @@ def main():
         runs.append(out)
     a, b = runs
     sprite = a / "sprites" / "m007_botamon"
-    files = [a / "data" / "species.json", sprite / "sheet.png", sprite / "sheet_hd.png", sprite / "anim.json"]
-    check(all(f.is_file() for f in files), "data/species.json, sheet.png, sheet_hd.png and anim.json exist")
+    layers = [a / "data" / f"{n}.json" for n in ("species", "evolutions", "facilities", "rules")]
+    files = layers + [sprite / "sheet.png", sprite / "sheet_hd.png", sprite / "anim.json"]
+    check(all(f.is_file() for f in files),
+          "data/{species,evolutions,facilities,rules}.json, sheet.png, sheet_hd.png and anim.json exist")
     check(not (a / "species.json").exists(), "no species.json of the old format at the top")
     if not all(f.is_file() for f in files):
         return 1
 
     layer = json.loads((a / "data" / "species.json").read_text())
     head = {k: layer.get(k) for k in ("layer", "format", "extractor")}
-    check(head == {"layer": "base", "format": 1, "extractor": 2}, f"a base layer of format 1, extractor 2 ({head})")
+    check(head == {"layer": "base", "format": 1, "extractor": 3}, f"a base layer of format 1, extractor 3 ({head})")
     species = layer.get("species", [])
     check(len(species) == 228, f"data/species.json lists the 228 entries ({len(species)})")
     botamon = {"id": "botamon", "index": 14, "name": "BOTAMON", "sprite_base": "m007_botamon", "stage": 1,
-               "care": {"max_satiety": 6}}
+               "care": {"max_satiety": 6}, "deadline": 1440, "size": 12,
+               "stat_levels": {"hp": 1, "tp": 0, "attack": 0, "defense": 0, "wisdom": 0, "speed": 0,
+                               "heat": 1, "cold": 0, "thunder": 0, "light": 0, "darkness": 0}}
     check(len(species) > 14 and species[14] == botamon, f"entry 14 is Botamon ({species[14] if species else None})")
+
+    heads = {n: {k: json.loads(f.read_text()).get(k) for k in ("layer", "extractor")}
+             for n, f in zip(("evolutions", "facilities", "rules"), layers[1:])}
+    check(all(h == {"layer": "base", "extractor": 3} for h in heads.values()),
+          f"evolutions, facilities and rules are base layers of extractor 3 ({heads})")
+    evolutions = json.loads(layers[1].read_text()).get("evolutions", [])
+    from_botamon = [(e["to"], e["priority"], e["default"]) for e in evolutions if e["from"] == "botamon"]
+    check(len(evolutions) == 477 and from_botamon == [("tokomon", 30, False), ("pagumon", 20, False), ("koromon", 10, True)],
+          f"477 evolutions; Botamon's are Tokomon, Pagumon, then Koromon by default ({len(evolutions)}, {from_botamon})")
+    facilities = json.loads(layers[2].read_text()).get("facilities", [])
+    check(len(facilities) == 37 and facilities[0]["id"] == "empty_lot",
+          f"37 facility kinds, the first is empty_lot ({len(facilities)})")
+    rules = json.loads(layers[3].read_text())
+    check(rules.get("extension_by_stage", [None] * 2)[1] == 5760 and len(rules.get("stat_table", [])) == 25,
+          "rules: an extended Baby I gets 5760, 25 rows of stats")
 
     w, h, _, _ = read_png(sprite / "sheet.png")
     hw, hh, channels, rows = read_png(sprite / "sheet_hd.png")

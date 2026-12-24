@@ -1,7 +1,7 @@
 // remake-extract: reads the player's ROM for the remake. Everything it writes is derived from the ROM: it goes to
 // build/ or to the game's user data folder, never into the repository.
 //   remake-extract <rom> <dir> [--species <sprite_base>...]
-//       <dir>/data/species.json (the base layer), and per sprite set (default: all):
+//       <dir>/data/{species,evolutions,facilities,rules}.json (the base layer), and per sprite set (default: all):
 //       <dir>/sprites/<base>/{sheet.png, sheet_hd.png, anim.json}
 //   remake-extract cells <rom> <sprite_base> <dir>
 //       every cell of digimon/<base>_{main,sub} as <side>_<NNN>.png
@@ -16,6 +16,7 @@
 #include <string>
 #include <vector>
 
+#include "growth_tables.hpp"
 #include "known_rom.hpp"
 #include "nitro_sprite.hpp"
 #include "ntr/rom.hpp"
@@ -113,6 +114,10 @@ int extract(const ntr::Rom& rom, const fs::path& out, std::vector<std::string> b
     const std::vector<remake::rom::SpeciesEntry> species = remake::rom::read_species(rom);
     fs::create_directories(out / "data");
     write_text(out / "data" / "species.json", remake::rom::base_layer_json(species));
+    write_text(out / "data" / "evolutions.json",
+               remake::rom::evolutions_layer_json(remake::rom::read_evolutions(rom), species));
+    write_text(out / "data" / "facilities.json", remake::rom::facilities_layer_json(remake::rom::read_facilities(rom)));
+    write_text(out / "data" / "rules.json", remake::rom::rules_layer_json(remake::rom::read_rules(rom, species)));
 
     if (bases.empty()) {
         std::set<std::string> seen;

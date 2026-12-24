@@ -5,6 +5,26 @@
 
 namespace remake::core {
 
+namespace {
+
+constexpr const char* kAffinityIds[11] = {"virus", "vaccine", "data",  "dragon",       "beast", "aquatic",
+                                          "bird",  "machine", "holy", "insect_plant", "dark"};
+
+std::string hex16(uint64_t v) {
+    static const char* const digits = "0123456789abcdef";
+    std::string out(16, '0');
+    for (int i = 15; i >= 0; i--, v >>= 4) out[size_t(i)] = digits[v & 0xF];
+    return out;
+}
+
+uint64_t from_hex16(const std::string& s) {  // the schema has checked 16 lower-case hex digits
+    uint64_t v = 0;
+    for (const char c : s) v = v << 4 | uint64_t(c <= '9' ? c - '0' : c - 'a' + 10);
+    return v;
+}
+
+}  // namespace
+
 void apply_species(Digimon& d, const SpeciesTable& table) {
     if (const Species* s = table.find(d.species)) {
         d.care = s->care;
@@ -33,7 +53,7 @@ json::Value farm_to_json(const Farm& f) {
         e.set("species", d.species);
         e.set("stage", int64_t(d.stage));
         e.set("satiety", int64_t(d.satiety));
-        e.set("hunger_clock", int64_t(d.hunger_clock));
+        e.set("stage_clock", int64_t(d.stage_clock));
         e.set("next_hunger", int64_t(d.next_hunger));
         e.set("since_waste", int64_t(d.since_waste));
         e.set("food_on_floor", int64_t(d.food_on_floor));
@@ -50,6 +70,25 @@ json::Value farm_to_json(const Farm& f) {
         e.set("injured", d.injured);
         e.set("sick", d.sick);
         e.set("near_death", d.near_death);
+        json::Value affinity = json::Value::object();
+        for (size_t k = 0; k < d.affinity.size(); k++) affinity.set(kAffinityIds[k], int64_t(d.affinity[k]));
+        e.set("affinity", affinity);
+        json::Value ap = json::Value::object();
+        ap.set("heat", int64_t(d.heat));
+        ap.set("cold", int64_t(d.cold));
+        ap.set("thunder", int64_t(d.thunder));
+        ap.set("light", int64_t(d.light));
+        ap.set("darkness", int64_t(d.darkness));
+        e.set("ap", ap);
+        e.set("generation", int64_t(d.generation));
+        e.set("care_mistakes", int64_t(d.care_mistakes));
+        e.set("battles", int64_t(d.battles));
+        e.set("wins", int64_t(d.wins));
+        e.set("renown", int64_t(d.renown));
+        e.set("fatigue", int64_t(d.fatigue));
+        e.set("deadline_extended", d.deadline_extended);
+        e.set("deadline_override", int64_t(d.deadline_override));
+        e.set("hatch_at", int64_t(d.hatch_at));
         digimon.push(e);
     }
     json::Value waste = json::Value::array();
@@ -66,6 +105,30 @@ json::Value farm_to_json(const Farm& f) {
     out.set("stock", stock);
     out.set("digimon", digimon);
     out.set("waste", waste);
+    json::Value facilities = json::Value::array();
+    for (const Facility& c : f.facilities) {
+        json::Value e = json::Value::object();
+        e.set("id", c.id);
+        e.set("level", int64_t(c.level));
+        facilities.push(e);
+    }
+    out.set("facilities", facilities);
+    out.set("rank", int64_t(f.rank));
+    out.set("rng", hex16(f.rng));
+    if (f.early_check_day) out.set("early_check_day", int64_t(*f.early_check_day));
+    json::Value seen = json::Value::array();
+    for (const std::string& id : f.guide.seen) seen.push(id);
+    json::Value paths = json::Value::array();
+    for (const auto& [from, to] : f.guide.paths) {
+        json::Value e = json::Value::object();
+        e.set("from", from);
+        e.set("to", to);
+        paths.push(e);
+    }
+    json::Value guide = json::Value::object();
+    guide.set("seen", seen);
+    guide.set("paths", paths);
+    out.set("guide", guide);
     return out;
 }
 
@@ -89,7 +152,7 @@ std::optional<Farm> farm_from_json(const json::Value& v, const SpeciesTable& tab
         d.species = table.resolve(e.find("species")->as_string());
         d.stage = u(e, "stage");
         d.satiety = u(e, "satiety");
-        d.hunger_clock = u(e, "hunger_clock");
+        d.stage_clock = u(e, "stage_clock");
         d.next_hunger = u(e, "next_hunger");
         d.since_waste = u(e, "since_waste");
         d.food_on_floor = u(e, "food_on_floor");
@@ -106,6 +169,24 @@ std::optional<Farm> farm_from_json(const json::Value& v, const SpeciesTable& tab
         d.injured = b(e, "injured");
         d.sick = b(e, "sick");
         d.near_death = b(e, "near_death");
+        const json::Value& affinity = *e.find("affinity");
+        for (size_t k = 0; k < d.affinity.size(); k++)
+            d.affinity[k] = int32_t(affinity.find(kAffinityIds[k])->as_int());
+        const json::Value& ap = *e.find("ap");
+        d.heat = int32_t(ap.find("heat")->as_int());
+        d.cold = int32_t(ap.find("cold")->as_int());
+        d.thunder = int32_t(ap.find("thunder")->as_int());
+        d.light = int32_t(ap.find("light")->as_int());
+        d.darkness = int32_t(ap.find("darkness")->as_int());
+        d.generation = u(e, "generation");
+        d.care_mistakes = u(e, "care_mistakes");
+        d.battles = u(e, "battles");
+        d.wins = u(e, "wins");
+        d.renown = u(e, "renown");
+        d.fatigue = u(e, "fatigue");
+        d.deadline_extended = b(e, "deadline_extended");
+        d.deadline_override = u(e, "deadline_override");
+        d.hatch_at = u(e, "hatch_at");
         apply_species(d, table);
         f.digimon.push_back(std::move(d));
     }
@@ -117,6 +198,16 @@ std::optional<Farm> farm_from_json(const json::Value& v, const SpeciesTable& tab
         }
         f.waste.push_back(Waste{int32_t(owner), table.resolve(e.find("species")->as_string()), u(e, "minutes")});
     }
+    for (const json::Value& e : v.find("facilities")->items())
+        f.facilities.push_back(Facility{e.find("id")->as_string(), u(e, "level")});
+    f.rank = u(v, "rank");
+    f.rng = from_hex16(v.find("rng")->as_string());
+    if (const json::Value* day = v.find("early_check_day")) f.early_check_day = uint32_t(day->as_int());
+    const json::Value& guide = *v.find("guide");
+    for (const json::Value& id : guide.find("seen")->items()) f.guide.seen.push_back(table.resolve(id.as_string()));
+    for (const json::Value& e : guide.find("paths")->items())
+        f.guide.paths.emplace_back(table.resolve(e.find("from")->as_string()),
+                                   table.resolve(e.find("to")->as_string()));
     return f;
 }
 

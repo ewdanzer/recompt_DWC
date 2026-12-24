@@ -1,5 +1,7 @@
 #include "species.hpp"
 
+#include <array>
+
 #include "data_files.hpp"
 #include "json.hpp"
 #include "schema.hpp"
@@ -26,36 +28,16 @@ std::vector<std::string> base_ids(const std::vector<std::pair<std::string, uint3
 
 namespace {
 
-// Parses and validates one layer; nullopt with "<label>: ..." in `error`.
-std::optional<json::Value> read_layer(std::string_view text, const char* schema_name, const char* label,
-                                      std::string& error) {
-    json::ParseError parse_error;
-    const auto value = json::parse(text, &parse_error);
-    if (!value) {
-        error = std::string(label) + ": line " + std::to_string(parse_error.line) + " column " +
-                std::to_string(parse_error.column) + ": " + parse_error.message;
-        return std::nullopt;
-    }
-    std::string schema_error;
-    const auto schema = Schema::builtin(schema_name, schema_error);
-    if (!schema) {
-        error = std::string(label) + ": " + schema_error;
-        return std::nullopt;
-    }
-    const auto errors = schema->validate(*value);
-    if (!errors.empty()) {
-        error = std::string(label) + ": " + describe(errors);
-        return std::nullopt;
-    }
-    return value;
-}
+constexpr const char* kStatLevelNames[11] = {"hp",   "tp",   "attack",  "defense", "wisdom",  "speed",
+                                             "heat", "cold", "thunder", "light",   "darkness"};
 
 // A partly filled species: what one layer's entry brings.
 struct Entry {
     std::string id;
     std::optional<uint32_t> index;
     std::optional<std::string> name, sprite_base;
-    std::optional<uint32_t> stage, max_satiety;
+    std::optional<uint32_t> stage, max_satiety, deadline, size;
+    std::optional<std::array<uint32_t, 11>> stat_levels;
 };
 
 Entry entry_from(const json::Value& e) {
@@ -67,6 +49,13 @@ Entry entry_from(const json::Value& e) {
     if (const auto* v = e.find("stage")) out.stage = uint32_t(v->as_int());
     if (const auto* care = e.find("care"))
         if (const auto* v = care->find("max_satiety")) out.max_satiety = uint32_t(v->as_int());
+    if (const auto* v = e.find("deadline")) out.deadline = uint32_t(v->as_int());
+    if (const auto* v = e.find("size")) out.size = uint32_t(v->as_int());
+    if (const auto* levels = e.find("stat_levels")) {
+        std::array<uint32_t, 11> l{};
+        for (size_t k = 0; k < l.size(); k++) l[k] = uint32_t(levels->find(kStatLevelNames[k])->as_int());
+        out.stat_levels = l;
+    }
     return out;
 }
 
@@ -76,6 +65,9 @@ void merge(Entry& into, const Entry& over) {
     if (over.sprite_base) into.sprite_base = over.sprite_base;
     if (over.stage) into.stage = over.stage;
     if (over.max_satiety) into.max_satiety = over.max_satiety;
+    if (over.deadline) into.deadline = over.deadline;
+    if (over.size) into.size = over.size;
+    if (over.stat_levels) into.stat_levels = over.stat_levels;
 }
 
 }  // namespace
@@ -113,7 +105,13 @@ std::optional<SpeciesTable> SpeciesTable::load(std::string_view base, std::strin
     t.data_version_ = data_layer->find("data_version")->as_int();
     for (const Entry& e : joined) {
         // No sprite_base is fine: a species the ROM does not have gets its art only from art packs.
-        const char* missing = !e.name ? "name" : !e.stage ? "stage" : !e.max_satiety ? "care.max_satiety" : nullptr;
+        const char* missing = !e.name          ? "name"
+                              : !e.stage       ? "stage"
+                              : !e.max_satiety ? "care.max_satiety"
+                              : !e.deadline    ? "deadline"
+                              : !e.size        ? "size"
+                              : !e.stat_levels ? "stat_levels"
+                                               : nullptr;
         if (missing) {
             error = "joined: " + e.id + " lacks " + missing;
             return std::nullopt;
@@ -125,6 +123,9 @@ std::optional<SpeciesTable> SpeciesTable::load(std::string_view base, std::strin
         s.sprite_base = e.sprite_base.value_or("");
         s.stage = *e.stage;
         s.care.max_satiety = *e.max_satiety;
+        s.deadline = *e.deadline;
+        s.size = *e.size;
+        s.stat_levels = *e.stat_levels;
         t.by_id_[s.id] = t.species_.size();
         t.species_.push_back(std::move(s));
     }

@@ -45,6 +45,11 @@ var _log: FileAccess
 var _shown := ""  ## the species, sprite set and unknown flag of the Digimon drawn
 var _art_packs: ArtPacks
 var _told := 0  ## lines of art_packs().problems already shown
+var _art_id := ""  ## the species _show_art draws
+var _art_base := ""  ## and its sprite set
+var _drawn := false  ## a Digimon was drawn: from then on a missing sprite set is extracted in the background
+var _extractor: Thread  ## remake-extract for a sprite set met in play, off the main thread; one at a time
+var _queued := ""  ## the sprite set to extract when the running extraction ends
 
 
 ## Starts the game behind the bridge; on failure the HUD shows why and the farm stays empty.
@@ -60,19 +65,23 @@ func connect_bridge(bridge: OracleBridge) -> bool:
 
 
 ## Runs the farm on the remake's core, on the game's clock: the save in save_dir (and saving there), or the new game's
-## farm without saving when save_dir is empty. Names and sprites come from the ROM cache's base layer (made with the
-## slice Digimon's sprite set when it is missing). Returns FarmCore.start's summary ({} without a save_dir).
+## farm without saving when save_dir is empty. Names, sprites and the growth tables come from the ROM cache's base
+## layer (made with the slice Digimon's sprite set when it is missing), unless the core already has its species layer
+## (the tests' fixtures). Evolution, a full farm, an egg and hatching are told on the status line. Returns
+## FarmCore.start's summary ({} without a save_dir).
 func connect_core(core: FarmCore, save_dir := "") -> Dictionary:
 	_core = core
 	var slice_base := String(DEMO_SNAPSHOT["digimon"][0]["sprite_base"])
-	if RomCache.ensure(PackedStringArray([slice_base])):
-		core.species_json = ProjectSettings.globalize_path(RomCache.CACHE.path_join("data/species.json"))
-	if not core.snapshot_updated.is_connected(apply_snapshot):
-		core.snapshot_updated.connect(apply_snapshot)
-	if not core.event.is_connected(_on_core_event):
-		core.event.connect(_on_core_event)
-	if not core.save_failed.is_connected(_on_save_failed):
-		core.save_failed.connect(_on_save_failed)
+	if core.species_json.is_empty() and RomCache.ensure(PackedStringArray([slice_base])):
+		core.species_json = RomCache.layer_path("species.json")
+		core.set_growth_json(RomCache.layer_path("evolutions.json"), RomCache.layer_path("facilities.json"),
+				RomCache.layer_path("rules.json"))
+	var wiring := {core.snapshot_updated: apply_snapshot, core.event: _on_core_event,
+		core.save_failed: _on_save_failed, core.evolved: _on_evolved, core.blocked: _on_blocked,
+		core.lost: _on_lost, core.hatched: _on_hatched, core.extended: _on_extended}
+	for sig: Signal in wiring:
+		if not sig.is_connected(wiring[sig]):
+			sig.connect(wiring[sig])
 	var loaded := {}
 	if save_dir.is_empty():
 		core.start_new()
@@ -85,6 +94,41 @@ func connect_core(core: FarmCore, save_dir := "") -> Dictionary:
 
 func _on_save_failed(error: String) -> void:
 	_show_status(tr("SAVE_FAILED") % error)
+
+
+## A species' name as the player reads it ("koromon" -> "Koromon"), from the core's tables.
+func species_name(id: String) -> String:
+	var raw := String(_core.guide(-1, id).get("name", id)) if _core else id
+	return GrowthText.display_name(raw)
+
+
+## The name of farm.digimon[digimon] before the step that told an event (the snapshot comes after the events).
+func _name_before(digimon: int) -> String:
+	var list: Array = last_snapshot.get("digimon", [])
+	if digimon < 0 or digimon >= list.size():
+		return ""
+	var d: Dictionary = list[digimon]
+	return GrowthText.display_name(String(d.get("name", d.get("species", ""))))
+
+
+func _on_evolved(_digimon: int, from: String, to: String) -> void:
+	show_notice(tr("NOTICE_EVOLVED") % [species_name(from), species_name(to)])
+
+
+func _on_blocked(digimon: int, to: String) -> void:
+	show_notice(tr("NOTICE_BLOCKED") % [_name_before(digimon), species_name(to)])
+
+
+func _on_lost(digimon: int, _egg: String) -> void:
+	show_notice(tr("NOTICE_LOST") % _name_before(digimon))
+
+
+func _on_hatched(_digimon: int, species: String) -> void:
+	show_notice(tr("NOTICE_HATCHED") % species_name(species))
+
+
+func _on_extended(digimon: int) -> void:
+	show_notice(tr("NOTICE_EXTENDED") % _name_before(digimon))
 
 
 ## A line on the HUD for `seconds` (the load's warning); a later status line is left alone.
@@ -168,22 +212,83 @@ func art_packs() -> ArtPacks:
 
 
 ## Draws species `id` in ArtPacks' order: a pack, then the ROM cache's sprite set `base` (extracted when missing), else
-## the silhouette. A pack that was skipped is told on the HUD.
+## the silhouette. A pack that was skipped is told on the HUD. Extracting takes a quarter of a second or more: the
+## first drawing waits for it (the farm is loading), but a sprite set met in play (an evolution, an egg, a hatching)
+## is extracted in the background, the silhouette shown until _check_extractor draws the sprite.
 func _show_art(id: String, base: String) -> void:
+	_art_id = id
+	_art_base = base
 	var art := art_packs().from_packs(id)
 	if art.is_empty() and not base.is_empty():
-		# The cache may still hold the original sheet when the upscale is gone and the ROM cannot be extracted again.
-		var extracted := RomCache.ensure(PackedStringArray([base]))
-		art = ArtPacks.from_cache(base, RomCache.CACHE)
-		if art.has("error"):
-			_show_status(tr("NO_SPRITE") % [base, art["error"] if extracted else RomCache.last_error])
+		var bases := PackedStringArray([base])
+		if _drawn and not RomCache.has_all(bases) and RomCache.can_extract():
+			_extract_later(base)
+		else:
+			# The cache may still hold the original sheet when the upscale is gone and the ROM cannot be extracted again.
+			var extracted := RomCache.ensure(bases)
+			art = _from_cache(base, extracted, RomCache.last_error)
+	_drawn = true
+	_draw(id, art)
+
+
+## True while remake-extract runs in the background for a sprite set met in play.
+func extracting() -> bool:
+	return _extractor != null
+
+
+## The cache's art for sprite set `base`, its problem told on the status line (with the extractor's error when the
+## extraction failed).
+func _from_cache(base: String, extracted: bool, error: String) -> Dictionary:
+	var art := ArtPacks.from_cache(base, RomCache.cache_dir)
+	if art.has("error"):
+		_show_status(tr("NO_SPRITE") % [base, art["error"] if extracted else error])
+	return art
+
+
+func _extract_later(base: String) -> void:
+	if _extractor != null:
+		_queued = base  # the extractors would write the same cache: this one waits (only the latest Digimon counts)
+		return
+	_extractor = Thread.new()
+	_extractor.start(_extract.bind(base))
+
+
+## On the extractor's thread: [base, ensure's result, its error].
+func _extract(base: String) -> Array:
+	var ok := RomCache.ensure(PackedStringArray([base]))
+	return [base, ok, RomCache.last_error]
+
+
+## Each frame: when the extraction is done, draws its sprite set if the Digimon still wants it, then starts the queued
+## one.
+func _check_extractor() -> void:
+	if _extractor == null or _extractor.is_alive():
+		return
+	var result: Array = _extractor.wait_to_finish()
+	_extractor = null
+	var base: String = result[0]
+	if base == _art_base and digimon != null:
+		_draw(_art_id, _from_cache(base, result[1], result[2]))
+	if not _queued.is_empty():
+		var next := _queued
+		_queued = ""
+		_extract_later(next)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and _extractor != null:
+		_extractor.wait_to_finish()  # remake-extract may be writing the cache
+
+
+## Draws `art` (from_packs or from_cache), else the silhouette of species `id`.
+func _draw(id: String, art: Dictionary) -> void:
 	_tell_pack_problems()
 	if art.is_empty() or art.has("error"):
 		digimon.show_silhouette()
 		current_species = "silhouette:" + id
 	else:
 		digimon.show_art(art)
-		current_species = "pack:%s:%s" % [art["folder"], id] if art["source"] == "pack" else base
+		current_species = "pack:%s:%s" % [art["folder"], id] if art["source"] == "pack" else _art_base
 
 
 ## The problems of the art packs not shown yet: the first on the HUD (with how many more), all in the log.
@@ -200,6 +305,7 @@ func _tell_pack_problems() -> void:
 
 
 func _process(delta: float) -> void:
+	_check_extractor()
 	if _day_left > 0.0:
 		_day_left -= delta
 		if _day_left <= 0.0 and day_label:
@@ -211,7 +317,7 @@ func _process(delta: float) -> void:
 			var error := _bridge.last_error()
 			if not error.is_empty():
 				_show_status(tr("NO_GAME") % error)
-	if not wander or digimon == null or current_species.is_empty():
+	if not wander or digimon == null or current_species.is_empty() or _egg_on_farm():
 		return
 	if _pause > 0.0:
 		_pause -= delta
@@ -227,6 +333,12 @@ func _process(delta: float) -> void:
 	digimon.position += to.normalized() * step
 	if absf(to.x) > 0.01:
 		digimon.flip_h = to.x < 0.0  # the sheets face right
+
+
+## An egg does not walk.
+func _egg_on_farm() -> bool:
+	var list: Array = last_snapshot.get("digimon", [])
+	return not list.is_empty() and list[0].get("is_egg", false)
 
 
 func _emit_time(minute: int) -> void:

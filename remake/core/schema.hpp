@@ -3,7 +3,7 @@
 //   annotations: $schema, $id, title, description;  $defs, $ref ("#/$defs/<name>" only);
 //   type (a name or a list: null, boolean, integer, string, array, object); required, properties,
 //   additionalProperties (false only), items, enum, const, minimum, maximum, oneOf;
-//   pattern, only "^[a-z][a-z0-9_]*$" (the IDs).
+//   pattern, only "^[a-z][a-z0-9_]*$" (the IDs) and "^[0-9a-f]{16}$" (a 64-bit number).
 #pragma once
 
 #include <optional>
@@ -24,7 +24,7 @@ struct SchemaError {
 
 class Schema {
 public:
-    // nullopt (and the keyword in `error`) for a keyword outside the subset, a pattern other than the IDs', or a $ref
+    // nullopt (and the keyword in `error`) for a keyword outside the subset, a pattern other than those two, or a $ref
     // that does not exist or only leads to $refs.
     static std::optional<Schema> load(const json::Value& schema, std::string& error);
     // The schema compiled in from remake/data/schema/<name>.schema.json.
@@ -37,5 +37,10 @@ private:
 };
 
 std::string describe(const std::vector<SchemaError>&);  // "species[3].care.max_satiety: minimum 1; ..."
+
+// Parses `text` and validates it against the compiled-in schema `schema_name`; nullopt with "<label>: ..." in `error`
+// ("base: line 1 column 12: ...", "remake: species[0].stage: maximum 6").
+std::optional<json::Value> read_layer(std::string_view text, std::string_view schema_name, std::string_view label,
+                                      std::string& error);
 
 }  // namespace remake::core

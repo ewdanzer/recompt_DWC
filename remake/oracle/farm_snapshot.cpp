@@ -97,7 +97,7 @@ FarmSnapshot read_farm(RamReader& ram, uint64_t frame) {
     d.sick = field(0x140) != 0;
     d.near_death = field(0x144) != 0;
     d.care.hunger_ticks = field(0x0C);
-    d.care.hunger_clock = field(0x194);
+    d.care.stage_clock = field(0x194);
     d.care.since_meal = field(0x17C);
     d.care.since_waste = field(0x198);
     d.care.bites = field(0x19C);

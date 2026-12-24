@@ -8,11 +8,13 @@
 #include <string>
 
 #include <godot_cpp/classes/node.hpp>
+#include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/string.hpp>
 
 #include "farm.hpp"
 #include "farm_json.hpp"
+#include "growth_data.hpp"
 #include "save.hpp"
 #include "species.hpp"
 
@@ -23,6 +25,10 @@ class FarmCore : public godot::Node {
 
 public:
     void set_species_json(const godot::String& path);
+    // The base layer's growth files (remake-extract's data/evolutions.json, facilities.json, rules.json), loaded over
+    // the species table. Missing or refused (no ROM yet), training and evolution are off: train and preview answer
+    // "no_data", the guide has no paths, and the care goes on.
+    void set_growth_json(const godot::String& evolutions, const godot::String& facilities, const godot::String& rules);
     godot::String get_species_json() const { return species_json_; }
     void set_minutes_per_second(double value) { minutes_per_second_ = value > 0.0 ? value : 0.0; }
     double get_minutes_per_second() const { return minutes_per_second_; }
@@ -42,6 +48,21 @@ public:
     godot::String feed(int digimon);     // "" or the refusal: "no_food", "full", "no_such_digimon"
     godot::String clean(int digimon);    // "" or "nothing_to_clean", "no_such_digimon"
     void advance(double delta);          // what _process does with the frame's delta
+    // A training session (docs/desenho-remake-ciclo-treino.md, "Treino"): {"refusal": "" or "no_such_digimon",
+    // "no_such_facility", "no_training", "is_egg", "unwell", "too_weak", "no_data"; "outcome": 0..2 or -1 (failed);
+    // "gains": [{"category", "amount"}]; "effects": [{"kind", "amount"}]}. Emits trained.
+    godot::Dictionary train(int digimon, const godot::String& facility);
+    // What train can do, changing nothing: {"refusal", "outcomes": [{"weight", "gains": [{"category", "low",
+    // "high"}]}], "fail_weight", "effects": [{"kind", "low", "high"}]}.
+    godot::Dictionary preview(int digimon, const godot::String& facility) const;
+    // The evolution guide's cards of `species` ("" = the Digimon's own) with the Digimon's values: {"species",
+    // "deadline": {"day" (from 1), "minute_of_day"} or null, "paths": [{"to", "name", "sprite_base", "seen",
+    // "is_default", "taken", "needs_rank" (or null), "requirements": [{"kind", "what", "value" (or null), "current",
+    // "met"}]}]}.
+    godot::Dictionary guide(int digimon, const godot::String& species) const;
+    // The farm's facilities in its order: [{"id", "name" (the id when the base layer does not know it), "level",
+    // "trains"}].
+    godot::Array facilities() const;
 
     void _process(double delta) override;
 
@@ -49,7 +70,12 @@ protected:
     static void _bind_methods();
 
 private:
-    void emit_events(const std::vector<core::Event>& events);
+    // The generic event signal for every event, and the growth signals (evolved, blocked, extended, lost, hatched,
+    // trained). `before` is each Digimon's species before the events, for evolved's "from".
+    void emit_events(const std::vector<core::Event>& events, std::vector<std::string> before = {});
+    std::vector<std::string> species_now() const;
+    void reload_growth();  // over the current table, from the growth texts
+    void entered();        // Farm::enter after a farm comes in, with its events
     core::LoadPlan plan(const godot::String& save_dir);  // reads the two files (over 4 MiB: broken, unread)
     void set_aside(const godot::String& from);           // to farm.broken-<n>.json, the lowest free n from 1
     godot::Dictionary summary(const core::LoadPlan&) const;
@@ -59,6 +85,8 @@ private:
 
     godot::String species_json_;
     std::optional<core::SpeciesTable> table_;
+    std::optional<std::string> evolutions_text_, facilities_text_, rules_text_;  // nullopt: not given or missing
+    std::optional<core::GrowthData> growth_;
     godot::String last_error_;
     godot::String save_dir_;  // "" when the farm does not save (tests, --offline)
     double minutes_per_second_ = 4.8;  // 12.5 frames a minute at 60 frames a second, as the original

@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "remake/schema/facilities",
+  "title": "A facility layer",
+  "description": "The kinds of facility a farm can have and what a training in each does (docs/rom-facts.md, Treino). The base layer comes from the player's ROM. An outcome is rolled from 0 to 99 against the weights in order; past their sum the training fails. The effects come after the outcome.",
+  "type": "object",
+  "required": ["layer", "format", "facilities"],
+  "additionalProperties": false,
+  "properties": {
+    "layer": {"enum": ["base", "remake"]},
+    "format": {"const": 1},
+    "extractor": {"description": "remake-extract's format, in the base layer", "type": "integer", "minimum": 1},
+    "facilities": {"type": "array", "items": {"$ref": "#/$defs/facility"}}
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+    "category": {"enum": ["virus", "vaccine", "data", "dragon", "beast", "aquatic", "bird", "machine", "holy", "insect_plant", "dark",
+                          "heat", "cold", "thunder", "light", "darkness", "hp", "tp", "attack", "defense", "wisdom", "speed"]},
+    "amount": {"type": "integer", "minimum": -10000, "maximum": 10000},
+    "facility": {
+      "type": "object",
+      "required": ["id", "index", "name", "outcomes", "effects"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "index": {"description": "the original's kind (cage +0x04)", "type": "integer", "minimum": 0, "maximum": 65535},
+        "name": {"type": "string"},
+        "outcomes": {
+          "description": "at most 3 (checked when the layers are joined)",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["weight", "gains"],
+            "additionalProperties": false,
+            "properties": {
+              "weight": {"type": "integer", "minimum": 0, "maximum": 100},
+              "gains": {"type": "array", "items": {
+                "type": "object", "required": ["category", "amount"], "additionalProperties": false,
+                "properties": {"category": {"$ref": "#/$defs/category"}, "amount": {"$ref": "#/$defs/amount"}}}}
+            }
+          }
+        },
+        "effects": {"type": "array", "items": {
+          "type": "object", "required": ["kind", "amount"], "additionalProperties": false,
+          "properties": {"kind": {"enum": ["satiety", "hp", "battles", "fatigue"]}, "amount": {"$ref": "#/$defs/amount"}}}}
+      }
+    }
+  }
+}

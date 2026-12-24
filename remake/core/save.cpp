@@ -1,5 +1,8 @@
 #include "save.hpp"
 
+#include <set>
+
+#include "data_files.hpp"
 #include "farm_json.hpp"
 #include "schema.hpp"
 
@@ -19,10 +22,64 @@ SaveRead invalid(SaveRead r, std::string error) {
     return r;
 }
 
+// v1 -> v2 (docs/desenho-remake-ciclo-treino.md, "Save v2"): hunger_clock is stage_clock, the growth fields start at
+// 0 (no clamp into the species' ranges), the farm gets the new game's facilities, rank and generator, no early check
+// yet, and the guide has seen the species on the farm.
+bool v1_to_v2(json::Value& save, std::string& error) {
+    const json::Value* old_farm = save.find("farm");
+    const json::Value* old_list = old_farm ? old_farm->find("digimon") : nullptr;
+    if (!old_list || old_list->type() != json::Value::Type::Array) {
+        error = "no farm.digimon list";
+        return false;
+    }
+    const auto fresh = json::parse(data_file("remake/new_game.json"));
+    if (!fresh) {
+        error = "new_game.json does not parse";
+        return false;
+    }
+    json::Value farm = *old_farm;
+    json::Value list = json::Value::array();
+    json::Value seen = json::Value::array();
+    std::set<std::string> seen_ids;
+    for (const json::Value& old : old_list->items()) {
+        if (old.type() != json::Value::Type::Object) {
+            error = "a Digimon that is not an object";
+            return false;
+        }
+        json::Value d = json::Value::object();
+        for (const auto& [key, value] : old.members()) d.set(key == "hunger_clock" ? "stage_clock" : key, value);
+        json::Value affinity = json::Value::object();
+        for (const char* id : {"virus", "vaccine", "data", "dragon", "beast", "aquatic", "bird", "machine", "holy",
+                               "insect_plant", "dark"})
+            affinity.set(id, int64_t(0));
+        d.set("affinity", affinity);
+        json::Value ap = json::Value::object();
+        for (const char* id : {"heat", "cold", "thunder", "light", "darkness"}) ap.set(id, int64_t(0));
+        d.set("ap", ap);
+        for (const char* key : {"generation", "care_mistakes", "battles", "wins", "renown", "fatigue"})
+            d.set(key, int64_t(0));
+        d.set("deadline_extended", false);
+        d.set("deadline_override", int64_t(0));
+        d.set("hatch_at", int64_t(0));
+        if (const json::Value* species = old.find("species");
+            species && species->type() == json::Value::Type::String && seen_ids.insert(species->as_string()).second)
+            seen.push(species->as_string());
+        list.push(d);
+    }
+    farm.set("digimon", list);
+    for (const char* key : {"facilities", "rank", "rng"}) farm.set(key, *fresh->find(key));
+    json::Value guide = json::Value::object();
+    guide.set("seen", seen);
+    guide.set("paths", json::Value::array());
+    farm.set("guide", guide);
+    save.set("farm", farm);
+    return true;
+}
+
 }  // namespace
 
 const Migrations& migrations() {
-    static const Migrations chain;  // v1 is the first version
+    static const Migrations chain = {{1, v1_to_v2}};
     return chain;
 }
 

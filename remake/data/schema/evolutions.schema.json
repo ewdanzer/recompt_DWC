@@ -2,40 +2,47 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "remake/schema/evolutions",
   "title": "An evolution layer",
-  "description": "Who evolves into whom and when. Only the schema for now: the data comes with training and evolution (docs/plano-remake-hd2d.md, item 4).",
+  "description": "Who evolves into whom and when (docs/desenho-remake-ciclo-treino.md). The base layer comes from the player's ROM (the original's table, docs/rom-facts.md, Evolução); a remake or pack entry with the same (from, to) replaces it, a new pair adds one. Candidates are tried from the highest priority down and the first whose requirements are all met wins; a default one counts only at the deadline.",
   "type": "object",
   "required": ["layer", "format", "evolutions"],
   "additionalProperties": false,
   "properties": {
     "layer": {"enum": ["base", "remake"]},
-    "format": {"const": 1},
+    "format": {"const": 2},
+    "extractor": {"description": "remake-extract's format, in the base layer", "type": "integer", "minimum": 1},
     "evolutions": {"type": "array", "items": {"$ref": "#/$defs/evolution"}}
   },
   "$defs": {
     "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+    "affinity": {"enum": ["virus", "vaccine", "data", "dragon", "beast", "aquatic", "bird", "machine", "holy", "insect_plant", "dark"]},
     "evolution": {
       "type": "object",
-      "required": ["from", "to", "priority", "requirements"],
+      "required": ["from", "to", "priority", "default", "requirements"],
       "additionalProperties": false,
       "properties": {
         "from": {"$ref": "#/$defs/id"},
         "to": {"$ref": "#/$defs/id"},
-        "priority": {"description": "when several are met, the highest wins", "type": "integer", "minimum": 0, "maximum": 1000},
+        "priority": {"description": "higher first; the base layer counts down by 10 in the original's order", "type": "integer", "minimum": 0, "maximum": 100000},
+        "default": {"description": "only at the deadline, when no other candidate is met", "type": "boolean"},
         "requirements": {"type": "array", "items": {"$ref": "#/$defs/requirement"}}
       }
     },
     "requirement": {
       "oneOf": [
-        {"type": "object", "required": ["kind", "type", "min"], "additionalProperties": false,
-         "properties": {"kind": {"const": "battles"}, "type": {"$ref": "#/$defs/id"}, "min": {"type": "integer", "minimum": 1, "maximum": 9999}}},
+        {"type": "object", "required": ["kind", "affinity", "min"], "additionalProperties": false,
+         "properties": {"kind": {"const": "affinity"}, "affinity": {"$ref": "#/$defs/affinity"}, "min": {"type": "integer", "minimum": -100000, "maximum": 100000}}},
         {"type": "object", "required": ["kind", "min"], "additionalProperties": false,
-         "properties": {"kind": {"const": "egg_returns"}, "min": {"type": "integer", "minimum": 1, "maximum": 99}}},
+         "properties": {"kind": {"const": "battles"}, "min": {"type": "integer", "minimum": 1, "maximum": 9999}}},
+        {"type": "object", "required": ["kind", "min"], "additionalProperties": false,
+         "properties": {"kind": {"const": "win_rate"}, "min": {"description": "wins per battle in the stage, in %", "type": "integer", "minimum": 1, "maximum": 100}}},
+        {"type": "object", "required": ["kind", "min"], "additionalProperties": false,
+         "properties": {"kind": {"const": "egg_returns"}, "min": {"description": "the original's generation (record byte +0x44)", "type": "integer", "minimum": 1, "maximum": 100}}},
+        {"type": "object", "required": ["kind", "max"], "additionalProperties": false,
+         "properties": {"kind": {"const": "care_mistakes"}, "max": {"type": "integer", "minimum": 0, "maximum": 255}}},
+        {"type": "object", "required": ["kind", "min"], "additionalProperties": false,
+         "properties": {"kind": {"const": "care_mistakes"}, "min": {"type": "integer", "minimum": 1, "maximum": 255}}},
         {"type": "object", "required": ["kind", "stat", "min"], "additionalProperties": false,
-         "properties": {"kind": {"const": "stat"}, "stat": {"enum": ["hp", "tp", "attack", "defense", "wisdom", "speed"]}, "min": {"type": "integer", "minimum": 0, "maximum": 65535}}},
-        {"type": "object", "required": ["kind", "min"], "additionalProperties": false,
-         "properties": {"kind": {"const": "age_days"}, "min": {"type": "integer", "minimum": 0, "maximum": 9999}}},
-        {"type": "object", "required": ["kind", "value"], "additionalProperties": false,
-         "properties": {"kind": {"const": "personality"}, "value": {"$ref": "#/$defs/id"}}}
+         "properties": {"kind": {"const": "stat"}, "stat": {"enum": ["hp", "tp", "attack", "defense", "wisdom", "speed"]}, "min": {"type": "integer", "minimum": 0, "maximum": 65535}}}
       ]
     }
   }

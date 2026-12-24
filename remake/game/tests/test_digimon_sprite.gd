@@ -12,6 +12,8 @@ func test_load_botamon() -> Variant:
 	var anim: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(anim_path))
 	var sprite := DigimonSprite.new()
 	var ok := sprite.load_species("m007_botamon")
+	for file in RomCache.LAYER_FILES:  # the whole base layer, of this extractor format
+		ok = ok and RomCache.layer_is_current(RomCache.cache_dir.path_join("data").path_join(file))
 	var frames := sprite.sprite_frames
 	ok = ok and frames != null and frames.get_animation_names().size() == anim["animations"].size()
 	if ok:

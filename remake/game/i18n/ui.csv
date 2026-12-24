@@ -58,3 +58,92 @@ TITLE_CONFIRM_CANCEL,Cancel,Cancelar
 SAVE_RESTORED,"Restored the save of Day %d, %02d:%02d","Restaurado o save do Dia %d, %02d:%02d"
 SAVE_EDITED,Save edited outside the game,Save editado fora do jogo
 SAVE_BROKEN,Broken save set aside; new game,Save estragado guardado à parte; jogo novo
+CAT_VIRUS,Virus,Vírus
+CAT_VACCINE,Vaccine,Vacina
+CAT_DATA,Data,Dados
+CAT_DRAGON,Dragon,Dragão
+CAT_BEAST,Beast,Fera
+CAT_AQUATIC,Aquatic,Aquático
+CAT_BIRD,Bird,Ave
+CAT_MACHINE,Machine,Máquina
+CAT_HOLY,Holy,Sagrado
+CAT_INSECT_PLANT,Insect/Plant,Inseto/Planta
+CAT_DARK,Dark,Trevas
+CAT_HEAT,Heat,Calor
+CAT_COLD,Cold,Frio
+CAT_THUNDER,Thunder,Trovão
+CAT_LIGHT,Light,Luz
+CAT_DARKNESS,Darkness,Escuridão
+AFFINITIES,Affinities,Afinidades
+AP_TITLE,AP,AP
+GENERATION,Generation,Geração
+HINT_GENERATION,Times it went back to an egg.,Quantas vezes voltou a ser ovo.
+FATIGUE,Fatigue,Cansaço
+HINT_FATIGUE,Grows with training and does not go down by itself.,Sobe com o treino e não cai sozinho.
+BATTLES,Battles,Batalhas
+BATTLES_VALUE,%d won of %d,%d vencidas de %d
+HINT_BATTLES,Battles in this stage and how many it won.,Batalhas neste estágio e quantas venceu.
+EVOLVES,Evolves,Evolui
+DEADLINE_AT,on day %d around %02d:%02d,no dia %d por volta das %02d:%02d
+HINT_EVOLVES,"Or on an earlier morning, if it meets a path of the Guide.","Ou numa manhã antes, se cumprir um caminho do Guia."
+DEADLINE_LOSE,Back to an egg,Volta a ser ovo
+DEADLINE_EXTEND,More time,Ganha mais tempo
+DEADLINE_BLOCKED,Will not fit,Não cabe na fazenda
+HINT_DEADLINE_LOSE,"Unless, before then, it meets a path of the Guide that the rank allows.",A menos que cumpra antes um caminho do Guia que o rank permita.
+HINT_DEADLINE_EXTEND,Its renown buys it the time of one more stage.,A fama lhe dá o tempo de mais um estágio.
+HINT_DEADLINE_BLOCKED,The farm has no room for the form it would take.,A fazenda não tem espaço para a forma que ele tomaria.
+HATCHES,Hatches,Choca
+HATCH_AT,on day %d at 07:00,no dia %d às 07:00
+HINT_HATCHES,An egg. It hatches in the morning.,Um ovo. Ele choca de manhã.
+STAT_RANGE,%d (%d–%d),%d (%d–%d)
+BAR_RANGE,%d / %d (%d–%d),%d / %d (%d–%d)
+TRAIN,Train,Treinar
+HINT_TRAIN,Takes it to train in one of the farm's facilities.,Leva o Digimon para treinar numa instalação da fazenda.
+GUIDE,Guide,Guia
+HINT_GUIDE,Where it can evolve and what each path asks.,Para onde pode evoluir e o que cada caminho pede.
+REFUSAL_NO_DATA,No growth data yet (the ROM is needed),Ainda sem os dados de crescimento (falta a ROM)
+REFUSAL_TOO_WEAK,Too weak to train: let its HP come back,Fraco demais para treinar: espere o HP voltar
+REFUSAL_UNWELL,Injured or sick: it cannot train,Ferido ou doente: não pode treinar
+REFUSAL_IS_EGG,It is an egg,É um ovo
+REFUSAL_NO_TRAINING,No facility of the farm trains,Nenhuma instalação da fazenda treina
+REFUSAL_NO_SUCH_FACILITY,That facility is not on the farm,Essa instalação não está na fazenda
+TRAINING_TITLE,Training: %s,Treino: %s
+TRAIN_ACCEPT,Train,Treinar
+HINT_TRAIN_ACCEPT,One session in the chosen facility.,Uma sessão na instalação escolhida.
+BACK,Back,Voltar
+HINT_BACK,Back to the sheet.,Volta para a ficha.
+HINT_FACILITY,What a session here can bring.,O que uma sessão aqui pode trazer.
+FACILITY_LEVEL,%s (level %d),%s (nível %d)
+RANGE_TO,%s to %s,%s a %s
+OUTCOME_LINE,%d %%: %s,%d %%: %s
+OUTCOME_NOTHING,nothing changes,nada muda
+FAIL_LINE,%d %%: the training fails,%d %%: o treino falha
+COSTS_LINE,Costs: %s,Custos: %s
+RESULT_LINE,Result: %s,Resultado: %s
+RESULT_FAILED,The training failed,O treino falhou
+GUIDE_TITLE,Evolution guide: %s,Guia de evolução: %s
+GUIDE_DEADLINE,"Evolves on day %d around %02d:%02d, or on an earlier morning if it meets a path","Evolui no dia %d por volta das %02d:%02d, ou numa manhã antes, se cumprir um caminho"
+GUIDE_DEADLINE_LOSE,"With no path it can take, it turns back into an egg on day %d around %02d:%02d","Sem um caminho que possa seguir, volta a ser ovo no dia %d por volta das %02d:%02d"
+GUIDE_DEADLINE_EXTEND,Gets more time on day %d around %02d:%02d,Ganha mais tempo no dia %d por volta das %02d:%02d
+GUIDE_DEADLINE_BLOCKED,Will not fit on the farm to evolve on day %d around %02d:%02d,Não cabe na fazenda para evoluir no dia %d por volta das %02d:%02d
+GUIDE_NO_PATHS,No known path from here,Nenhum caminho conhecido daqui
+UNKNOWN_NAME,???,???
+UNKNOWN_VALUE,??,??
+DEFAULT_PATH,default,padrão
+NEEDS_RANK,Needs rank %d,Requer rank %d
+TAKEN_PATH,walked,percorrido
+HINT_CARD_SEEN,Choose it to see the paths that follow.,Escolha para ver os caminhos seguintes.
+HINT_CARD_UNSEEN,Not seen on this farm yet.,Ainda não visto nesta fazenda.
+HINT_GUIDE_BACK,Back to the previous stage or to the sheet.,Volta ao estágio anterior ou à ficha.
+REQ_BATTLES,Battles,Batalhas
+REQ_WIN_RATE,Wins %,Vitórias %
+REQ_EGG_RETURNS,Generation,Geração
+REQ_CARE_MISTAKES_MAX,Care mistakes (at most),Erros de cuidado (no máximo)
+REQ_CARE_MISTAKES_MIN,Care mistakes (at least),Erros de cuidado (no mínimo)
+NOTICE_EVOLVED,%s evolved into %s!,%s evoluiu para %s!
+NOTICE_BLOCKED,The farm is full: %s cannot become %s,A fazenda está cheia: %s não pode virar %s
+NOTICE_LOST,%s went back to an egg,%s voltou a ser um ovo
+NOTICE_HATCHED,%s hatched!,%s nasceu!
+NOTICE_EXTENDED,%s has more time to evolve,%s ganhou mais tempo para evoluir
+HINT_AFFINITIES,Leanings that training builds up. Some paths of the Guide ask for them.,Inclinações que o treino acumula. Alguns caminhos do Guia pedem por elas.
+HINT_AP,Attack power of each element.,Força de ataque de cada elemento.

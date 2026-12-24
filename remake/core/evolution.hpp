@@ -1,0 +1,54 @@
+// Evolution, the end of the cycle and hatching (docs/desenho-remake-ciclo-treino.md, "Evolução" and "Fim do ciclo";
+// docs/rom-facts.md, "Evolução"). Every function takes the growth data, which carries the species table.
+#pragma once
+
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "calendar.hpp"
+#include "farm.hpp"
+#include "growth_data.hpp"
+
+namespace remake::core {
+
+inline constexpr uint32_t kLastCheck = 21 * 60 + 30;  // no evolution check after 21:30 (ov018:0x0211E698)
+inline constexpr uint32_t kRenownToExtend = 50;
+inline constexpr uint32_t kMaxGeneration = 100, kLastEgg = 7;
+
+bool meets(const Digimon&, const Requirement&);  // a win rate with no battles is 0
+
+enum class CheckMode { Early, Deadline };  // the morning check (no defaults) and the one at the deadline
+
+// The decision of ov018:0x0211A288, simplified as the design says: the first candidate met wins (defaults only at
+// the deadline; a target the table lacks is skipped). A target past the rank's stage extends the deadline once (in
+// the early check, or with renown 50 at the deadline), else at the deadline the Digimon is lost; a target that does
+// not fit the farm's capacity is Blocked; no target at the deadline extends once with renown 50, else Lose. An
+// extension needs a next deadline above the current one.
+struct Decision {
+    enum What { None, Evolve, Blocked, Extend, Lose } what = None;
+    std::string to;  // Evolve, Blocked
+};
+Decision decide(const Farm&, uint32_t digimon, CheckMode, const GrowthData&);
+
+// The new form: each stat and AP keeps its place in the range (clamped to it), max HP down to a multiple of 10; HP
+// and TP keep their fraction; satiety stays up to the new maximum; the stage and waste clocks, battles, wins, care
+// mistakes and the extension start over; the next hunger drop is kHungerAfterMeal away. The guide records the
+// species and the path. Evolved event.
+void evolve(Farm&, uint32_t digimon, const std::string& to, const GrowthData&, std::vector<Event>&);
+// Back to an egg in place: the egg of index min(generation + 1, 7) (else the first egg of the table, else its own
+// species), generation + 1 up to 100, everything else 0, hatching at the next 07:00. Lost event.
+void lose(Farm&, uint32_t digimon, const SpeciesTable&, std::vector<Event>&);
+
+// The first minute the deadline check would fire, simulating the ticks from the farm's clock (a minute already past
+// it is the farm's own); nullopt for an egg, an unknown species or no deadline.
+std::optional<Clock> deadline_at(const Farm&, uint32_t digimon, const SpeciesTable&);
+
+// The growth rules of one played minute, after the care (Farm::step): at 07:00 eggs hatch and the early check runs;
+// then each Digimon past its deadline (until 21:30) is decided. A Blocked at the deadline is told once an hour.
+void grow_minute(Farm&, const GrowthData&, bool day_started, std::vector<Event>&);
+// The early check, at most once a day (Farm::early_check_day), from 07:00 to 21:30.
+void early_check(Farm&, const GrowthData&, std::vector<Event>&);
+
+}  // namespace remake::core

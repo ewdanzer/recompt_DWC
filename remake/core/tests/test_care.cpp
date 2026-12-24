@@ -35,7 +35,7 @@ bool same(const Farm& a, const Farm& b) {
     if (a.digimon.size() != b.digimon.size() || a.waste.size() != b.waste.size()) return false;
     for (size_t i = 0; i < a.digimon.size(); i++) {
         const Digimon &x = a.digimon[i], &y = b.digimon[i];
-        if (x.satiety != y.satiety || x.hunger_clock != y.hunger_clock || x.next_hunger != y.next_hunger ||
+        if (x.satiety != y.satiety || x.stage_clock != y.stage_clock || x.next_hunger != y.next_hunger ||
             x.since_waste != y.since_waste)
             return false;
     }
@@ -57,7 +57,7 @@ void test_slice() {
     CHECK(f.digimon.size() == 1);
     const Digimon& d = f.digimon.at(0);
     CHECK(d.species == "botamon" && d.stage == 1 && d.satiety == 4 && d.care.max_satiety == 6);
-    CHECK(d.hunger_clock == 13 && d.next_hunger == 360 && d.since_waste == 13);
+    CHECK(d.stage_clock == 13 && d.next_hunger == 360 && d.since_waste == 13);
     CHECK(d.max_hp == 320 && d.attack == 10 && d.defense == 11 && d.wisdom == 11 && d.speed == 11);
 }
 
@@ -65,13 +65,13 @@ void test_slice() {
 void test_first_drop_and_waste() {
     Farm f = slice_farm();
     std::vector<Event> e = f.step(1212 - 520);
-    CHECK(f.digimon[0].satiety == 4 && f.digimon[0].hunger_clock == 359);
+    CHECK(f.digimon[0].satiety == 4 && f.digimon[0].stage_clock == 359);
     CHECK(count(e, EventKind::Hungry) == 0);
     // waste when +0x198 reaches 190: minute 873, then 380 minutes later
     CHECK(count(e, EventKind::Soiled) == 1 && first(e, EventKind::Soiled)->minutes == 873);
     CHECK(f.waste.size() == 1 && f.waste[0].species == "botamon" && f.waste[0].minutes == 873);
     e = f.step(1);
-    CHECK(f.digimon[0].satiety == 3 && f.digimon[0].hunger_clock == 360 && f.digimon[0].next_hunger == 480);
+    CHECK(f.digimon[0].satiety == 3 && f.digimon[0].stage_clock == 360 && f.digimon[0].next_hunger == 480);
     CHECK(count(e, EventKind::Hungry) == 1 && e[0].minutes == 1213 && e[0].digimon == 0);
 }
 
@@ -84,11 +84,11 @@ void test_night() {
     const Event* day = first(e, EventKind::DayStarted);
     CHECK(day && day->minutes == 1860 && day->digimon == -1);
     const Digimon& d = f.digimon[0];
-    CHECK(d.satiety == 3 && d.hunger_clock == 413 + 540 && d.next_hunger == 960);
+    CHECK(d.satiety == 3 && d.stage_clock == 413 + 540 && d.next_hunger == 960);
     CHECK(f.waste.size() == 3 && f.waste[1].minutes == 1253 && f.waste[2].minutes == 1860 && d.since_waste == 0);
     CHECK(count(e, EventKind::Hungry) == 1);
     e = f.step(2);
-    CHECK(f.digimon[0].hunger_clock == 953 && f.digimon[0].since_waste == 0);  // 07:01 did not tick
+    CHECK(f.digimon[0].stage_clock == 953 && f.digimon[0].since_waste == 0);  // 07:01 did not tick
     // the next drop: hunger clock 960, at minute 1875
     e = f.step(12);
     CHECK(count(e, EventKind::Hungry) == 0 && f.digimon[0].satiety == 3);
@@ -117,20 +117,20 @@ void test_night_cost_follows_the_hunger_phase() {
         f.step(1319 - 520);  // 21:59: the next odd minute is the day's last tick
         Digimon& d = f.digimon[0];
         d.satiety = 6;
-        d.next_hunger = phase == 0 ? d.hunger_clock + 300 : d.hunger_clock + (120 - phase);
-        const uint32_t clock = d.hunger_clock;
+        d.next_hunger = phase == 0 ? d.stage_clock + 300 : d.stage_clock + (120 - phase);
+        const uint32_t clock = d.stage_clock;
         f.step(1);  // 22:00: the night
         const uint32_t morning_phase = (phase + 540) % 120;
         CHECK(d.satiety == (phase >= 60 ? 3u : 4u));
-        CHECK(d.hunger_clock == clock + 540);
-        CHECK(d.next_hunger == d.hunger_clock + (120 - morning_phase));
+        CHECK(d.stage_clock == clock + 540);
+        CHECK(d.next_hunger == d.stage_clock + (120 - morning_phase));
     }
 }
 
 void test_never_below_zero() {
     Farm f = slice_farm();
     f.digimon[0].satiety = 0;
-    f.digimon[0].next_hunger = f.digimon[0].hunger_clock + 1;
+    f.digimon[0].next_hunger = f.digimon[0].stage_clock + 1;
     const std::vector<Event> e = f.step(4);
     CHECK(f.digimon[0].satiety == 0 && count(e, EventKind::Hungry) == 0);
 }
