@@ -4,6 +4,8 @@
 #include <charconv>
 #include <set>
 
+#include "evolution.hpp"
+
 namespace remake::core {
 
 namespace {
@@ -16,7 +18,7 @@ constexpr uint32_t kStressTop = 100, kFameTop = 100;
 constexpr uint32_t kStressPerLoss = 10, kStressPerFall = 10;
 constexpr uint32_t kCareMistakesTop = 7;  // the injury at home raises +0x45 only below 7 (arm9:0x0205F3F0)
 constexpr uint32_t kDraw = 103;
-constexpr uint32_t kClockFramesPerMinute = 25, kClockExtraFrames = 600, kMinutesToBase = 19;
+constexpr uint32_t kClockFramesPerMinute = 25, kClockExtraFrames = 600;
 
 // An offer as the tables have it: a title, or the models of a free team.
 struct Resolved {
@@ -204,8 +206,33 @@ std::optional<BattleSetup> prepare(const Farm& f, const BattleData& data, std::s
     return s;
 }
 
+uint32_t battle_clock(uint32_t ticks) {
+    return (ticks + kClockExtraFrames) / kClockFramesPerMinute;
+}
+
 uint32_t battle_minutes(uint32_t ticks) {
-    return (ticks + kClockExtraFrames) / kClockFramesPerMinute + kMinutesToBase;
+    return battle_clock(ticks) + kMinutesToBase;
+}
+
+uint32_t away_units(uint32_t left_at, uint32_t fought, uint32_t kept) {
+    // ov019:0x02118340 [A]: cmp (fought + left_at + kept), (kDayEnd - left_at); strhi the latter, else kept + fought
+    const uint32_t room = kDayEnd - std::min(left_at, kDayEnd);
+    return fought + left_at + kept > room ? room : kept + fought;
+}
+
+std::vector<Event> come_home(Farm& f, const GrowthData& growth, uint32_t ticks) {
+    std::vector<Event> events;
+    const uint32_t fought = battle_clock(ticks);
+    const uint32_t units = away_units(minute_of_day(f.clock), fought);
+    // nothing writes the records' counters in the battle: no tick, no hunger, no HP back (battle_probe.py rewards)
+    const ClockStep s = advance(f.clock, fought);
+    for (size_t d = 0; d < f.digimon.size(); d++) pass_away(f, int32_t(d), units, events, &growth);
+    for (uint32_t k = 0; k < s.days_started; k++) {
+        events.push_back(Event{EventKind::DayStarted, -1, f.clock.minutes});
+        for (size_t d = 0; d < f.digimon.size(); d++) pass_night(f, int32_t(d), events, &growth);
+    }
+    if (s.days_started) grow_minute(f, growth, true, events);
+    return events;
 }
 
 uint32_t fame_for(uint32_t kind, int32_t round) {
@@ -281,11 +308,12 @@ CommandResult finish(Farm& f, const BattleData& data, const GrowthData& growth, 
             after_rewards->push_back(c.digimon >= 0 && size_t(c.digimon) < f.digimon.size() ? f.digimon[size_t(c.digimon)]
                                                                                               : Digimon{});
     }
-    // the care goes on through the battle's minutes, but not the base's HP return (battle_probe.py rewards: HP at home
-    // is HP at the result); the base builds its objects again at home
-    const auto later = f.step(battle_minutes(result.ticks), &growth, false);
+    // the battle's minutes, the base's pass over the counters when it opens, then the minutes at the base (HP comes back
+    // only after 11 ticks of the new object: HP at home is HP at the result, battle_probe.py rewards)
+    const auto home = come_home(f, growth, result.ticks);
+    out.events.insert(out.events.end(), home.begin(), home.end());
+    const auto later = f.step(kMinutesToBase, &growth);
     out.events.insert(out.events.end(), later.begin(), later.end());
-    for (Digimon& d : f.digimon) d.regen_ticks = 0;
     return out;
 }
 

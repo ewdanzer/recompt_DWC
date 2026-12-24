@@ -122,8 +122,14 @@ def main():
           and outcome[0].get("to") == "monzaemon",
           f"past the deadline the Numemon evolves into the Monzaemon, not an egg ({outcome})")
     when = outcome[0].get("when", {}) if outcome else {}
-    check(when.get("day") == 8 and when.get("minute_of_day", 0) >= 18 * 60,
-          f"at its deadline, day 8 after 18:00 ({when})")
+    # the battles add their units when the base opens (core::come_home), so the deadline comes before the 18:01 the
+    # save's minutes alone give; after the third title and its rest only minutes at the base are left
+    last = fights[-1] if fights else {}
+    due, home = last.get("deadline_after") or {}, last.get("home") or {}
+    check(home.get("day") == 8 and due.get("day") == 8 and due.get("minute_of_day", 0) >= home.get("minute_of_day", 1440),
+          f"after the third title the deadline is still ahead, on day 8 (home {home}, deadline {due})")
+    check(when.get("day") == due.get("day") and when.get("minute_of_day", 0) >= due.get("minute_of_day", 1440),
+          f"it evolves at that deadline ({when})")
     check(first.get("notice") == "Numemon evoluiu para Monzaemon!", f"the farm says so ('{first.get('notice')}')")
     snap = first.get("snapshot", {})
     check(snap.get("rank") == 2 and [t.get("id") for t in snap.get("titles_won", [])] == [t[0] for t in TITLES],

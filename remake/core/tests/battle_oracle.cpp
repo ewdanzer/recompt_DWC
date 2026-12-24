@@ -7,11 +7,16 @@
 // fields the battle used; on a hit whose status was drawn, status_lands must say what the original did. Needs at
 // least 300 hits, with a special, a critical, one without damage and the field for and against.
 //   battle_oracle rewards <rewards.json> --base DIR
-// What remake/tools/battle_probe.py rewards saw around a free battle and the Ace of Spring: the core's farm gets the
-// record and the state from before, and the battle's end goes through finish (the title) or apply_result and the
-// prize (the free battle: the core draws its own day's teams, so the original's team is not one of its offers), with
-// the original's winner and its final HP and TP. Battles, wins, fame, stress, HP, TP, money, the title and the farm's
-// minutes must match; the injury at home is drawn by each side with its own generator and is not compared.
+// What remake/tools/battle_probe.py rewards saw around a free battle, the Ace of Spring and a free battle with the
+// hunger running: the core's farm gets the record and the state from before, with the counters as the farm was left
+// (the result's sheet: nothing writes them in a battle), and the battle's end goes through finish (the title) or
+// apply_result, the prize and come_home (the free battle: the core draws its own day's teams, so the original's team
+// is not one of its offers), with the original's winner and its final HP and TP. When the base opens again, the units
+// the original kept for it (state + 0xC4), the minute the farm was left at, the stage clock, the waste counter, the
+// satiety and the time to the next hunger drop must match come_home's; then battles, wins, fame, stress, HP, TP,
+// money, the title and the farm's minutes at home. The counters at home are not compared: the base's ticks after it
+// opens run from its frames in the original and on odd minutes in the core. The injury at home is drawn by each side
+// with its own generator and is not compared.
 // Exits 77 without the files, 1 on a difference.
 #include <algorithm>
 #include <cstdio>
@@ -202,16 +207,32 @@ Farm farm_before(const SpeciesTable& t, const json::Value& before, uint32_t minu
     return f;
 }
 
+// The time to the next hunger drop of an original's sheet: 360 - +0x17C while the time since the meal runs (under
+// 240), then 120 - +0x178 (negative after a battle shorter than the hunger left, rom-facts "Os minutos da luta").
+int64_t until_drop(const json::Value& sheet) {
+    const int64_t since_meal = num(sheet, "since_meal");
+    return since_meal < 240 ? int64_t(kHungerAfterMeal) - since_meal : 120 - num(sheet, "hunger_phase");
+}
+
+// The first Digimon's counters as an original's sheet has them.
+void set_counters(Digimon& d, const json::Value& sheet) {
+    d.stage_clock = uint32_t(num(sheet, "stage_clock"));
+    d.since_waste = uint32_t(num(sheet, "since_waste"));
+    d.satiety = uint32_t(num(sheet, "satiety"));
+    d.next_hunger = uint32_t(int64_t(d.stage_clock) + until_drop(sheet));
+}
+
 int run_rewards(const BattleData& data, const GrowthData& growth, const std::string& file) {
     const auto doc = json::parse(read_text(file));
     if (!doc) {
         std::fprintf(stderr, "%s: not JSON\n", file.c_str());
         return 1;
     }
-    for (const char* name : {"free", "title"}) {
+    for (const char* name : {"free", "title", "hungry"}) {
         const json::Value* c = doc->find(name);
-        if (!c || !c->find("after") || !c->find("hp_result")) {
-            std::fprintf(stderr, "%s: no battle\n", name);
+        const json::Value* home_sheet = c ? c->find("sheet_home") : nullptr;
+        if (!c || !c->find("after") || !c->find("hp_result") || !home_sheet || home_sheet->type() != json::Value::Type::Object) {
+            std::fprintf(stderr, "%s: no battle, or no sheet when the base opened\n", name);
             failures++;
             continue;
         }
@@ -219,10 +240,37 @@ int run_rewards(const BattleData& data, const GrowthData& growth, const std::str
         const json::Value& after = *c->find("after");
         const uint32_t start = uint32_t(num(*c, "minutes_at_start")), end = uint32_t(num(*c, "minutes_result"));
         Farm f = farm_before(data.species(), before, start);
+        set_counters(f.digimon[0], *c->find("sheet_result"));
         BattleResult r;
         r.player_won = num(*c, "won_flag") != 0;
         // the counter's frames: the farm's minutes from the start to the result are (frames + 600) / 25 (rom-facts)
         r.ticks = end > start + 24 ? (end - start) * 25 - 600 : 0;
+        // when the base opens again: come_home from the farm as it was left (the rewards do not touch the counters)
+        Farm home = f;
+        const uint32_t left = minute_of_day(home.clock);
+        come_home(home, growth, r.ticks);
+        const Digimon& h = home.digimon[0];
+        struct Pair {
+            const char* what;
+            int64_t original, core;
+        };
+        const Pair at_home[] = {{"left at", num(*c, "left_at"), left},
+                                {"units", num(*c, "away_units"), away_units(left, battle_clock(r.ticks))},
+                                {"stage clock", num(*home_sheet, "stage_clock"), h.stage_clock},
+                                {"waste counter", num(*home_sheet, "since_waste"), h.since_waste},
+                                {"satiety", num(*home_sheet, "satiety"), h.satiety},
+                                {"next drop", until_drop(*home_sheet), int64_t(h.next_hunger) - int64_t(h.stage_clock)}};
+        bool same_home = true;
+        for (const Pair& p : at_home)
+            if (p.original != p.core) {
+                std::fprintf(stderr, "%s: base opened: %s original %lld, core %lld\n", name, p.what,
+                             (long long)p.original, (long long)p.core);
+                same_home = false;
+            }
+        std::printf("%s: left at %u, %u minutes, %u units; when the base opened: stage clock %u, waste counter %u, "
+                    "satiety %u%s\n", name, left, battle_clock(r.ticks), away_units(left, battle_clock(r.ticks)),
+                    h.stage_clock, h.since_waste, h.satiety, same_home ? "; the same as the original" : "");
+        CHECK(same_home);
         const int32_t hp = int32_t(c->find("hp_result")->find("0")->items()[0].as_int());
         const int32_t tp = int32_t(c->find("tp_result")->find("0")->items()[0].as_int());
         // the result screen comes after ov019:0x02115C90, which already put a fallen fighter's HP at 1: an HP of 1
@@ -244,15 +292,12 @@ int run_rewards(const BattleData& data, const GrowthData& growth, const std::str
             std::vector<Event> events;
             apply_result(f, kind, -1, r, events);
             if (r.player_won) f.money += uint32_t(num(*c, "prize"));  // the team's prize, as the game set it
-            f.clock.minutes = start + battle_minutes(r.ticks);
+            come_home(f, growth, r.ticks);
+            f.step(kMinutesToBase, &growth);
         }
         const Digimon& d = f.digimon[0];
         const bool title_won = std::any_of(f.titles_won.begin(), f.titles_won.end(),
                                            [&](const TitleWin& w) { return w.id == title; });
-        struct Pair {
-            const char* what;
-            int64_t original, core;
-        };
         const Pair pairs[] = {{"battles", num(after, "battles"), d.battles}, {"wins", num(after, "wins"), d.wins},
                               {"fame", num(after, "renown"), d.renown},     {"stress", num(after, "stress"), d.stress},
                               {"HP", num(after, "hp"), d.hp},               {"TP", num(after, "tp"), d.tp},

@@ -503,7 +503,7 @@ Contadores da ficha (palavras de 32 bits), todos +1 a cada 2 minutos jogados, no
 
 | Campo | O que é |
 |---|---|
-| `+0x194` | relógio do estágio: nunca volta a 0 com o dia nem com a refeição; a noite soma 540 de uma vez (`day`). É ele que a evolução compara com o prazo ("Evolução") |
+| `+0x194` | relógio do estágio: nunca volta a 0 com o dia nem com a refeição; a noite soma 540 de uma vez (`day`), e a volta de uma luta, as unidades dela ("Os minutos da luta"). É ele que a evolução compara com o prazo ("Evolução") |
 | `+0x17C` | tempo desde a última refeição: para em 240 e fica em 0 enquanto o Digimon come |
 | `+0x178` | fase da fome: só conta com `+0x17C` em 240 (até lá guarda o valor); ao chegar a 120, a saciedade cai 1 e ela volta a 0 (`phase`) |
 | `+0x198` | tempo desde a última sujeira: volta a 0 quando sai uma; a noite também soma 540 |
@@ -530,7 +530,8 @@ Fome (`day`, `feed`):
   trariam, menos 2. Com `+0x178` abaixo de 60 às 22:00 são 2 pontos; de 60 em diante, 3. Ela não fica abaixo de 3:
   se já estava abaixo, sobe a 3 (de 0 a 5 → 3 e 6 → 4 com `+0x178` em 0; 6 → 3 com 64). Sonda com `+0x178` escrito
   às 21:40: 59 às 22:00 custa 2 e 64 custa 3.
-- Não visto: o que acontece em saciedade 0 (um dia inteiro em 0 não mudou nada visível).
+- Não visto: o que acontece em saciedade 0 (um dia inteiro em 0 não mudou nada visível). Visto depois de uma luta:
+  com a saciedade em 0 e `+0x178` em −113, os 8 tiques seguintes na base não mudaram `+0x178` ("Os minutos da luta").
 
 Alimentar (`feed`, `leftover`):
 
@@ -603,7 +604,8 @@ tipo; sem nenhum, o padrão) e registra os efeitos com tempo do cercado:
   2 tiques (120 por hora) e `+0x1C` −1 a cada 6.
 - Com `+0x14` escrito como 15, o Digimon amanhece nela. Com máximo 3 000, HP 100 e TP 0, 48 minutos dão 256 (12 × 8 +
   2 × 30) e o TP fica em 0. No dia seguinte ele continua lá: o jogo não o tira.
-- A noite (`arm9:0x020843CC`) soma 540 aos tiques `+0x194` e `+0x1A4` e, só nos cercados dos tipos 15, 18 e 28 (Mini
+- A noite (`arm9:0x020843CC`, a mesma função que a base roda ao abrir depois de uma luta, com as unidades dela: "Os
+  minutos da luta") soma 540 aos tiques `+0x194` e `+0x1A4` e, só nos cercados dos tipos 15, 18 e 28 (Mini
   Infirmary, Hot Springs e o 28), chama `ov018:0x0211EA08` com 540 / 2 = 270: cada efeito com tempo age 270 / período
   vezes (135 para o HP +8 da Mini Infirmary). Os tipos 24 e 25, que também têm efeito com tempo de HP, não ganham nada à
   noite. Depois vem o `máximo / 30` (`ov018:0x021245A0`). No `remake_recovery_oracle`: de 404 a 1 484 e a 1 584. A
@@ -691,7 +693,7 @@ Campos da ficha que a evolução usa (os outros estão em "Ficha do Digimon"):
 | byte `+0x45` | erros de cuidado no estágio; adoecer soma 2 (`ov018:0x0211C560`). Outras causas não achadas |
 | `+0x48` | 0 a 100; perder uma luta soma 10, treinar com fome soma 3, o treino mexe (efeito 5). Nome não achado |
 | `+0x108`–`+0x130` | os 11 contadores: Virus, Vaccine, Data, Dragon, Beast, Aquatic, Bird, Machine, Holy, InsectPlant, Dark (a ordem dos textos 19 a 29 de `ui/txt/txt_list_txt.dat`) |
-| `+0x194` | relógio do estágio: +1 a cada 2 minutos jogados (nos ímpares) e +540 na noite; volta a 0 na evolução |
+| `+0x194` | relógio do estágio: +1 a cada 2 minutos jogados (nos ímpares), +540 na noite e as unidades de uma luta na volta dela ("Os minutos da luta"); volta a 0 na evolução |
 
 ### Treino (`ov018`)
 
@@ -835,11 +837,14 @@ jogador/máximo:adversário/máximo` (o lado do jogador é o time 0, `+0x160`):
 
 **Relógio da fazenda na luta** (`0x02112518`):
 - Anda 1 minuto a cada 25 quadros (24 e 26 alternados), metade do ritmo da fazenda. Corre da abertura da luta até uns
-  200 quadros depois do fim.
-- Da tela de resultado até a base, mais 19 minutos.
+  200 quadros depois do fim: o estado 1 da luta (`ov019:0x02117728` [A]) o liga (`arm9:0x0207B338`) e guarda o minuto
+  do dia em `luta + 0x48468`; o fim do estado 5 (`ov019:0x02118340` [A]) o para (`arm9:0x0207B2F8`). Nos menus de luta
+  ele também fica parado: `ov018:0x021175D8` [A] o para ao sair da base.
+- Da tela de resultado até a base abrir, o relógio não anda. Os "19 minutos até a base" são os da base, que corre depois
+  de abrir, até a leitura da sonda (a base vista e mais 200 quadros); o núcleo do remake os passa como minutos na base.
 - `python3 -I remake/tools/battle_probe.py clock --out build/battle/clock.jsonl`: uma luta curta (o adversário com HP
   1; quadros 4 851 a 6 151) levou 37 minutos até o resultado; uma até o fim do tempo (8 100 quadros), 312. Nas duas,
-  mais 19 até a base. Uma luta inteira dá uns 330 minutos.
+  mais 19 até a leitura em casa. Uma luta inteira dá uns 330 minutos.
 
 **Depois da luta** (`ov019:0x02115C90`), para cada Digimon do lado do jogador (`*0x02112D5C`: 1 o time 0, 2 o time 1,
 0 os dois):
@@ -855,16 +860,53 @@ Fica ferido (`+0x13C` = 1) se `sorteio mod 100 < +0x48`; nesse caso, o byte `+0x
 chance foi de 0 a 10 com a derrota e o sorteio não feriu; nas três lutas do `timeup`, as duas derrotas feriram (o mesmo
 sorteio, com a mesma semente) e a vitória, com chance 0, não.
 
-Os minutos da luta (`python3 -I remake/tools/battle_probe.py rewards`: uma luta livre perdida com o Digimon caído e o
-"Ace of Spring" vencido, a partir da fatia com um Rookie escrito):
-- o HP em casa é o do fim da luta (1 na queda, 196 na vitória): a volta do HP não corre na luta nem nos 19 minutos até
-  a base, porque o objeto da base (`ov018`) não existe com o `ov019` no slot;
-- o relógio de estágio, a fome e a sujeira da ficha andam: na luta livre (132 minutos do início à base), `+0x194`
-  subiu 121; no título, a saciedade caiu 3 e saiu uma sujeira. O ritmo não foi lido;
-- a inscrição sai ao começar (10 000 → 9 900 no resultado) e o prêmio chega em casa (15 200); o título fica marcado
+**Os minutos da luta.** Lidos em `ov018:0x021175D8`, `ov019:0x02118340`, `arm9:0x02083064` e `arm9:0x020843CC`
+(todos [A]) e medidos com `python3 -I remake/tools/battle_probe.py rewards` (uma luta livre perdida com o Digimon
+caído, o "Ace of Spring" vencido e a luta livre com a fome correndo, a partir da fatia com um Rookie escrito) e `clock`;
+`estado` é `*0x02103468`:
+- Da saída da base até ela abrir de novo, nada escreve nos contadores da ficha (`+0x194`, `+0x198`, `+0x17C`,
+  `+0x178`, `+0x1A4`; `--watch-write` no `+0x194`): o tique de 2 minutos é do objeto da base (`ov018`), que não existe
+  com o `ov019` no slot. Pelo mesmo motivo a volta do HP não corre: o HP em casa é o do fim da luta (1 na queda, 196 na
+  vitória).
+- Ao sair da base para as lutas, `ov018:0x021175D8` para o relógio e guarda o minuto do dia em `estado + 0xC8`.
+- No fim do estado 5 da luta, `ov019:0x02118340` guarda em `estado + 0xC4` as unidades da luta. Com `decorrido` =
+  minuto do dia agora − minuto do dia no início da luta: `C4 = (decorrido + C8 + C4 > 1320 − C8) ? 1320 − C8 :
+  C4 + decorrido` (comparação sem sinal; 1320 é 22:00, `*0x02112524`). O C8 entra duas vezes na soma: uma luta que
+  começa depois das 11:00 sempre dá os minutos até as 22:00, e uma que começa às 9:10 dá os minutos até que passem de
+  220, depois 770. Num título de várias rodadas o C4 se acumula entre elas (não medido).
+- Quando a base abre, `arm9:0x02083064` (em `arm9:0x02082A7C`) chama `arm9:0x020843CC`, a função da noite, com essas
+  unidades e o terceiro argumento 0, e zera `estado + 0xC4` e `+ 0xC8`. Se a base abre às 07:00 (a luta passou das
+  22:00), a noite (540, com o argumento 1) vem logo depois. Os minutos da base voltam a correr dali.
+- Com o argumento 0, a passada faz com `+0x194`, `+0x1A4` e `+0x198` o que a noite faz (somam as unidades; a sujeira
+  sai se `+0x198` passar da entrada do estágio) e com a fome também, sem o piso de 3 da saciedade. Se `+0x17C` +
+  unidades < 240, a fome não muda: o tempo desde a refeição fica parado. Senão `+0x17C` = 240, `x = +0x178 + unidades −
+  240`, a saciedade perde `x / 120` numa divisão sem sinal (`arm9:0x0202ABF4`), até 0, e `+0x178` fica com o resto com
+  sinal (`arm9:0x0202A9E8`). Com a fome já correndo e menos unidades que as que faltam para 240, `x` é negativo, o
+  quociente passa de 35 milhões e a saciedade vai a 0. Ainda com o argumento 0: uma lista de objetos do cercado (pelo
+  que fazem, a comida do chão) é comida enquanto houver espaço (cada uma zera `+0x17C` e `+0x178` e soma mordidas em
+  `+0x19C`; a cada 4, saciedade +1 e HP + máximo / 100) e perde unidades / 2 de `+0x14`; outra lista soma a `+0x1C`. Com
+  os dois argumentos: o contágio dos doentes do cercado (`+0x1B8`, `+0x140`), os companheiros de cercado (`+0x1B0`,
+  `+0x1B4`, `+0x20`) e, nos cercados dos tipos 15, 18 e 28, os efeitos com tempo (unidades / 2) / período vezes. Um
+  Digimon com `+0x194` em 0 fica de fora.
+- Medido, da saída à base aberta (a ficha lida logo depois da passada, antes do primeiro tique da base):
+
+| Luta | Saída | Decorrido | Unidades | `+0x194` | Saciedade | Outros |
+|---|---|---|---|---|---|---|
+| livre (`rewards`) | 550 | 113 | 113 | 28 → 141 | 4 → 4 | `+0x17C` fica em 28 |
+| curta (`clock`) | 550 | 37 | 37 | 28 → 65 | 4 → 4 | `+0x17C` fica em 28 |
+| "Ace of Spring" (`rewards`) | 632 | 279 | 688 | 28 → 716 | 4 → 1 | uma sujeira; `+0x178` 88 |
+| até o fim do tempo (`clock`) | 615 | 312 | 705 | 78 → 783 | 4 → 1 | uma sujeira; `+0x178` 105 |
+| livre, com `+0x17C` 240 e `+0x178` 10 escritos (`rewards`) | 550 | 113 | 113 | 28 → 141 | 4 → 0 | `+0x178` 14 → −113 |
+
+- A inscrição sai ao começar (10 000 → 9 900 no resultado) e o prêmio chega em casa (15 200); o título fica marcado
   (`*(estado + 4) + 0xCC + 8·título`); fama +3 no título; estresse +20 na queda com derrota.
-O núcleo do remake dá as mesmas batalhas, vitórias, fama, estresse, HP, TP, dinheiro, título e minutos
-(`remake_battle_rewards`).
+
+O núcleo do remake (`come_home` e `away_units` em `remake/core/titles.cpp`, `pass_away` em `care.cpp`) dá, nos três
+casos do `rewards`, o mesmo minuto da saída, as mesmas unidades e, quando a base abre, o mesmo relógio, contador de
+sujeira, saciedade e tempo até a próxima queda; e, em casa, as mesmas batalhas, vitórias, fama, estresse, HP, TP,
+dinheiro, título e minutos (`remake_battle_rewards`). Ele guarda da fome só a próxima queda: um `+0x178` negativo vira
+o mesmo tempo até ela. Não guarda a comida do chão comida na volta, o `+0x1C`, o contágio, os companheiros de
+cercado nem a regra do `+0x194` em 0 (também na noite).
 
 ### Golpes (`ov019`)
 

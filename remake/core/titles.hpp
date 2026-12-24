@@ -49,14 +49,28 @@ EntryRefusal can_enter(const Farm&, const BattleData&, std::string_view offer, c
 std::optional<BattleSetup> prepare(const Farm&, const BattleData&, std::string_view offer,
                                    const std::vector<uint32_t>& team, const std::vector<Strategy>& strategies,
                                    EntryRefusal& why);
-// The farm's minutes a battle of `ticks` takes (rom-facts "Relógio da fazenda na luta"): one per 25 frames from the
-// scene's opening to after the end (the counter's frames and about 600 more), then 19 to the base.
+// The farm's minutes from a battle's start to its result (rom-facts "Relógio da fazenda na luta"): one per 25 frames
+// from the scene's opening to after the end, the counter's frames and about 600 more.
+uint32_t battle_clock(uint32_t ticks);
+// The farm's minutes finish passes for a battle of `ticks`: battle_clock, then the 19 to the base (kMinutesToBase).
+inline constexpr uint32_t kMinutesToBase = 19;
 uint32_t battle_minutes(uint32_t ticks);
+// The units the base adds to the counters when it opens after a battle (state + 0xC4, rom-facts "Os minutos da
+// luta"): ov018:0x021175D8 keeps the minute of the day the farm is left at (`left_at`, state + 0xC8) and stops the
+// clock; ov019:0x02118340, as the battle's state 5 ends, adds the `fought` minutes since the start unless fought +
+// left_at + the units kept pass kDayEnd - left_at (the minute counted twice), and then keeps kDayEnd - left_at.
+uint32_t away_units(uint32_t left_at, uint32_t fought, uint32_t kept = 0);
+// A battle of `ticks` from now to the base opening again: the battle's minutes on the clock while nothing on the farm
+// runs (the base's overlay is not loaded), then each Digimon's pass_away with the units, and the night when the
+// battle passed 22:00 (arm9:0x02083064 runs it after the units when the base opens at 07:00), with the growth rules
+// of the day's start. Events in that order.
+std::vector<Event> come_home(Farm&, const GrowthData&, uint32_t ticks);
 // The end of a battle, at once: farm.rng consumed by the seed, the fee charged, the rewards (apply_result), the
-// injury at home (arm9:0x0205F3F0), prize and title on a win, the rank, then the battle's minutes through
-// Farm::step with `growth`. Events in that order. Refused (NotEntered, the farm unchanged) when the entry can no
-// longer be made. `after_rewards`, when given, gets the player's fighters' records (one per setup.sides[0], in order)
-// as the battle left them, before its minutes run: a deadline there may evolve them or turn them back into eggs.
+// injury at home (arm9:0x0205F3F0), prize and title on a win, the rank, then come_home and the kMinutesToBase minutes
+// at the base through Farm::step with `growth`. Events in that order. Refused (NotEntered, the farm unchanged) when the
+// entry can no longer be made. `after_rewards`, when given, gets the player's fighters' records (one per
+// setup.sides[0], in order) as the battle left them, before its minutes run: a deadline there may evolve them or turn
+// them back into eggs.
 CommandResult finish(Farm&, const BattleData&, const GrowthData&, std::string_view offer, const BattleSetup&,
                      const BattleResult&, std::vector<Digimon>* after_rewards = nullptr);
 // The rewards of ov019:0x02115C90 for each Digimon of the player in the result.

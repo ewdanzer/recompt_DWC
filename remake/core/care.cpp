@@ -11,8 +11,8 @@ namespace remake::core {
 namespace {
 
 constexpr uint32_t kHungerInterval = 120;   // hunger-clock units between drops (240 minutes)
+constexpr uint32_t kSinceMealTop = 240;     // +0x17C, the time since the last meal, stops here; then +0x178 counts
 constexpr uint32_t kMorningSatiety = 3;     // the night never leaves satiety below this (raised to it if lower)
-constexpr uint32_t kNightRest = 2;          // hunger drops the night spares: it costs the drops due in it, minus 2
 // ov018:0x0211F080 [A], which picks the Digimon's next action, makes a waste when +0x198 passes the stage's entry of
 // the table at ov018:0x0212FEF4 (filled at the start: 60 x (0, 3, 6, 10, 12, 14, 14)) and the tile under the Digimon is
 // floor (ov018:0x0211DFCC). By day that comes some ticks after the entry, when the Digimon decides (184..197 for the
@@ -27,9 +27,8 @@ constexpr uint32_t kHungryBelow = 3;
 constexpr uint32_t kRegenAfter = 10;   // ov018:0x0211CBD8: an HP step when +0x460 passes *arm9:0x020C905C / 6 = 10
 constexpr uint32_t kRegenDivisor = 100;  // the step: max / 100
 constexpr uint32_t kNightHpDivisor = 30;  // ov018:0x021245A0: the night gives max / 30
-// arm9:0x020843CC: the night moves the counters by kNightCounters and, in a cage of kind 15, 18 or 28 only, acts each
-// timed effect (kNightCounters / 2) / every times (ov018:0x0211EA08)
-constexpr uint32_t kNightTicks = kNightCounters / 2;
+// arm9:0x020843CC moves the counters by its units (the night's 540, a battle's) and, in a cage of kind 15, 18 or 28
+// only, acts each timed effect (units / 2) / every times (ov018:0x0211EA08)
 constexpr std::array<uint32_t, 3> kNightCages = {15, 18, 28};
 
 uint32_t waste_entry(const Digimon& d) { return kWasteTable[std::min<size_t>(d.stage, kWasteTable.size() - 1)]; }
@@ -68,9 +67,52 @@ void soil(Farm& farm, int32_t index, std::vector<Event>& events) {
     events.push_back(Event{EventKind::Soiled, index, farm.clock.minutes});
 }
 
+// arm9:0x020843CC [A] for one Digimon, the counters the core keeps: the night runs it with 540 units (`night`), the
+// base with a battle's units when it opens after the battle (pass_away). The original keeps the time since the meal
+// (+0x17C, up to 240) and the hunger's phase after it (+0x178); the core keeps the next drop, from which this reads
+// them back (a drop leaves 120 to the next, a meal 360).
+void pass_counters(Farm& farm, int32_t index, uint32_t units, bool night, std::vector<Event>& events) {
+    Digimon& d = farm.digimon[size_t(index)];
+    const uint32_t until = d.next_hunger - d.stage_clock;
+    const uint32_t since_meal =
+        until < kHungerInterval ? kSinceMealTop : kHungerAfterMeal - std::min(until, kHungerAfterMeal);
+    const int32_t phase = until < kHungerInterval ? int32_t(kHungerInterval - until) : 0;
+    d.stage_clock += units;
+    if (since_meal + units >= kSinceMealTop) {
+        // +0x17C goes to 240 and +0x178 takes units - 240 more; the satiety loses +0x178 / 120, a division without
+        // sign (arm9:0x0202ABF4), and +0x178 keeps the remainder with its sign (arm9:0x0202A9E8). Fewer units than the
+        // phase left to 240 (a battle under 240 units with the hunger running) make it negative: the quotient is
+        // then huge and the satiety goes to 0 (battle_probe.py: 4 -> 0, +0x178 at -113). The night's 540 cost the
+        // drops due in them, minus 2.
+        const int32_t x = phase + int32_t(units) - int32_t(kSinceMealTop);
+        const uint32_t drops = uint32_t(x) / kHungerInterval;
+        d.satiety = d.satiety > drops ? d.satiety - drops : 0;
+        if (night) d.satiety = std::max(d.satiety, kMorningSatiety);
+        d.next_hunger = d.stage_clock + uint32_t(int32_t(kHungerInterval) - x % int32_t(kHungerInterval));
+    } else {
+        d.next_hunger += units;  // +0x17C and +0x178 stand still
+    }
+    // the base builds its objects again: a meal stops, the food stays on the floor
+    d.eating = false;
+    d.meal_timer = 0;
+    d.since_waste += units;
+    if (d.since_waste > waste_entry(d) && !d.resting) soil(farm, index, events);
+    d.regen_ticks = 0;  // +0x460 starts again with the object
+}
+
+// The timed effects of the cage a resting Digimon lives in for a pass of `units` (night cages only); its kind.
+const FacilityKind* pass_timed(Farm& farm, Digimon& d, uint32_t units, const GrowthData* growth) {
+    uint32_t level = 0;
+    const FacilityKind* kind = resting_in(farm, d, growth, level);
+    if (kind && std::find(kNightCages.begin(), kNightCages.end(), kind->index) != kNightCages.end())
+        for (const TimedEffect& t : kind->timed)
+            if (t.every > 0) timed_effect(farm, d, t, level, *growth, units / 2 / t.every);
+    return kind;
+}
+
 }  // namespace
 
-void tick_minute(Farm& farm, int32_t index, std::vector<Event>& events, const GrowthData* growth, bool at_base) {
+void tick_minute(Farm& farm, int32_t index, std::vector<Event>& events, const GrowthData* growth) {
     Digimon& d = farm.digimon[size_t(index)];
     if (d.stage == 0) return;  // an egg: no hunger, no waste, no clock
     d.stage_clock++;
@@ -78,19 +120,16 @@ void tick_minute(Farm& farm, int32_t index, std::vector<Event>& events, const Gr
     // ov018:0x0211CBD8, in its order: the infirmary's timed effects act when the tick is a multiple of their period
     // (the stage clock stands for the original's tick +0x1A4, which runs with it by day), then HP comes back
     // max / 100 every 11 ticks counted while it is below the maximum; TP not by day (rom-facts "HP e TP entre lutas")
-    // Away in a battle (at_base false) the base's object, which does this, does not exist; the care goes on.
-    if (at_base) {
-        uint32_t level = 0;
-        const FacilityKind* infirmary = resting_in(farm, d, growth, level);
-        if (infirmary)
-            for (const TimedEffect& t : infirmary->timed)
-                if (t.every > 0 && d.stage_clock % t.every == 0) timed_effect(farm, d, t, level, *growth, 1);
-        if (d.hp < d.max_hp && ++d.regen_ticks > kRegenAfter) {
-            d.regen_ticks = 0;
-            d.hp = std::min(d.hp + d.max_hp / kRegenDivisor, d.max_hp);
-        }
-        if (infirmary) wake_if_done(farm, index, events);
+    uint32_t level = 0;
+    const FacilityKind* infirmary = resting_in(farm, d, growth, level);
+    if (infirmary)
+        for (const TimedEffect& t : infirmary->timed)
+            if (t.every > 0 && d.stage_clock % t.every == 0) timed_effect(farm, d, t, level, *growth, 1);
+    if (d.hp < d.max_hp && ++d.regen_ticks > kRegenAfter) {
+        d.regen_ticks = 0;
+        d.hp = std::min(d.hp + d.max_hp / kRegenDivisor, d.max_hp);
     }
+    if (infirmary) wake_if_done(farm, index, events);
     if (d.stage_clock >= d.next_hunger) {
         d.next_hunger += kHungerInterval;
         if (d.satiety > 0) {
@@ -105,32 +144,23 @@ void tick_minute(Farm& farm, int32_t index, std::vector<Event>& events, const Gr
 void pass_night(Farm& farm, int32_t index, std::vector<Event>& events, const GrowthData* growth) {
     Digimon& d = farm.digimon[size_t(index)];
     if (d.stage == 0) return;
-    // The hunger phase (+0x178): time since the last drop, 0 while the first 240 after a meal run (+0x17C). The night
-    // moves it by 540 and costs the drops that adds, minus kNightRest; the time since the meal comes out over (240).
-    const uint32_t until = d.next_hunger - d.stage_clock;
-    const uint32_t phase = until < kHungerInterval ? kHungerInterval - until : 0;
-    const uint32_t cost = (phase + kNightCounters) / kHungerInterval - kNightRest;
-    d.satiety = d.satiety > kMorningSatiety + cost ? d.satiety - cost : kMorningSatiety;
-    d.stage_clock += kNightCounters;
-    d.next_hunger = d.stage_clock + kHungerInterval - (phase + kNightCounters) % kHungerInterval;
-    d.eating = false;  // the night stops a meal; the food stays on the floor
-    d.meal_timer = 0;
-    d.since_waste += kNightCounters;
-    if (d.since_waste > waste_entry(d) && !d.resting) soil(farm, index, events);
-    // the night gives max / 30 HP and fills TP; the morning rebuilds the base's objects (+0x460 back to 0)
+    pass_counters(farm, index, kNightCounters, true, events);
+    // the night gives max / 30 HP (ov018:0x021245A0) and fills TP
     d.hp = std::min(d.hp + d.max_hp / kNightHpDivisor, d.max_hp);
     d.tp = d.max_tp;
-    d.regen_ticks = 0;
-    uint32_t level = 0;
-    if (const FacilityKind* kind = resting_in(farm, d, growth, level)) {
-        for (const TimedEffect& t : kind->timed)
-            if (t.every > 0 && std::find(kNightCages.begin(), kNightCages.end(), kind->index) != kNightCages.end())
-                timed_effect(farm, d, t, level, *growth, kNightTicks / t.every);
+    if (pass_timed(farm, d, kNightCounters, growth)) {
         // the original heals injury only with items, which b1 leaves out: a night in the infirmary heals it
         // (task 5's ruling of the battle plan)
         d.injured = false;
         wake_if_done(farm, index, events);
     }
+}
+
+void pass_away(Farm& farm, int32_t index, uint32_t units, std::vector<Event>& events, const GrowthData* growth) {
+    Digimon& d = farm.digimon[size_t(index)];
+    if (d.stage == 0) return;
+    pass_counters(farm, index, units, false, events);
+    if (pass_timed(farm, d, units, growth)) wake_if_done(farm, index, events);
 }
 
 const Facility* infirmary_of(const Farm& farm, const GrowthData& growth) {

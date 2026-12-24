@@ -36,7 +36,8 @@ of a free battle and checks its nine levels, at the base, in the match menu and 
 arm9:0x020636A8 (docs/rom-facts.md, "Luta (ov019)"): the largest row n of 0..24 of the table at arm9:0x020CA60C whose
 column is at most the attribute. timeup: one free battle where no move does damage (attack level 0, defense and AP
 levels 24 on both sides) with the HP of --hp written, to the end of the clock. clock: a short battle (the opponent at
-HP 1) and then a harmless one, to compare the farm clock with each battle's length. anims: a free battle sampled every
+HP 1) and then a harmless one, to compare the farm clock and the units the base adds to the counters when it opens
+again (state + 0xC4, docs/rom-facts.md "Os minutos da luta") with each battle's length. anims: a free battle sampled every
 2 frames: each fighter's state (+0x17C, +0x168, +0x84), HP and the animation sequence its sprite shows, found by
 matching the animation banks in RAM with the fighter's own digimon/<base>_main.nanr.
 
@@ -432,10 +433,40 @@ def records_of(g, state, team):
     return [g.u32(t + 0x1C + 4 * s) for s in range(3) if mask >> s & 1]
 
 
+# The global state's words for the time away (docs/rom-facts.md, "Os minutos da luta"): the units the base adds to the
+# counters when it opens (ov019:0x02118340) and the minute of the day the farm was left at (ov018:0x021175D8); the
+# base's pass (arm9:0x02083064) zeroes both.
+AWAY_UNITS, LEFT_AT = 0xC4, 0xC8
+
+
+def until_home(g, frames, tap):
+    """until(g, BASE_OVERLAY, frames, tap), the same taps on the same frames, which also reads sheet() right after the
+    base's pass over the counters (state + LEFT_AT back to 0), looked at every 4 frames: before the base's first tick,
+    which comes some 50 frames later. Returns (whether the base came, the sheet then or None)."""
+    state = g.u32(STATE)
+    end, home = g.frame + frames, None
+
+    def look():
+        nonlocal home
+        if home is None and g.u32(state + LEFT_AT) == 0:
+            home = sheet(g)
+
+    while g.frame < end:
+        look()
+        if BASE_OVERLAY in g.overlay():
+            return True, home
+        g.event(6, f"TOUCH {tap[0]} {tap[1]}", 0)             # g.tap(*tap, 94), in steps
+        for step in (4,) * 23 + (2,):
+            g.run(step)
+            look()
+    return False, home
+
+
 def fight(g, hp=None, harmless=False, frames=12000):
     """The free battle that just started, to its result and home. hp: {team: (HP, max HP)} written into the fighters'
     records; harmless: attack level 0, defense and the five AP levels 24 on both sides, so that no move does damage.
-    Returns the frames, the farm clock and the records at the start, at the result and at home."""
+    Returns the frames, the farm clock and the records at the start, at the result and at home, the units kept for the
+    base and the minute the farm was left at (read at the result), and the sheet when the base's pass has run."""
     state = g.u32(STATE)
     out = {"frame_start": g.frame, "minutes_start": g.u32(MINUTES)}
     for team in (0, 1):
@@ -455,8 +486,8 @@ def fight(g, hp=None, harmless=False, frames=12000):
     out.update({"frame_result": g.frame, "minutes_result": g.u32(MINUTES), "won_flag": g.u32(state + 0xCF4),
                 "hp_result": {team: [g.u32(r + 0x58) for r in records_of(g, state, team)] for team in (0, 1)},
                 "tp_result": {team: [g.u32(r + 0x5C) for r in records_of(g, state, team)] for team in (0, 1)},
-                "sheet_result": sheet(g)})
-    out["home"] = until(g, BASE_OVERLAY, 5000, (128, 90))
+                "sheet_result": sheet(g), "away_units": g.u32(state + AWAY_UNITS), "left_at": g.u32(state + LEFT_AT)})
+    out["home"], out["sheet_home"] = until_home(g, 5000, (128, 90))
     g.run(200)
     out.update({"minutes_home": g.u32(MINUTES), "battles": g.u32(mine + 0x24) - before["battles"],
                 "wins": g.u32(mine + 0x28) - before["wins"], "injured": g.u32(mine + 0x13C),
@@ -469,7 +500,7 @@ def fight(g, hp=None, harmless=False, frames=12000):
 # campeonato"): money state + 0x1574, the rank the u16 *(state + 4) + 0xAF4, a title won *(state + 4) + 0xCC + 8 n
 SHEET = {"renown": 0x20, "battles": 0x24, "wins": 0x28, "stress": 0x48, "hp": 0x58, "tp": 0x5C, "max_hp": 0x60,
          "max_tp": 0x64, "injured": 0x13C, "sick": 0x140, "stage_clock": 0x194, "since_waste": 0x198, "satiety": 0x08,
-         "cage": 0x14}
+         "cage": 0x14, "since_meal": 0x17C, "hunger_phase": 0x178}
 ACE_OF_SPRING = 8  # a title of spring's third day, group 0, one Digimon (titles.json: title_8)
 
 
@@ -483,21 +514,30 @@ def sheet(g):
     return out
 
 
+# rewards' third case: the hunger already running when the farm is left (+0x17C at 240, +0x178 at 10): the free
+# battle's 113 units are fewer than the 240 - +0x178 left, and the satiety goes to 0 (rom-facts "Os minutos da luta")
+HUNGRY = {0x17C: 240, 0x178: 10}
+
+
 def run_rewards(args):
     """rewards: from the slice save with a Rookie written (--species, 50 by default), a free battle against the day's
-    first team, and in a second session the Ace of Spring, with the date written as spring's third day at 10:00. For
-    each, the record and the state before, at the result and at home, the winner, the kind and the teams: what
+    first team, in a second session the Ace of Spring, with the date written as spring's third day at 10:00, and in a
+    third the free battle again with the hunger running (HUNGRY). For each, the record and the state before, at the
+    result, when the base's pass has run and at home, the winner, the kind and the teams: what
     remake/core/tests/battle_oracle.cpp rewards gives finish."""
     doc = {}
-    for case in ("free", "title"):
+    for case in ("free", "title", "hungry"):
         g = open_base(args, "rewards-" + case)
         try:
             g.write(first_record(g), args.species if args.species is not None else 50)
             if case == "title":
                 g.write(MINUTES, 2 * 1440 + 600)
             g.run(300)
+            if case == "hungry":
+                for offset, value in HUNGRY.items():
+                    g.write(first_record(g) + offset, value)
             before = sheet(g)
-            seen = start_free_battle(g, 1) if case == "free" else start_title(g)
+            seen = start_title(g) if case == "title" else start_free_battle(g, 1)
             out = {"before": before, "started": seen["started"], "battle_kind": seen.get("battle_kind"),
                    "title": seen.get("title"), "prize": seen.get("prize"), "rounds": seen.get("rounds"),
                    "teams": seen.get("teams"), "lineup": seen.get("lineup"), "field": seen.get("field"),

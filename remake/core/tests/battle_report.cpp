@@ -193,7 +193,7 @@ int main(int argc, char** argv) {
             d.injured = d.sick = d.near_death = false;
         }
         f.stock.food = f.stock.protein = 50;
-        f.step(kMinutesPerDay, nullptr, true);
+        f.step(kMinutesPerDay, nullptr);
     }
     if (first > 0) std::printf("first day with 50 %% of wins or more: day %d\n", first);
     else std::printf("no day with 50 %% of wins or more within %u days\n", days);

@@ -1,6 +1,7 @@
 // Entering a battle and its end (docs/plano-remake-batalha.md, task 12) with the battle fixture: the rewards and
 // their limits, today's offers, every refusal in order, the free battle, the fee, prize, title and rank at the end,
-// the battle's minutes through the night and a deadline, and the seed peeked from the farm's generator.
+// the battle's minutes through the night and a deadline, the counters the base moves at once when it opens after a
+// battle, and the seed peeked from the farm's generator.
 #include <algorithm>
 #include <cstdio>
 #include <string>
@@ -280,9 +281,11 @@ void test_finish_title() {
     CHECK(battle_minutes(1000) == (1000 + 600) / 25 + 19 && f.clock.minutes == at_day(kSpringCupDay, 600) + 83);
     CHECK(f.digimon[0].battles == 1 && f.digimon[0].wins == 1 && f.digimon[0].renown == 3);
     CHECK(f.rng != rng_before && f.rank == 0);  // one title of group 0: the rank needs two
-    // the base does not run while they are away: HP comes home as the battle left it (battle_probe.py rewards)
-    CHECK(f.digimon[0].hp == 200 && f.digimon[0].regen_ticks == 0);
-    CHECK(f.digimon[0].stage_clock >= 40);  // the care goes on: 83 minutes are about 41 ticks
+    // the base does not run while they are away: HP comes home as the battle left it (battle_probe.py rewards); the
+    // base's new object counts the 10 ticks of 664..683, one short of a step
+    CHECK(f.digimon[0].hp == 200 && f.digimon[0].regen_ticks == 10);
+    // the stage clock: the battle's 64 units when the base opens (64 + 600 stays under 1320 - 600), then 10 ticks
+    CHECK(away_units(600, 64) == 64 && f.digimon[0].stage_clock == 64 + 10);
     // the next battle gets another seed
     const BattleSetup next = *prepare(f, d, "free:0", {0}, {}, why);
     CHECK(next.seed != s.seed);
@@ -402,6 +405,73 @@ void test_night_and_deadline() {
     CHECK(lost.rank == 1 && lost.digimon[1].species != "monzaemon");
 }
 
+// The farm left at `minute` with both Digimon's counters as the probe's Rookie had them when it left: stage clock and
+// waste counter 28, satiety 4, `since_meal` units since the last meal (+0x17C) and the hunger's phase (+0x178).
+Farm left_at(uint32_t minute, uint32_t since_meal = 28, uint32_t phase = 0) {
+    Farm f = farm(at_day(kSpringCupDay, minute));
+    for (Digimon& d : f.digimon) {
+        d.stage_clock = d.since_waste = 28;
+        d.satiety = 4;
+        d.next_hunger = since_meal < 240 ? 28 + kHungerAfterMeal - since_meal : 28 + 120 - phase;
+    }
+    return f;
+}
+// The battle's ticks whose result comes `minutes` after its start ((ticks + 600) / 25, rom-facts).
+constexpr uint32_t ticks_for(uint32_t minutes) { return minutes * 25 - 600; }
+
+void test_battle_stage_clock() {
+    // The stage clock (+0x194) does not run in a battle: the base adds the units ov019:0x02118340 kept in one pass when
+    // it opens again (arm9:0x020843CC), then the 19 minutes to the base tick at the base (docs/rom-facts.md, "Os
+    // minutos da luta"). Measured with battle_probe.py rewards.
+    const BattleData d = data();
+    const GrowthData g = growth();
+    EntryRefusal why;
+    // the free battle: left at 09:10, the result 113 minutes later: +113 for each Digimon of the farm, then the ticks
+    // of 663..682 (9); the 141 units since the meal stay under 240: the hunger stands still
+    Farm f = left_at(550);
+    finish(f, d, g, "free:0", *prepare(f, d, "free:0", {1}, {}, why), result(true, 200, false, ticks_for(113), 1));
+    CHECK(f.clock.minutes == at_day(kSpringCupDay, 682));
+    for (const Digimon& x : f.digimon) {
+        CHECK(x.stage_clock == 28 + 113 + 9 && x.since_waste == 28 + 113 + 9 && x.satiety == 4);
+        CHECK(x.next_hunger - x.stage_clock == kHungerAfterMeal - 28 - 9);
+    }
+    CHECK(f.waste.empty());
+    // the title: left at 10:32, 279 minutes: 279 + 632 passes 1320 - 632, so the units are 688, the minutes to 22:00
+    // (the original adds the minute it left at twice); the waste counter passes the Rookie's 600 and the satiety
+    // loses (688 - 240) / 120 = 3
+    Farm t = left_at(632);
+    finish(t, d, g, "free:0", *prepare(t, d, "free:0", {1}, {}, why), result(true, 200, false, ticks_for(279), 1));
+    const Digimon& rookie = t.digimon[1];
+    CHECK(rookie.stage_clock == 28 + 688 + 9 && rookie.since_waste == 9 && rookie.satiety == 1);
+    CHECK(rookie.next_hunger == 28 + 688 + 120 - 448 % 120);
+    CHECK(std::count_if(t.waste.begin(), t.waste.end(), [](const Waste& w) { return w.digimon == 1; }) == 1);
+    // the hunger already running (+0x17C at 240, +0x178 at 14): 14 + 113 - 240 is negative, the original divides it
+    // without sign and the satiety goes to 0 (battle_probe.py: 4 -> 0, +0x178 -113); the next drop is 120 + 113 away
+    Farm h = left_at(550, 240, 14);
+    finish(h, d, g, "free:0", *prepare(h, d, "free:0", {1}, {}, why), result(true, 200, false, ticks_for(113), 1));
+    CHECK(h.digimon[1].satiety == 0 && h.digimon[1].stage_clock == 28 + 113 + 9);
+    CHECK(h.digimon[1].next_hunger == 28 + 113 + 120 + 113);
+    // the units alone: the minutes while fought + left_at (+ units kept) stays within 1320 - left_at, else that room
+    CHECK(away_units(550, 113) == 113 && away_units(632, 279) == 688 && away_units(550, 220) == 220 &&
+          away_units(550, 221) == 770 && away_units(550, 50, 100) == 150 && away_units(550, 100, 150) == 770);
+    CHECK(battle_clock(ticks_for(113)) == 113 && battle_minutes(ticks_for(113)) == 113 + kMinutesToBase);
+    // a battle at 21:40 that passes 22:00: the 20 minutes to 22:00, then the night (arm9:0x02083064), then the base's
+    // minutes from 07:44 (the battle's 44 minutes past 22:00 stay on the clock): 07:45..08:03 tick 10 times
+    Farm n = left_at(1300);
+    const CommandResult night = finish(n, d, g, "free:0", *prepare(n, d, "free:0", {1}, {}, why),
+                                       result(true, 200, false, ticks_for(64), 1));
+    CHECK(away_units(1300, 64) == 20 && n.digimon[1].stage_clock == 28 + 20 + 540 + 10);
+    CHECK(n.digimon[1].satiety == 3 && minute_of_day(n.clock) == 8 * 60 + 3);
+    const auto nk = kinds(night.events);
+    CHECK(std::count(nk.begin(), nk.end(), EventKind::DayStarted) == 1);
+    // an egg's counters do not move
+    Farm e = left_at(550);
+    e.digimon[0].stage = 0;
+    e.digimon[0].hatch_at = at_day(kSpringCupDay + 5, 0);
+    finish(e, d, g, "free:0", *prepare(e, d, "free:0", {1}, {}, why), result(true, 200, false, ticks_for(113), 1));
+    CHECK(e.digimon[0].stage_clock == 28 && e.digimon[0].satiety == 4);
+}
+
 }  // namespace
 
 int main() {
@@ -413,6 +483,7 @@ int main() {
     test_free_battle();
     test_injury();
     test_night_and_deadline();
+    test_battle_stage_clock();
     if (failures) std::fprintf(stderr, "%d check(s) failed\n", failures);
     return failures ? 1 : 0;
 }

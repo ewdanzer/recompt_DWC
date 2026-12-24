@@ -116,9 +116,8 @@ public:
     // Plays `minutes` minutes, one at a time; the events come in the order they happened. Care ticks on odd minutes
     // except 07:01; 22:00 is the night (pass_night) and 07:00 of the next day. With `growth`, each minute then runs
     // the growth rules (evolution.hpp: hatching and the early check at 07:00, the deadline check); without it, the
-    // care alone. With `at_base` false the Digimon are away (a battle: the base's overlay is not loaded): the care goes
-    // on but HP does not come back and the infirmary does nothing (titles.cpp, finish).
-    std::vector<Event> step(uint32_t minutes, const GrowthData* growth = nullptr, bool at_base = true);
+    // care alone. These are minutes at the base: a battle's minutes are come_home's (titles.hpp).
+    std::vector<Event> step(uint32_t minutes, const GrowthData* growth = nullptr);
     // The early evolution check once a day (evolution.hpp), for the bridge to call after loading.
     std::vector<Event> enter(const GrowthData& growth);
 };
@@ -129,9 +128,15 @@ bool is_tick_minute(const Clock&);
 
 // The care rules of one played minute and of the night (care.cpp). None of them acts on an egg. With `growth`, a
 // resting Digimon also gets the infirmary's timed effects.
-void tick_minute(Farm&, int32_t index, std::vector<Event>& events, const GrowthData* growth = nullptr,
-                 bool at_base = true);
+void tick_minute(Farm&, int32_t index, std::vector<Event>& events, const GrowthData* growth = nullptr);
 void pass_night(Farm&, int32_t index, std::vector<Event>& events, const GrowthData* growth = nullptr);
+// What the base does to a Digimon's counters when it opens again after a battle (arm9:0x02083064 runs
+// arm9:0x020843CC with the units the battle kept, state + 0xC4, and no night): the stage clock and the waste counter
+// take `units` at once, the hunger as the night's (without its floor of 3: fewer units than the hunger left to 240
+// empty the satiety), a meal stops, and a Digimon resting in a cage of kind 15, 18 or 28 gets its timed effects
+// (units / 2) / every times. The rest of the original's pass (food left on the floor eaten, contagion, cage mates)
+// is not kept, nor its leaving out a Digimon whose stage clock is 0 (as the night's). None of it acts on an egg.
+void pass_away(Farm&, int32_t index, uint32_t units, std::vector<Event>& events, const GrowthData* growth = nullptr);
 // The farm's infirmary: its first facility whose kind has a timed effect that gives HP (the original's cage type
 // +0x14 takes the first cage of the farm with that type, ov018:0x02118CB8). nullptr when there is none.
 const Facility* infirmary_of(const Farm&, const GrowthData&);

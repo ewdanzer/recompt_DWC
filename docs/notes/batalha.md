@@ -75,8 +75,9 @@ As quatro origens:
 - **O dano golpe a golpe** (`remake_battle_hits`): a luta da rota seis vezes, com lutadores escritos na RAM (níveis,
   defesa no topo, campo a favor e contra, ajuste, reforços). O `damage()` do núcleo dá o HP do original nas 421
   chamadas, e o `status_lands()` dá o resultado dos 7 estados sorteados.
-- **As recompensas** (`remake_battle_rewards`): um título (o Ace of Spring) e uma luta livre no port, depois o mesmo
-  fim pelo núcleo.
+- **As recompensas** (`remake_battle_rewards`): um título (o Ace of Spring), uma luta livre e a mesma luta livre com a
+  fome correndo no port, depois o mesmo fim pelo núcleo; também os contadores (relógio do estágio, lixo, saciedade e
+  próxima queda) quando a base abre.
 - **HP e TP entre lutas** (`remake_recovery_oracle`), fora e dentro da enfermaria:
   - na enfermaria, +8 de HP a cada 2 ticks;
   - na noite, cada efeito periódico age (540 / 2) / período vezes, só nas instalações de tipo 15, 18 e 28;
@@ -223,7 +224,8 @@ O ledger teve 152 decisões, contando as da revisão final. As que mudam o que s
 - **O relógio da luta:**
   - não há "120" na RAM: o relógio é 120 − contador/60 e a luta acaba em 7 200;
   - a fazenda anda (contagens + 600)/25 + 19 minutos;
-  - o HP em casa é o do fim da luta: a volta do HP para durante a luta, mas a fome e o lixo continuam.
+  - o HP em casa é o do fim da luta: a volta do HP para durante a luta. Na revisão do relógio do estágio (abaixo), a
+    fome e o lixo também param na luta e andam de uma vez quando a base abre.
 - **Ofertas:**
   - um título acima do grupo do rank não aparece;
   - o time proposto é quem pode entrar sozinho, na ordem da fazenda;
@@ -260,9 +262,17 @@ O ledger teve 152 decisões, contando as da revisão final. As que mudam o que s
 - **b3:**
   - treino entre os seus, eliminatórias, campeonato, o final e o desafio do "President";
   - os títulos de mais de uma rodada e a recuperação de 30 % entre rodadas (`ov019:0x02115C90`, já lida).
-- **O relógio do estágio durante a luta:** o original soma +121 em 132 minutos de luta (rom-facts, "Os minutos
-  da luta", medido com `battle_probe.py rewards`); o núcleo soma +1 nos minutos ímpares, cerca de 66. Uma luta longa gasta cerca de 150 unidades a
-  menos do prazo no remake. A regra do original não foi lida; é o próximo ponto a conferir.
+- **O relógio do estágio durante a luta** (resolvido depois do b1; rom-facts, "Os minutos da luta"): na luta nada
+  anda. Quando a base abre, `arm9:0x020843CC` (a função da noite) soma de uma vez as unidades que `ov019:0x02118340`
+  guardou: os minutos da luta, ou os minutos até as 22:00 desde a saída quando minutos + saída passam de 1320 − saída
+  (o original conta a saída duas vezes). Dos 121 da luta livre, 113 são da luta e 8 da base depois de abrir; o título
+  das 10:32 soma 688 em 279 minutos. A mesma passada faz a fome da noite sem o piso de 3: com a fome já correndo, uma
+  luta curta zera a saciedade. O núcleo faz o mesmo (`come_home`, `away_units`, `pass_away`), os "19 minutos até a base"
+  passaram a ser minutos na base, e o `remake_battle_rewards` compara os contadores quando a base abre em três lutas.
+  No `remake_battle_acceptance`, o prazo do Numemon (18:01 do dia 8 contando só a base) chega às 14:55 depois dos três
+  títulos; o aceite confere a evolução no prazo que o núcleo projeta depois do terceiro título.
+  Fora do núcleo, por ora: a comida do chão que o original come na volta, o contágio e os companheiros de cercado, o
+  acúmulo das unidades entre as rodadas de um título.
 - **Sem dono ainda:**
   - itens que curam lesão (hoje, a noite na enfermaria);
   - o que o título destrava fora da luta (loja, portões de caça; o save já guarda os títulos);

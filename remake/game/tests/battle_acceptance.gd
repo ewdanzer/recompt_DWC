@@ -5,7 +5,9 @@ extends SceneTree
 ## (ArtPacks.packs_dir points there, never at the player's user://packs), so nothing asks the ROM cache.
 ##   --run first: the save is made first, in --save-dir: the new game's farm with a strong Numemon (the fixture's
 ##     Rookie: attack 40, HP 1500, 2 battles), rank 0, on the morning of the first title (the new game's own day), its
-##     stage clock set so that its deadline falls on spring day 8 at 18:01, after the third title. Then: Continue; for
+##     stage clock set so that its deadline falls on spring day 8 at 18:01 counting minutes at the base only (a battle
+##     adds its own units when the base opens, core::come_home: the three titles bring it some hours earlier, still
+##     after the third). Then: Continue; for
 ##     the Spring Cup (day 1), the Rookie Cup (day 5) and the Bloom Cup (day 8): Fight (controller X), the title, the
 ##     team of one, Fight, the battle at 4x (the controller's shoulder, twice) to its end, the result, Continue (A);
 ##     Rest on the sheet until full (the button disabled, with its reason, when nothing is missing); the days pass
@@ -117,6 +119,7 @@ func _first(farm: Node, core: FarmCore, menu: StatusMenu, summary: Dictionary) -
 		if not fight.get("finished", false):
 			break
 		await _rest(core, menu, fight)
+		fight["deadline_after"] = core.snapshot()["digimon"][0]["deadline"]  # only minutes at the base are left
 	summary["fights"] = fights
 	# the deadline: within the next day, the Numemon evolves (or goes back to an egg)
 	var outcome := []
@@ -185,6 +188,7 @@ func _fight(farm: Node, core: FarmCore, id: String, fight: Dictionary) -> void:
 	core.paused = true
 	fight["finished"] = farm.battle_scene == null and farm.visible
 	var after: Dictionary = core.snapshot()
+	fight["home"] = _when(core)
 	fight["rank"] = after["rank"]
 	fight["titles_won"] = after["titles_won"].map(func(t: Dictionary) -> String: return t["id"])
 	fight["money"] = [before["money"], after["money"]]

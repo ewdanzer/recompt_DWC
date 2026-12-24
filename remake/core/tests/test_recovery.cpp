@@ -159,6 +159,20 @@ void test_infirmary() {
     CHECK(in.wake(0).refusal == Refusal::None);
     in.step(2, &g);
     CHECK(in.waste.size() == 1);
+    // back from a battle (pass_away, arm9:0x020843CC with the battle's units): 113 units act the HP +8 of the
+    // Mini Infirmary (113 / 2) / 2 = 28 times, without the night's max / 30; the zoo (kind 24) gives nothing
+    Farm away = hurt();
+    away.rest(0, g);
+    std::vector<Event> back;
+    pass_away(away, 0, 113, back, &g);
+    CHECK(away.digimon[0].hp == 100 + 8 * 28 && away.digimon[0].tp == 0 && away.digimon[0].resting);
+    Farm zoo_away = no_infirmary();
+    zoo_away.facilities.push_back({"zoo", 0});
+    zoo_away.digimon[0].max_hp = 3000;
+    zoo_away.digimon[0].hp = 318;
+    CHECK(zoo_away.rest(0, g).refusal == Refusal::None);
+    pass_away(zoo_away, 0, 113, back, &g);
+    CHECK(zoo_away.digimon[0].hp == 318);
     // nor on the morning while it rests (HP 100 + 100 + 8 x 135 is still below 3 000)
     Farm bed = hurt();
     bed.rest(0, g);
