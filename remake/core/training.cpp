@@ -11,8 +11,8 @@ namespace remake::core {
 namespace {
 
 constexpr int32_t kAffinityLimit = 1000000;  // the save's bound (farm.schema.json)
-constexpr uint32_t kFatigueMax = 100;
-constexpr uint32_t kHungryFatigue = 3;  // trained with satiety 0
+constexpr uint32_t kStressMax = 100;
+constexpr uint32_t kHungryStress = 3;  // trained with satiety 0
 constexpr uint64_t kMaxPreviewCases = 2000000;
 
 // A draw of 0..n-1 for one variation: the generator in train, every value in turn in preview.
@@ -75,22 +75,7 @@ int32_t apply_gain(Digimon& d, Category c, int32_t amount, const GrowthData& gro
     return int32_t(int64_t(v) - int64_t(before));
 }
 
-int32_t apply_effect(Digimon& d, EffectKind kind, int32_t amount) {
-    auto move = [](uint32_t& v, int32_t a, int64_t low, int64_t high) {
-        const uint32_t before = v;
-        v = uint32_t(std::clamp<int64_t>(int64_t(v) + a, low, high));
-        return int32_t(int64_t(v) - int64_t(before));
-    };
-    switch (kind) {
-        case EffectKind::Satiety: return move(d.satiety, amount, 0, d.care.max_satiety);
-        case EffectKind::Hp: return move(d.hp, amount, 1, std::max<uint32_t>(d.max_hp, 1));
-        case EffectKind::Battles: return move(d.battles, amount, 0, std::numeric_limits<int32_t>::max());
-        case EffectKind::Fatigue: return move(d.fatigue, amount, 0, kFatigueMax);
-    }
-    return 0;
-}
-
-// The outcome's gains, then the effects, then the hungry fatigue: what one session does once the roll is known.
+// The outcome's gains, then the effects, then the hungry stress: what one session does once the roll is known.
 void apply_outcome(Digimon& d, const FacilityKind& kind, size_t outcome, uint32_t season, uint32_t level,
                    const GrowthData& growth, const Draw& draw, Event& e) {
     const Species* species = growth.species_for(d.species, d.stage);
@@ -105,7 +90,7 @@ void apply_outcome(Digimon& d, const FacilityKind& kind, size_t outcome, uint32_
         const int32_t amount = modified_effect(x.amount, season, level, draw_for(m, draw), m);
         e.effects.push_back({x.kind, apply_effect(d, x.kind, amount)});
     }
-    if (hungry) e.effects.push_back({EffectKind::Fatigue, apply_effect(d, EffectKind::Fatigue, kHungryFatigue)});
+    if (hungry) e.effects.push_back({EffectKind::Stress, apply_effect(d, EffectKind::Stress, kHungryStress)});
 }
 
 struct Checked {
@@ -122,6 +107,7 @@ Checked check(const Farm& farm, uint32_t index, std::string_view facility, const
     const Digimon& d = farm.digimon[index];
     if (d.stage == 0) return {Refusal::IsEgg};
     if (d.injured || d.sick || d.near_death) return {Refusal::Unwell};
+    if (d.resting) return {Refusal::Resting};  // in the infirmary (task 13 of the battle plan)
     if (d.hp <= d.max_hp / 10) return {Refusal::TooWeak};  // ov018:0x02120E80
     const FacilityKind* kind = growth.facility(facility);
     if (!kind || kind->outcomes.empty()) return {Refusal::NoTraining};
@@ -140,6 +126,21 @@ int32_t modified_amount(int32_t amount, uint32_t season, uint32_t level, int32_t
 int32_t modified_effect(int32_t amount, uint32_t season, uint32_t level, int32_t jitter_draw, const Modifier& m) {
     amount = season_and_level(amount, season, level, m, false);
     return amount + (m.jitter > 0 ? jitter_draw - m.jitter : 0);
+}
+
+int32_t apply_effect(Digimon& d, EffectKind kind, int32_t amount) {
+    auto move = [](uint32_t& v, int32_t a, int64_t low, int64_t high) {
+        const uint32_t before = v;
+        v = uint32_t(std::clamp<int64_t>(int64_t(v) + a, low, high));
+        return int32_t(int64_t(v) - int64_t(before));
+    };
+    switch (kind) {
+        case EffectKind::Satiety: return move(d.satiety, amount, 0, d.care.max_satiety);
+        case EffectKind::Hp: return move(d.hp, amount, 1, std::max<uint32_t>(d.max_hp, 1));
+        case EffectKind::Battles: return move(d.battles, amount, 0, std::numeric_limits<int32_t>::max());
+        case EffectKind::Stress: return move(d.stress, amount, 0, kStressMax);
+    }
+    return 0;
 }
 
 CommandResult Farm::train(uint32_t index, std::string_view facility, const GrowthData& growth) {

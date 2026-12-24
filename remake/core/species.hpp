@@ -20,6 +20,21 @@ struct CareParams {
     bool operator==(const CareParams&) const = default;
 };
 
+// What the battle reads of a species (docs/rom-facts.md, "Golpes" and "Luta"); the base layer has it for the species
+// with moves.
+enum class Attribute : uint8_t { Free, Vaccine, Virus, Data };
+struct SpeciesBattle {
+    uint32_t type = 0;                    // the row of the field table
+    uint32_t crit_level = 0;              // 0..3, the crit table's entry
+    // the model's scale in thousandths (species +0x2C, a float): the fighter walks at scale × 1.875 pixels a frame
+    // (docs/rom-facts.md, "Ritmo da luta"); invented 1.0 for a battle without it (a species the ROM lacks)
+    uint32_t scale = 1000;
+    std::optional<Attribute> attribute;   // not found in the ROM: a remake layer may set it
+    std::vector<std::string> moves;       // move ids, the normal one first
+    std::array<std::array<uint32_t, 2>, 3> sp_pairs{};  // the SP an evolution may draw from
+    bool operator==(const SpeciesBattle&) const = default;
+};
+
 struct Species {
     std::string id;
     std::optional<uint32_t> index;  // the original's, in the base layer only (for the extractor and the tests)
@@ -30,6 +45,7 @@ struct Species {
     uint32_t size = 0;      // what it takes of the farm's capacity
     // the stat table row each range starts at: hp tp attack defense wisdom speed heat cold thunder light darkness
     std::array<uint32_t, 11> stat_levels{};
+    std::optional<SpeciesBattle> battle;
 };
 
 // Frozen: lower case, and every byte outside [a-z0-9_] becomes '_'. Changing it breaks every save.

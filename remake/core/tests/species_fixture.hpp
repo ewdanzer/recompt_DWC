@@ -9,7 +9,7 @@
 #include "farm_json.hpp"
 #include "species.hpp"
 
-inline const char* kBotamonLayer = R"({"layer": "base", "format": 1, "extractor": 3, "species": [
+inline const char* kBotamonLayer = R"({"layer": "base", "format": 1, "extractor": 4, "species": [
     {"id": "botamon", "index": 14, "name": "BOTAMON", "sprite_base": "m007_botamon", "stage": 1,
      "care": {"max_satiety": 6}, "deadline": 1440, "size": 12,
      "stat_levels": {"hp": 1, "tp": 0, "attack": 0, "defense": 0, "wisdom": 0, "speed": 0, "heat": 1, "cold": 0, "thunder": 0, "light": 0, "darkness": 0}}]})";

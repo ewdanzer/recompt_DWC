@@ -5,7 +5,7 @@ extends RefCounted
 
 const STAT_KEYS := {"hp": "HP", "tp": "TP", "attack": "ATTACK", "defense": "DEFENSE", "wisdom": "WISDOM",
 		"speed": "SPEED"}
-const EFFECT_KEYS := {"satiety": "SATIETY", "hp": "HP", "battles": "BATTLES", "fatigue": "FATIGUE"}
+const EFFECT_KEYS := {"satiety": "SATIETY", "hp": "HP", "battles": "BATTLES", "stress": "STRESS"}
 const AFFINITIES := ["virus", "vaccine", "data", "dragon", "beast", "aquatic", "bird", "machine", "holy",
 		"insect_plant", "dark"]
 const AP := ["heat", "cold", "thunder", "light", "darkness"]

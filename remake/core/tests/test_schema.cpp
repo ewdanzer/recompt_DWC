@@ -68,6 +68,8 @@ void test_each_keyword() {
     CHECK(accepts_refuses(R"({"const": "battles"})", "\"battles\"", "\"stat\"", "", "const"));
     CHECK(accepts_refuses(R"({"minimum": 1})", "1", "0", "", "minimum 1"));
     CHECK(accepts_refuses(R"({"maximum": 6})", "6", "7", "", "maximum 6"));
+    CHECK(accepts_refuses(R"({"minItems": 2})", "[1, 2]", "[1]", "", "minItems 2"));
+    CHECK(accepts_refuses(R"({"maxItems": 2})", "[1, 2]", "[1, 2, 3]", "", "maxItems 2"));
     CHECK(accepts_refuses(R"({"pattern": "^[a-z][a-z0-9_]*$"})", "\"oremon_224\"", "\"Botamon\"", "", "pattern"));
     CHECK(accepts_refuses(R"({"pattern": "^[a-z][a-z0-9_]*$"})", "\"a\"", "\"9a\"", "", "pattern"));
     CHECK(accepts_refuses(R"({"pattern": "^[0-9a-f]{16}$"})", "\"9e3779b97f4a7c15\"", "\"9E3779B97F4A7C15\"", "",
@@ -121,6 +123,8 @@ void test_builtin_files() {
     CHECK(builtin("data").has_value());
     CHECK(builtin("facilities").has_value());
     CHECK(builtin("rules").has_value());
+    CHECK(builtin("battle").has_value());
+    CHECK(builtin("titles").has_value());
     std::string error;
     CHECK(!Schema::builtin("nothing", error) && !error.empty());
     CHECK(data_file("schema/nothing.json").empty());
@@ -195,7 +199,8 @@ void test_facilities() {
                       {"weight": 20, "gains": [{"category": "insect_plant", "amount": 6}]},
                       {"weight": 10, "gains": [{"category": "light", "amount": 6}]}],
          "effects": [{"kind": "satiety", "amount": -1}, {"kind": "hp", "amount": -120},
-                     {"kind": "fatigue", "amount": 1}, {"kind": "battles", "amount": 1}]},
+                     {"kind": "stress", "amount": 1}, {"kind": "battles", "amount": 1}],
+         "timed": [{"every": 2, "kind": "hp", "amount": 8}]},
         {"id": "mini_ice", "index": 35, "name": "Mini Ice", "outcomes": [], "effects": []}]})"));
     if (!ok.empty()) std::fprintf(stderr, "%s\n", describe(ok).c_str());
     CHECK(ok.empty());
@@ -205,13 +210,20 @@ void test_facilities() {
     const auto effect = s->validate(j(R"({"layer": "base", "format": 1, "facilities": [{"id": "a", "index": 0,
         "name": "A", "outcomes": [], "effects": [{"kind": "mood", "amount": 1}]}]})"));
     CHECK(effect.size() == 1 && effect[0].path == "facilities[0].effects[0].kind");
+    // the front (a)'s fatigue is the game's Stress now
+    const auto fatigue = s->validate(j(R"({"layer": "base", "format": 1, "facilities": [{"id": "a", "index": 0,
+        "name": "A", "outcomes": [], "effects": [{"kind": "fatigue", "amount": 1}]}]})"));
+    CHECK(fatigue.size() == 1 && fatigue[0].path == "facilities[0].effects[0].kind" && fatigue[0].rule == "enum");
+    const auto never = s->validate(j(R"({"layer": "base", "format": 1, "facilities": [{"id": "a", "index": 0,
+        "name": "A", "outcomes": [], "effects": [], "timed": [{"every": 0, "kind": "hp", "amount": 8}]}]})"));
+    CHECK(never.size() == 1 && never[0].path == "facilities[0].timed[0].every" && never[0].rule == "minimum 1");
 }
 
 std::string rules_text(bool with_holy) {
     const char* categories[] = {"virus", "vaccine", "data", "dragon", "beast", "aquatic", "bird", "machine", "holy",
                                 "insect_plant", "dark", "heat", "cold", "thunder", "light", "darkness", "hp", "tp",
                                 "attack", "defense", "wisdom", "speed", "effect_satiety", "effect_hp",
-                                "effect_battles", "effect_fatigue"};
+                                "effect_battles", "effect_stress"};
     std::string modifiers;
     for (const char* c : categories) {
         if (!with_holy && std::string(c) == "holy") continue;
@@ -234,6 +246,104 @@ void test_rules() {
     CHECK(ok.empty());
     const auto no_holy = s->validate(j(rules_text(false)));
     CHECK(no_holy.size() == 1 && no_holy[0].path == "modifiers" && no_holy[0].rule == "required holy");
+    std::string old = rules_text(true);
+    old.replace(old.find("effect_stress"), 13, "effect_fatigue");
+    const auto fatigue = s->validate(j(old));
+    CHECK(!fatigue.empty() && fatigue[0].path == "modifiers");
+}
+
+void test_species_battle() {
+    const auto s = builtin("species");
+    CHECK(s.has_value());
+    if (!s) return;
+    const auto with = [](const char* attribute) {
+        return std::string(R"({"layer": "base", "format": 1, "species": [{"id": "agumon", "battle": {"type": 2,
+            "attribute": ")") + attribute + R"(", "crit_level": 1, "moves": ["move_400", "move_401"],
+            "sp_pairs": [[10, 2], [12, 0], [0, 0]]}}]})";
+    };
+    const auto ok = s->validate(j(with("vaccine")));
+    if (!ok.empty()) std::fprintf(stderr, "%s\n", describe(ok).c_str());
+    CHECK(ok.empty());
+    const auto neutral = s->validate(j(with("neutral")));
+    CHECK(neutral.size() == 1 && neutral[0].path == "species[0].battle.attribute" && neutral[0].rule == "enum");
+    const auto scale = s->validate(j(R"({"layer": "base", "format": 1, "species": [{"id": "a", "battle": {"type": 0,
+        "crit_level": 0, "scale": 4001, "moves": [], "sp_pairs": [[10, 2], [0, 0], [0, 0]]}}]})"));
+    CHECK(scale.size() == 1 && scale[0].path == "species[0].battle.scale" && scale[0].rule == "maximum 4000");
+    const auto pairs = s->validate(j(R"({"layer": "base", "format": 1, "species": [{"id": "a", "battle": {"type": 0,
+        "crit_level": 0, "moves": [], "sp_pairs": [[10, 2]]}}]})"));
+    CHECK(pairs.size() == 1 && pairs[0].path == "species[0].battle.sp_pairs" && pairs[0].rule == "minItems 3");
+}
+
+// A battle layer with `levels` rows and the given first move's element (invented numbers).
+std::string battle_text(int levels, const char* element) {
+    std::string rows;
+    for (int i = 0; i < levels; i++) rows += std::string(i ? ", " : "") + R"({"attack": 10, "ap": 10, "defense": 10})";
+    std::string support;
+    for (int i = 0; i < 30; i++)
+        support += std::string(i ? ", " : "") + R"({"index": )" + std::to_string(i) + R"(, "name": "SP", "move": )" +
+                   (i == 2 ? std::string(R"("move_2")") : std::string("null")) + "}";
+    const char* strategy = R"({"weights": [30, 50, 90, 95, 100, 103], "tp_budget": [0, 10, 20, 30, 40, 50, 60, 70],
+        "walk": [60, 90, 103]})";
+    return std::string(R"({"layer": "base", "format": 1, "levels": [)") + rows + R"(],
+        "crit": [1, 2, 4, 6],
+        "fields": {"count": 3, "by_type": [[0, 1, -1], [0, -1, 1]]},
+        "status_chance": {"normal": [0, 5, 5, 5, 5, 5, 5, 5, 5], "alt": [0, 9, 9, 9, 9, 9, 9, 9, 9]},
+        "status_ticks": [0, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 800, 800, 800],
+        "strategies": {"normal": )" + strategy + R"(, "special": )" + strategy + R"(, "support": )" + strategy + R"(},
+        "nature_rage": [90, 90, null, null, 40, null, 40, null],
+        "moves": [
+          {"id": "move_400", "index": 400, "name": "Claw", "class": "physical", "element": ")" + element + R"(",
+           "power": 90, "tp_cost": 0, "status": 0, "kind": 0},
+          {"id": "move_401", "index": 401, "name": "Flame", "class": "special", "element": "heat", "power": 250,
+           "tp_cost": 40, "status": 6, "kind": 1, "slot": 1, "range": 409600, "area": {"kind": "radius", "radius": 81920}},
+          {"id": "move_2", "index": 2, "name": "Heal", "class": "support", "element": "none", "power": 10,
+           "tp_cost": 12, "status": 14, "kind": 0, "target": "ally",
+           "effect": {"kind": "heal", "amount": 250, "buff": 0, "all": false, "ticks": 0}}],
+        "support": [)" + support + "]}";
+}
+
+void test_battle() {
+    const auto s = builtin("battle");
+    CHECK(s.has_value());
+    if (!s) return;
+    const auto ok = s->validate(j(battle_text(27, "none")));
+    if (!ok.empty()) std::fprintf(stderr, "%s\n", describe(ok).c_str());
+    CHECK(ok.empty());
+    const auto short_levels = s->validate(j(battle_text(26, "none")));
+    CHECK(short_levels.size() == 1 && short_levels[0].path == "levels" && short_levels[0].rule == "minItems 27");
+    const auto wind = s->validate(j(battle_text(27, "wind")));
+    CHECK(wind.size() == 1 && wind[0].path == "moves[0].element" && wind[0].rule == "enum");
+    std::string no_support = battle_text(27, "none");  // the support strategy renamed
+    no_support.replace(no_support.find(R"("support": {"weights")"), std::string(R"("support")").size(), R"("other")");
+    const auto strategies = s->validate(j(no_support));
+    CHECK(!strategies.empty() && strategies[0].path == "strategies" && strategies[0].rule == "required support");
+}
+
+// A titles layer with the first title on `day` (invented numbers).
+std::string titles_text(int day) {
+    const char* member = R"({"species": "agumon", "hp": 900, "tp": 60, "attack": 80, "defense": 70, "wisdom": 50,
+        "speed": 60, "ap": {"heat": 20, "cold": 0, "thunder": 0, "light": 5, "darkness": 0}, "strategy": "normal",
+        "sp": [0, 0]})";
+    return std::string(R"({"layer": "base", "format": 1, "titles": [
+        {"id": "title_8", "index": 8, "name": "Cup", "group": 0, "season": 0, "day": )") + std::to_string(day) + R"(,
+         "start_minute": 420, "end_minute": 910, "team_size": 1, "opponents": 1, "min_stage": 3, "max_stage": 6,
+         "field": 2, "fee": 90, "prize": 4000, "kind": 1, "team": [)" + member + R"(]}],
+        "free_battle": {"kind": 2, "field": 2, "rotation": "draw",
+          "models": [{"id": "free_456", "index": 456, "name": "Rival", "prize": 300, "stars": 1, "member": )" +
+           member + R"(}],
+          "bands": [{"seasons": [["free_456"], [], [], []], "general": ["free_456"]}]},
+        "ranks": {"steps": [{"group": 0, "titles": 2}, {"group": 1, "titles": 3}]}})";
+}
+
+void test_titles() {
+    const auto s = builtin("titles");
+    CHECK(s.has_value());
+    if (!s) return;
+    const auto ok = s->validate(j(titles_text(3)));
+    if (!ok.empty()) std::fprintf(stderr, "%s\n", describe(ok).c_str());
+    CHECK(ok.empty());
+    const auto day9 = s->validate(j(titles_text(9)));
+    CHECK(day9.size() == 1 && day9[0].path == "titles[0].day" && day9[0].rule == "maximum 8");
 }
 
 }  // namespace
@@ -247,6 +357,9 @@ int main() {
     test_species_growth_fields();
     test_facilities();
     test_rules();
+    test_species_battle();
+    test_battle();
+    test_titles();
     if (failures) std::fprintf(stderr, "%d check(s) failed\n", failures);
     else std::printf("schema: all checks passed\n");
     return failures ? 1 : 0;

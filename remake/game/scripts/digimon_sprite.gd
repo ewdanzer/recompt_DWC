@@ -11,6 +11,9 @@ var sprite_base := ""  ## the ROM cache's sprite set shown by load_species; "" o
 var source := ""
 ## True while the dark ellipse stands in for the cells (show_silhouette).
 var silhouette := false
+## The battle's poses ("idle", "walk", "attack", "special", "hurt", "down", "win") -> animation name, from anim.json's
+## "battle" (docs/rom-facts.md, "Sprites dos Digimon", "Na luta"); empty when the art has none.
+var poses := {}
 
 
 func _init() -> void:
@@ -80,6 +83,20 @@ func show_art(art: Dictionary) -> void:
 	sprite_base = ""
 	source = String(art.get("source", ""))
 	silhouette = false
+	poses.clear()
+	var battle: Dictionary = anim.get("battle", {})
+	for pose in battle:
+		poses[pose] = StringName("anim_%d" % int(battle[pose]))
+
+
+## Plays the battle's `pose` (a BattleCore snapshot's "anim"); without "battle" in the art, the farm's walk
+## (anim_0). An animation already playing goes on.
+func play_pose(pose: String) -> void:
+	var name: StringName = poses.get(pose, &"anim_0")
+	if sprite_frames == null or not sprite_frames.has_animation(name):
+		name = &"anim_0"
+	if animation != name or not is_playing():
+		play(name)
 
 
 ## A dark ellipse in place of the cells, for a species the game does not know or whose sprites are missing. Drawn
@@ -97,6 +114,7 @@ func show_silhouette() -> void:
 	sprite_base = ""
 	source = "silhouette"
 	silhouette = true
+	poses.clear()
 
 
 ## The silhouette's ellipse, 28 x 22 texels in `color` (the guide draws it lighter, on its dark cards).

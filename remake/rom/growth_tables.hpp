@@ -33,7 +33,13 @@ struct Outcome {
     std::vector<Gain> gains;
 };
 struct Effect {
-    uint32_t kind = 0;  // 0 satiety, 1 HP, 4 battles, 5 fatigue (2, 3 and 6 are left out)
+    uint32_t kind = 0;  // 0 satiety, 1 HP, 4 battles, 5 stress (2 and 3 are left out; 6 is a timed effect)
+    int32_t amount = 0;
+};
+// A list entry of kind 6, (6, period, effect, amount): the effect acts every `every` ticks while the Digimon lives
+// there (docs/rom-facts.md, "Enfermaria").
+struct TimedEffect {
+    uint32_t every = 0, kind = 0;
     int32_t amount = 0;
 };
 struct FacilityKind {
@@ -41,6 +47,7 @@ struct FacilityKind {
     std::string name;  // ui/txt/txt_list_txt.dat, entry 494 + index
     std::vector<Outcome> outcomes;  // the ones with a weight
     std::vector<Effect> effects;
+    std::vector<TimedEffect> timed;  // with a kind the remake's rules have
 };
 std::vector<FacilityKind> read_facilities(const ntr::Rom&);  // the 37 kinds of arm9:0x020C9888
 

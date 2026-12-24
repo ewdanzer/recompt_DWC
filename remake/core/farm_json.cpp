@@ -85,10 +85,15 @@ json::Value farm_to_json(const Farm& f) {
         e.set("battles", int64_t(d.battles));
         e.set("wins", int64_t(d.wins));
         e.set("renown", int64_t(d.renown));
-        e.set("fatigue", int64_t(d.fatigue));
+        e.set("stress", int64_t(d.stress));
         e.set("deadline_extended", d.deadline_extended);
         e.set("deadline_override", int64_t(d.deadline_override));
         e.set("hatch_at", int64_t(d.hatch_at));
+        json::Value sp = json::Value::array();
+        for (const uint32_t n : d.sp) sp.push(int64_t(n));
+        e.set("sp", sp);
+        e.set("nature", int64_t(d.nature));
+        e.set("resting", d.resting);
         digimon.push(e);
     }
     json::Value waste = json::Value::array();
@@ -129,6 +134,14 @@ json::Value farm_to_json(const Farm& f) {
     guide.set("seen", seen);
     guide.set("paths", paths);
     out.set("guide", guide);
+    json::Value titles = json::Value::array();
+    for (const TitleWin& t : f.titles_won) {
+        json::Value e = json::Value::object();
+        e.set("id", t.id);
+        e.set("year", int64_t(t.year));
+        titles.push(e);
+    }
+    out.set("titles_won", titles);
     return out;
 }
 
@@ -183,10 +196,14 @@ std::optional<Farm> farm_from_json(const json::Value& v, const SpeciesTable& tab
         d.battles = u(e, "battles");
         d.wins = u(e, "wins");
         d.renown = u(e, "renown");
-        d.fatigue = u(e, "fatigue");
+        d.stress = u(e, "stress");
         d.deadline_extended = b(e, "deadline_extended");
         d.deadline_override = u(e, "deadline_override");
         d.hatch_at = u(e, "hatch_at");
+        const auto& sp = e.find("sp")->items();
+        for (size_t k = 0; k < d.sp.size() && k < sp.size(); k++) d.sp[k] = uint32_t(sp[k].as_int());
+        d.nature = u(e, "nature");
+        d.resting = b(e, "resting");
         apply_species(d, table);
         f.digimon.push_back(std::move(d));
     }
@@ -208,6 +225,8 @@ std::optional<Farm> farm_from_json(const json::Value& v, const SpeciesTable& tab
     for (const json::Value& e : guide.find("paths")->items())
         f.guide.paths.emplace_back(table.resolve(e.find("from")->as_string()),
                                    table.resolve(e.find("to")->as_string()));
+    for (const json::Value& e : v.find("titles_won")->items())
+        f.titles_won.push_back(TitleWin{e.find("id")->as_string(), u(e, "year")});
     return f;
 }
 

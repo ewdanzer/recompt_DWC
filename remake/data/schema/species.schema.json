@@ -59,6 +59,25 @@
           "minimum": 0,
           "maximum": 255
         },
+        "battle": {
+          "description": "what the battle reads of the species (docs/rom-facts.md, Luta and Golpes)",
+          "type": "object",
+          "required": ["type", "crit_level", "moves", "sp_pairs"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {"description": "species entry +0x44: the row of the field table", "type": "integer", "minimum": 0, "maximum": 31},
+            "attribute": {"enum": ["free", "vaccine", "virus", "data"]},
+            "crit_level": {"description": "species entry +0x3B", "type": "integer", "minimum": 0, "maximum": 3},
+            "scale": {"description": "species entry +0x2C, a float, in thousandths: the model's scale, which sets the walk (docs/rom-facts.md, Ritmo da luta); 1000 when absent",
+                      "type": "integer", "minimum": 0, "maximum": 4000},
+            "moves": {"description": "the ids of its moves (battle.json); up to 3 normal and 3 special a slot",
+                      "type": "array", "maxItems": 8, "items": {"$ref": "#/$defs/id"}},
+            "sp_pairs": {"description": "species entry +0x50..+0x64: the SP pairs one of which a new Rookie gets",
+                         "type": "array", "minItems": 3, "maxItems": 3,
+                         "items": {"type": "array", "minItems": 2, "maxItems": 2,
+                                   "items": {"type": "integer", "minimum": 0, "maximum": 29}}}
+          }
+        },
         "stat_levels": {
           "description": "species entry +0x30..+0x40: the row of the stat table each stat's range starts at (rules.json)",
           "type": "object",

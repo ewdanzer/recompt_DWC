@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "remake/schema/battle",
+  "title": "A battle layer",
+  "description": "The tables of the original's battle (docs/rom-facts.md, Luta and Golpes): the base layer comes from the player's ROM. Rules that are code (time-up, the farm minutes, the fear row, the walk distances) stay in the core.",
+  "type": "object",
+  "required": ["layer", "format", "levels", "crit", "fields", "status_chance", "status_ticks", "strategies",
+               "nature_rage", "moves", "support"],
+  "additionalProperties": false,
+  "properties": {
+    "layer": {"enum": ["base", "remake"]},
+    "format": {"const": 1},
+    "extractor": {"description": "remake-extract's format, in the base layer", "type": "integer", "minimum": 1},
+    "levels": {
+      "description": "the level table from +4: the value of each level 0..26 for attack, AP and defense",
+      "type": "array", "minItems": 27, "maxItems": 27,
+      "items": {
+        "type": "object", "required": ["attack", "ap", "defense"], "additionalProperties": false,
+        "properties": {"attack": {"$ref": "#/$defs/u16"}, "ap": {"$ref": "#/$defs/u16"}, "defense": {"$ref": "#/$defs/u16"}}
+      }
+    },
+    "crit": {"description": "the critical chance (of 103) by the target's critical level 0..3",
+             "type": "array", "minItems": 4, "maxItems": 4, "items": {"$ref": "#/$defs/chance"}},
+    "fields": {
+      "type": "object", "required": ["count", "by_type"], "additionalProperties": false,
+      "properties": {
+        "count": {"description": "how many fields (columns of each row)", "type": "integer", "minimum": 1, "maximum": 32},
+        "by_type": {"description": "one row per species type: +1 favours, -1 hinders, by field",
+                    "type": "array", "minItems": 1, "maxItems": 32,
+                    "items": {"type": "array", "items": {"type": "integer", "minimum": -1, "maximum": 1}}}
+      }
+    },
+    "status_chance": {
+      "type": "object", "required": ["normal", "alt"], "additionalProperties": false,
+      "properties": {"normal": {"$ref": "#/$defs/nine_chances"}, "alt": {"$ref": "#/$defs/nine_chances"}}
+    },
+    "status_ticks": {"description": "how many frames each status (by number) lasts",
+                     "type": "array", "minItems": 15, "maxItems": 15, "items": {"$ref": "#/$defs/u16"}},
+    "strategies": {
+      "type": "object", "required": ["normal", "special", "support"], "additionalProperties": false,
+      "properties": {
+        "normal": {"$ref": "#/$defs/strategy"},
+        "special": {"$ref": "#/$defs/strategy"},
+        "support": {"$ref": "#/$defs/strategy"}
+      }
+    },
+    "nature_rage": {"description": "by nature 0..7, the counter past which status 1 comes by itself; null: never",
+                    "type": "array", "minItems": 8, "maxItems": 8,
+                    "items": {"type": ["integer", "null"], "minimum": 0, "maximum": 65535}},
+    "moves": {"type": "array", "items": {"$ref": "#/$defs/move"}},
+    "support": {
+      "description": "the 30 SP; 0 is none",
+      "type": "array", "minItems": 30, "maxItems": 30,
+      "items": {
+        "type": "object", "required": ["index", "name", "move"], "additionalProperties": false,
+        "properties": {
+          "index": {"type": "integer", "minimum": 0, "maximum": 29},
+          "name": {"type": "string"},
+          "move": {"description": "the id of a support move, or null", "oneOf": [{"$ref": "#/$defs/id"}, {"type": "null"}]}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+    "u16": {"type": "integer", "minimum": 0, "maximum": 65535},
+    "chance": {"type": "integer", "minimum": 0, "maximum": 103},
+    "nine_chances": {"type": "array", "minItems": 9, "maxItems": 9, "items": {"$ref": "#/$defs/chance"}},
+    "strategy": {
+      "type": "object", "required": ["weights", "tp_budget", "walk"], "additionalProperties": false,
+      "properties": {
+        "weights": {"description": "the action draw's thresholds (of 103): special 1, special 2, move, -, SP, -",
+                    "type": "array", "minItems": 6, "maxItems": 6, "items": {"$ref": "#/$defs/chance"}},
+        "tp_budget": {"description": "the percent of max TP it may spend, by phase (one every 900 frames)",
+                      "type": "array", "minItems": 8, "maxItems": 8,
+                      "items": {"type": "integer", "minimum": 0, "maximum": 100}},
+        "walk": {"description": "the walk distance's thresholds (of 103), short, middle, long",
+                 "type": "array", "minItems": 3, "maxItems": 3, "items": {"$ref": "#/$defs/chance"}}
+      }
+    },
+    "move": {
+      "type": "object",
+      "required": ["id", "index", "name", "class", "element", "power", "tp_cost", "status", "kind"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "index": {"description": "the record in the original's move table", "type": "integer", "minimum": 0, "maximum": 65535},
+        "name": {"type": "string"},
+        "class": {"enum": ["physical", "special", "support", "none"]},
+        "element": {"enum": ["none", "heat", "cold", "darkness", "light", "thunder"]},
+        "power": {"$ref": "#/$defs/u16"},
+        "tp_cost": {"$ref": "#/$defs/u16"},
+        "status": {"description": "the status it tries to put, or the support effect (+0x5C)",
+                   "type": "integer", "minimum": 0, "maximum": 255},
+        "kind": {"description": "move +0x14 (5: no damage, the target is stunned)", "type": "integer", "minimum": 0, "maximum": 255},
+        "slot": {"description": "a special's slot", "type": "integer", "minimum": 1, "maximum": 2},
+        "target": {"description": "an SP's target", "enum": ["self", "ally", "allies"]},
+        "range": {"description": "reach, fx32 arena units (the remake's; not found in the original)",
+                  "type": "integer", "minimum": 0, "maximum": 100000000},
+        "area": {
+          "type": "object", "required": ["kind", "radius"], "additionalProperties": false,
+          "properties": {"kind": {"enum": ["single", "radius", "all"]},
+                         "radius": {"type": "integer", "minimum": 0, "maximum": 100000000}}
+        },
+        "effect": {
+          "type": "object", "required": ["kind", "amount", "buff", "all", "ticks"], "additionalProperties": false,
+          "properties": {
+            "kind": {"enum": ["heal", "revive", "buff", "provoke", "refresh"]},
+            "amount": {"type": "integer", "minimum": 0, "maximum": 100000},
+            "buff": {"type": "integer", "minimum": 0, "maximum": 9},
+            "all": {"type": "boolean"},
+            "ticks": {"$ref": "#/$defs/u16"}
+          }
+        }
+      }
+    }
+  }
+}

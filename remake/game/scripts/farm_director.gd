@@ -65,8 +65,8 @@ func connect_bridge(bridge: OracleBridge) -> bool:
 
 
 ## Runs the farm on the remake's core, on the game's clock: the save in save_dir (and saving there), or the new game's
-## farm without saving when save_dir is empty. Names, sprites and the growth tables come from the ROM cache's base
-## layer (made with the slice Digimon's sprite set when it is missing), unless the core already has its species layer
+## farm without saving when save_dir is empty. Names, sprites, the growth tables and the battle's come from the ROM
+## cache's base layer (made with the slice Digimon's sprite set when it is missing), unless the core already has its species layer
 ## (the tests' fixtures). Evolution, a full farm, an egg and hatching are told on the status line. Returns
 ## FarmCore.start's summary ({} without a save_dir).
 func connect_core(core: FarmCore, save_dir := "") -> Dictionary:
@@ -76,6 +76,7 @@ func connect_core(core: FarmCore, save_dir := "") -> Dictionary:
 		core.species_json = RomCache.layer_path("species.json")
 		core.set_growth_json(RomCache.layer_path("evolutions.json"), RomCache.layer_path("facilities.json"),
 				RomCache.layer_path("rules.json"))
+		core.set_battle_json(RomCache.layer_path("battle.json"), RomCache.layer_path("titles.json"))
 	var wiring := {core.snapshot_updated: apply_snapshot, core.event: _on_core_event,
 		core.save_failed: _on_save_failed, core.evolved: _on_evolved, core.blocked: _on_blocked,
 		core.lost: _on_lost, core.hatched: _on_hatched, core.extended: _on_extended}

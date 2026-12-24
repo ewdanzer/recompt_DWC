@@ -45,7 +45,7 @@ const char* effect_name(uint32_t kind) {
         case 0: return "satiety";
         case 1: return "hp";
         case 4: return "battles";
-        case 5: return "fatigue";
+        case 5: return "stress";  // the record's +0x48, the Stress of the help text
         default: return nullptr;
     }
 }
@@ -147,9 +147,15 @@ std::vector<FacilityKind> read_facilities(const ntr::Rom& rom) {
             for (int32_t i = 0; i < count; i++) {
                 const uint32_t effect = image.u32(list + 4 * word);
                 if (effect > 6) throw std::runtime_error("facilities: unknown effect");
-                // ov018:0x0211C0EC takes 4 words for kind 6 (which does nothing), 2 for the rest; kinds 2 (the
-                // record's +0x1C) and 3 are not in the remake's rules
-                if (effect_name(effect)) kind.effects.push_back({effect, image.s32(list + 4 * word + 4)});
+                // ov018:0x0211C0EC takes 4 words for kind 6 (a timed effect, registered when the Digimon's object is
+                // built), 2 for the rest; kinds 2 (the record's +0x1C) and 3 are not in the remake's rules
+                if (effect == 6) {
+                    const uint32_t every = image.u32(list + 4 * word + 4), timed = image.u32(list + 4 * word + 8);
+                    if (every == 0 || every > 1440 || timed > 5) throw std::runtime_error("facilities: a bad timed effect");
+                    if (effect_name(timed)) kind.timed.push_back({every, timed, image.s32(list + 4 * word + 12)});
+                } else if (effect_name(effect)) {
+                    kind.effects.push_back({effect, image.s32(list + 4 * word + 4)});
+                }
                 word += effect == 6 ? 4 : 2;
             }
         }
@@ -271,6 +277,17 @@ std::string facilities_layer_json(const std::vector<FacilityKind>& kinds) {
         f.set("name", k.name);
         f.set("outcomes", outcomes);
         f.set("effects", effects);
+        if (!k.timed.empty()) {
+            json::Value timed = json::Value::array();
+            for (const auto& e : k.timed) {
+                json::Value v = json::Value::object();
+                v.set("every", int64_t(e.every));
+                v.set("kind", effect_name(e.kind));
+                v.set("amount", int64_t(e.amount));
+                timed.push(v);
+            }
+            f.set("timed", timed);
+        }
         list.push(f);
     }
     json::Value v = layer("format", 1);

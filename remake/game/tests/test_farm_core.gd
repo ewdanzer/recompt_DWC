@@ -29,6 +29,20 @@ func test_snapshot_has_the_bridge_keys() -> bool:
 	return ok
 
 
+## What the battle's menus read from the farm (docs/plano-remake-batalha.md, task 16): each Digimon's stress, SP (and
+## their names, "" without an SP or the battle layer), nature and rest; the farm's rank and titles won.
+func test_snapshot_has_the_battle_keys() -> bool:
+	var core := _core()
+	var s := core.snapshot()
+	var d: Dictionary = s.get("digimon", [{}])[0]
+	var ok: bool = s.get("rank", -1) == 0 and s.get("titles_won", null) == []
+	for key in ["stress", "sp", "sp_names", "nature", "resting"]:
+		ok = ok and d.has(key)
+	ok = ok and d["sp_names"] == ["", ""] and d["nature"] == 3 and not d["resting"]
+	core.free()
+	return ok
+
+
 func test_no_food_is_refused_and_changes_nothing() -> bool:
 	var core := _core()
 	var ok := true
@@ -129,7 +143,7 @@ func test_paused_clock_stays() -> bool:
 func test_names_from_the_species_table() -> bool:
 	var path := OS.get_user_data_dir().path_join("test_farm_core_species.json")
 	var f := FileAccess.open(path, FileAccess.WRITE)
-	f.store_string('{"layer": "base", "format": 1, "extractor": 3, "species": [{"id": "botamon", "index": 14, ' +
+	f.store_string('{"layer": "base", "format": 1, "extractor": 4, "species": [{"id": "botamon", "index": 14, ' +
 			'"name": "TESTMON", "sprite_base": "m000_test", "stage": 1, "care": {"max_satiety": 6}, ' +
 			'"deadline": 1440, "size": 12, ' +
 			'"stat_levels": {"hp": 1, "tp": 0, "attack": 0, "defense": 0, "wisdom": 0, "speed": 0, "heat": 1, ' +
@@ -148,7 +162,7 @@ func test_names_from_the_species_table() -> bool:
 func test_unknown_species_is_kept_and_shown_as_unknown() -> bool:
 	var dir: String = Files._fresh("unknown")
 	var layer := dir.path_join("species.json")
-	Files._write(layer, '{"layer": "base", "format": 1, "extractor": 3, "species": [{"id": "botamon", "index": 14, ' +
+	Files._write(layer, '{"layer": "base", "format": 1, "extractor": 4, "species": [{"id": "botamon", "index": 14, ' +
 			'"name": "BOTAMON", "sprite_base": "m007_botamon", "stage": 1, "care": {"max_satiety": 6}, ' +
 			'"deadline": 1440, "size": 12, ' +
 			'"stat_levels": {"hp": 1, "tp": 0, "attack": 0, "defense": 0, "wisdom": 0, "speed": 0, "heat": 1, ' +
@@ -192,7 +206,7 @@ func test_train_on_the_empty_lot() -> bool:
 	var r: Dictionary = core.train(0, "empty_lot")
 	var after: Dictionary = core.snapshot()["digimon"][0]
 	var ok: bool = r.get("refusal", "?") == "" and r.get("outcome", -1) in [0, 1, 2] and trained.size() == 1
-	ok = ok and after["hp"] < before["hp"] and after["fatigue"] == 1 and after["satiety"] == before["satiety"] - 1
+	ok = ok and after["hp"] < before["hp"] and after["stress"] == 1 and after["satiety"] == before["satiety"] - 1
 	ok = ok and trained[0][0] == 0 and trained[0][1] == r["outcome"] and trained[0][2] == r["gains"]
 	for g in r.get("gains", []):
 		ok = ok and g.has("category") and g.has("amount")

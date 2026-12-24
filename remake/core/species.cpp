@@ -38,7 +38,27 @@ struct Entry {
     std::optional<std::string> name, sprite_base;
     std::optional<uint32_t> stage, max_satiety, deadline, size;
     std::optional<std::array<uint32_t, 11>> stat_levels;
+    std::optional<SpeciesBattle> battle;
 };
+
+constexpr std::array<std::string_view, 4> kAttributes = {"free", "vaccine", "virus", "data"};
+
+SpeciesBattle battle_from(const json::Value& b) {
+    SpeciesBattle out;
+    out.type = uint32_t(b.find("type")->as_int());
+    out.crit_level = uint32_t(b.find("crit_level")->as_int());
+    if (const auto* s = b.find("scale")) out.scale = uint32_t(s->as_int());
+    if (const auto* a = b.find("attribute")) {
+        for (size_t k = 0; k < kAttributes.size(); k++)
+            if (a->as_string() == kAttributes[k]) out.attribute = Attribute(k);
+    }
+    for (const auto& m : b.find("moves")->items()) out.moves.push_back(m.as_string());
+    const auto& pairs = b.find("sp_pairs")->items();
+    for (size_t p = 0; p < 3 && p < pairs.size(); p++)
+        for (size_t k = 0; k < 2 && k < pairs[p].items().size(); k++)
+            out.sp_pairs[p][k] = uint32_t(pairs[p].items()[k].as_int());
+    return out;
+}
 
 Entry entry_from(const json::Value& e) {
     Entry out;
@@ -56,6 +76,7 @@ Entry entry_from(const json::Value& e) {
         for (size_t k = 0; k < l.size(); k++) l[k] = uint32_t(levels->find(kStatLevelNames[k])->as_int());
         out.stat_levels = l;
     }
+    if (const auto* b = e.find("battle")) out.battle = battle_from(*b);
     return out;
 }
 
@@ -68,6 +89,7 @@ void merge(Entry& into, const Entry& over) {
     if (over.deadline) into.deadline = over.deadline;
     if (over.size) into.size = over.size;
     if (over.stat_levels) into.stat_levels = over.stat_levels;
+    if (over.battle) into.battle = over.battle;  // whole: a remake layer's battle replaces the base layer's
 }
 
 }  // namespace
@@ -126,6 +148,7 @@ std::optional<SpeciesTable> SpeciesTable::load(std::string_view base, std::strin
         s.deadline = *e.deadline;
         s.size = *e.size;
         s.stat_levels = *e.stat_levels;
+        s.battle = e.battle;
         t.by_id_[s.id] = t.species_.size();
         t.species_.push_back(std::move(s));
     }

@@ -126,8 +126,8 @@ func test_five_paths_fit_on_screen() -> bool:
 		species.append(Growth._species(targets[i], 21 + i, 2, 5760, 2, 2, 2))
 		var requirements := [] if needs[i].is_empty() else [{"kind": "affinity", "affinity": needs[i], "min": 20}]
 		evolutions.append(Growth._path("botamon", targets[i], 10 + i, needs[i].is_empty(), requirements))
-	for pair in [["species", {"layer": "base", "format": 1, "extractor": 3, "species": species}],
-			["evolutions", {"layer": "base", "format": 2, "extractor": 3, "evolutions": evolutions}]]:
+	for pair in [["species", {"layer": "base", "format": 1, "extractor": 4, "species": species}],
+			["evolutions", {"layer": "base", "format": 2, "extractor": 4, "evolutions": evolutions}]]:
 		var f := FileAccess.open(paths[pair[0]], FileAccess.WRITE)
 		f.store_string(JSON.stringify(pair[1]))
 		f.close()

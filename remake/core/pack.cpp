@@ -134,6 +134,15 @@ std::optional<Anim> read_anim(std::string_view text, std::string& error) {
         }
         a.animations.push_back(std::move(list));
     }
+    if (const json::Value* battle = value->find("battle")) {
+        for (const auto& [pose, index] : battle->members()) {
+            if (std::size_t(index.as_int()) >= a.animations.size()) {
+                error = "anim.json: battle." + pose + ": no animation " + std::to_string(index.as_int());
+                return std::nullopt;
+            }
+            a.battle[pose] = int32_t(index.as_int());
+        }
+    }
     return a;
 }
 

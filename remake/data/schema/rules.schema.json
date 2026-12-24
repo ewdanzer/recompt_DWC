@@ -44,7 +44,7 @@
       "type": "object",
       "required": ["virus", "vaccine", "data", "dragon", "beast", "aquatic", "bird", "machine", "holy",
                    "insect_plant", "dark", "heat", "cold", "thunder", "light", "darkness", "hp", "tp", "attack",
-                   "defense", "wisdom", "speed", "effect_satiety", "effect_hp", "effect_battles", "effect_fatigue"],
+                   "defense", "wisdom", "speed", "effect_satiety", "effect_hp", "effect_battles", "effect_stress"],
       "additionalProperties": false,
       "properties": {
         "virus": {"$ref": "#/$defs/modifier"},
@@ -72,7 +72,7 @@
         "effect_satiety": {"$ref": "#/$defs/modifier"},
         "effect_hp": {"$ref": "#/$defs/modifier"},
         "effect_battles": {"$ref": "#/$defs/modifier"},
-        "effect_fatigue": {"$ref": "#/$defs/modifier"}
+        "effect_stress": {"$ref": "#/$defs/modifier"}
       }
     }
   },

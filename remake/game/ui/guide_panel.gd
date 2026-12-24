@@ -213,18 +213,4 @@ func _picture(id: String, sprite_base: String) -> Texture2D:
 	if _art == null:
 		_art = ArtPacks.new()
 		_art.scan()
-	var found := _art.from_packs(id)
-	if found.is_empty() and not sprite_base.is_empty():
-		found = ArtPacks.from_cache(sprite_base, RomCache.cache_dir)
-	if found.is_empty() or found.has("error"):
-		return null
-	var anim: Dictionary = found["anim"]
-	var cells: Array = anim["cells"]
-	if cells.is_empty():
-		return null
-	var scale := int(anim["scale"])
-	var c: Dictionary = cells[0]
-	var atlas := AtlasTexture.new()
-	atlas.atlas = ImageTexture.create_from_image(found["image"])
-	atlas.region = Rect2(int(c["x"]) * scale, int(c["y"]) * scale, int(c["w"]) * scale, int(c["h"]) * scale)
-	return atlas
+	return _art.first_frame(id, sprite_base, RomCache.cache_dir)

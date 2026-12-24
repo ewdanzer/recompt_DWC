@@ -781,6 +781,13 @@ O foco começa no botão Fechar.
    - treino e guia de evolução (feito: docs/notes/ciclo-treino.md). O que entrou: treino com prévia, evolução por
      requisitos e prazo com a tabela da ROM, volta a ovo e nascimento, a volta do HP, o guia de evolução e o save v2.
      O desenho é docs/desenho-remake-ciclo-treino.md e o plano, docs/plano-remake-ciclo-treino.md;
-   - batalha automática com ordens (gabarito: `ov019`);
+   - batalha automática com ordens (gabarito: `ov019`), em três partes:
+     - b1, a luta e os títulos (feito: docs/notes/batalha.md). O que entrou: a luta automática com os números do
+       original (dano, especiais, estados, natureza, estratégias) e um espaço e um ritmo próprios, calibrados contra o
+       port; recompensas, títulos, luta livre e rank; HP e TP entre lutas com a enfermaria e o descanso; a cena 3D da
+       luta, o menu e o resultado; o save v3. O desenho é docs/desenho-remake-batalha.md e o plano,
+       docs/plano-remake-batalha.md;
+     - b2, as ordens: o medidor, as quatro ordens, rever a luta, a obediência pela natureza;
+     - b3, o resto das lutas: treino entre os seus, eliminatórias, campeonato, o final e os títulos de várias rodadas;
    - caça com mira e tensão da corda;
    - Windows, e a web se o M0 aprovar.

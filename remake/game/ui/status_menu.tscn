@@ -121,6 +121,12 @@ visible = false
 layout_mode = 2
 text = "CLEAN"
 
+[node name="Rest" type="Button" parent="Panel/Column/Footer"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "REST"
+
 [node name="Close" type="Button" parent="Panel/Column/Footer"]
 unique_name_in_owner = true
 layout_mode = 2

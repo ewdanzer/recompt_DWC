@@ -8,7 +8,7 @@ extends Control
 signal closed
 
 const REFUSALS := {"no_data": "REFUSAL_NO_DATA", "too_weak": "REFUSAL_TOO_WEAK", "unwell": "REFUSAL_UNWELL",
-		"is_egg": "REFUSAL_IS_EGG", "no_training": "REFUSAL_NO_TRAINING",
+		"is_egg": "REFUSAL_IS_EGG", "no_training": "REFUSAL_NO_TRAINING", "resting": "ENTRY_RESTING",
 		"no_such_facility": "REFUSAL_NO_SUCH_FACILITY"}
 
 @onready var _title: Label = %Title

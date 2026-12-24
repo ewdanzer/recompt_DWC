@@ -1,0 +1,20 @@
+# From the base to the start of a free battle, 1 vs 1, against the first team of the day: the door, Battle, the cube
+# turned to Free Battle, 1 VS 1, the first team, Yes, the podium, the first Digimon, OK, Return, Battle.
+# Play it after continue_to_base.txt, from a save whose first Digimon is of stage 2 or more (the free battle refuses
+# a Baby I): remake/tools/battle_probe.py menu --species writes one into the slice save's Digimon and recorded this.
+2102 6 TOUCH 219 178
+2208 6 TOUCH 86 145
+2464 20 DRAG 60 150 200 150
+2604 6 TOUCH 105 85
+2760 6 TOUCH 105 85
+3116 6 TOUCH 74 68
+3272 6 TOUCH 74 68
+3628 6 TOUCH 128 93
+3784 6 TOUCH 128 93
+3990 6 TOUCH 86 136
+4146 6 TOUCH 48 130
+4272 6 TOUCH 128 85
+4408 6 TOUCH 70 97
+4474 6 TOUCH 202 96
+4610 6 TOUCH 208 178
+4746 6 TOUCH 128 178

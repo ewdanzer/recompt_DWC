@@ -311,11 +311,15 @@ void test_egg() {
     const GrowthData g = growth(t);
     Farm f = farm_on(t);
     holy(f.digimon[0]) = 30;
-    f.digimon[0].fatigue = 40;
+    f.digimon[0].stress = 40;
+    f.digimon[0].nature = 5;
+    f.digimon[0].sp = {3, 4};
     std::vector<Event> events;
     lose(f, 0, t, events);
     const Digimon egg = f.digimon[0];
-    CHECK(egg.stage == 0 && egg.satiety == 0 && egg.stage_clock == 0 && holy(f.digimon[0]) == 0 && egg.fatigue == 0);
+    CHECK(egg.stage == 0 && egg.satiety == 0 && egg.stage_clock == 0 && holy(f.digimon[0]) == 0 && egg.stress == 0);
+    // the egg keeps the nature (ov018 makes the new record with the old +0x18) and has no SP
+    CHECK(egg.nature == 5 && (egg.sp == std::array<uint32_t, 2>{0, 0}));
     f.clock.minutes = at(0, 12, 0);
     events = f.step(599, &g);  // to 21:59: no hunger, no waste, no hatching
     CHECK(events.empty() && f.digimon[0] == egg);
@@ -327,6 +331,7 @@ void test_egg() {
     CHECK(hatched.size() == 1 && f.digimon[0].species == expected && f.digimon[0].stage == 1);
     if (!hatched.empty()) CHECK(hatched[0].species == expected && hatched[0].minutes == at(1, 7, 0));
     const Digimon& born = f.digimon[0];
+    CHECK(born.nature == 5);
     const StatRange hp = g.range(*t.find(expected), Category::Hp);
     const StatRange attack = g.range(*t.find(expected), Category::Attack);
     const StatRange heat = g.range(*t.find(expected), Category::Heat);
@@ -334,13 +339,50 @@ void test_egg() {
     CHECK(born.heat == heat.min && born.satiety == 6 && born.generation == 1 && born.next_hunger == 360);
     CHECK(std::count(f.guide.seen.begin(), f.guide.seen.end(), std::string(expected)) == 1);
 
-    const GrowthData no_paths = growth(t, growth_rules(), R"({"layer": "base", "format": 2, "extractor": 3,
+    const GrowthData no_paths = growth(t, growth_rules(), R"({"layer": "base", "format": 2, "extractor": 4,
         "evolutions": []})", R"({"layer": "remake", "format": 2, "evolutions": []})");
     Farm stuck = farm_on(t);
     lose(stuck, 0, t, events);
     stuck.clock.minutes = at(0, 21, 59);
     events = stuck.step(1, &no_paths);
     CHECK(of_kind(events, EventKind::Blocked).size() == 1 && stuck.digimon[0].stage == 0);
+}
+
+// The SP of who evolves (docs/plano-remake-batalha.md, task 9; the design's reserve, task 2): one of the new species'
+// three pairs, drawn with the farm's generator; a species without battle data leaves the SP as they were.
+void test_sp_on_evolution() {
+    std::string error;
+    const SpeciesTable t = or_die(SpeciesTable::load(growth_species_layer(1440, true), error), error, "table");
+    const GrowthData g = growth(t);
+    const std::array<std::array<uint32_t, 2>, 3> pairs = t.find("koromon")->battle->sp_pairs;
+    Farm f = farm_on(t);
+    f.digimon[0].sp = {7, 8};
+    uint64_t copy = f.rng;
+    Rng hand{copy};
+    const auto expected = pairs[hand.below(3)];
+    Farm twin = f;
+    std::vector<Event> events;
+    evolve(f, 0, "koromon", g, events);
+    CHECK(f.digimon[0].species == "koromon" && f.digimon[0].sp == expected && f.rng == copy);
+    evolve(twin, 0, "koromon", g, events);
+    CHECK(twin.digimon[0].sp == f.digimon[0].sp && twin.rng == f.rng);
+    bool other = false;  // another seed may draw another pair
+    for (uint64_t seed = 1; seed < 20 && !other; seed++) {
+        Farm o = farm_on(t);
+        o.rng = seed;
+        evolve(o, 0, "koromon", g, events);
+        other = o.digimon[0].sp != f.digimon[0].sp;
+        CHECK(std::find(pairs.begin(), pairs.end(), o.digimon[0].sp) != pairs.end());
+    }
+    CHECK(other);
+
+    const SpeciesTable plain = table();  // no battle data
+    const GrowthData gp = growth(plain);
+    Farm p = farm_on(plain);
+    p.digimon[0].sp = {7, 8};
+    const uint64_t before = p.rng;
+    evolve(p, 0, "koromon", gp, events);
+    CHECK(p.digimon[0].species == "koromon" && (p.digimon[0].sp == std::array<uint32_t, 2>{7, 8}) && p.rng == before);
 }
 
 void test_deadline_at() {
@@ -380,6 +422,7 @@ int main() {
     test_ultimate_without_a_candidate();
     test_generations();
     test_egg();
+    test_sp_on_evolution();
     test_deadline_at();
     if (failures) std::fprintf(stderr, "%d check(s) failed\n", failures);
     else std::printf("evolution: all checks passed\n");

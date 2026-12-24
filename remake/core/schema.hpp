@@ -2,7 +2,7 @@
 // uses any other keyword is refused when it loads, so the subset does not grow without a test.
 //   annotations: $schema, $id, title, description;  $defs, $ref ("#/$defs/<name>" only);
 //   type (a name or a list: null, boolean, integer, string, array, object); required, properties,
-//   additionalProperties (false only), items, enum, const, minimum, maximum, oneOf;
+//   additionalProperties (false only), items, minItems, maxItems, enum, const, minimum, maximum, oneOf;
 //   pattern, only "^[a-z][a-z0-9_]*$" (the IDs) and "^[0-9a-f]{16}$" (a 64-bit number).
 #pragma once
 
@@ -16,7 +16,8 @@
 namespace remake::core {
 
 // Where (members joined by '.', items as [i]; the root is "") and which rule: "minimum 1", "type integer",
-// "required to", "additionalProperties hp", "enum", "const", "pattern", "oneOf: no alternative matches".
+// "required to", "additionalProperties hp", "enum", "const", "pattern", "minItems 27", "maxItems 3",
+// "oneOf: no alternative matches".
 struct SchemaError {
     std::string path;
     std::string rule;

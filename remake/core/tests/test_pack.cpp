@@ -99,6 +99,23 @@ void test_bad_anims() {
     CHECK(anim_fails(R"({"scale_hd": 4, "fps": 60, "cells": [], "animations": []})", {"additionalProperties fps"}));
 }
 
+// The extractor's "battle": which animation each pose of the battle plays (docs/rom-facts.md, "Sprites dos Digimon").
+void test_anim_battle_poses() {
+    std::string error;
+    const auto plain = read_anim(kAnim, error);
+    CHECK(plain && plain->battle.empty());
+    std::string text = kAnim;
+    text.insert(text.size() - 1, R"(, "battle": {"idle": 0, "walk": 1, "attack": 1, "special": 0, "hurt": 1,
+        "down": 0, "win": 1})");
+    const auto a = read_anim(text, error);
+    CHECK(a && a->battle.size() == 7 && a->battle.at("walk") == 1 && a->battle.at("down") == 0);
+    if (!a) std::fprintf(stderr, "%s\n", error.c_str());
+    std::string far = kAnim;
+    far.insert(far.size() - 1, R"(, "battle": {"idle": 0, "walk": 1, "attack": 5, "special": 0, "hurt": 1,
+        "down": 0, "win": 1})");
+    CHECK(anim_fails(far, {"battle.attack", "no animation 5"}));
+}
+
 void test_cells_fit() {
     std::string error;
     const auto a = read_anim(kAnim, error);
@@ -137,6 +154,7 @@ int main() {
     test_bad_manifests();
     test_anim();
     test_bad_anims();
+    test_anim_battle_poses();
     test_cells_fit();
     test_png_size();
     if (failures) std::fprintf(stderr, "%d check(s) failed\n", failures);

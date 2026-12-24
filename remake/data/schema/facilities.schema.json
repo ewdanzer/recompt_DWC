@@ -17,6 +17,7 @@
     "category": {"enum": ["virus", "vaccine", "data", "dragon", "beast", "aquatic", "bird", "machine", "holy", "insect_plant", "dark",
                           "heat", "cold", "thunder", "light", "darkness", "hp", "tp", "attack", "defense", "wisdom", "speed"]},
     "amount": {"type": "integer", "minimum": -10000, "maximum": 10000},
+    "effect": {"description": "stress is the record's +0x48 (the Stress of the help text)", "enum": ["satiety", "hp", "battles", "stress"]},
     "facility": {
       "type": "object",
       "required": ["id", "index", "name", "outcomes", "effects"],
@@ -42,7 +43,16 @@
         },
         "effects": {"type": "array", "items": {
           "type": "object", "required": ["kind", "amount"], "additionalProperties": false,
-          "properties": {"kind": {"enum": ["satiety", "hp", "battles", "fatigue"]}, "amount": {"$ref": "#/$defs/amount"}}}}
+          "properties": {"kind": {"$ref": "#/$defs/effect"}, "amount": {"$ref": "#/$defs/amount"}}}},
+        "timed": {
+          "description": "effects that act while the Digimon lives there, every `every` ticks of 2 minutes (docs/rom-facts.md, Enfermaria)",
+          "type": "array",
+          "items": {
+            "type": "object", "required": ["every", "kind", "amount"], "additionalProperties": false,
+            "properties": {"every": {"type": "integer", "minimum": 1, "maximum": 1440},
+                           "kind": {"$ref": "#/$defs/effect"}, "amount": {"$ref": "#/$defs/amount"}}
+          }
+        }
       }
     }
   }

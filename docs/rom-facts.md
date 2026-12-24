@@ -195,6 +195,11 @@ Corda, puxão, Digimon e caça usam a mesma classe:
   diferentes: 12:00:00 no `ydie-capture`; no `dwc-native`, a hora local (ou 00:00:00 com `--headless` ou `--input`).
 - Há dois outros chamadores: `arm9:0x020699B4`, com uma semente de 8 bits lida de dados compactados, e
   `ov009:0x021847D8`, sempre com 20. Nenhum dos dois foi estudado.
+- O estado dos canais fica em `*0x020426BC`: o número de canais (217), o ponteiro das posições (`+4`, em `0x0210CAE4`) e o
+  das bases (`+8`, em `0x0210C780`). A posição de um canal (0 a 102) é o índice na tabela fixa.
+- Com o relógio em 00:00:01, 00:00:02 e 00:00:03, a luta livre da fatia saiu igual (mesmo vencedor, contador parado em
+  2090): a semente do boot não chega à luta. Escrever a posição do canal 216 na abertura da luta muda a luta
+  (`remake/tools/battle_stats.py`).
 - `rand()` (`arm9:0x0201F404`) é outro gerador, chamado só na montagem de textos (`arm9:0x0207D848`), como os nomes.
 
 ### Relógio e aniversário
@@ -286,11 +291,99 @@ uma, e o `ov020` (vazio) não está nela:
 
 ### Títulos e campeonato
 
+**Tipo de luta.** O estado global (`*0x02103468`) guarda a luta que vai começar. `+0xCE0` é o tipo: 0 eliminatórias
+(`+0xCE8` = 0) ou campeonato (`+0xCE8` = 1); 1 título (`+0xCE8` = índice do título); 2 luta livre (`+0xCE8` = −1);
+3 a 5 não vistos (devem ser as lutas por rede e por senha). `+0xCDC` é o prêmio, `+0xCF0` as rodadas (1 num título e
+na luta livre), `+0xCEC` a rodada atual e `+0xCF4 + 4·rodada` se ela foi vencida. Lido no começo da luta do tutorial
+(tipo 1, título 61, prêmio 2 500) e de uma luta livre (tipo 2, `remake/tools/battle_probe.py menu`).
+
+**Títulos.** Tabela em `arm9:0x020CD608`, 62 registros de `0x28` bytes. Os índices 0 a 60 são os títulos do ano; o 61 é
+a luta do tutorial (inscrição 0, prêmio 2 500). O remake nunca o oferece (`kYearTitles`, docs/notes/batalha.md).
+
+| Campo | Conteúdo |
+|---|---|
+| `+0x00`, `+0x04`, `+0x08` | nome (texto 675 + n), descrição (737 + n), n |
+| `+0x0C` | condição (−1: nenhuma; tabela abaixo) |
+| `+0x10` | grupo, de 0 a 4: o título só entra na lista com `rank >> 1 ≥ grupo` (11, 14, 14, 14 e 8 títulos por grupo) |
+| `+0x14`, `+0x18` | estação e dia, a contar de 0 |
+| `+0x1C` | de 0 a 7; deve ser a arena (não conferido) |
+| `+0x20`, `+0x24` | prêmio e inscrição |
+
+Exemplo: o Ace of Spring (8) é na primavera, dia 3, grupo 0, com inscrição de 100 e prêmio de 5 300.
+
+- `arm9:0x02088998` monta a lista do dia (estação, dia e grupo); `arm9:0x02088A1C` monta a da estação, em ordem.
+- Inscrição (`ov010:0x02119E14`): das 7:00 até antes das 15:10 (910 minutos, literal `ov010:0x0211A448`), com a
+  inscrição até o dinheiro (`*(estado + 4) + 0x4D4`) e um Digimon que possa lutar (abaixo). Grava `+0xCE8` = título,
+  `+0xCEC` = 0, `+0xCF0` = 1 e `+0xCDC` = prêmio; cancelar põe `+0xCE8` = −1.
+- Time adversário (`ov010:0x02117FD8`): em `arm9:0x020EEE64`, `0x14` bytes por título, três índices de modelo (int32)
+  e os textos 803 + n e 955 + n. Um modelo de espécie 228 é um lugar vazio. O time vai para o time 1 do estado global
+  (`+0x160 + 0x4C`; `+0x1C + 4·lugar` é a ficha, `+0x44` os lugares ocupados, `arm9:0x02091C88`). O modelo vira ficha
+  como em "Luta (`ov019`)" (`arm9:0x020620E8`).
+- Condição: tabela em `arm9:0x020CCED8`, `0x28` bytes por condição; o texto da regra é 1107 + n. `+0x00` diz quantos
+  Digimon vão do seu lado (1 ou 3; sem condição, 3). Os outros campos são exigências, conferidas por `arm9:0x020919AC`:
+  `+0x04` máscara contra a palavra `+0x18` da espécie; `+0x08` estágio (7: qualquer); `+0x0C`, o valor da espécie
+  `+0x10` (0: qualquer); o byte `+0x14`, mínimo do byte `+0x44` da ficha (geração); o byte `+0x15`, mínimo da ficha
+  `+0x10`; `+0x18`, a natureza (−1: qualquer); `+0x1C`, o valor da espécie `+0x14` (0: qualquer); `+0x24`, o byte
+  `+0x68` da espécie (0 ou 3: qualquer). O que são os campos da espécie não foi conferido; `+0x10` da condição (−1 ou
+  2 a 8) não é lido ali.
+- O número de adversários não segue o formato: é igual em 53 dos 62 títulos; 5 põem um Digimon seu contra três e 4
+  põem três contra um ou dois.
+- Um time menor que o formato entra: a luta livre "3 VS 3" começou com um Digimon só contra três
+  (`battle_probe.py menu --team 3`).
+
+**Quem pode lutar** (`ov010:0x0211798C`): pelo menos um Digimon de estágio 2 ou mais, sem `+0x13C`, `+0x140` e
+`+0x144` (ferido, doente, à beira da morte) e, num título, que passe na condição. O Botamon (estágio 1) é recusado.
+
+**Modelos** (`arm9:0x020E5564`, `0x44` bytes; `arm9:0x020620E8` faz a ficha):
+- byte `+0x00` espécie (228: lugar vazio); `+0x08` o nome (9 bytes copiados para a ficha `+0x2C`);
+- níveis da tabela `arm9:0x020CA60C`: `+0x14` TP, `+0x18` ataque, `+0x1C` defesa, `+0x20` sabedoria, `+0x24`
+  velocidade e `+0x28` a `+0x38` os cinco AP na ordem da ficha. O HP vem do nível de HP da espécie (`+0x30`), não do
+  modelo; `+0x10` parece um nível de HP, mas essa função não o lê;
+- bytes `+0x3D` e `+0x3E`: os SP da ficha (31: nenhum); `+0x3C` (0 a 8), `+0x40` e `+0x42` (0, 1, 2 ou 4) não foram
+  identificados;
+- a natureza: o chamador a passa, ou passa −1 e ela é sorteada no canal 0xB5, com a palavra `+0x10` da espécie
+  puxando para 4, 5 ou 6;
+- na luta livre (`ov010:0x02117B04`), cada adversário recebe a natureza sorteada e `time + 0x2C + 4·lugar =
+  rng(0) mod 4`, que deve ser a estratégia (não conferido).
+
+**Luta livre.** Usa os modelos 456 a 575: o nome é o texto 1152 + (modelo − 456), o prêmio o u16 `+0x0C` e a
+dificuldade o byte `+0x43` (1 a 10 estrelas). As listas das faixas guardam o modelo em int32.
+
+- A lista do dia é sorteada na virada do dia (`arm9:0x0206820C`, chamada por `arm9:0x0205FADC` e, num jogo novo, por
+  `arm9:0x02066D00`) e fica no estado global: `+0x134` quantas lutas de um, `+0x135…` os modelos (byte + 456);
+  `+0x13F` quantas de três, `+0x140…` três bytes por time.
+- Regra: cada lista leva as faixas 0, 2, 4, 6 e 8 e mais `rng(0) mod 5` faixas sorteadas (`rng(0) mod 10`), em ordem.
+  Em cada faixa sai um modelo (`rng(0)` sobre os candidatos), entre os da estação (`arm9:0x0207B3C0`) e os gerais da
+  faixa, sem repetir na lista (`arm9:0x020683E4`; os times de três, `arm9:0x02068494`). A faixa é a dificuldade − 1.
+  Faixas em `arm9:0x020C8F08`, `0x14` bytes por faixa: quatro listas de estação e a geral, cada uma com a contagem
+  (byte) e um ponteiro.
+- Visto em três dias seguidos: 7, 8 e 9 lutas de um; 8, 8 e 7 de três.
+- Sem limite por dia: o menu diz que a luta pode ser feita a qualquer hora, e nada no código lido conta as lutas
+  livres. O `ov010` não lê o rank: a lista inteira aparece, e ela rola.
+- Prêmio: a soma dos `+0x0C` do time (`arm9:0x02088630`).
+
+**Rank.** É o u16 em `*(estado + 4) + 0xAF4`, de 0 a 9. Tabela em `arm9:0x020E3230`, `0x24` bytes por rank:
+
+- `+0x00` e `+0x04`: quantos títulos vencidos do grupo `+0x04` − 1 levam ao rank seguinte (99 nos ranks 7 a 9). Do
+  rank 0 ao 1, por exemplo, são 2 títulos do grupo 0.
+- `+0x0C`: capacidade da fazenda, de 64 no rank 0 a 200 no 8. Conta-se o byte `+0x1D` da espécie de cada Digimon
+  (`ov019:0x02115B38`).
+- `+0x08`, `+0x10`, `+0x14`, `+0x18` e `+0x1C` crescem com o rank e são lidos pela loja, pela Cage Edit, pela caça e
+  pela fazenda; para quê, não foi conferido.
+- Subida (`ov008:0x02114B48`, na tela de resultado, depois de um título vencido em todas as rodadas): marca o título
+  como vencido (`*(estado + 4) + 0xCC + 8·título`), conta os vencidos de cada grupo e, com rank menor que 7, sobe 1
+  quando a conta do grupo da linha chega ao mínimo. `ov008:0x02115D98` grava o rank novo.
+- Chegar ao rank 4 põe a classificação em 1. Vencer o campeonato leva ao rank 8; no rank 8, com os 61 títulos
+  vencidos, ele vai a 9.
+- Os nomes dos ranks não estão nos textos (devem ser imagens).
+
+**Campeonato.**
+
 - `ov010:0x02119950` decide quem entra no campeonato: **outono, dia 5, das 7:00 às 15:10**, com pelo menos um Digimon
-  de estágio 2 ou mais que não esteja ferido, doente nem à beira da morte. Nos três primeiros anos são as eliminatórias (3 lutas de 3 contra 3,
-  50 000 bits); no quarto, o campeonato (5 lutas, 300 000 bits).
-- A classificação fica em `*(estado + 4) + 0x4D8`: 0 no começo; 1 com quatro títulos de um mesmo conjunto (libera as
-  eliminatórias); 2 ao vencê-las (libera o campeonato); 3 ao ser campeão. Quem escreve é `ov008:0x02114B48`.
+  de estágio 2 ou mais que não esteja ferido, doente nem à beira da morte. Nos três primeiros anos são as
+  eliminatórias (3 lutas de 3 contra 3, 50 000 bits); no quarto, o campeonato (5 lutas, 300 000 bits).
+- A classificação fica em `*(estado + 4) + 0x4D8`: 0 no começo; 1 ao chegar ao rank 4 (libera as eliminatórias); 2 ao
+  vencê-las (libera o campeonato); 3 ao ser campeão. Quem escreve é `ov008:0x02114B48`.
 - Vencer o campeonato leva ao `ov002` ("Congratulations!"), ao `ov011` (créditos) e ao resultado, com o rank ChampTamer:
   200 G, todas as lojas e todos os portões de caça. Na base, chega um desafio do "President".
 
@@ -371,6 +464,19 @@ Lidos por `remake/rom/nitro_sprite.cpp` e conferidos contra a tela da base (`rem
   animações. Na base, a célula 3 de `main` aparece na tela de baixo, em (52, 265) das duas telas empilhadas.
 - No NANR deste jogo, o tamanho do arquivo no cabeçalho não confere: leia pelas posições da seção.
 
+**Na luta**, o sprite do lutador mostra uma animação de `digimon/<base>_main` conforme o estado `+0x17C` do lutador
+(trocado por `ov019:0x0211A2E4`). A animação é a mesma nas duas espécies vistas, e os 216 `_main` dos Digimon têm 40
+animações cada. Estado e animação:
+- 1, parado → 0; 2 e 3, andar → 2 e 3; 7, ir ao alvo → 3;
+- 9, golpe normal (ação `+0x168` = 14) → 8; 8, especial (ação 15) → 7;
+- 15, apanhar → 5 com a reação `+0x84` = 1 e 6 com a reação 2. Com a reação 5, cai: 37 e depois 15;
+- 18 e 21, caído → 15; o vencedor, depois do fim (estado 3, ação 0) → 30.
+
+Os nomes de 1, 2 e 3 são leitura; os de 8, 9, 15 e da queda saem do HP do alvo no mesmo instante. Visto com `python3 -I
+remake/tools/battle_probe.py anims --out build/battle/anims.json`: Toyagumon contra Tunomon, na luta livre 1 contra 1.
+O sprite de cada lutador é achado ligando os bancos de animação na RAM ao NANR da sua espécie (tabela de espécies,
+`+0x04`).
+
 ### Estado da fazenda para o remake
 
 O que a fatia vertical do remake lê (`remake/oracle/farm_snapshot.cpp`, `read_farm`): cena (`0x0210CEB0`), minutos do
@@ -441,8 +547,17 @@ Sujeira (`day`, `clean`):
 
 - Tabela em `*(estado + 0x9C)`: 41 entradas de 24 bytes, cada uma com tipo (`0x23` para a sujeira; vazia `0x3F` ou
   `0xFFFFFFFF`), x e y em `fx32`, uma palavra, a marca de ativa e a espécie de quem fez.
-- Uma sujeira sai quando `+0x198` passa de 180, alguns minutos depois, quando o Digimon decide (visto com `+0x198`
-  entre 184 e 197). Com a noite somando 540, sempre sai uma no começo do dia.
+- Uma sujeira sai quando `+0x198` passa da entrada do estágio numa tabela, alguns minutos depois, quando o Digimon
+  decide. Quem decide é `ov018:0x0211F080` [A], que escolhe a próxima ação do Digimon: com a marca `objeto + 0x42c` e
+  `+0x198` acima de `*(0x0212FEF4 + 4·estágio)` (o estágio é o `+0x0C` da espécie, em `objeto + 0x118`), tenta a
+  sujeira. A tabela é preenchida no começo: 60 × (0, 3, 6, 10, 12, 14, 14), ou seja 180 para o estágio 1, 360, 600,
+  720, 840 e 840. Visto com `+0x198` entre 184 e 197 no Botamon (estágio 1) e perto de 610 num Rookie escrito na
+  fatia (`toyagumon`, estágio 3), que também não sujou na manhã em que o contador chegou a 565. Com a noite somando 540,
+  um Digimon do estágio 1 sempre suja no começo do dia.
+- A sujeira só sai se o ladrilho sob o Digimon for chão (`ov018:0x0211DFCC`: o valor do mapa em x/8, y/8 maior que
+  1). Uma tentativa que falha apaga a marca `+0x42c`, que volta a 1 quando o Digimon entra de novo no estado parado
+  (`ov018:0x021295E4`, `ov018:0x0211F79C`). Na Mini Infirmary, o Digimon quase não pisa no chão: no `remake_recovery_oracle`
+  a sujeira saiu com `+0x198` = 330 e não saiu na manhã seguinte.
 - Limpar: a ferramenta de limpeza (118, 183), depois um toque na sujeira, nas coordenadas da tabela. A entrada deixa
   de estar ativa.
 - Não achado: o que a sujeira faz com a doença (`+0x1B4` não mudou em 3 dias com até 8 sujeiras).
@@ -458,6 +573,46 @@ Idade e vida:
 
 Também não é sujeira: `estado + 0x1B96` (16 bits) conta minutos reais de jogo, +1 a cada 3 600 quadros
 (`arm9:0x0207A71C`), até 59 999.
+
+**HP e TP entre lutas.** Conferido por `python3 -I remake/tools/growth_probe.py --check --only <nome>` (teste
+`remake_growth_facts`); os tiques são os de `+0x1A4`, +1 a cada 2 minutos.
+- O HP volta `máximo / 100` (truncado) a cada 11 tiques, 22 minutos (`ov018:0x0211CBD8`: o acumulador `objeto +
+  0x460` soma 1 por tique e passa de `*arm9:0x020C905C / 6` = 10). Na noite, `máximo / 30` (`ov018:0x021245A0`).
+  Com máximo 3 000 e HP 100: 160 depois de 48 minutos e +100 na noite (`hp_regen_high`). Com os 320 do Botamon da
+  fatia: +3 por passo, o 106 de `hp_regen`, e +10 na noite.
+- O acumulador só soma enquanto o HP está abaixo do máximo, e a mesma função aplica antes os efeitos com tempo do
+  cercado ("Enfermaria"): quando o tique `+0x1A4` da ficha muda, cada efeito age se `tique mod período == 0`. O
+  acumulador é do objeto do Digimon na base: começa em 0 quando a base monta o objeto (ao carregar, de manhã, na volta
+  de uma luta). Conferido com o núcleo do remake hora a hora e na noite, fora e dentro da Mini Infirmary
+  (`remake_recovery_oracle`).
+- O TP não volta de dia; a noite o enche: máximo 200 e TP 0 ficam em 0 por 48 minutos e amanhecem em 200
+  (`tp_regen`).
+- Nem o dia nem a noite curam o ferimento (`+0x13C`) ou mudam a chance dele (`+0x48`): em duas noites, na Mini Ice e na
+  Mini Infirmary, os dois ficaram como estavam. Só a digivolução, que refaz a ficha, os zerou.
+
+**Enfermaria** (`infirmary`). O cercado onde o Digimon vive é o tipo de cercado em `+0x14` da ficha (35 é a Mini Ice
+da fatia). A base o lê quando monta o objeto do Digimon (`ov018:0x02118CB8`: o primeiro cercado da fazenda com esse
+tipo; sem nenhum, o padrão) e registra os efeitos com tempo do cercado:
+- Na lista de efeitos de um cercado (`arm9:0x020C9888`, "Treino"), o tipo 6 ocupa quatro palavras, `(6, período,
+  efeito, quantidade)`. Ele não age ao pousar (`ov018:0x0211C0EC` devolve 4) e fica no objeto (`+0x234` quantos e
+  `+0x238`, 12 bytes cada; `ov018:0x0211DC18`). Antes de guardar a quantidade, entram os ajustes da estação e o
+  multiplicador do nível do cercado, como nos outros efeitos.
+- Cada vez que o tique muda, um efeito com tempo age se `tique mod período == 0`. Os efeitos são os do treino
+  (`ov018:0x0211C45C`): 0 saciedade, 1 HP (de 1 ao máximo), 2 `+0x1C`, 3 `ov018:0x0211DF98`, 4 batalhas.
+- A Mini Infirmary (tipo 15) não treina (resultado de peso 100 sem pares) e tem dois efeitos com tempo: HP +8 a cada
+  2 tiques (120 por hora) e `+0x1C` −1 a cada 6.
+- Com `+0x14` escrito como 15, o Digimon amanhece nela. Com máximo 3 000, HP 100 e TP 0, 48 minutos dão 256 (12 × 8 +
+  2 × 30) e o TP fica em 0. No dia seguinte ele continua lá: o jogo não o tira.
+- A noite (`arm9:0x020843CC`) soma 540 aos tiques `+0x194` e `+0x1A4` e, só nos cercados dos tipos 15, 18 e 28 (Mini
+  Infirmary, Hot Springs e o 28), chama `ov018:0x0211EA08` com 540 / 2 = 270: cada efeito com tempo age 270 / período
+  vezes (135 para o HP +8 da Mini Infirmary). Os tipos 24 e 25, que também têm efeito com tempo de HP, não ganham nada à
+  noite. Depois vem o `máximo / 30` (`ov018:0x021245A0`). No `remake_recovery_oracle`: de 404 a 1 484 e a 1 584. A
+  medida antiga, de 318 a 1 514, contava dois passos do dia seguinte.
+- Os tiques do dia correm a cada 2 minutos contados a partir dos quadros da volta da base: numa manhã eles podem cair
+  nos minutos pares (07:04, 07:06...), noutra nos ímpares. O núcleo do remake tica nos ímpares; o oráculo lê os dois
+  lados logo depois de um tique do original.
+- No jogo, o jogador põe o Digimon no cercado arrastando-o (o pouso faz a ação do cercado, "Treino"). A sonda escreve
+  `+0x14` e passa a noite.
 
 ### Evolução (`ov018`)
 
@@ -567,7 +722,276 @@ código; arrastar o Digimon de uma jaula a outra pela sonda ainda não deu certo
   efeito 5. Os tipos: 0 saciedade, 1 HP atual
   (não abaixo de 1), 2 a ficha `+0x1C`, 3 `ov018:0x0211DF98`, 4 batalhas, 5 a ficha `+0x48`. O Empty Lot custa 1 de
   saciedade e 120 de HP e soma 1 em `+0x48`; o Volcano, 240 de HP.
-- O HP atual sobe 1 a cada 8 minutos jogados, até o máximo, e 10 na noite; `+0x48` fica onde está de dia e de noite, e
-  `+0x1C` cai 1 a cada 48 minutos (`hp_regen`).
+- O HP atual sobe `máximo / 100` a cada 22 minutos jogados (3 no Botamon da fatia), até o máximo, e `máximo / 30` na
+  noite ("Cuidado na base", HP e TP entre lutas); `+0x48` fica onde está de dia e de noite, e `+0x1C` cai 1 a cada 48
+  minutos (`hp_regen`).
 - O treino soma o modificador da estação também nas perdas (−7 vira −5) e troca 0 por −1; a variação só entra se não
   zerar a quantidade. As afinidades não têm limite no ganho e podem ficar negativas.
+
+### Luta (`ov019`)
+
+Lido em `ov019:0x0211C468` [A] e verificado golpe a golpe no melonDS de referência:
+`python3 -I remake/tools/battle_probe.py hits` (o `ydie-capture` com `--gdb-port` e o `gdb-multiarch` com
+`remake/tools/battle_gdb.py`). Na luta da rota, com `--rtc 2000-01-01T00:00:00`: 80 chamadas, 78 com dano, nenhuma
+diferença da leitura abaixo; não houve crítico nem golpe sem dano.
+
+**Quem chama.** O dano é chamado de `ov019:0x02124468`, `0x0212551C` e `0x02125538`, com r0 = lutador alvo, r1 = a
+ação (o golpe em `+0x20`, o atacante em `+0xE4`) e r2 = a posição. Devolve 0 (nada), 1 (sem dano) ou 2.
+
+**Lutador** (struct do `ov019`):
+- `+0x10`: a ficha; `+0x14`: o registro da espécie;
+- `+0x158` e `+0x160`: os reforços (o SP de suporte de `+0x5C` = 0x15 + n − 1 põe o reforço n);
+- `+0x168`: estado; com 0x17, só apanha nas reações 0, 1, 2, 9, 10, 11 e 12;
+- `+0x84`: a reação; `+0x17C` de 0x12 a 0x15 também impede o dano;
+- `+0x22`: contador, +1 por golpe físico e +10 por especial; `+0x150`: um sinal do atacante.
+
+**Golpe** (struct apontado por `acao + 0x20`; na rota, todos na imagem estática do ARM9, de `0x020D19DC` a
+`0x020DF4D4`; os de suporte a 0x68 bytes um do outro):
+- `+0x14`: tipo (5: o golpe não tira HP e põe o alvo no estado 0x17);
+- `+0x4A` (u16): poder. Na rota: 100 nos golpes normais; 80, 300 e 420 nos especiais; 15 nos de suporte;
+- `+0x50`: classe, 0 físico, 1 especial, 2 suporte, 3 nada;
+- `+0x58`: elemento, 0 nenhum ou 1..5. Um especial pode não ter elemento;
+- `+0x5C`: o estado que o golpe tenta pôr, ou o efeito de suporte;
+- `+0x46` (byte) e `+0x64`: animação e som.
+
+**Estado da luta** (`*(*literal 0x0211D140)`, ponteiro em `0x02139AC0`):
+- `+0x1F14C`: o campo, 9 na luta do tutorial (a da rota) e 2 na luta livre da fatia;
+- `+0x4846C`: o ajuste geral, 100. Só é escrito na abertura da luta (`ov019:0x02114CB0`, o valor fixo 100); nenhum
+  outro `str` do `ov019` escreve ali;
+- `+0x5E50`: os lutadores, 3 ponteiros por lado (lado 0 em `+0x5E50`, lado 1 em `+0x5E5C`; 0 na vaga vazia). Achado
+  procurando na RAM as palavras iguais aos endereços das fichas (o `+0x10` do lutador). Um Digimon sozinho contra três
+  fica na vaga do meio (1); contra um, na vaga 0. Os ponteiros aparecem alguns quadros depois do overlay e antes de o
+  contador andar: escritas na ficha, no lutador e no campo feitas aí valem para a luta inteira.
+
+O tipo de luta fica no estado global (`*0x02103468 + 0xCE0`, "Títulos e campeonato"). Os `+0xCE0` e `+0xCE8` do estado
+da luta valem 0 na rota e não são o tipo.
+
+**Tabelas** (ponteiros nos literais da função):
+- níveis em `0x0211D134` (27 linhas de 16 bytes; u16 em `+0` ataque, `+4` AP e `+8` defesa). É a tabela dos níveis
+  (`arm9:0x020CA60C`, abaixo) a partir de `+4`; as colunas de `+2` a `+12` são iguais em todas as linhas;
+- crítico em `0x0211D14C`: 4 int32, a chance em 103 por nível de crítico do alvo, crescente (a primeira é 2);
+- campos em `0x0211D148` (`ov019:0x02137BBC`): bytes com sinal, `T[campo + 11·tipo]`. São 11 campos (0 a 10) para cada
+  um dos 8 tipos de espécie (o byte `+0x44` da espécie, de 0 a 7). Os campos 0, 8, 9 e 10 são neutros; cada campo de
+  1 a 7 favorece o tipo de mesmo número e desfavorece um a três outros. No campo 2: tipo 2 +1, tipos 1, 3 e 4 −1;
+- chances de estado em `0x0211D178` e, para o estado 13, `0x0211D174` (9 entradas, passo de 8 bytes).
+
+**A conta**, em inteiros com sinal; as divisões truncam para zero:
+1. HP do alvo abaixo de 1, classe 3, alvo intocável (acima): nada.
+2. Classe 2 (suporte), pelo `+0x5C`: de 0xE a 0x13, o HP do alvo sobe 300, 900, 2 100, 200, 600 e 1 400; 0x14 chama
+   `ov019:0x0211BFEC`; de 0x15 a 0x1D, `ov019:0x0211C2A8(alvo, 1..9)`.
+3. Ataque `A = níveis[min(ataque + r, 26)].+0`, com `r = 1` se o atacante tem `+0x160` ou `+0x158` igual a 1.
+   Elemento 0: `D = níveis[min(defesa + (alvo +0x160 == 2), 26)].+8`. Elemento `e`: `D = níveis[min(AP + (alvo +0x160
+   == {5, 6, 8, 9, 7}[e−1]), 26)].+4`, com o nível de AP em `+0x9C + 4·(e−1)` da ficha do alvo.
+4. `x = ((A·5)/2 − D)·poder/100`, depois `x = x·ajuste/100`.
+5. `T[campo + 11·tipo do atacante] > 0`: `x = x·120/100`; `T[campo + 11·tipo do alvo] < 0`: de novo.
+6. `x < 1`: sem dano e sem sorteio; animação de defesa se `D ≥ A + 3` e o atacante tem `+0x150 == 0`.
+7. Senão, dois sorteios do canal 216: crítico se o primeiro é menor que `crítico[min(byte +0x3B da espécie do alvo +
+   (alvo +0x160 == 4), 3)]`, com `x = x·15/10`; depois `x += x·(segundo mod 100)/1000`.
+8. Tipo 5: para aqui. Senão, o HP perde `x`, sem limite em 0: com `x ≤ 0`, ganha. Visto nas lutas sem dano do modo
+   `timeup` (ataque de nível 0, 10, contra defesa de nível 24, 310): cada golpe normal deu 285 de HP ao alvo, ou 342
+   (× 1,2) quando o campo pesou. Abaixo de 1, o HP vai a 0. No fim, o HP fica limitado ao máximo (`+0x60`).
+9. Mais sorteios do canal 216, nesta ordem, depois do HP: a reação (`& 1`), quando o alvo está de pé e o tipo é 0, 1,
+   5, 7, 8 ou 9; e o estado, quando o alvo está de pé, houve dano e `+0x5C ≠ 0`. Na rota, cada golpe com dano sorteou
+   2, 3 ou 4 vezes.
+10. A chance do estado (`ov019:0x0211CDB0` [A], lida no código; em `0x0211CE48` o sorteio é comparado com `r4`, a
+   entrada da tabela, e o estado entra se for menor): `dif` = nível de ataque − nível do alvo, os dois
+   sem o limite de 26 e com os reforços do passo 3, limitada a ±4. O nível do alvo depende do estado `s`: 1, 4, 7 e 8
+   usam o mesmo nível de `D` (defesa ou AP do elemento); 2, 9 e 10 o `+0xA8` (AP de luz); 3 o `+0xAC` (trovão); 5 e
+   13 o `+0xA4` (trevas); 6, 11 e 12 comparam com 999 (o literal `0x0211D170`), ou seja, `dif` = −4. O estado entra
+   se o sorteio é menor que `tabela[dif + 4]`, com a tabela de `0x0211D174` para o 13 e a de `0x0211D178` para os
+   outros.
+
+Conferido em seis lutas da rota com valores escritos (níveis, defesa no topo, campo a favor e contra, ajuste 150,
+reforços; `python3 -I remake/tools/battle_probe.py hits --suite`): o `damage()` do núcleo do remake dá o HP do
+original nas 421 chamadas e o `status_lands()`, o resultado dos 7 estados sorteados (`remake_battle_hits`).
+
+**Níveis** (`arm9:0x020636A8` [A]). A função é chamada pelo passo da máquina de estados `arm9:0x0205EEAC`, pela tabela
+`arm9:0x020BF0DC`, ao entrar no menu de lutas; na base, os níveis não mudam.
+- Cada um dos nove níveis da ficha vem do seu atributo: `+0x8C` do ataque `+0x68`, `+0x90` da defesa `+0x6C`, `+0x94` da
+  sabedoria `+0x70`, `+0x98` da velocidade `+0x74`, e de `+0x9C` a `+0xAC` os cinco AP de `+0x78` a `+0x88`.
+- O nível é a maior linha `n` de 0 a 24 da tabela `arm9:0x020CA60C` (linhas de 0x10 bytes) cujo valor não passa do
+  atributo. Abaixo da linha 0, o nível é 0.
+- As colunas de `+2` a `+12` valem o mesmo em cada linha: 25 limiares crescentes, de 10 (linha 0) a 310 (linha 24).
+  A tabela inteira vai para a camada `base` (`levels` do `battle.json`).
+- Conferido com `python3 -I remake/tools/battle_probe.py levels --out build/battle/levels.json`. Ataque 999, defesa 14,
+  sabedoria 150, velocidade 310 e AP 13, 11, 309, 9 e 66, escritos na base, dão no menu e no começo da luta os níveis
+  24, 1, 15, 24, 0, 0, 23, 0 e 9.
+- Os Digimon de modelo da rota têm níveis de AP fora dessa regra; os de ataque, defesa, sabedoria e velocidade seguem.
+
+**Tempo** (estado da luta):
+- `+0x5EC8` conta os quadros da luta (`ov019:0x021153C0`). Sobe 1 por quadro enquanto a luta corre, com o bit 0 de
+  `+0x5ED8` ligado e `(+0x1F154 & 0xFF00) == 0x300`. Fica parado na abertura e anda mais devagar na queda final.
+- Quando o contador passa de 7 200, a luta acaba por tempo (`ov019:0x021182F8`: `+0x5ED0` = 1).
+- O relógio da tela mostra `120 − contador / 60`. Na luta livre da fatia, a cena abre no quadro 4 851 e o contador
+  começa uns 515 quadros depois; contador e tela batem nos quadros 5 451 (119), 5 751 (114) e 6 771 (97).
+- A fase do orçamento de TP ("Golpes") é `+0x5ECC = min(contador / 900, 7)`: uma fase a cada 15 s de luta.
+
+**Fim por tempo**: vence o lado com a maior fração de HP; empate é derrota do jogador. Com mais de um lutador, a fração do HP
+somado de cada lado (Σ HP / Σ máximo) é a reserva do desenho (só se viu 1 contra 1). Visto com o modo `timeup`, numa luta sem dano, com `--hp
+jogador/máximo:adversário/máximo` (o lado do jogador é o time 0, `+0x160`):
+- 20 000/30 000 contra 15 000/20 000: o jogador perde;
+- 15 000/20 000 contra 20 000/30 000: o jogador vence;
+- 30 000/30 000 contra 30 000/30 000: o jogador perde.
+
+**Relógio da fazenda na luta** (`0x02112518`):
+- Anda 1 minuto a cada 25 quadros (24 e 26 alternados), metade do ritmo da fazenda. Corre da abertura da luta até uns
+  200 quadros depois do fim.
+- Da tela de resultado até a base, mais 19 minutos.
+- `python3 -I remake/tools/battle_probe.py clock --out build/battle/clock.jsonl`: uma luta curta (o adversário com HP
+  1; quadros 4 851 a 6 151) levou 37 minutos até o resultado; uma até o fim do tempo (8 100 quadros), 312. Nas duas,
+  mais 19 até a base. Uma luta inteira dá uns 330 minutos.
+
+**Depois da luta** (`ov019:0x02115C90`), para cada Digimon do lado do jogador (`*0x02112D5C`: 1 o time 0, 2 o time 1,
+0 os dois):
+- `+0x14` = 35 (o tipo de cercado do Digimon, "Enfermaria": ele volta à Mini Ice da fatia); lutas `+0x24` + 1, até
+  999; zera o byte `+0x4C` e o u16 `+0x4E`;
+- HP ≤ 0: o HP vai a 1 e a chance de ferimento `+0x48` sobe 10;
+- vitória (`+0x5ED4` = 4 é vitória do time 0): vitórias `+0x28` + 1, até 999, e a fama ("Títulos e campeonato");
+- derrota: `+0x48` sobe 10. A chance para em 100 e fica na ficha;
+- num título com rodadas pela frente, quando o time 0 vence a rodada: HP e TP sobem `3 × (máximo / 10)`, até o máximo.
+
+Na volta à base (`arm9:0x0205F3F0`), cada Digimon tira um sorteio do canal 0x86 + o número que `arm9:0x0206180C` dá.
+Fica ferido (`+0x13C` = 1) se `sorteio mod 100 < +0x48`; nesse caso, o byte `+0x45` sobe 1, até 7. No `clock`, a
+chance foi de 0 a 10 com a derrota e o sorteio não feriu; nas três lutas do `timeup`, as duas derrotas feriram (o mesmo
+sorteio, com a mesma semente) e a vitória, com chance 0, não.
+
+Os minutos da luta (`python3 -I remake/tools/battle_probe.py rewards`: uma luta livre perdida com o Digimon caído e o
+"Ace of Spring" vencido, a partir da fatia com um Rookie escrito):
+- o HP em casa é o do fim da luta (1 na queda, 196 na vitória): a volta do HP não corre na luta nem nos 19 minutos até
+  a base, porque o objeto da base (`ov018`) não existe com o `ov019` no slot;
+- o relógio de estágio, a fome e a sujeira da ficha andam: na luta livre (132 minutos do início à base), `+0x194`
+  subiu 121; no título, a saciedade caiu 3 e saiu uma sujeira. O ritmo não foi lido;
+- a inscrição sai ao começar (10 000 → 9 900 no resultado) e o prêmio chega em casa (15 200); o título fica marcado
+  (`*(estado + 4) + 0xCC + 8·título`); fama +3 no título; estresse +20 na queda com derrota.
+O núcleo do remake dá as mesmas batalhas, vitórias, fama, estresse, HP, TP, dinheiro, título e minutos
+(`remake_battle_rewards`).
+
+### Golpes (`ov019`)
+
+Lidos em `ov019:0x0211B848` [A] (monta os golpes do lutador), `0x0211D494` (escolhe a ação), `0x0211C080`
+(estados), `0x0211C2A8` (reforços), `0x02114DC4` (relógio por quadro) e `0x0211B60C` (reviver), e conferidos com a luta
+da rota: `python3 -I remake/tools/battle_probe.py moves --out build/battle/hits_route.jsonl` dá os 12 golpes usados
+na tabela, iguais aos bytes da ROM (menos a palavra `+0x1C`, que o jogo preenche).
+
+**Tabela de golpes** em `arm9:0x020D13C4`, 596 registros de `0x68` bytes (ROM `0x00D53C4`):
+- registro 0: vazio; registros 1 a 30: os SP (o SP n é o registro n e o texto 1276 + n; 0 é "nenhum");
+- os demais: os golpes das espécies, de 1 a 4 por espécie, com a espécie em `+0x00`. As espécies 2 a 19 (ovos e
+  bebês) não têm golpes; o WarGreymon da rota (espécie 189) tem três: um normal e dois especiais.
+
+| Deslocamento | Conteúdo |
+|---|---|
+| `+0x00` | espécie (1 nos SP) |
+| `+0x04` | ponteiro para o nome japonês (UTF-16); o nome em inglês vem do texto |
+| `+0x0C` | vaga do especial: 1 ou 2 |
+| `+0x14` | tipo (5: põe o alvo no estado 0x17 sem dano; ver "Luta") |
+| `+0x1C` | ponteiro preenchido em tempo de execução |
+| u16 `+0x44` | animação do golpe |
+| u16 `+0x48` | custo de TP; o golpe só sai com custo **menor** que o TP disponível (abaixo) |
+| u16 `+0x4A` | poder |
+| `+0x50` | classe: 0 normal, 1 especial, 2 suporte, 3 nada |
+| `+0x54` | alvo do SP: 0 o próprio, 1 um aliado, 2 todos os aliados; 1 nos golpes |
+| `+0x58` | elemento: 0 nenhum, 1 fogo, 2 água, 3 luz, 4 trevas, 5 trovão (conferido nos golpes, abaixo) |
+| `+0x5C` | o estado que o golpe tenta pôr; nos SP, o efeito (ver "Luta") |
+
+Não identificados: `+0x08` (100, 250 ou 900), `+0x0A`, `+0x0B` (15 ou 30), `+0x10`, `+0x2C`–`+0x38`, `+0x4C` (120 ou
+160), `+0x4E` (30), `+0x60` e `+0x64`. Alcance e área devem estar entre eles.
+
+**Nomes e elementos** (`remake/rom/tests/test_battle_layer.cpp`, teste `remake_battle_layer`):
+- O nome em inglês é o texto 432 + n de `ui/txt/db_txt_list_txt.dat`. A enciclopédia (`ov016:0x02116AF0`) conta n
+  pelos registros de espécie acima de 7, menos o primeiro de cada espécie: o primeiro (o golpe normal) não tem nome.
+  São 361 nomes (textos 432 a 792), e dois deles são de golpes da classe 0.
+- O elemento segue os nomes: 1 nos golpes de fogo do Agumon, 2 no do Seadramon, 3 nos de luz do Angemon e da
+  Angewomon, 4 nos de trevas da LadyDevimon, 5 nos de trovão do Elecmon, do Tentomon e do Kabuterimon.
+- O dano lê o AP do elemento `e` em `+0x78 + 4·(e − 1)` da ficha, na ordem dela: fogo, água, trevas, luz, trovão
+  ("Treino"). Um golpe de luz é medido contra o AP de trevas do alvo, e um de trevas contra o de luz. Isso é a leitura
+  do código; a conferência golpe a golpe com elemento fica para o núcleo.
+
+**Golpes do lutador** (`0x0211B848`): até 8 registros com a espécie da ficha, mais os dois SP da ficha (`+0x134` e
+`+0x138`, índices na tabela). Classe 0 vai para os normais (até 3), classe 1 para o especial da vaga `+0x0C` (até 3
+cada). Os SP vão para categorias: 1 cura (SP 2–4), 2 cura em todos (5–7), 3 refresh (8), 4 refresh em todos (9),
+5 reforço num aliado (SP pares de 10 a 26), 6 reforço em todos e provocar (ímpares de 11 a 27, e o 1), 7 reviver (28,
+29), 8 o SP 30. Cada categoria guarda até dois SP.
+
+**SP** (texto 1276 + n): 1 provocar; 2–4 cura α, β, γ (+300, +900 e +2 100 de HP no alvo); 5–7 cura em todos α, β, γ
+(+200, +600 e +1 400); 8 refresh e 9 refresh em todos (tiram o estado); 10–27 reforços, um aliado no par e todos no
+ímpar seguinte: 10 força (reforço 1), 12 proteção (2), 14 velocidade (3), 16 "sense" (4), 18 resistência a fogo (5), 20
+água (6), 22 trovão (7), 24 luz (8), 26 trevas (9); 28 e 29 reviver α e β; 30 vazio (classe 3). O custo de TP vem do
+registro (por exemplo 10 para um aliado e 30 para todos, nos reforços).
+- **Reforço** (`0x0211C2A8`): `+0x160` do lutador recebe o número e `+0x164` 900 quadros, um de cada vez. Efeitos: 1 e 2
+  somam 1 ao nível de ataque e de defesa; 3 multiplica a velocidade de andar por 1,25 e a espera por 0,8; 4 soma 1 ao
+  nível de crítico **de quem apanha** (como lido no dano); 5–9 somam 1 ao nível de AP do elemento.
+- **Reviver** (`0x0211B60C`): com um SP da categoria 7 de custo menor que o TP, desconta o TP e o HP volta a 30 % do
+  máximo com o SP 29, 5 % com os outros.
+
+**Estados** (`0x0211C080`): `+0x158` recebe o estado e `+0x15C` a duração, da tabela u16 em `ov019:0x02137A0C`: 600
+quadros nos estados 1 a 11 e 900 de 12 a 14. Um estado novo soma 10 ao contador `+0x22`. Efeitos lidos:
+- 1: +1 no nível de ataque (no dano). Também entra sozinho quando `+0x22` passa do limiar da natureza (abaixo);
+- 2: o atacante o recebe quando o golpe não fez dano e `D ≥ A + 3`; troca a linha da escolha (abaixo) pela do medo;
+- 6 e 13: a velocidade de andar cai pela metade;
+- 7 e 13: −3 % do HP máximo a cada 180 quadros; 14: −5 % a cada 10 quadros. Quem chega a 0 cai;
+- 8, 9, 10 e 12 terminam quando o lutador escolhe a próxima ação; 3 e 4 trocam a próxima ação por uma animação
+  (ações 9 e 12); 1 e 5 fazem o lutador andar enquanto `+0x24` não zera;
+- refresh (`0x0211BFEC`) zera `+0x158` e `+0x15C`. Um estado nunca entra em quem está com HP 0.
+
+**Natureza**: `+0x18` da ficha, de 0 a 7, texto 452 + n (dócil, egoísta, apressado, preguiçoso, zeloso, frio, ousado,
+covarde). Inferido, não visto na tela: os limiares do estado 1 por natureza (`ov019:0x021379B4`, 8 u16, 9999 = nunca:
+quatro naturezas nunca entram nele sozinhas, as outras passam de 50 ou de 100; o covarde nunca) combinam com os nomes.
+A tabela vai para a camada `base` (`nature_rage`). A natureza também escolhe o critério de alvo
+(`ov019:0x02137A2C`). O Botamon da fatia tem natureza 3 e nenhum SP; os bebês não têm pares de SP.
+
+De onde vem a natureza (lido no código, não visto na tela):
+- `arm9:0x020618E8` monta a ficha de uma espécie (o argumento 3 é a espécie, o 4 a natureza). Com −1, ele sorteia
+  `r` no canal 0xB5 (de 0 a 102) e põe `r mod 8`. A palavra `+0x10` da espécie puxa para três naturezas: com 1, `r` 0
+  dá 6, `r` de 1 a 4 dá 5, e 5 ou 6 viram 0; com 2, dá 4, 6, e 4 ou 6 viram 0; com 3, dá 5, 4, e 4 ou 5 viram 0. Os ovos
+  têm 0 em `+0x10`: a natureza do ovo é só `r mod 8`. `arm9:0x020620E8` (modelo para ficha) repete a regra.
+- Os quatro chamadores do `ov018` (a fazenda) passam o `+0x18` da ficha antiga: a natureza fica na evolução e na volta a
+  ovo. `arm9:0x02060F68` monta um ovo (espécie 0) com a natureza sorteada; `arm9:0x0205F3F0`, um YukimiBotamon
+  (espécie 17), também sorteada; `arm9:0x0208BCCC` e `arm9:0x02092138` passam 0.
+
+**SP de quem evolui**: a espécie tem três pares de SP em `+0x50`–`+0x64`; o time emprestado da rota tem os SP iguais
+a um dos pares da espécie e os adversários da rota não têm SP. A origem não foi achada: a evolução de Koromon para
+Rookie (com três sementes) deixa `+0x134` e `+0x138` em 0.
+
+**Escolha da ação** (`0x0211D494`), quando a espera `+0x28` do lutador zera (golpe e SP só com a recarga `+0x24`
+zerada; "Ritmo da luta", abaixo):
+- TP disponível = `min(TP, TP máximo × pct[estratégia][fase] / 100)`, com 8 fases (`*(estado + 0x5ECC)`, uma a cada
+  900 quadros de luta; "Luta", Tempo) e a tabela em `ov019:0x02137B34`;
+- um sorteio do canal 216 contra a linha da estratégia (`+0x18` do lutador, de 0 a 2; tabela `ov019:0x02137AC8`, 6 u16
+  em 103): abaixo de `[2]` é golpe (especial da vaga 1 abaixo de `[0]`, da vaga 2 abaixo de `[1]`, normal no resto; o
+  especial sorteado só sai se o custo couber, senão tenta o próximo); abaixo de `[4]` é SP, nesta ordem: cura em todos
+  (se alguém está ferido), cura no aliado mais ferido, refresh em todos, refresh no aliado com o pior estado, reforço
+  próprio (se ainda não o tem) e reforço num aliado sem reforço; senão, andar até uma das três distâncias da
+  linha em `ov019:0x021379C4` (a menor é 50);
+- as linhas, na camada `base` (`strategies`): a estratégia 0 favorece os especiais (o primeiro limiar é 32), a 1 os
+  normais e a 2 os SP. No medo (estado 2) há uma linha própria, que a camada não leva;
+- a espera depois da ação: `+0x28 = 90 − 2 × nível` (o nível de índice 2, `+0x94` da ficha: o da sabedoria, pela regra
+  dos níveis), × 0,8 com o reforço 3;
+- a estratégia 3 é "pela natureza": `ov019:0x0211BED4` troca o 3 por `T[natureza]` (a natureza é o `+0x18` da ficha;
+  `T` em `ov019:0x02137A4C`, uma palavra por natureza, de 0 a 2) e marca o bit 0 de `+0x9A` como 0; outra estratégia
+  fica, com o bit 0 em 1. Os adversários da luta livre vêm com 3 ou com a do time; o Digimon do jogador, com a do time
+  (`+0x2C + 4·vaga` do time, 1 na fatia).
+
+**Ritmo da luta** (medido no port, em despejos do lutador quadro a quadro em lutas de 1 contra 1 e de 1 contra 3, com
+os valores escritos pelo `remake/tools/battle_stats.py`; tarefa 15 do `docs/plano-remake-batalha.md`):
+- duas contagens por lutador descem a cada quadro, em qualquer estado (laço do `ov019` perto do deslocamento 0x25E4):
+  `+0x28`, a espera da decisão (acima), e `+0x24`, a recarga do golpe. A recarga é posta no início do golpe:
+  `150 − 5/4 × nível da velocidade` (135 no nível 12, 125 no 20, 145 no 4), mais 40 num especial (175 no nível 12).
+  Com `+0x24 ≥ 1`, a escolha só anda;
+- o normal acerta 16 quadros depois do início, numa animação de 53. O especial acerta no primeiro quadro, numa
+  animação de 11 a 17;
+- quem leva o golpe fica no estado 23 (0x17) por 29 quadros depois de um normal, recuando uns 54 px, e por 13
+  quadros depois de um especial, uns 20 px. O golpe que ele dava acaba, e ele decide logo que o estado termina;
+- andar: a ficha da espécie tem em `+0x2C` um float, a escala do modelo. A maioria das espécies tem 0,8, 0,9, 1,0 ou
+  1,1; o ToyAgumon tem 0,9 e os Baby II Tunomon, Mochimon e Pagumon têm 0,8. O lutador guarda o dobro em `+0x40`
+  (0x1CCD e 0x199A) e se aproxima a `+0x40 × 15/16` px por quadro. Com a escala do ToyAgumon trocada na RAM para 0,8,
+  0,9 e 1,0, ele andou 1,50, 1,70 e 1,875. O nível de velocidade não muda o passo (o mesmo em 4, 12 e 20). Os três
+  Baby II adversários, de escala 0,8, andaram 1,55;
+- a aproximação (estado 4, perto do deslocamento 0xAFC0) anda enquanto a distância é ≥ 0x30000 e golpeia abaixo de
+  0x20000 com o alvo à frente. Um normal começou a 21 px do alvo, um especial a 59 px;
+- os lados começam a 192 px um do outro (x 112 e 304). No 1 contra 3, a vaga 0 fica no meio e as vagas 1 e 2 ficam
+  16 px à frente e 40 px para cada lado; quem luta sozinho fica na vaga 1, no meio;
+- os dois lados golpeiam no mesmo quadro e o lado 0 é processado antes: o golpe do jogador acerta primeiro e corta o
+  outro. O primeiro golpe veio aos 70 quadros, do jogador, em 17 de 20 lutas;
+- uma caminhada dura passos inteiros de `+0x170` quadros (vistos 20, 27 e 28): durante a recarga, as escolhas vêm a
+  cada 80 quadros ou mais (uma de 81 = 4 × 20 + 1);
+- no 1 contra 3, 33 dos 140 golpes do jogador que acertaram pegaram 2 ou 3 adversários no mesmo quadro.

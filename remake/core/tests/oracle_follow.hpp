@@ -90,13 +90,17 @@ struct Follow {
         uint32_t at, satiety_o, satiety_c, waste_o, waste_c;
     };
     std::deque<Seen> seen{};  // what each side showed at each compared block, for the time shift
+    const core::GrowthData* growth = nullptr;  // passed to Farm::step: the growth rules and the infirmary
+    // false: the waste is not compared (a Digimon in the infirmary's bed: the original's waste waits for it to stand on
+    // a floor tile, ov018:0x0211DFCC, which the core does not place)
+    bool waste = true;
 
     // Reads the original at the base and catches the core up; false if the original is not at the base.
     bool sync(oracle::FarmSnapshot& o) {
         o = oracle::read_farm(s, s.frame());
         if (o.scene != 3 || o.digimon.empty() || o.minutes % core::kMinutesPerDay >= core::kDayEnd) return false;
         const uint32_t step = played(last, o.minutes);
-        f.step(step);
+        f.step(step, growth);
         elapsed += step;
         last = o.minutes;
         return true;
@@ -128,7 +132,8 @@ struct Follow {
             return false;
         };
         const bool sat_ok = lags(&Seen::satiety_o, &Seen::satiety_c) || lags(&Seen::satiety_c, &Seen::satiety_o);
-        const bool waste_ok = lags(&Seen::waste_o, &Seen::waste_c) || lags(&Seen::waste_c, &Seen::waste_o);
+        const bool waste_ok =
+            !waste || lags(&Seen::waste_o, &Seen::waste_c) || lags(&Seen::waste_c, &Seen::waste_o);
         const bool days_settled = core::minute_of_day(f.clock) >= core::kDayStart + 5;
         const bool ok = o.minutes == f.clock.minutes && o.stock.food == f.stock.food &&
                         (!days_settled || o.days == f.clock.days) &&

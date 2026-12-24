@@ -47,9 +47,9 @@ func _initialize() -> void:
 		var d: Dictionary = s["digimon"][0]
 		if next_feed < FEEDS.size() and minutes >= FEEDS[next_feed]:
 			next_feed += 1
-			summary["commands"].append([_use_sheet(sheet, core, 2), "feed"])
+			summary["commands"].append([_use_sheet(sheet, core, "Feed"), "feed"])
 		elif int(d["waste"]) > 0:
-			summary["commands"].append([_use_sheet(sheet, core, 1), "clean"])
+			summary["commands"].append([_use_sheet(sheet, core, "Clean"), "clean"])
 	var seconds := (Time.get_ticks_msec() - start_ms) / 1000.0
 	var frames := Engine.get_process_frames() - start_frame
 	summary["godot_frames"] = frames
@@ -68,12 +68,19 @@ func _initialize() -> void:
 	quit(0 if minutes >= END else 1)
 
 
-## Opens the sheet with Y, walks left `steps` times from Close (2: Feed, 1: Clean), presses A and closes with B, all
-## within this frame; returns the core's minute when A was pressed.
-func _use_sheet(sheet: StatusMenu, core: FarmCore, steps: int) -> int:
+## The footer from Close leftwards (status_menu.tscn: Feed, Clean, Rest, Close): how many presses of left reach each.
+const STEPS_FROM_CLOSE := {"Rest": 1, "Clean": 2, "Feed": 3}
+
+
+## Opens the sheet with Y, walks left from Close to `button`, presses A and closes with B, all within this frame;
+## returns the core's minute when A was pressed. A walk that lands elsewhere is a Godot error, which fails the test.
+func _use_sheet(sheet: StatusMenu, core: FarmCore, button: String) -> int:
 	_press(JOY_BUTTON_Y)
-	for i in steps:
+	for i in STEPS_FROM_CLOSE[button]:
 		_press(JOY_BUTTON_DPAD_LEFT)
+	var focused := root.gui_get_focus_owner()
+	if focused == null or focused.name != button:
+		push_error("care acceptance: walked to %s, not %s" % [focused.name if focused else "nothing", button])
 	var minute := int(core.snapshot()["minutes"])
 	_press(JOY_BUTTON_A)
 	_press(JOY_BUTTON_B)

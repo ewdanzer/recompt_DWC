@@ -3,6 +3,7 @@ extends RefCounted
 
 const Growth := preload("res://tests/growth_layers.gd")
 const Files := preload("res://tests/test_save_files.gd")
+const BattleLayers := preload("res://tests/battle_layers.gd")
 
 const BOTAMON := {"species": 14, "name": "BOTAMON", "sprite_base": "m007_botamon", "stage": 1, "satiety": 4,
 		"hp": 320, "tp": 11, "max_hp": 320, "max_tp": 11, "attack": 10, "defense": 11, "wisdom": 11, "speed": 11,
@@ -230,15 +231,16 @@ func test_focus_reaches_the_buttons() -> bool:
 	var menu: StatusMenu = farm.get_node("Hud/StatusMenu")
 	var viewport := farm.get_viewport()
 	farm.open_status()
-	viewport.push_input(_key(KEY_LEFT))
-	viewport.push_input(_key(KEY_LEFT))
+	viewport.push_input(_key(KEY_LEFT))  # Rest
+	viewport.push_input(_key(KEY_LEFT))  # Clean
+	viewport.push_input(_key(KEY_LEFT))  # Feed
 	var after_left := viewport.gui_get_focus_owner()
 	var ok := after_left == menu.get_node("%Feed")
 	viewport.push_input(_key(KEY_UP))
 	var owner := viewport.gui_get_focus_owner()
 	ok = ok and owner is PanelContainer  # the last row
 	if not ok:
-		print("focus after left, left: %s; after up: %s" % [after_left, owner])
+		print("focus after three lefts: %s; after up: %s" % [after_left, owner])
 	farm.free()
 	return ok
 
@@ -285,9 +287,10 @@ func test_controller_feeds_through_the_sheet() -> bool:
 	var core: FarmCore = farm.get_node("FarmCore")
 	_joypad(viewport, JOY_BUTTON_Y)
 	var opened := menu.visible
-	_joypad(viewport, JOY_BUTTON_DPAD_LEFT)
+	_joypad(viewport, JOY_BUTTON_DPAD_LEFT)  # Rest
+	_joypad(viewport, JOY_BUTTON_DPAD_LEFT)  # Clean
 	var first := viewport.gui_get_focus_owner()
-	_joypad(viewport, JOY_BUTTON_DPAD_LEFT)
+	_joypad(viewport, JOY_BUTTON_DPAD_LEFT)  # Feed
 	var second := viewport.gui_get_focus_owner()
 	_joypad(viewport, JOY_BUTTON_A)
 	var food := int(core.snapshot()["stock"]["food"])
@@ -325,7 +328,7 @@ func test_growth_rows() -> bool:
 	ok = ok and s.get("ap_heat") == "%d (%d–%d)" % [d["heat"], heat[0], heat[1]]
 	ok = ok and s.get("hp") == "%d / %d (%d–%d)" % [d["hp"], d["max_hp"], hp[0], hp[1]]
 	ok = ok and s.get("attack") == "%d (%d–%d)" % [d["attack"], attack[0], attack[1]]
-	ok = ok and s.get("generation") == "0" and s.get("fatigue") == "0" and s.get("battles") == "0 vencidas de 0"
+	ok = ok and s.get("generation") == "0" and s.get("stress") == "0" and s.get("battles") == "0 vencidas de 0"
 	ok = ok and s.get("deadline") == "no dia 3 por volta das 07:00" and not s.has("hatch")
 	var texts := _texts(menu)
 	ok = ok and "Afinidades" in texts and "Sagrado" in texts and "Calor" in texts and "Evolui" in texts
@@ -374,7 +377,7 @@ func test_train_opens_the_panel_and_the_sheet_follows() -> bool:
 	var ok: bool = panel.visible and panel.is_ancestor_of(viewport.gui_get_focus_owner())
 	panel.get_node("%Accept").pressed.emit()
 	viewport.push_input(_key(KEY_ESCAPE))  # closes the panel, not the sheet
-	ok = ok and not panel.visible and menu.visible and menu.shown().get("fatigue") == "1"
+	ok = ok and not panel.visible and menu.visible and menu.shown().get("stress") == "1"
 	ok = ok and viewport.gui_get_focus_owner() == train
 	if not ok:
 		print("train from the sheet: panel %s, sheet %s, focus %s" % [panel.visible, menu.shown(),
@@ -398,6 +401,26 @@ func test_too_weak_disables_train_with_the_reason() -> bool:
 	ok = ok and menu.get_node("%Hint").text == train.tooltip_text
 	if not ok:
 		print("train button: disabled %s, tooltip %s" % [train.disabled, train.tooltip_text])
+	menu.free()
+	core.free()
+	return ok
+
+
+# a Digimon resting in the infirmary cannot train (Farm::train refuses Resting after Unwell): Train is disabled and
+# says so, like every refused button of the sheet
+func test_resting_disables_train_with_the_reason() -> bool:
+	TranslationServer.set_locale("pt")
+	var core := BattleLayers.core_as(Files._fresh("status_resting"), "koromon", 2, {'"hp": 320,': '"hp": 100,'})
+	var ok := core.rest(0) == ""
+	var menu: StatusMenu = load("res://ui/status_menu.tscn").instantiate()
+	_tree().root.add_child(menu)
+	await _tree().process_frame
+	menu.core = core
+	menu.show_digimon(core.snapshot()["digimon"][0], 420, 0)
+	var train: Button = menu.get_node("%Train")
+	ok = ok and train.disabled and train.tooltip_text == "Descansando: acorde-o antes"
+	if not ok:
+		print("resting train: disabled %s, tooltip %s" % [train.disabled, train.tooltip_text])
 	menu.free()
 	core.free()
 	return ok

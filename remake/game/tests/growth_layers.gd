@@ -16,7 +16,7 @@ static func _species(id: String, index: int, stage: int, deadline: int, hp: int,
 
 
 static func species_layer(botamon_deadline := 1440) -> String:
-	return JSON.stringify({"layer": "base", "format": 1, "extractor": 3, "species": [
+	return JSON.stringify({"layer": "base", "format": 1, "extractor": 4, "species": [
 		_species("digitama", 1, 0, 60, 0, 0), _species("botamon", 14, 1, botamon_deadline, 1, 1),
 		_species("koromon", 21, 2, 5760, 2, 2, 2), _species("tokomon", 24, 2, 5760, 2, 2, 2),
 		_species("pagumon", 26, 2, 5760, 2, 2, 2), _species("numemon", 60, 3, 11520, 5, 4),
@@ -28,7 +28,7 @@ static func _path(from: String, to: String, priority: int, is_default: bool, req
 
 
 static func evolutions_layer() -> String:
-	return JSON.stringify({"layer": "base", "format": 2, "extractor": 3, "evolutions": [
+	return JSON.stringify({"layer": "base", "format": 2, "extractor": 4, "evolutions": [
 		_path("botamon", "tokomon", 30, false, [{"kind": "affinity", "affinity": "holy", "min": 20}]),
 		_path("botamon", "pagumon", 20, false, [{"kind": "affinity", "affinity": "dark", "min": 20}]),
 		_path("botamon", "koromon", 10, true, []),
@@ -40,13 +40,13 @@ static func facilities_layer(holy := 0) -> String:
 	var third := [{"category": "light", "amount": 6}, {"category": "darkness", "amount": -6}]
 	if holy > 0:
 		third = [{"category": "holy", "amount": holy}]
-	return JSON.stringify({"layer": "base", "format": 1, "extractor": 3, "facilities": [
+	return JSON.stringify({"layer": "base", "format": 1, "extractor": 4, "facilities": [
 		{"id": "empty_lot", "index": 0, "name": "Empty Lot", "outcomes": [
 			{"weight": 70, "gains": [{"category": "defense", "amount": 5}, {"category": "attack", "amount": -4}]},
 			{"weight": 20, "gains": [{"category": "insect_plant", "amount": 6}, {"category": "machine", "amount": -6}]},
 			{"weight": 10, "gains": third}],
 		"effects": [{"kind": "satiety", "amount": -1}, {"kind": "hp", "amount": -120},
-			{"kind": "fatigue", "amount": 1}]},
+			{"kind": "stress", "amount": 1}]},
 		{"id": "mini_ice", "index": 35, "name": "Mini Ice", "outcomes": [], "effects": []}]})
 
 
@@ -66,18 +66,18 @@ static func rules_layer() -> String:
 	modifiers["effect_satiety"] = {"summer": 0, "winter": 0, "level1": 1, "level2": 1, "jitter": 0}
 	modifiers["effect_hp"] = {"summer": 0, "winter": 0, "level1": 2, "level2": 3, "jitter": 50}
 	modifiers["effect_battles"] = {"summer": 0, "winter": 0, "level1": 1, "level2": 1, "jitter": 0}
-	modifiers["effect_fatigue"] = {"summer": 0, "winter": 1, "level1": 1, "level2": 1, "jitter": 0}
-	return JSON.stringify({"layer": "base", "format": 1, "extractor": 3, "stat_table": table, "ranks": ranks,
+	modifiers["effect_stress"] = {"summer": 0, "winter": 1, "level1": 1, "level2": 1, "jitter": 0}
+	return JSON.stringify({"layer": "base", "format": 1, "extractor": 4, "stat_table": table, "ranks": ranks,
 		"extension_by_stage": [60, 5760, 11520, 17280, 24480, 30240, 0], "modifiers": modifiers})
 
 
-## The acceptance's test facility: the Empty Lot with one outcome, Holy +7, that costs only fatigue (the fixture's own
+## The acceptance's test facility: the Empty Lot with one outcome, Holy +7, that costs only stress (the fixture's own
 ## Empty Lot cannot reach a Botamon path before the HP cost makes the Digimon too weak to train).
 static func holy_lot_layer() -> String:
-	return JSON.stringify({"layer": "base", "format": 1, "extractor": 3, "facilities": [
+	return JSON.stringify({"layer": "base", "format": 1, "extractor": 4, "facilities": [
 		{"id": "empty_lot", "index": 0, "name": "Empty Lot", "outcomes": [
 			{"weight": 100, "gains": [{"category": "holy", "amount": 7}]}],
-		"effects": [{"kind": "fatigue", "amount": 1}]}]})
+		"effects": [{"kind": "stress", "amount": 1}]}]})
 
 
 ## Writes the four files into `dir` (made if missing) and returns their paths by name; `facilities` replaces the

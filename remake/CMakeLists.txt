@@ -27,6 +27,7 @@ add_library(dwc_remake SHARED
   gdext/remake_info.cpp
   gdext/oracle_bridge.cpp
   gdext/farm_core.cpp
+  gdext/battle_core.cpp
   gdext/pack_reader.cpp)
 target_link_libraries(dwc_remake PRIVATE godot::cpp remake_oracle remake_core)
 set_target_properties(dwc_remake PROPERTIES CXX_VISIBILITY_PRESET hidden)
@@ -64,6 +65,10 @@ add_library(remake_core STATIC
   core/farm.cpp
   core/json.cpp
   core/growth_data.cpp
+  core/battle_data.cpp
+  core/damage.cpp
+  core/battle.cpp
+  core/titles.cpp
   core/training.cpp
   core/evolution.cpp
   core/guide.cpp
@@ -95,6 +100,21 @@ if(YDIE_BUILD_TESTS)
   add_executable(test_growth_data core/tests/test_growth_data.cpp)
   target_link_libraries(test_growth_data PRIVATE remake_core)
   add_test(NAME remake_core_growth_data COMMAND test_growth_data)
+  add_executable(test_battle_data core/tests/test_battle_data.cpp)
+  target_link_libraries(test_battle_data PRIVATE remake_core)
+  add_test(NAME remake_core_battle_data COMMAND test_battle_data)
+  add_executable(test_damage core/tests/test_damage.cpp)
+  target_link_libraries(test_damage PRIVATE remake_core)
+  add_test(NAME remake_core_damage COMMAND test_damage)
+  add_executable(test_battle core/tests/test_battle.cpp)
+  target_link_libraries(test_battle PRIVATE remake_core)
+  add_test(NAME remake_core_battle COMMAND test_battle)
+  add_executable(test_titles core/tests/test_titles.cpp)
+  target_link_libraries(test_titles PRIVATE remake_core)
+  add_test(NAME remake_core_titles COMMAND test_titles)
+  add_executable(test_recovery core/tests/test_recovery.cpp)
+  target_link_libraries(test_recovery PRIVATE remake_core)
+  add_test(NAME remake_core_recovery COMMAND test_recovery)
   add_executable(test_training core/tests/test_training.cpp)
   target_link_libraries(test_training PRIVATE remake_core)
   add_test(NAME remake_core_training COMMAND test_training)
@@ -126,6 +146,15 @@ if(YDIE_BUILD_TESTS)
   target_link_libraries(care_day_oracle PRIVATE remake_core remake_oracle)
   add_executable(growth_oracle core/tests/growth_oracle.cpp)
   target_link_libraries(growth_oracle PRIVATE remake_core remake_oracle)
+  add_executable(battle_oracle core/tests/battle_oracle.cpp)
+  target_link_libraries(battle_oracle PRIVATE remake_core)
+  add_executable(battle_stats core/tests/battle_stats.cpp)
+  target_link_libraries(battle_stats PRIVATE remake_core)
+  # A report for docs/notes/batalha.md, not a test (docs/plano-remake-batalha.md, task 19).
+  add_executable(battle_report core/tests/battle_report.cpp)
+  target_link_libraries(battle_report PRIVATE remake_core)
+  add_executable(recovery_oracle core/tests/recovery_oracle.cpp)
+  target_link_libraries(recovery_oracle PRIVATE remake_core remake_oracle)
   add_executable(remake-care-replay core/tests/care_replay.cpp)
   target_link_libraries(remake-care-replay PRIVATE remake_core)
   add_executable(test_farm_snapshot oracle/tests/test_farm_snapshot.cpp)
@@ -187,6 +216,39 @@ if(YDIE_BUILD_TESTS)
                      "${CMAKE_BINARY_DIR}/remake/extract-test/a")
     set_tests_properties(remake_growth_oracle PROPERTIES FIXTURES_REQUIRED "remake_slice_save;remake_base_layer"
                          TIMEOUT 1800 LABELS long SKIP_RETURN_CODE 77)
+    # The core's damage against the original's, call by call, in six battles of the route with values written into
+    # them (docs/plano-remake-batalha.md, task 14): melonDS with its GDB stub, about 6 minutes.
+    add_test(NAME remake_battle_hits
+             COMMAND sh -c "\"$0\" -I \"$1\" hits --suite --rom \"$2\" && \"$3\" hits $4/hits_base.jsonl $4/hits_levels.jsonl $4/hits_defense_top.jsonl $4/hits_field.jsonl $4/hits_adjust.jsonl $4/hits_buffs.jsonl --base \"$5\""
+                     ${DWC_PYTHON3} "${CMAKE_CURRENT_SOURCE_DIR}/tools/battle_probe.py" "${YDIE_ROM}"
+                     $<TARGET_FILE:battle_oracle> "${PROJECT_SOURCE_DIR}/build/battle"
+                     "${CMAKE_BINARY_DIR}/remake/extract-test/a")
+    set_tests_properties(remake_battle_hits PROPERTIES FIXTURES_REQUIRED remake_base_layer TIMEOUT 1800
+                         LABELS long SKIP_RETURN_CODE 77 RUN_SERIAL TRUE)
+    # The rewards in both: a free battle and the Ace of Spring on the port, then the same end through the core.
+    add_test(NAME remake_battle_rewards
+             COMMAND sh -c "\"$0\" -I \"$1\" rewards --native \"$2\" --rom \"$3\" --save \"$4\" --out \"$5\" && \"$6\" rewards \"$5\" --base \"$7\""
+                     ${DWC_PYTHON3} "${CMAKE_CURRENT_SOURCE_DIR}/tools/battle_probe.py" $<TARGET_FILE:dwc-native>
+                     "${YDIE_ROM}" "${DWC_SLICE_SAVE}" "${PROJECT_SOURCE_DIR}/build/battle/rewards.json"
+                     $<TARGET_FILE:battle_oracle> "${CMAKE_BINARY_DIR}/remake/extract-test/a")
+    set_tests_properties(remake_battle_rewards PROPERTIES FIXTURES_REQUIRED "remake_slice_save;remake_base_layer"
+                         TIMEOUT 900 LABELS long SKIP_RETURN_CODE 77)
+    # The core's battles against the original's, in statistics: six match-ups, 20 battles each on the port (three at a
+    # time, about 11 minutes) and 200 in the core (docs/plano-remake-batalha.md, task 15).
+    add_test(NAME remake_battle_stats
+             COMMAND sh -c "\"$0\" -I \"$1\" --native \"$2\" --rom \"$3\" --save \"$4\" --out \"$5\" && \"$6\" \"$5\" --base \"$7\""
+                     ${DWC_PYTHON3} "${CMAKE_CURRENT_SOURCE_DIR}/tools/battle_stats.py" $<TARGET_FILE:dwc-native>
+                     "${YDIE_ROM}" "${DWC_SLICE_SAVE}" "${PROJECT_SOURCE_DIR}/build/battle/stats_port.json"
+                     $<TARGET_FILE:battle_stats> "${CMAKE_BINARY_DIR}/remake/extract-test/a")
+    set_tests_properties(remake_battle_stats PROPERTIES FIXTURES_REQUIRED "remake_slice_save;remake_base_layer"
+                         TIMEOUT 3600 LABELS long SKIP_RETURN_CODE 77 RUN_SERIAL TRUE)
+    # HP and TP between battles in both, outside and in the infirmary (docs/plano-remake-batalha.md, task 14).
+    add_test(NAME remake_recovery_oracle
+             COMMAND $<TARGET_FILE:recovery_oracle> $<TARGET_FILE:dwc-native> "${YDIE_ROM}" "${DWC_SLICE_SAVE}"
+                     "${PROJECT_SOURCE_DIR}/tests/scenarios/continue_to_base.txt"
+                     "${CMAKE_BINARY_DIR}/remake/extract-test/a")
+    set_tests_properties(remake_recovery_oracle PROPERTIES FIXTURES_REQUIRED "remake_slice_save;remake_base_layer"
+                         TIMEOUT 1800 LABELS long SKIP_RETURN_CODE 77)
     # The care facts of docs/rom-facts.md ("Cuidado na base"), each checked in the recompiled game.
     find_program(DWC_PYTHON3 python3)
     add_test(NAME remake_care_facts
@@ -194,13 +256,13 @@ if(YDIE_BUILD_TESTS)
                      --native $<TARGET_FILE:dwc-native> --rom "${YDIE_ROM}" --save "${DWC_SLICE_SAVE}")
     set_tests_properties(remake_care_facts PROPERTIES FIXTURES_REQUIRED remake_slice_save TIMEOUT 600
                          SKIP_RETURN_CODE 77)
-    # The growth facts of docs/rom-facts.md ("Evolução", "Treino"), each checked in the recompiled game: about
-    # 1.5 minutes a game session, 15 sessions.
+    # The growth facts of docs/rom-facts.md ("Evolução", "Treino", the HP and TP between battles and the infirmary),
+    # each checked in the recompiled game: about 1.5 minutes a game session, 18 sessions.
     add_test(NAME remake_growth_facts
              COMMAND ${DWC_PYTHON3} -I "${CMAKE_CURRENT_SOURCE_DIR}/tools/growth_probe.py" --check
                      --native $<TARGET_FILE:dwc-native> --rom "${YDIE_ROM}" --save "${DWC_SLICE_SAVE}"
                      --base "${CMAKE_BINARY_DIR}/remake/extract-test/a")
-    set_tests_properties(remake_growth_facts PROPERTIES FIXTURES_REQUIRED "remake_slice_save;remake_base_layer" TIMEOUT 1800
+    set_tests_properties(remake_growth_facts PROPERTIES FIXTURES_REQUIRED "remake_slice_save;remake_base_layer" TIMEOUT 2400
                          LABELS long SKIP_RETURN_CODE 77)
   endif()
 endif()
@@ -212,6 +274,7 @@ if(TARGET ydie_rom)
     rom/species_table.cpp
     rom/game_text.cpp
     rom/growth_tables.cpp
+    rom/battle_tables.cpp
     rom/nitro_sprite.cpp
     rom/png.cpp
     rom/upscale.cpp
@@ -250,6 +313,9 @@ if(TARGET ydie_rom)
     add_executable(test_growth_layer rom/tests/test_growth_layer.cpp)
     target_link_libraries(test_growth_layer PRIVATE remake_rom)
     add_test(NAME remake_growth_layer COMMAND test_growth_layer "${YDIE_ROM}")
+    add_executable(test_battle_layer rom/tests/test_battle_layer.cpp)
+    target_link_libraries(test_battle_layer PRIVATE remake_rom)
+    add_test(NAME remake_battle_layer COMMAND test_battle_layer "${YDIE_ROM}")
   endif()
 endif()
 
@@ -288,6 +354,15 @@ if(YDIE_BUILD_TESTS AND DWC_GODOT)
                    "${DWC_REMAKE_PROJECT}" "${CMAKE_BINARY_DIR}/remake/shots-menu")
   set_tests_properties(remake_menu_shots PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 300
                        SKIP_RETURN_CODE 77 LABELS display)
+  # The battle's pictures (docs/plano-remake-batalha.md, task 18) in build/battle/shots, on the ROM's own layers.
+  add_test(NAME remake_battle_shots
+           COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/shots.py" battle "${DWC_GODOT}"
+                   "${DWC_REMAKE_PROJECT}" "${PROJECT_SOURCE_DIR}/build/battle/shots")
+  set_tests_properties(remake_battle_shots PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 300
+                       SKIP_RETURN_CODE 77 LABELS display)
+  if(TARGET remake-extract)
+    set_tests_properties(remake_battle_shots PROPERTIES ENVIRONMENT "${DWC_REMAKE_ENV}")
+  endif()
   # The vertical slice end to end, with the recompiled game behind the bridge.
   add_test(NAME remake_slice_acceptance
            COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/slice_acceptance.py" "${DWC_GODOT}"
@@ -311,6 +386,13 @@ if(YDIE_BUILD_TESTS AND DWC_GODOT)
            COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/growth_acceptance.py" "${DWC_GODOT}"
                    "${DWC_REMAKE_PROJECT}" "${CMAKE_BINARY_DIR}/remake/growth-acceptance")
   set_tests_properties(remake_growth_acceptance PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 300
+                       RUN_SERIAL ON SKIP_RETURN_CODE 77 LABELS display)
+  # The battle end to end from the title screen, twice, on the battle fixture's layers: three titles to rank 2, then
+  # the Rookie's deadline (docs/plano-remake-batalha.md, task 19).
+  add_test(NAME remake_battle_acceptance
+           COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/battle_acceptance.py" "${DWC_GODOT}"
+                   "${DWC_REMAKE_PROJECT}" "${CMAKE_BINARY_DIR}/remake/battle-acceptance")
+  set_tests_properties(remake_battle_acceptance PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 900
                        RUN_SERIAL ON SKIP_RETURN_CODE 77 LABELS display)
   # Frame times on this machine's GPU (60 fps budget); run alone (RUN_SERIAL), it measures the machine.
   add_test(NAME remake_perf

@@ -1,0 +1,161 @@
+extends RefCounted
+## BattleScene and BattleResult (docs/plano-remake-batalha.md, task 18), and Rest and Wake on the sheet, on the
+## invented layers of battle_layers.gd.
+
+const Layers := preload("res://tests/battle_layers.gd")
+const Files := preload("res://tests/test_save_files.gd")
+
+
+func _tree() -> SceneTree:
+	return Engine.get_main_loop() as SceneTree
+
+
+func _koromon(name: String, edits := {}) -> FarmCore:
+	return Layers.core_as(Files._fresh("scene_" + name), "koromon", 2, edits)
+
+
+func _offer(core: FarmCore, id: String) -> Dictionary:
+	for o: Dictionary in core.offers():
+		if o["id"] == id:
+			return o
+	return {}
+
+
+## The Spring Cup (1 against 3) on the scene, started; the scene's own clock is stopped (the test plays it).
+func _scene(core: FarmCore) -> BattleScene:
+	var offer := _offer(core, "title_0")
+	var battle := core.begin_battle("title_0", PackedInt32Array([0]), PackedStringArray())
+	var scene: BattleScene = load("res://scenes/battle.tscn").instantiate()
+	_tree().root.add_child(scene)
+	await _tree().process_frame
+	scene.set_process(false)
+	scene.start(core, battle, offer)
+	return scene
+
+
+## What finish_battle gives for the same battle played at once: a twin farm in its own folder.
+func _reference(name: String) -> Dictionary:
+	var core := _koromon(name)
+	var battle := core.begin_battle("title_0", PackedInt32Array([0]), PackedStringArray())
+	battle.skip()
+	var end := core.finish_battle(battle)
+	battle.free()
+	core.free()
+	return end
+
+
+## Plays `frames` frames of 1/60 s (or to the end) on the scene.
+func _frames(scene: BattleScene, frames: int) -> void:
+	for k in frames:
+		if scene.shown()["over"]:
+			return
+		scene.advance(1.0 / 60.0)
+
+
+func test_the_scene_opens_with_the_fighters() -> bool:
+	TranslationServer.set_locale("pt")
+	var core := _koromon("opens")
+	var scene := await _scene(core)
+	var s := scene.shown()
+	var ok: bool = s["fighters"] == 4 and s["sprites"] == 4 and s["bars"] == 4 and s["clock"] == "2:00"
+	ok = ok and s["speed"] == 1 and not s["over"] and s["log"].is_empty() and core.paused
+	if not ok:
+		print("battle scene: %s" % [s])
+	scene.free()
+	core.free()
+	return ok
+
+
+func test_4x_to_the_end_shows_what_skip_gives() -> bool:
+	TranslationServer.set_locale("pt")
+	var reference := _reference("4x_ref")
+	var core := _koromon("4x")
+	var scene := await _scene(core)
+	scene.cycle_speed()
+	scene.cycle_speed()
+	var ok: bool = scene.shown()["speed"] == 4
+	_frames(scene, 2000)
+	var s := scene.shown()
+	ok = ok and s["over"] and scene.result() == reference and not core.paused
+	var r: Dictionary = s["result"]
+	ok = ok and r["visible"] and r["title"] == ("Vitória!" if reference["won"] else "Derrota")
+	ok = ok and r["lines"].size() == 1 and r["lines"][0].begins_with("Koromon")
+	ok = ok and r["lines"][0].contains("Batalhas +1") and r["money"].contains("Inscrição −100")
+	if not ok:
+		print("battle scene at 4x: %s, result %s, reference %s" % [s, scene.result(), reference])
+	scene.free()
+	core.free()
+	return ok
+
+
+func test_the_log_gets_the_events() -> bool:
+	TranslationServer.set_locale("pt")
+	var core := _koromon("log")
+	var scene := await _scene(core)
+	var events := []
+	scene.battle.battle_event.connect(func(e: Dictionary) -> void: events.append(e))
+	_frames(scene, 600)
+	var log: Array = scene.shown()["log"]
+	var hits: Array = events.filter(func(e: Dictionary) -> bool: return e["kind"] == "hit")
+	var ok: bool = not hits.is_empty() and log.size() >= 1 and log.size() <= 5
+	ok = ok and scene.shown()["numbers"] >= 1  # the damage numbers rise
+	var last: Dictionary = events[-1] if not events.is_empty() else {}
+	ok = ok and log[-1] == scene.event_line(last)
+	if not ok:
+		print("battle log: %s, last %s" % [log, last])
+	core.abandon_battle(scene.battle)
+	scene.free()
+	core.free()
+	return ok
+
+
+func test_skip_in_the_middle_gives_the_same_result() -> bool:
+	TranslationServer.set_locale("pt")
+	var reference := _reference("skip_ref")
+	var core := _koromon("skip")
+	var scene := await _scene(core)
+	_frames(scene, 200)
+	scene.get_node("%Skip").pressed.emit()
+	var ok: bool = scene.shown()["over"] and scene.result() == reference
+	ok = ok and scene.shown()["result"]["visible"]
+	var finished := []
+	scene.finished.connect(func(result: Dictionary) -> void: finished.append(result))
+	scene.get_node("%Result").get_node("%Continue").pressed.emit()
+	ok = ok and finished.size() == 1 and finished[0] == reference
+	if not ok:
+		print("skip: %s vs %s" % [scene.result(), reference])
+	scene.free()
+	core.free()
+	return ok
+
+
+func test_rest_and_wake_on_the_sheet() -> bool:
+	TranslationServer.set_locale("pt")
+	var core := _koromon("rest", {'"hp": 320,': '"hp": 100,'})
+	var menu: StatusMenu = load("res://ui/status_menu.tscn").instantiate()
+	_tree().root.add_child(menu)
+	await _tree().process_frame
+	menu.core = core
+	menu.show_digimon(core.snapshot()["digimon"][0], 600, 0)
+	var rest: Button = menu.get_node("%Rest")
+	var ok: bool = rest.visible and rest.text == "Descansar" and not rest.disabled
+	rest.pressed.emit()
+	ok = ok and core.snapshot()["digimon"][0]["resting"] and rest.text == "Acordar"
+	rest.pressed.emit()
+	ok = ok and not core.snapshot()["digimon"][0]["resting"] and rest.text == "Descansar"
+	if not ok:
+		print("rest button: %s %s" % [rest.text, core.snapshot()["digimon"][0].get("resting")])
+	menu.free()
+	core.free()
+	# HP and TP full: nothing to rest for, the button says so
+	var full := _koromon("rest_full")
+	menu = load("res://ui/status_menu.tscn").instantiate()
+	_tree().root.add_child(menu)
+	await _tree().process_frame
+	menu.core = full
+	menu.show_digimon(full.snapshot()["digimon"][0], 600, 0)
+	rest = menu.get_node("%Rest")
+	ok = ok and rest.disabled and rest.tooltip_text == "HP e TP cheios: não precisa descansar"
+	menu.free()
+	full.free()
+	return ok

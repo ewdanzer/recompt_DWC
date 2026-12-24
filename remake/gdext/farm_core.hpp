@@ -4,14 +4,18 @@
 // the broken ones set aside as farm.broken-<n>.json and the copy farm.v<N>.json made before a migration.
 #pragma once
 
+#include <memory>
 #include <optional>
 #include <string>
 
 #include <godot_cpp/classes/node.hpp>
 #include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
+#include <godot_cpp/variant/packed_int32_array.hpp>
+#include <godot_cpp/variant/packed_string_array.hpp>
 #include <godot_cpp/variant/string.hpp>
 
+#include "battle_data.hpp"
 #include "farm.hpp"
 #include "farm_json.hpp"
 #include "growth_data.hpp"
@@ -19,6 +23,8 @@
 #include "species.hpp"
 
 namespace remake {
+
+class BattleCore;
 
 class FarmCore : public godot::Node {
     GDCLASS(FarmCore, godot::Node)
@@ -64,6 +70,32 @@ public:
     // "trains"}].
     godot::Array facilities() const;
 
+    // The base layer's battle files (remake-extract's data/battle.json, titles.json; docs/plano-remake-batalha.md,
+    // task 16), over the species table. Missing or refused, offers() is empty and last_error says why.
+    void set_battle_json(const godot::String& battle, const godot::String& titles);
+    // Today's offers (titles.hpp): [{"id", "title", "name", "fee", "prize", "team_size", "opponents", "min_stage",
+    // "max_stage", "field", "won_this_year", "team" (the Digimon that may go now, in farm order, up to team_size),
+    // "refusal" (that team's, "" when it can enter), "rivals": [{"species", "name", "sprite_base"}]}].
+    godot::Array offers();
+    // "" or the refusal in lower case: "no_data", "no_such_offer", "not_today", "closed", "no_team", "too_many",
+    // "repeated", "no_such_digimon", "is_egg", "unwell", "resting", "stage", "no_battle_data", "no_money".
+    godot::String can_enter(const godot::String& offer, const godot::PackedInt32Array& team) const;
+    // The battle as it starts now, with the strategies ("normal", "special", "support"; missing ones normal), and the
+    // farm paused. null and last_error (the refusal's name, "busy" while another battle is under way, or why the
+    // battle cannot start) when it cannot. The farm does not change until finish_battle.
+    BattleCore* begin_battle(const godot::String& offer, const godot::PackedInt32Array& team,
+                             const godot::PackedStringArray& strategies);
+    // The battle's end on the farm (titles.hpp finish), played to the end first when it is not over: {"refusal" (""
+    // or "no_battle", "not_entered"), "won", "time_up", "fighters": [{"digimon", "battles", "wins", "renown",
+    // "stress", "hp", "tp", "fell"}], "fee", "prize", "title" ("" or the id won), "rank", "rank_up", "events":
+    // [{"kind", "digimon", "id"}]}. Emits the events, saves and lets the farm go on.
+    godot::Dictionary finish_battle(BattleCore* battle);
+    void abandon_battle(BattleCore* battle);  // lets the farm go on; nothing changes
+    // "" or "no_such_digimon", "is_egg", "no_infirmary", "resting", "full", "no_data"
+    godot::String rest(int digimon);
+    godot::String rest_refusal(int digimon) const;  // what rest would answer, without resting (the sheet's button)
+    godot::String wake(int digimon);  // "" or "no_such_digimon", "not_resting"
+
     void _process(double delta) override;
 
 protected:
@@ -75,6 +107,7 @@ private:
     void emit_events(const std::vector<core::Event>& events, std::vector<std::string> before = {});
     std::vector<std::string> species_now() const;
     void reload_growth();  // over the current table, from the growth texts
+    void reload_battle();  // over the current table, from the battle texts
     void entered();        // Farm::enter after a farm comes in, with its events
     core::LoadPlan plan(const godot::String& save_dir);  // reads the two files (over 4 MiB: broken, unread)
     void set_aside(const godot::String& from);           // to farm.broken-<n>.json, the lowest free n from 1
@@ -87,6 +120,11 @@ private:
     std::optional<core::SpeciesTable> table_;
     std::optional<std::string> evolutions_text_, facilities_text_, rules_text_;  // nullopt: not given or missing
     std::optional<core::GrowthData> growth_;
+    std::optional<std::string> battle_text_, titles_text_;
+    std::shared_ptr<const core::BattleData> battle_data_;  // shared with the battles under way
+    std::string battle_error_;      // why there is no battle data
+    uint64_t battle_token_ = 0;      // the battle under way (0: none)
+    uint64_t next_battle_token_ = 1;
     godot::String last_error_;
     godot::String save_dir_;  // "" when the farm does not save (tests, --offline)
     double minutes_per_second_ = 4.8;  // 12.5 frames a minute at 60 frames a second, as the original

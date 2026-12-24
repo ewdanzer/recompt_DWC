@@ -13,7 +13,10 @@
 
 namespace remake::core {
 
-enum class EventKind { DayStarted, Hungry, Soiled, Ate, Cleaned, Trained, Evolved, Blocked, Extended, Lost, Hatched };
+// The battle's (docs/plano-remake-batalha.md, tasks 12 and 13): Fought (outcome 1 won, 0 lost; one per Digimon of the
+// player), TitleWon (id: the title), RankUp (outcome: the new rank), Rested and Woke (the infirmary).
+enum class EventKind { DayStarted, Hungry, Soiled, Ate, Cleaned, Trained, Evolved, Blocked, Extended, Lost, Hatched,
+                       Fought, TitleWon, RankUp, Rested, Woke };
 
 inline constexpr uint32_t kNightCounters = 540;    // what the night adds to the stage clock and the waste counter
 inline constexpr uint32_t kHungerAfterMeal = 360;  // the next drop, in stage-clock units after the last point eaten
@@ -36,14 +39,16 @@ struct Event {
     uint32_t minutes;  // the clock when it happened
     int32_t outcome = 0;  // Trained: the outcome 0..2, or -1 when the roll fell past the weights (nothing changes)
     std::vector<AppliedGain> gains{};
-    std::vector<AppliedEffect> effects{};  // the facility's, then +3 fatigue when it trained hungry
+    std::vector<AppliedEffect> effects{};  // the facility's, then +3 stress when it trained hungry
     // Evolved, Blocked: the target; Lost: the egg; Hatched: the Baby I; Blocked by no Baby I to hatch: the egg.
     std::string species{};
+    std::string id{};  // TitleWon: the title
     bool operator==(const Event&) const = default;
 };
 
+// NotEntered: a battle's end for an entry that can no longer be made (titles.hpp). Resting and NoInfirmary: task 13.
 enum class Refusal { None, NoSuchDigimon, NoFood, Full, NothingToClean, NoSuchFacility, NoTraining, IsEgg, Unwell,
-                     TooWeak };
+                     TooWeak, NotEntered, Resting, NotResting, NoInfirmary };
 
 // A refused command leaves the farm as it was and has no events.
 struct CommandResult {
@@ -68,6 +73,13 @@ struct Guide {
     bool operator==(const Guide&) const = default;
 };
 
+// A title won (docs/plano-remake-batalha.md, task 9): its id and the year. The medals are the distinct ids.
+struct TitleWin {
+    std::string id;
+    uint32_t year = 0;
+    bool operator==(const TitleWin&) const = default;
+};
+
 class Farm {
 public:
     Clock clock;
@@ -80,6 +92,7 @@ public:
     uint64_t rng = 0;   // the state of the farm's generator (splitmix64)
     std::optional<uint32_t> early_check_day;  // day_of_year + 32 * year of the last early evolution check
     Guide guide;
+    std::vector<TitleWin> titles_won;  // in the order they were won
 
     // One portion of food (4 points) put down for this Digimon, as the original's food tool: the stock loses 1 at
     // once and the Digimon eats it within step.
@@ -87,17 +100,25 @@ public:
     // Takes away every waste this Digimon made, as the original's waste tool does one by one.
     CommandResult clean(uint32_t digimon);
     // One training session in a facility of the farm (docs/desenho-remake-ciclo-treino.md, "Treino"; training.cpp).
-    // Refused, in this order: no such Digimon, no such facility on the farm, an egg, injured/sick/near death, HP not
-    // above max_hp / 10, a facility kind with no training (or not in `growth`).
+    // Refused, in this order: no such Digimon, no such facility on the farm, an egg, injured/sick/near death, resting,
+    // HP not above max_hp / 10, a facility kind with no training (or not in `growth`).
     CommandResult train(uint32_t digimon, std::string_view facility, const GrowthData& growth);
+    // Puts it in the farm's infirmary (infirmary_of) until it is full or woken (care.cpp). Refused, in this order: no
+    // such Digimon, an egg, no infirmary on the farm, already resting, HP and TP full and not injured.
+    CommandResult rest(uint32_t digimon, const GrowthData& growth);
+    // rest's refusal (None when it would rest), without changing anything: the sheet's Rest button.
+    Refusal can_rest(uint32_t digimon, const GrowthData& growth) const;
+    // Takes it out of the infirmary. Refused: no such Digimon, not resting.
+    CommandResult wake(uint32_t digimon);
 
     bool operator==(const Farm&) const = default;
 
     // Plays `minutes` minutes, one at a time; the events come in the order they happened. Care ticks on odd minutes
     // except 07:01; 22:00 is the night (pass_night) and 07:00 of the next day. With `growth`, each minute then runs
     // the growth rules (evolution.hpp: hatching and the early check at 07:00, the deadline check); without it, the
-    // care alone.
-    std::vector<Event> step(uint32_t minutes, const GrowthData* growth = nullptr);
+    // care alone. With `at_base` false the Digimon are away (a battle: the base's overlay is not loaded): the care goes
+    // on but HP does not come back and the infirmary does nothing (titles.cpp, finish).
+    std::vector<Event> step(uint32_t minutes, const GrowthData* growth = nullptr, bool at_base = true);
     // The early evolution check once a day (evolution.hpp), for the bridge to call after loading.
     std::vector<Event> enter(const GrowthData& growth);
 };
@@ -106,9 +127,14 @@ public:
 // comes back, also after loading: 519 did not tick).
 bool is_tick_minute(const Clock&);
 
-// The care rules of one played minute and of the night (care.cpp). None of them acts on an egg.
-void tick_minute(Farm&, int32_t index, std::vector<Event>& events);
-void pass_night(Farm&, int32_t index, std::vector<Event>& events);
+// The care rules of one played minute and of the night (care.cpp). None of them acts on an egg. With `growth`, a
+// resting Digimon also gets the infirmary's timed effects.
+void tick_minute(Farm&, int32_t index, std::vector<Event>& events, const GrowthData* growth = nullptr,
+                 bool at_base = true);
+void pass_night(Farm&, int32_t index, std::vector<Event>& events, const GrowthData* growth = nullptr);
+// The farm's infirmary: its first facility whose kind has a timed effect that gives HP (the original's cage type
+// +0x14 takes the first cage of the farm with that type, ov018:0x02118CB8). nullptr when there is none.
+const Facility* infirmary_of(const Farm&, const GrowthData&);
 void eat_minute(Farm&, int32_t index, std::vector<Event>& events);
 void start_meal(Digimon&);
 

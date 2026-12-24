@@ -33,17 +33,17 @@ def main():
         runs.append(out)
     a, b = runs
     sprite = a / "sprites" / "m007_botamon"
-    layers = [a / "data" / f"{n}.json" for n in ("species", "evolutions", "facilities", "rules")]
+    layers = [a / "data" / f"{n}.json" for n in ("species", "evolutions", "facilities", "rules", "battle", "titles")]
     files = layers + [sprite / "sheet.png", sprite / "sheet_hd.png", sprite / "anim.json"]
     check(all(f.is_file() for f in files),
-          "data/{species,evolutions,facilities,rules}.json, sheet.png, sheet_hd.png and anim.json exist")
+          "data/{species,evolutions,facilities,rules,battle,titles}.json, sheet.png, sheet_hd.png and anim.json exist")
     check(not (a / "species.json").exists(), "no species.json of the old format at the top")
     if not all(f.is_file() for f in files):
         return 1
 
     layer = json.loads((a / "data" / "species.json").read_text())
     head = {k: layer.get(k) for k in ("layer", "format", "extractor")}
-    check(head == {"layer": "base", "format": 1, "extractor": 3}, f"a base layer of format 1, extractor 3 ({head})")
+    check(head == {"layer": "base", "format": 1, "extractor": 4}, f"a base layer of format 1, extractor 4 ({head})")
     species = layer.get("species", [])
     check(len(species) == 228, f"data/species.json lists the 228 entries ({len(species)})")
     botamon = {"id": "botamon", "index": 14, "name": "BOTAMON", "sprite_base": "m007_botamon", "stage": 1,
@@ -53,9 +53,9 @@ def main():
     check(len(species) > 14 and species[14] == botamon, f"entry 14 is Botamon ({species[14] if species else None})")
 
     heads = {n: {k: json.loads(f.read_text()).get(k) for k in ("layer", "extractor")}
-             for n, f in zip(("evolutions", "facilities", "rules"), layers[1:])}
-    check(all(h == {"layer": "base", "extractor": 3} for h in heads.values()),
-          f"evolutions, facilities and rules are base layers of extractor 3 ({heads})")
+             for n, f in zip(("evolutions", "facilities", "rules", "battle", "titles"), layers[1:])}
+    check(all(h == {"layer": "base", "extractor": 4} for h in heads.values()),
+          f"evolutions, facilities, rules, battle and titles are base layers of extractor 4 ({heads})")
     evolutions = json.loads(layers[1].read_text()).get("evolutions", [])
     from_botamon = [(e["to"], e["priority"], e["default"]) for e in evolutions if e["from"] == "botamon"]
     check(len(evolutions) == 477 and from_botamon == [("tokomon", 30, False), ("pagumon", 20, False), ("koromon", 10, True)],
@@ -63,6 +63,18 @@ def main():
     facilities = json.loads(layers[2].read_text()).get("facilities", [])
     check(len(facilities) == 37 and facilities[0]["id"] == "empty_lot",
           f"37 facility kinds, the first is empty_lot ({len(facilities)})")
+    infirmary = facilities[15] if len(facilities) > 15 else {}
+    check(infirmary.get("timed") == [{"every": 2, "kind": "hp", "amount": 8}],
+          f"the Mini Infirmary heals 8 HP every 2 ticks ({infirmary.get('timed')})")
+    battle = json.loads(layers[4].read_text())
+    check(len(battle.get("levels", [])) == 27 and len(battle.get("support", [])) == 30,
+          "battle: 27 level rows and 30 SP")
+    titles = json.loads(layers[5].read_text())
+    check(len(titles.get("titles", [])) == 62 and len(titles.get("free_battle", {}).get("models", [])) == 120,
+          "titles: 62 titles and 120 free battle models")
+    with_battle = [s["id"] for s in species if "battle" in s]
+    check("botamon" not in with_battle and "koromon" in with_battle and "agumon" in with_battle,
+          f"the species with moves have battle; Botamon has none ({len(with_battle)})")
     rules = json.loads(layers[3].read_text())
     check(rules.get("extension_by_stage", [None] * 2)[1] == 5760 and len(rules.get("stat_table", [])) == 25,
           "rules: an extended Baby I gets 5760, 25 rows of stats")
@@ -75,6 +87,8 @@ def main():
 
     anim = json.loads((sprite / "anim.json").read_text())
     check(anim.get("scale_hd") == 4, "anim.json: scale_hd 4")
+    check(anim.get("battle") == {"idle": 0, "walk": 2, "attack": 3, "special": 8, "hurt": 5, "down": 15, "win": 30},
+          f"anim.json: the battle's animations ({anim.get('battle')})")
     cells, animations = anim.get("cells", []), anim.get("animations", [])
     check(len(cells) == 65 and len(animations) == 40, f"anim.json: 65 cells, 40 animations ({len(cells)}, {len(animations)})")
     inside = all(c["x"] + c["w"] <= w and c["y"] + c["h"] <= h for c in cells)

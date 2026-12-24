@@ -12,11 +12,11 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 set(MELONDS_SRC "$ENV{HOME}/.local/src/melonDS" CACHE PATH "melonDS source tree (pinned commit, see docs/plano-base.md)")
 
-# Core only, interpreter only. GDBSTUB_ENABLED is set with add_definitions() inside
-# melonDS, so it would not reach this directory and the NDS/ARM class layouts would
-# differ between the core and this tool: keep the stub off here.
+# Core only, interpreter only. The GDB stub is on (--gdb-port, for remake/tools/battle_probe.py).
+# melonDS sets GDBSTUB_ENABLED with add_definitions(), which does not reach this directory: the
+# tool gets the same definition below, or the NDS/ARM class layouts would differ from the core's.
 set(BUILD_QT_SDL OFF CACHE BOOL "" FORCE)
-set(ENABLE_GDBSTUB OFF CACHE BOOL "" FORCE)
+set(ENABLE_GDBSTUB ON CACHE BOOL "" FORCE)
 set(ENABLE_JIT OFF CACHE BOOL "" FORCE)
 set(ENABLE_OGLRENDERER OFF CACHE BOOL "" FORCE)
 set(ENABLE_LTO_RELEASE OFF CACHE BOOL "" FORCE)
@@ -26,4 +26,5 @@ find_package(PNG REQUIRED)
 
 add_executable(ydie-capture capture.cpp platform.cpp)
 target_link_libraries(ydie-capture PRIVATE core PNG::PNG)
+target_compile_definitions(ydie-capture PRIVATE GDBSTUB_ENABLED)
 target_compile_options(ydie-capture PRIVATE -Wall -Wextra)

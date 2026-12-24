@@ -12,14 +12,25 @@ inline std::string growth_fields(int deadline, int size, int hp_level, int heat_
            std::to_string(heat_level) + ", \"cold\": 0, \"thunder\": 0, \"light\": 0, \"darkness\": 0}";
 }
 
+// A species' battle (battle_fixture.hpp): its two moves "<id>_normal" and "<id>_special", type index % 3, the model's
+// scale by stage (Baby II 0.8, Rookie 0.9, then 1.0).
+inline std::string battle_fields(const char* id, int index, int stage) {
+    return std::string(", \"battle\": {\"type\": ") + std::to_string(index % 3) + ", \"crit_level\": " +
+           std::to_string(index % 4) + ", \"scale\": " + (stage <= 2 ? "800" : stage == 3 ? "900" : "1000") +
+           ", \"moves\": [\"" + id + "_normal\", \"" + id +
+           "_special\"], \"sp_pairs\": [[1, 2], [2, 3], [3, 1]]}";
+}
+
 // Eggs (indexes 1 and 7), two Baby I, the three Baby II of Botamon's branches, a Rookie, a Champion and an Ultimate.
-inline std::string growth_species_layer(int botamon_deadline = 1440) {
-    auto one = [](const char* id, int index, int stage, int deadline, int hp, int heat, int attack = 0) {
+// With `battle`, every species from Baby II up has battle_fields.
+inline std::string growth_species_layer(int botamon_deadline = 1440, bool battle = false) {
+    auto one = [battle](const char* id, int index, int stage, int deadline, int hp, int heat, int attack = 0) {
         return std::string("{\"id\": \"") + id + "\", \"index\": " + std::to_string(index) + ", \"name\": \"" + id +
                "\", \"sprite_base\": \"m_" + id + "\", \"stage\": " + std::to_string(stage) +
-               ", \"care\": {\"max_satiety\": 6}" + growth_fields(deadline, 12, hp, heat, attack) + "}";
+               ", \"care\": {\"max_satiety\": 6}" + growth_fields(deadline, 12, hp, heat, attack) +
+               (battle && stage >= 2 ? battle_fields(id, index, stage) : "") + "}";
     };
-    return std::string(R"({"layer": "base", "format": 1, "extractor": 3, "species": [)") +
+    return std::string(R"({"layer": "base", "format": 1, "extractor": 4, "species": [)") +
            one("digitama", 1, 0, 60, 0, 0) + ", " + one("digitama_7", 7, 0, 60, 0, 0) + ", " +
            one("botamon", 14, 1, botamon_deadline, 1, 1) + ", " + one("punimon", 15, 1, 1440, 1, 1) + ", " +
            one("koromon", 21, 2, 5760, 2, 2, 2) + ", " + one("tokomon", 24, 2, 5760, 2, 2, 2) + ", " +
@@ -27,7 +38,7 @@ inline std::string growth_species_layer(int botamon_deadline = 1440) {
            one("monzaemon", 100, 4, 17280, 8, 6) + ", " + one("andromon", 140, 5, 24480, 12, 9) + "]}";
 }
 
-inline const char* kGrowthEvolutions = R"({"layer": "base", "format": 2, "extractor": 3, "evolutions": [
+inline const char* kGrowthEvolutions = R"({"layer": "base", "format": 2, "extractor": 4, "evolutions": [
     {"from": "botamon", "to": "tokomon", "priority": 30, "default": false,
      "requirements": [{"kind": "affinity", "affinity": "holy", "min": 20}]},
     {"from": "botamon", "to": "koromon", "priority": 10, "default": true, "requirements": []},
@@ -36,12 +47,12 @@ inline const char* kGrowthEvolutions = R"({"layer": "base", "format": 2, "extrac
     {"from": "koromon", "to": "numemon", "priority": 10, "default": true,
      "requirements": [{"kind": "care_mistakes", "min": 3}, {"kind": "egg_returns", "min": 2}]}]})";
 
-inline const char* kGrowthFacilities = R"({"layer": "base", "format": 1, "extractor": 3, "facilities": [
+inline const char* kGrowthFacilities = R"({"layer": "base", "format": 1, "extractor": 4, "facilities": [
     {"id": "empty_lot", "index": 0, "name": "Empty Lot",
      "outcomes": [{"weight": 70, "gains": [{"category": "defense", "amount": 5}, {"category": "attack", "amount": -4}]},
                   {"weight": 20, "gains": [{"category": "insect_plant", "amount": 6}, {"category": "machine", "amount": -6}]},
                   {"weight": 10, "gains": [{"category": "light", "amount": 6}, {"category": "darkness", "amount": -6}]}],
-     "effects": [{"kind": "satiety", "amount": -1}, {"kind": "hp", "amount": -120}, {"kind": "fatigue", "amount": 1}]},
+     "effects": [{"kind": "satiety", "amount": -1}, {"kind": "hp", "amount": -120}, {"kind": "stress", "amount": 1}]},
     {"id": "mini_ice", "index": 35, "name": "Mini Ice", "outcomes": [], "effects": []}]})";
 
 // Row r of the stat table: hp 200 + 80r, the others 10 + 4r (invented, like the table's shape).
@@ -73,7 +84,7 @@ inline std::string growth_rules(int rows = 25, int extension_entries = 7, int ca
     modifiers += R"(, "effect_satiety": {"summer": 0, "winter": 0, "level1": 1, "level2": 1, "jitter": 0},
         "effect_hp": {"summer": 0, "winter": 0, "level1": 2, "level2": 3, "jitter": 50},
         "effect_battles": {"summer": 0, "winter": 0, "level1": 1, "level2": 1, "jitter": 0},
-        "effect_fatigue": {"summer": 0, "winter": 1, "level1": 1, "level2": 1, "jitter": 0})";
-    return R"({"layer": "base", "format": 1, "extractor": 3, "stat_table": [)" + table + "], \"ranks\": [" + ranks +
+        "effect_stress": {"summer": 0, "winter": 1, "level1": 1, "level2": 1, "jitter": 0})";
+    return R"({"layer": "base", "format": 1, "extractor": 4, "stat_table": [)" + table + "], \"ranks\": [" + ranks +
            "], \"extension_by_stage\": [" + ext + "], \"modifiers\": {" + modifiers + "}}";
 }

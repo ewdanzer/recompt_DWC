@@ -83,6 +83,9 @@ godot::Dictionary PackReader::read_anim(const godot::PackedByteArray& bytes, int
         animations.push_back(animation);
     }
     out["animations"] = animations;
+    godot::Dictionary battle;  // pose -> animation index; empty without the extractor's "battle"
+    for (const auto& [pose, index] : a->battle) battle[godot::String::utf8(pose.c_str())] = index;
+    out["battle"] = battle;
     return out;
 }
 

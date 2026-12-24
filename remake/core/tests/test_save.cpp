@@ -1,9 +1,13 @@
 // The save: checksum, migration and the load table (docs/desenho-remake-especies-save.md, "Save v1").
+#include <algorithm>
 #include <array>
 #include <cstdio>
 #include <functional>
 #include <string>
 
+#include "farm_json.hpp"
+#include "growth_data.hpp"
+#include "growth_fixture.hpp"
 #include "save.hpp"
 #include "species_fixture.hpp"
 
@@ -55,6 +59,37 @@ Farm v1_farm_by_hand() {
     d.stage_clock = 103, d.since_waste = 2, d.food_on_floor = 6, d.eating = true, d.meal_timer = 3;
     f.waste = {Waste{0, "botamon", 690}};
     return f;
+}
+
+// A save of version 2 as the game wrote it before this version (Review Focus 1 of the battle plan): a Rookie with
+// fatigue 37 near its deadline, food on the floor, the new game's facilities, a waste. The same farm as v3 holds it:
+// stress for fatigue, the new game's SP and nature, not resting, no title won.
+const std::string kRookieFields = R"("species": "numemon", "stage": 3, "satiety": 4, "stage_clock": 11500,
+    "next_hunger": 11800, "since_waste": 10, "food_on_floor": 4, "eating": false, "meal_timer": 0, "hp": 500,
+    "tp": 30, "max_hp": 500, "max_tp": 30, "attack": 40, "defense": 30, "wisdom": 30, "speed": 30, "injured": false,
+    "sick": false, "near_death": false,
+    "affinity": {"virus": 0, "vaccine": 0, "data": 0, "dragon": 0, "beast": 0, "aquatic": 0, "bird": 0, "machine": 0,
+                 "holy": 5, "insect_plant": 0, "dark": -2},
+    "ap": {"heat": 20, "cold": 11, "thunder": 10, "light": 10, "darkness": 10}, "generation": 1, "care_mistakes": 2,
+    "battles": 3, "wins": 1, "renown": 10, "deadline_extended": false, "deadline_override": 0, "hatch_at": 0)";
+const std::string kFarmFields = R"("clock": {"minutes": 1200, "year": 0, "days": 0}, "money": 8000,
+    "stock": {"food": 40, "protein": 10, "bandages": 10, "medicine": 10},
+    "waste": [{"digimon": 0, "species": "numemon", "minutes": 1190}],
+    "facilities": [{"id": "mini_ice", "level": 0}, {"id": "empty_lot", "level": 1}], "rank": 0,
+    "rng": "00000000000004d2", "early_check_day": 0, "guide": {"seen": ["botamon", "numemon"], "paths": []})";
+const std::string kV2Rookie = "{" + kFarmFields + ", \"digimon\": [{" + kRookieFields + ", \"fatigue\": 37}]}";
+const std::string kV3Rookie = "{" + kFarmFields + ", \"titles_won\": [], \"digimon\": [{" + kRookieFields +
+                              ", \"stress\": 37, \"sp\": [0, 0], \"nature\": 3, \"resting\": false}]}";
+
+std::string v2_save() {
+    json::Value save = json::Value::object();
+    save.set("version", int64_t(2));
+    save.set("data_version", int64_t(1));
+    save.set("saved_at", std::string(kMainAt));
+    save.set("farm", *json::parse(kV2Rookie));
+    const auto sum = int64_t(json::crc32(json::write_canonical(save)));
+    save.set("checksum", sum);
+    return json::write(save);
 }
 
 Farm backup_farm() {
@@ -126,9 +161,9 @@ void test_good_main() {
     CHECK(p.outcome == LoadOutcome::Loaded && p.farm == slice_farm() && p.saved_at == kMainAt);
     CHECK(!p.keep_main && !p.keep_backup && !p.copy_before_migration);
     const SaveRead r = read_save(good_main(), botamon_table());
-    CHECK(r.status == SaveStatus::Ok && r.version == 2 && r.farm && *r.farm == slice_farm());
+    CHECK(r.status == SaveStatus::Ok && r.version == kSaveVersion && r.farm && *r.farm == slice_farm());
     const json::Value v = parsed(good_main());
-    CHECK(v.find("version")->as_int() == 2 && v.find("data_version")->as_int() == 1 &&
+    CHECK(v.find("version")->as_int() == kSaveVersion && v.find("data_version")->as_int() == 1 &&
           v.find("saved_at")->as_string() == kMainAt && v.find("checksum")->type() == json::Value::Type::Int);
 }
 
@@ -184,6 +219,7 @@ void test_v1_to_v2() {
     CHECK(migrated.facilities == slice_farm().facilities && migrated.rank == 0 && migrated.rng == slice_farm().rng);
     CHECK(!migrated.early_check_day && migrated.guide.seen == std::vector<std::string>{"botamon"} &&
           migrated.guide.paths.empty());
+    CHECK(d.stress == 0 && d.nature == 3 && !d.resting && migrated.titles_won.empty());  // and on to v3
     // the same care, minute by minute, as the farm written by hand in this version
     Farm by_hand = v1_farm_by_hand();
     const auto events_migrated = migrated.step(600);
@@ -207,12 +243,67 @@ void test_v1_to_v2() {
     CHECK(r2.farm && r2.farm->digimon.size() == 2 && r2.farm->guide.seen == std::vector<std::string>{"botamon"});
 }
 
+void test_v2_to_v3() {
+    std::string error;
+    const auto table = SpeciesTable::load(growth_species_layer(), error);
+    if (!table) std::fprintf(stderr, "%s\n", error.c_str());
+    if (!table) return;
+    const SaveRead r = read_save(v2_save(), *table);
+    if (!r.farm) std::fprintf(stderr, "%s\n", r.error.c_str());
+    CHECK(r.status == SaveStatus::Migrated && r.version == 2 && r.farm.has_value());
+    const auto by_hand = farm_from_json(*json::parse(kV3Rookie), *table, error);
+    if (!by_hand) std::fprintf(stderr, "%s\n", error.c_str());
+    CHECK(by_hand.has_value());
+    if (!r.farm || !by_hand) return;
+    Farm migrated = *r.farm, hand = *by_hand;
+    CHECK(migrated.digimon[0].stress == 37 && migrated.digimon[0].nature == 3 &&
+          (migrated.digimon[0].sp == std::array<uint32_t, 2>{0, 0}) && !migrated.digimon[0].resting &&
+          migrated.titles_won.empty());
+    CHECK(migrated == hand);  // every other field as it was
+    // the same 600 minutes over the night and the deadline
+    const auto g = GrowthData::load(kGrowthEvolutions, R"({"layer": "remake", "format": 2, "evolutions": []})",
+                                    kGrowthFacilities, growth_rules(), *table, error);
+    if (!g) std::fprintf(stderr, "%s\n", error.c_str());
+    if (!g) return;
+    const auto a = migrated.step(600, &*g), b = hand.step(600, &*g);
+    CHECK(a == b && !a.empty() && migrated == hand);
+    const auto lost = std::count_if(a.begin(), a.end(), [](const Event& e) { return e.kind == EventKind::Lost; });
+    // lost at 20:41, hatched at 07:00: the baby keeps the nature
+    CHECK(lost == 1 && migrated.digimon[0].stage == 1 && migrated.digimon[0].nature == 3);
+    // through the load table: the copy before the migration is of version 2
+    const LoadPlan p = plan_load(std::string_view(v2_save()), std::nullopt, *table);
+    CHECK(p.outcome == LoadOutcome::Migrated && p.copy_before_migration == 2 && p.farm == *r.farm);
+}
+
+void test_v3_fields() {
+    Farm f = slice_farm();
+    f.digimon[0].sp = {11, 19};
+    f.digimon[0].nature = 7;
+    f.digimon[0].stress = 100;
+    f.digimon[0].resting = true;
+    f.titles_won = {{"title_8", 0}};
+    const SaveRead r = read_save(write_save(f, 1, kMainAt), botamon_table());
+    CHECK(r.status == SaveStatus::Ok && r.version == kSaveVersion && kSaveVersion == 3 && r.farm && *r.farm == f);
+    const std::string sp30 = sealed(good_main(), [](json::Value& v) {
+        json::Value sp = json::Value::array();
+        sp.push(int64_t(0));
+        sp.push(int64_t(30));
+        set_digimon_field(v, "sp", sp);
+    });
+    const SaveRead bad = read_save(sp30, botamon_table());
+    CHECK(bad.status == SaveStatus::Invalid && bad.error.find("sp") != std::string::npos);
+    const std::string stress = sealed(good_main(), [](json::Value& v) { set_digimon_field(v, "stress", int64_t(101)); });
+    CHECK(read_save(stress, botamon_table()).status == SaveStatus::Invalid);
+    const std::string fatigue = sealed(good_main(), [](json::Value& v) { set_digimon_field(v, "fatigue", int64_t(1)); });
+    CHECK(read_save(fatigue, botamon_table()).status == SaveStatus::Invalid);  // a v3 has no fatigue
+}
+
 void test_broken_main() {
     const LoadPlan p = plan(std::string("{\"version\": 1, "), good_backup());
     CHECK(restored(p) && p.keep_main && !p.keep_backup && !p.error.empty());
     const std::string stage = edited(good_main(), [](json::Value& v) { set_digimon_field(v, "stage", "x"); });
     CHECK(restored(plan(stage, good_backup())));
-    const std::string newer = sealed(good_main(), [](json::Value& v) { v.set("version", int64_t(3)); });
+    const std::string newer = sealed(good_main(), [](json::Value& v) { v.set("version", int64_t(4)); });
     const LoadPlan n = plan(newer, good_backup());
     CHECK(restored(n) && n.keep_main);
     CHECK(read_save(newer, botamon_table()).status == SaveStatus::TooNew);
@@ -254,6 +345,8 @@ int main() {
     test_edited_outside();
     test_migration();
     test_v1_to_v2();
+    test_v2_to_v3();
+    test_v3_fields();
     test_broken_main();
     test_both_broken_and_none();
     test_unknown_species_kept();

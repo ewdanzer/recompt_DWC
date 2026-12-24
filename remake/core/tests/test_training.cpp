@@ -86,7 +86,7 @@ void test_train_on_the_empty_lot() {
             CHECK(d.defense > before.defense && d.defense <= 21 && d.attack == 10);  // attack was already at 10
         }
         CHECK(d.hp < before.hp && d.hp >= before.hp - 170 && d.hp <= before.hp - 71);
-        CHECK(d.satiety == before.satiety - 1 && d.fatigue == 1);
+        CHECK(d.satiety == before.satiety - 1 && d.stress == 1);
         CHECK(f.rng != seed);
     }
 }
@@ -145,7 +145,7 @@ void test_fifty_trainings() {
         const StatRange heat = g.range(*botamon_table().find("botamon"), Category::Light);
         inside = inside && d.light >= heat.min && d.light <= heat.max;
     }
-    CHECK(f.digimon[0].fatigue == 100 && f.digimon[0].satiety == 0);
+    CHECK(f.digimon[0].stress == 100 && f.digimon[0].satiety == 0);
     CHECK(negative && inside);
 }
 

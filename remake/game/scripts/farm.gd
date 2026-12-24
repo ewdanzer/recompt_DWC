@@ -6,6 +6,7 @@ extends Node3D
 ## --no-glow, --no-fireflies, --report-lamps (prints "lamp <name> <x> <y>" and "lamp_base <name> <x> <y>": each lamp
 ## and the ground under it on screen, in pixels),
 ## --open-status (the Digimon's sheet open), --open-training and --open-guide (the sheet with that panel over it),
+## --open-match (the day's battles),
 ## --report-ui (prints "ui status_panel <x> <y> <w> <h>", in pixels),
 ## --render-1080p (the content rendered at exactly 1920x1080, see render_at_1080p) and --save-dir DIR (load and save
 ## the farm there; without it, and without the title screen's, the farm starts new and does not save).
@@ -21,12 +22,15 @@ const POST_SPACING := 2.0
 @onready var sun: DirectionalLight3D = $Sun
 @onready var camera: Camera3D = $Camera
 @onready var status_menu: StatusMenu = $Hud/StatusMenu
+@onready var match_menu: MatchMenu = $Hud/MatchMenu
 
 ## Where the farm comes from: "core" (the remake's rules, the default), "oracle" (the recompiled game: --oracle) or
 ## "offline" (the core standing still, for pictures: --offline). Empty: from the command line.
 var source := ""
 ## Where the farm is saved (farm.json and its backup): the title screen's Title.save_dir, or --save-dir. Empty: the
 ## farm does not save.
+## The battle on screen (scenes/battle.tscn), while there is one: the farm is hidden behind it.
+var battle_scene: BattleScene
 var save_dir := ""
 ## The warning the title screen showed about the save; the real load's shows on the farm only when it differs.
 var shown_warning := ""
@@ -46,6 +50,8 @@ func _ready() -> void:
 	if "--report-lamps" in args:
 		_report_lamps.call_deferred()
 	$Hud/StatusButton.pressed.connect(open_status)
+	$Hud/FightButton.pressed.connect(open_match)
+	match_menu.battle_started.connect(_on_battle_started)
 	director.time_changed.connect(sky.apply)
 	sky.apply(720)
 	var at := args.find("--minute")
@@ -72,8 +78,11 @@ func _ready() -> void:
 		status_menu.open_training()
 	elif "--open-guide" in args:
 		status_menu.open_guide()
+	if "--open-match" in args:
+		open_match()
 	if "--report-ui" in args:
 		_report_ui.call_deferred()
+	$Hud/FightButton.visible = source != "oracle"
 
 
 ## Renders the window's content at exactly 1920x1080, whatever size the window got (the screen may be too small for
@@ -87,9 +96,54 @@ static func render_at_1080p(window: Window) -> void:
 ## Opens the sheet of the Digimon on the farm (if there is one).
 func open_status() -> void:
 	var list: Array = director.last_snapshot.get("digimon", [])
-	if list.is_empty() or status_menu.visible:
+	if list.is_empty() or status_menu.visible or match_menu.visible:
 		return
 	status_menu.show_digimon(list[0], director.minute_of_day, FarmDirector.day_index(director.last_snapshot))
+
+
+## Opens the day's battles (the remake's rules only: the recompiled game has its own menus).
+func open_match() -> void:
+	if source == "oracle" or match_menu.visible or status_menu.visible or battle_scene != null:
+		return
+	var rivals := []
+	for o: Dictionary in core.offers():
+		rivals.append_array(o.get("rivals", []))
+	_extract_missing(rivals)  # the opposing teams' pictures
+	match_menu.open(core)
+
+
+## The sprite sets of `entries` ({species, sprite_base}) that no art pack draws and the cache lacks, extracted now when
+## the ROM is at hand (the menu or the battle is loading), as FarmDirector._show_art draws: a pack first.
+func _extract_missing(entries: Array) -> void:
+	var bases := PackedStringArray()
+	for e: Dictionary in entries:
+		var base := String(e.get("sprite_base", ""))
+		if base.is_empty() or bases.has(base) or not director.art_packs().from_packs(String(e.get("species", ""))).is_empty():
+			continue
+		bases.append(base)
+	if not bases.is_empty() and not RomCache.has_all(bases) and RomCache.can_extract():
+		RomCache.ensure(bases)
+
+
+## The battle's scene over the farm, hidden meanwhile (the farm's clock is paused by begin_battle). The sprite sets
+## the cache lacks are extracted first: the battle is loading.
+func _on_battle_started(battle: BattleCore, offer: Dictionary) -> void:
+	_extract_missing(battle.snapshot().get("fighters", []))
+	battle_scene = preload("res://scenes/battle.tscn").instantiate()
+	get_tree().root.add_child(battle_scene)
+	battle_scene.start(core, battle, offer)
+	battle_scene.finished.connect(_on_battle_finished)
+	visible = false
+	$Hud.visible = false
+
+
+## Continue on the result: back to the farm, which finish_battle already changed and saved.
+func _on_battle_finished(_result: Dictionary) -> void:
+	battle_scene.queue_free()
+	battle_scene = null
+	visible = true
+	$Hud.visible = true
+	camera.make_current()
 
 
 func _notification(what: int) -> void:
@@ -98,8 +152,13 @@ func _notification(what: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if battle_scene != null:
+		return
 	if event.is_action_pressed("open_status"):
 		open_status()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("open_match"):
+		open_match()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if _digimon_screen_rect().has_point(event.position):
@@ -124,8 +183,17 @@ func _digimon_screen_rect() -> Rect2:
 	return rect.grow(6.0)
 
 
+## Frames --report-ui waits before it reports: the picture tests take their picture 30 frames in (shots.py), so the
+## rects describe the layout the picture shows, not the first frames' (where the sheet once reported 1540 px tall).
+const REPORT_UI_FRAMES := 20
+
+
 func _report_ui() -> void:
-	await get_tree().process_frame
+	var tallest := 0.0  # the sheet's tallest height while waiting, for the log: a layout that jumps shows up here
+	for i in REPORT_UI_FRAMES:
+		await get_tree().process_frame
+		tallest = maxf(tallest, status_menu.panel_rect().size.y)
+	print("ui status_panel_tallest %.1f" % tallest)
 	# In pixels of the rendered picture: with --render-1080p the canvas is the picture; otherwise it is stretched.
 	var r := status_menu.panel_rect()
 	if get_window().content_scale_mode != Window.CONTENT_SCALE_MODE_VIEWPORT:

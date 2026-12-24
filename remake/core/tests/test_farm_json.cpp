@@ -66,7 +66,9 @@ void test_new_game_equals_the_old_slice() {
     CHECK((d.affinity == std::array<int32_t, 11>{}));
     CHECK(d.heat == 13 && d.cold == 11 && d.darkness == 10 && d.light == 10 && d.thunder == 10);
     CHECK(d.generation == 0 && d.care_mistakes == 0 && d.battles == 0 && d.wins == 0 && d.renown == 0 &&
-          d.fatigue == 0 && !d.deadline_extended && d.deadline_override == 0 && d.hatch_at == 0);
+          d.stress == 0 && !d.deadline_extended && d.deadline_override == 0 && d.hatch_at == 0);
+    // the slice's Botamon: nature 3, no SP (docs/rom-facts.md, "Natureza"); not resting; no title won
+    CHECK(d.nature == 3 && (d.sp == std::array<uint32_t, 2>{0, 0}) && !d.resting && f.titles_won.empty());
     const std::vector<Facility> cages = {{"mini_ice", 0}, {"empty_lot", 0}, {"playground", 0}, {"mini_infirmary", 0},
                                          {"mini_mountain", 0}};
     CHECK(f.facilities == cages && f.rank == 0 && f.rng == 0x9E3779B97F4A7C15ull && !f.early_check_day);
@@ -79,7 +81,9 @@ void test_round_trip_of_the_growth_fields() {
     d.affinity[8] = 21;
     d.affinity[9] = -7;  // an affinity can go below 0
     d.heat = 30, d.cold = 9, d.thunder = 11, d.light = 12, d.darkness = 13;
-    d.generation = 2, d.care_mistakes = 1, d.battles = 4, d.wins = 3, d.renown = 60, d.fatigue = 7;
+    d.generation = 2, d.care_mistakes = 1, d.battles = 4, d.wins = 3, d.renown = 60, d.stress = 7;
+    d.sp = {11, 19}, d.nature = 6, d.resting = true;
+    f.titles_won = {{"title_8", 0}, {"title_2", 1}, {"title_8", 1}};
     d.deadline_extended = true, d.deadline_override = 5760, d.hatch_at = 1234;
     f.facilities[1].level = 2;
     f.rank = 3;
@@ -107,12 +111,17 @@ void test_round_trip() {
     Farm f = slice_farm();
     f.feed(0);
     f.digimon[0].since_waste = 189;
+    f.digimon[0].hp = 100;  // below the maximum: the ticks toward the next HP step run
     f.step(30);  // eating, and a waste on the floor
     CHECK(f.digimon[0].eating && f.waste.size() == 1);
     std::string error;
     const auto back = farm_from_json(farm_to_json(f), botamon_table(), error);
     if (!back) std::fprintf(stderr, "%s\n", error.c_str());
-    CHECK(back && *back == f);
+    // the ticks toward the next HP step are not saved: loading starts them at 0, as the original's base does
+    Farm expected = f;
+    CHECK(f.digimon[0].regen_ticks != 0);
+    expected.digimon[0].regen_ticks = 0;
+    CHECK(back && *back == expected);
     const auto again = json::parse(json::write(farm_to_json(f)));
     CHECK(again && *again == farm_to_json(f));
 }

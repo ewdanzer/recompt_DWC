@@ -11,6 +11,8 @@
 //                [--save in.sav] [--save-out out.sav]   the cartridge's save: loaded at power-on (never written
 //                                                    to), written after the last frame
 //                [--rtc 2010-01-01T12:00:00] [--verbose]
+//                [--gdb-port N]                      melonDS's GDB stub: ARM9 on N, ARM7 on N+1; the ARM9 waits
+//                                                    for gdb before the first instruction
 //
 // Frame N is the state after the N-th RunFrame(); input listed for frame N is held
 // during that RunFrame(). Input script, one event per line ('#' starts a comment):
@@ -85,6 +87,7 @@ struct Options
     std::string save, save_out, audio_out;
     int rtc[6] = {2010, 1, 1, 12, 0, 0};
     bool verbose = false;
+    u32 gdb_port = 0;  // 0: no stub
 };
 
 [[noreturn]] void Fail(const std::string& msg)
@@ -269,6 +272,12 @@ Options ParseArgs(int argc, char** argv)
                 Fail("--rtc expects YYYY-MM-DDTHH:MM:SS");
         }
         else if (a == "--verbose") o.verbose = true;
+        else if (a == "--gdb-port")
+        {
+            o.gdb_port = ParseU32(next());
+            if (o.gdb_port == 0 || o.gdb_port > 65534)
+                Fail("--gdb-port expects 1..65534");
+        }
         else Fail("unknown option " + a);
     }
     if (o.rom.empty())
@@ -300,6 +309,8 @@ int main(int argc, char** argv)
 
     NDSArgs args;           // FreeBIOS, generated DS firmware, software renderer
     args.JIT = std::nullopt;
+    if (opt.gdb_port)
+        args.GDB = GDBArgs{u16(opt.gdb_port + 1), u16(opt.gdb_port), false, true};
     auto nds = std::make_unique<NDS>(std::move(args), nullptr);
     nds->SetNDSCart(std::move(cart));
     nds->Reset();

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Growth in the recompiled game: the experiments behind docs/rom-facts.md, "Evolução (ov018)" and "Treino (ov018)".
+"""Growth in the recompiled game: the experiments behind docs/rom-facts.md, "Evolução (ov018)" and "Treino (ov018)"
+(with the HP and TP between battles and the infirmary).
 
 Each experiment starts the slice save at the base (care_probe.Base: a temporary copy of the save, dwc-native
 --control) and checks one documented fact. The expected values are the examples the design quotes
@@ -25,6 +26,8 @@ ROOT = cp.ROOT
 # record offsets (docs/rom-facts.md, "Evolução"): the 11 affinity counters start at +0x108 in the game's category
 # order; Holy is category 8, Dark category 10
 HOLY, DARK, HP, X48, STAGE_CLOCK, SINCE_WASTE = 0x128, 0x130, 0x58, 0x48, 0x194, 0x198
+TP, HP_MAX, TP_MAX, CAGE, TICKS = 0x5C, 0x60, 0x64, 0x14, 0x1A4  # CAGE: the type of the cage the Digimon lives in
+MINI_ICE, MINI_INFIRMARY = 35, 15
 BOTAMON, KOROMON, TOKOMON, PAGUMON = 14, 21, 24, 26
 RANK_STAGE_LIMIT, RANK_STRIDE = 0x020E324C, 0x24  # arm9: the most stage each of the 8 ranks allows
 EXTENSION = 0x0212FEDC  # ov018: the deadline an extension sets, by the current stage (filled at run time)
@@ -130,7 +133,8 @@ def exp_egg_rank(args, c):
 
 
 def exp_hp_regen(args, c):
-    """HP (+0x58) comes back 1 every 8 played minutes, up to its maximum, and 10 over the night; +0x48 stays."""
+    """HP (+0x58) comes back max / 100 every 22 played minutes (3 for the slice's 320), up to its maximum, and max / 30
+    over the night (10); +0x48 stays."""
     b = Base(args)
     try:
         b.write(HP, 100)
@@ -143,6 +147,75 @@ def exp_hp_regen(args, c):
         b.pass_calendar()
         c.check("the night", b.field(HP) == evening + 10, f"HP {evening} -> {b.field(HP)}")
         c.check("+0x48 stays", b.field(X48) == 50, f"+0x48 {b.field(X48)}")
+    finally:
+        b.close()
+
+
+def evening_to_morning(b):
+    """21:40, the calendar (the night is counted when the base loads again), 07:10. Returns the record's (HP, TP) at
+    the calendar."""
+    b.g.write(MINUTES, 1300)
+    b.run_until(lambda: b.scene() == 15, 1000)
+    evening = (b.field(HP), b.field(TP))
+    b.pass_calendar()
+    b.run_until(lambda: b.minutes() % 1440 >= 430, 2000)
+    return evening
+
+
+def exp_hp_regen_high(args, c):
+    """HP comes back max / 100 every 11 ticks of 2 minutes (ov018:0x0211CBD8) and max / 30 over the night: with max 3000
+    and HP 100, 160 after 48 minutes (two steps of 30) and +100 over the night. The slice's 320 gives +3 a step, the 106
+    of hp_regen."""
+    b = Base(args)
+    try:
+        b.write(HP_MAX, 3000)
+        b.write(HP, 100)
+        b.g.run(600)  # 48 minutes
+        c.check("48 minutes, max 3000", b.field(HP) == 160, f"HP {b.field(HP)} (expected 160)")
+        evening = evening_to_morning(b)
+        c.check("the night, max 3000", b.field(HP) == evening[0] + 100, f"HP {evening[0]} -> {b.field(HP)}")
+    finally:
+        b.close()
+
+
+def exp_tp_regen(args, c):
+    """TP does not come back during the day; the night fills it: max 200 and TP 0 stay 0 for 48 minutes and are 200
+    the next morning."""
+    b = Base(args)
+    try:
+        b.write(TP_MAX, 200)
+        b.write(TP, 0)
+        b.g.run(600)
+        c.check("48 minutes", b.field(TP) == 0, f"TP {b.field(TP)} (expected 0)")
+        evening = evening_to_morning(b)
+        c.check("the night fills it", b.field(TP) == 200, f"TP {evening[1]} -> {b.field(TP)} (expected 200)")
+    finally:
+        b.close()
+
+
+def exp_infirmary(args, c):
+    """The cage is the record's +0x14 (a cage type), read when the base builds the Digimon (ov018:0x02118CB8), which
+    also takes the cage's timed effects: the Mini Infirmary (15) has HP +8 every 2 ticks and +0x1C -1 every 6. With
+    +0x14 written as 15 the Digimon wakes up in it; with max 3000, HP 100 and TP 0: 48 minutes give 12 x 8 + 2 x 30
+    (256), TP stays 0, the night gives max / 30 plus 8 for about every 4 ticks of the night (~1100), and the Digimon
+    is still there."""
+    b = Base(args)
+    try:
+        b.write(HP_MAX, 3000)
+        b.write(TP_MAX, 200)
+        b.write(CAGE, MINI_INFIRMARY)
+        evening_to_morning(b)
+        c.check("in the infirmary in the morning", b.field(CAGE) == MINI_INFIRMARY, f"+0x14 {b.field(CAGE)}")
+        b.write(HP, 100)
+        b.write(TP, 0)
+        b.g.run(600)
+        c.check("48 minutes", (b.field(HP), b.field(TP)) == (256, 0),
+                f"HP {b.field(HP)}, TP {b.field(TP)} (expected 256, 0)")
+        evening = evening_to_morning(b)
+        gain = b.field(HP) - evening[0] - 3000 // 30
+        c.check("the night", gain % 8 == 0 and 1080 <= gain <= 1110 and b.field(TP) == 200,
+                f"HP {evening[0]} -> {b.field(HP)} (+100 and 8 x {gain / 8:g}), TP {b.field(TP)}")
+        c.check("still there", b.field(CAGE) == MINI_INFIRMARY, f"+0x14 {b.field(CAGE)}")
     finally:
         b.close()
 
@@ -166,6 +239,7 @@ def exp_extension_table(args, c):
 
 EXPERIMENTS = {"evolve_branch": exp_evolve_branch, "evolve_early": exp_evolve_early, "stage_clock": exp_stage_clock,
                "evolve_carry": exp_evolve_carry, "egg_rank": exp_egg_rank, "hp_regen": exp_hp_regen,
+               "hp_regen_high": exp_hp_regen_high, "tp_regen": exp_tp_regen, "infirmary": exp_infirmary,
                "extension_table": exp_extension_table}
 
 

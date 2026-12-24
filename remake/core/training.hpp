@@ -18,6 +18,8 @@ int32_t modified_amount(int32_t amount, uint32_t season, uint32_t level, int32_t
 // The same step for a facility effect (ov018:0x0211C0EC): no 0 -> -1, and the variation is added even when it makes
 // the amount 0.
 int32_t modified_effect(int32_t amount, uint32_t season, uint32_t level, int32_t jitter_draw, const Modifier& m);
+// One facility effect on the Digimon within its limits (ov018:0x0211C45C: HP from 1 to the maximum); what it moved.
+int32_t apply_effect(Digimon& d, EffectKind kind, int32_t amount);
 
 struct GainRange {
     Category category = Category::Virus;

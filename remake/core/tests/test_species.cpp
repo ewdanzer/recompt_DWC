@@ -17,7 +17,7 @@ static int failures = 0;
 
 namespace {
 
-const char* kBase = R"({"layer": "base", "format": 1, "extractor": 3, "species": [
+const char* kBase = R"({"layer": "base", "format": 1, "extractor": 4, "species": [
     {"id": "botamon", "index": 14, "name": "BOTAMON", "sprite_base": "m007_botamon", "stage": 1, "care": {"max_satiety": 6},
      "deadline": 1440, "size": 12,
      "stat_levels": {"hp": 1, "tp": 0, "attack": 0, "defense": 0, "wisdom": 0, "speed": 0,
@@ -87,6 +87,29 @@ void test_layers_join() {
         "stage": 3, "care": {"max_satiety": 10}}]})", kNoAliases, {"joined", "newmon", "name"}));
 }
 
+// The battle a species brings (docs/plano-remake-batalha.md, task 8): optional, and a remake layer's replaces the
+// base layer's whole.
+void test_battle() {
+    std::string error;
+    const std::string base = std::string(kBase).replace(std::string(kBase).find("\"deadline\": 5760"), 0,
+        "\"battle\": {\"type\": 4, \"attribute\": \"vaccine\", \"crit_level\": 2, \"scale\": 850, \"moves\": "
+        "[\"move_40\", \"move_41\"], \"sp_pairs\": [[1, 2], [3, 4], [5, 6]]}, ");
+    const auto t = load(base, kNoRemake, kNoAliases, error);
+    if (!t) std::fprintf(stderr, "%s\n", error.c_str());
+    const Species* k = t ? t->find("koromon") : nullptr;
+    CHECK(k && k->battle && k->battle->type == 4 && k->battle->attribute == Attribute::Vaccine &&
+          k->battle->crit_level == 2 && k->battle->moves == std::vector<std::string>({"move_40", "move_41"}) &&
+          k->battle->sp_pairs[1][1] == 4 && k->battle->scale == 850);
+    CHECK(t && t->find("botamon") && !t->find("botamon")->battle);
+    const auto over = load(base, R"({"layer": "remake", "format": 1, "species": [{"id": "koromon", "battle":
+        {"type": 1, "crit_level": 0, "moves": ["move_42"], "sp_pairs": [[0, 0], [0, 0], [0, 0]]}}]})",
+                           kNoAliases, error);
+    const Species* o = over ? over->find("koromon") : nullptr;
+    CHECK(o && o->battle && o->battle->type == 1 && !o->battle->attribute &&
+          o->battle->moves == std::vector<std::string>({"move_42"}));
+    CHECK(o && o->battle && o->battle->scale == 1000);  // a battle without the model's scale: 1.0
+}
+
 void test_new_fields_are_required() {
     std::string error;
     const auto t = load(kBase, kNoRemake, kNoAliases, error);
@@ -142,6 +165,7 @@ void test_first_of_stage_and_empty_base() {
 int main() {
     test_ids();
     test_layers_join();
+    test_battle();
     test_new_fields_are_required();
     test_bad_layers();
     test_aliases();

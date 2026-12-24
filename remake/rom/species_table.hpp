@@ -4,12 +4,24 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "ntr/rom.hpp"
 
 namespace remake::rom {
+
+// What the battle reads of a species (docs/rom-facts.md, "Luta" and "Golpes").
+struct SpeciesBattle {
+    uint32_t type = 0;        // +0x44: the row of the field table
+    uint32_t crit_level = 0;  // +0x3B
+    // +0x2C, a float, in thousandths: the model's scale; the fighter keeps twice it (+0x40) and walks at its 15/16
+    // pixels a frame (docs/rom-facts.md, "Ritmo da luta")
+    uint32_t scale = 0;
+    std::vector<uint32_t> moves;  // the move table's records with this species, in order
+    std::array<std::array<uint32_t, 2>, 3> sp_pairs{};  // +0x50..+0x64
+};
 
 struct SpeciesEntry {
     uint32_t index = 0;
@@ -20,17 +32,20 @@ struct SpeciesEntry {
     uint32_t deadline = 0;          // +0x28 (u16 as the game reads it): the stage clock's limit
     // +0x30..+0x40 (docs/rom-facts.md, "Evolução"): hp tp attack defense wisdom speed heat cold thunder light darkness
     std::array<uint32_t, 11> stat_levels{};
+    std::optional<SpeciesBattle> battle;  // for a species with moves
 };
 
 // Entries from 0 until one whose name or sprite pointer leaves the ARM9 image.
 std::vector<SpeciesEntry> read_species(const ntr::Rom& rom);
 
 // remake-extract's format of the base layer: 2 since data/species.json (1 was species.json with index, name, sprite
-// base and stage). RomCache extracts again when the cache has another.
-inline constexpr int kBaseLayerExtractor = 3;
+// base and stage); 4 with the battle (battle.json, titles.json, the species' battle). RomCache extracts again when
+// the cache has another.
+inline constexpr int kBaseLayerExtractor = 4;
 
 // The base layer (remake/data/schema/species.schema.json): {"layer": "base", "format": 1, "extractor": 2,
-// "species": [{id, index, name, sprite_base, stage, care: {max_satiety}}]}, IDs from remake::core::base_ids.
+// "species": [{id, index, name, sprite_base, stage, care: {max_satiety}, ..., battle}]}, IDs from
+// remake::core::base_ids; the battle's moves as "move_<record>".
 std::string base_layer_json(const std::vector<SpeciesEntry>& species);
 
 }  // namespace remake::rom

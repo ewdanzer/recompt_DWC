@@ -9,9 +9,25 @@
   "properties": {
     "scale_hd": {"type": "integer", "minimum": 1, "maximum": 16},
     "cells": {"type": "array", "items": {"$ref": "#/$defs/cell"}},
-    "animations": {"type": "array", "items": {"$ref": "#/$defs/animation"}}
+    "animations": {"type": "array", "items": {"$ref": "#/$defs/animation"}},
+    "battle": {
+      "description": "which animation the battle plays for each pose (docs/rom-facts.md, Sprites dos Digimon, Na luta)",
+      "type": "object",
+      "required": ["idle", "walk", "attack", "special", "hurt", "down", "win"],
+      "additionalProperties": false,
+      "properties": {
+        "idle": {"$ref": "#/$defs/animation_index"},
+        "walk": {"$ref": "#/$defs/animation_index"},
+        "attack": {"$ref": "#/$defs/animation_index"},
+        "special": {"$ref": "#/$defs/animation_index"},
+        "hurt": {"$ref": "#/$defs/animation_index"},
+        "down": {"$ref": "#/$defs/animation_index"},
+        "win": {"$ref": "#/$defs/animation_index"}
+      }
+    }
   },
   "$defs": {
+    "animation_index": {"type": "integer", "minimum": 0, "maximum": 255},
     "cell": {
       "type": "object",
       "required": ["x", "y", "w", "h", "origin_x", "origin_y"],

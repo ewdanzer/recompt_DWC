@@ -1,5 +1,9 @@
 #include "species_table.hpp"
 
+#include <algorithm>
+#include <bit>
+#include <cmath>
+
 #include "arm9_image.hpp"
 #include "json.hpp"
 #include "species.hpp"
@@ -10,6 +14,8 @@ namespace {
 
 constexpr uint32_t kSpeciesTable = 0x020C1978;  // docs/rom-facts.md, "Ficha do Digimon"
 constexpr uint32_t kEntrySize = 0x84;
+constexpr uint32_t kMoveTable = 0x020D13C4, kMoveSize = 0x68, kMoveCount = 596;  // docs/rom-facts.md, "Golpes"
+constexpr uint32_t kFirstSpeciesMove = 31;  // records 1..30 are the SP
 
 }  // namespace
 
@@ -36,6 +42,14 @@ std::vector<SpeciesEntry> read_species(const ntr::Rom& rom) {
                          image.u8(entry + 0x3C),  image.u8(entry + 0x3D),  image.u8(entry + 0x40),
                          image.u8(entry + 0x3F),  image.u8(entry + 0x3E)};
         if (e.name.empty() || e.sprite_base.empty()) break;
+        SpeciesBattle b;
+        b.type = image.u8(entry + 0x44);
+        b.crit_level = image.u8(entry + 0x3B);
+        b.scale = uint32_t(std::lround(std::max(0.0f, std::bit_cast<float>(image.u32(entry + 0x2C))) * 1000.0f));
+        for (uint32_t k = 0; k < 6; k++) b.sp_pairs[k / 2][k % 2] = image.u32(entry + 0x50 + 4 * k);
+        for (uint32_t r = kFirstSpeciesMove; r < kMoveCount; r++)
+            if (image.u32(kMoveTable + kMoveSize * r) == index) b.moves.push_back(r);
+        if (!b.moves.empty()) e.battle = std::move(b);
         out.push_back(std::move(e));
     }
     return out;
@@ -65,6 +79,24 @@ std::string base_layer_json(const std::vector<SpeciesEntry>& species) {
         json::Value levels = json::Value::object();
         for (size_t k = 0; k < e.stat_levels.size(); k++) levels.set(kLevelNames[k], int64_t(e.stat_levels[k]));
         s.set("stat_levels", levels);
+        if (e.battle) {
+            json::Value b = json::Value::object();
+            b.set("type", int64_t(e.battle->type));
+            b.set("crit_level", int64_t(e.battle->crit_level));
+            b.set("scale", int64_t(e.battle->scale));
+            json::Value moves = json::Value::array();
+            for (uint32_t m : e.battle->moves) moves.push("move_" + std::to_string(m));
+            b.set("moves", moves);
+            json::Value pairs = json::Value::array();
+            for (const auto& p : e.battle->sp_pairs) {
+                json::Value pair = json::Value::array();
+                pair.push(int64_t(p[0]));
+                pair.push(int64_t(p[1]));
+                pairs.push(pair);
+            }
+            b.set("sp_pairs", pairs);
+            s.set("battle", b);
+        }
         list.push(s);
     }
     json::Value layer = json::Value::object();

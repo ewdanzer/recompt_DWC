@@ -82,6 +82,7 @@ void hatch(Farm& f, uint32_t index, const GrowthData& g, std::vector<Event>& eve
     baby.stage = born.stage;
     baby.care = born.care;
     baby.generation = d.generation;
+    baby.nature = d.nature;  // kept, as on an egg return
     if (g.rules().loaded)
         for (Category c : kStats) set_stat(baby, c, g.range(born, c).min);
     baby.hp = baby.max_hp;
@@ -198,6 +199,13 @@ void evolve(Farm& f, uint32_t index, const std::string& to, const GrowthData& g,
     d.deadline_extended = false;
     d.deadline_override = 0;
     d.next_hunger = kHungerAfterMeal;
+    // the SP: one of the new species' three pairs, drawn after the evolution's other draws; a species without
+    // battle data leaves them (invented: docs/desenho-remake-batalha.md, decision 9; the original's rule was not
+    // found, docs/rom-facts.md "Natureza")
+    if (target->battle) {
+        Rng rng{f.rng};
+        d.sp = target->battle->sp_pairs[rng.below(3)];
+    }
     f.guide.see(target->id);
     f.guide.take(from, target->id);
     Event e{EventKind::Evolved, int32_t(index), f.clock.minutes};
@@ -220,6 +228,7 @@ void lose(Farm& f, uint32_t index, const SpeciesTable& table, std::vector<Event>
     fresh.species = egg ? egg->id : d.species;
     fresh.care = egg ? egg->care : d.care;
     fresh.generation = generation;
+    fresh.nature = d.nature;  // ov018 makes the new record with the old +0x18 (arm9:0x020618E8's nature argument)
     const uint32_t day = day_of_year(f.clock);
     fresh.hatch_at = day + 1 == kDaysPerYear ? kDayStart : (day + 1) * kMinutesPerDay + kDayStart;
     d = fresh;

@@ -84,6 +84,26 @@ func choose(species_id: String, sprite_base: String, cache_dir: String) -> Dicti
 	return art if not art.is_empty() else from_cache(sprite_base, cache_dir)
 
 
+## The first cell of the species' art from a pack or the ROM cache (never extracted here), for a portrait in a menu;
+## null without one.
+func first_frame(species_id: String, sprite_base: String, cache_dir: String) -> Texture2D:
+	var found := from_packs(species_id)
+	if found.is_empty() and not sprite_base.is_empty():
+		found = from_cache(sprite_base, cache_dir)
+	if found.is_empty() or found.has("error"):
+		return null
+	var anim: Dictionary = found["anim"]
+	var cells: Array = anim["cells"]
+	if cells.is_empty():
+		return null
+	var scale := int(anim["scale"])
+	var c: Dictionary = cells[0]
+	var atlas := AtlasTexture.new()
+	atlas.atlas = ImageTexture.create_from_image(found["image"])
+	atlas.region = Rect2(int(c["x"]) * scale, int(c["y"]) * scale, int(c["w"]) * scale, int(c["h"]) * scale)
+	return atlas
+
+
 ## An image and its anim.json, both checked: {"image": Image, "anim": PackReader.read_anim's}, or {"error"}. The PNG's
 ## size is read from its header and checked against the cells (and the side limit) before the image is decoded.
 ## `original`: the image holds the cells at 1 pixel per texel (the cache's sheet.png), not at scale_hd.

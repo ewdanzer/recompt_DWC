@@ -2,9 +2,9 @@ class_name StatusMenu
 extends Control
 ## The Digimon's sheet: name, stage, satiety, waste, HP and TP, the four stats, its condition, and the game's day and
 ## time. On the remake's own farm (core set) it also shows what growth brings (each stat's range, when it evolves,
-## the affinities and AP, generation, fatigue, battles), and has Train, Guide, Feed (N) and Clean, which act on
-## FarmCore; a button that would be refused is disabled, and its hint says why. Train and Guide open their panels over
-## the sheet. An egg shows only when it hatches.
+## the affinities and AP, generation, stress, battles), and has Train, Guide, Feed (N), Clean and Rest (Wake while
+## it rests), which act on FarmCore; a button that would be refused is disabled, and its hint says why. Train and
+## Guide open their panels over the sheet. An egg shows only when it hatches.
 ## Controller, keyboard and mouse: focus starts on Close; up and down walk the rows (each shows a hint), left and right
 ## the buttons; ui_cancel (B/Circle, Esc, right click) or open_status again closes it (an open panel first).
 
@@ -27,10 +27,10 @@ const ROWS := [
 ## Rows of the right column, shown when the snapshot has growth (the remake's farm).
 const SIDE_ROWS := [
 	["GENERATION", "HINT_GENERATION", "generation"],
-	["FATIGUE", "HINT_FATIGUE", "fatigue"],
+	["STRESS", "HINT_STRESS", "stress"],
 	["BATTLES", "HINT_BATTLES", "battles"],
 ]
-const GROWTH_KINDS := ["deadline", "affinity", "ap", "generation", "fatigue", "battles"]
+const GROWTH_KINDS := ["deadline", "affinity", "ap", "generation", "stress", "battles"]
 ## The deadline row's label and hint by what the deadline brings (FarmCore's "deadline_outcome").
 const DEADLINE_ROW := {"evolve": ["EVOLVES", "HINT_EVOLVES"], "lose": ["DEADLINE_LOSE", "HINT_DEADLINE_LOSE"],
 		"extend": ["DEADLINE_EXTEND", "HINT_DEADLINE_EXTEND"], "blocked": ["DEADLINE_BLOCKED", "HINT_DEADLINE_BLOCKED"]}
@@ -50,6 +50,7 @@ const AFFINITY_SCALE := 20  ## the affinity bars are full at this value, or at t
 @onready var _guide: Button = %Guide
 @onready var _feed: Button = %Feed
 @onready var _clean: Button = %Clean
+@onready var _rest: Button = %Rest
 @onready var _training: TrainingPanel = %TrainingPanel
 @onready var _guide_panel: GuidePanel = %GuidePanel
 
@@ -67,6 +68,9 @@ var _days := 0
 var _opener: Button  ## the button whose panel is open; focus goes back to it
 
 const REFUSALS := {"no_food": "REFUSAL_NO_FOOD", "full": "REFUSAL_FULL", "nothing_to_clean": "REFUSAL_NOTHING_TO_CLEAN"}
+## FarmCore.rest_refusal's answers (core Farm::can_rest).
+const REST_REFUSALS := {"full": "REFUSAL_REST_FULL", "no_infirmary": "REFUSAL_NO_INFIRMARY", "is_egg": "REFUSAL_IS_EGG",
+		"no_data": "REFUSAL_NO_DATA", "resting": "REFUSAL_RESTING"}
 
 
 func _ready() -> void:
@@ -80,13 +84,14 @@ func _ready() -> void:
 	_add_block("AP_TITLE", "HINT_AP", "ap", GrowthText.AP, false)
 	for row in SIDE_ROWS:
 		_add_row(_side, row[0], row[1], row[2])
-	for button in [_train, _guide, _feed, _clean]:
+	for button in [_train, _guide, _feed, _clean, _rest]:
 		button.visible = false
 		button.focus_entered.connect(func() -> void: _hint.text = button.tooltip_text)
 	_train.pressed.connect(open_training)
 	_guide.pressed.connect(open_guide)
 	_feed.pressed.connect(func() -> void: _command(_feed, core.feed(digimon_index)))
 	_clean.pressed.connect(func() -> void: _command(_clean, core.clean(digimon_index)))
+	_rest.pressed.connect(_rest_or_wake)
 	_training.closed.connect(_panel_closed)
 	_guide_panel.closed.connect(_panel_closed)
 	_link_focus()
@@ -139,7 +144,7 @@ func _fill(d: Dictionary, minute_of_day: int, days: int) -> void:
 		_values["hatch"].text = tr("HATCH_AT") % int(hatch["day"]) if hatch is Dictionary else "—"
 	else:
 		_fill_values(d)
-	for button in [_train, _guide, _feed, _clean]:
+	for button in [_train, _guide, _feed, _clean, _rest]:
 		button.visible = core != null and not egg
 	if core != null and not egg:
 		_fill_buttons(d)
@@ -187,7 +192,7 @@ func _fill_values(d: Dictionary) -> void:
 	for id in GrowthText.AP:
 		_values["ap_" + id].text = _ranged(int(d.get(id, 0)), ranges.get(id))
 	_values["generation"].text = str(int(d.get("generation", 0)))
-	_values["fatigue"].text = str(int(d.get("fatigue", 0)))
+	_values["stress"].text = str(int(d.get("stress", 0)))
 	_values["battles"].text = tr("BATTLES_VALUE") % [int(d.get("wins", 0)), int(d.get("battles", 0))]
 
 
@@ -209,6 +214,8 @@ func _fill_buttons(d: Dictionary) -> void:
 		train_refusal = "REFUSAL_NO_TRAINING"
 	elif d.get("injured", false) or d.get("sick", false) or d.get("near_death", false):
 		train_refusal = "REFUSAL_UNWELL"
+	elif d.get("resting", false):
+		train_refusal = "ENTRY_RESTING"
 	elif int(d.get("hp", 0)) <= int(d.get("max_hp", 0)) / 10:
 		train_refusal = "REFUSAL_TOO_WEAK"
 	_train.text = tr("TRAIN")
@@ -225,6 +232,25 @@ func _fill_buttons(d: Dictionary) -> void:
 	_set_button(_feed, feed_refusal, "HINT_FEED")
 	_clean.text = tr("CLEAN")
 	_set_button(_clean, "REFUSAL_NOTHING_TO_CLEAN" if int(d.get("waste", 0)) <= 0 else "", "HINT_CLEAN")
+	# Rest puts it in the farm's infirmary; while it rests the button wakes it (docs/desenho-remake-batalha.md)
+	if d.get("resting", false):
+		_rest.text = tr("WAKE")
+		_set_button(_rest, "", "HINT_WAKE")
+	else:
+		_rest.text = tr("REST")
+		var why := String(core.rest_refusal(digimon_index))
+		_set_button(_rest, REST_REFUSALS.get(why, why) if not why.is_empty() else "", "HINT_REST")
+
+
+## Rest or Wake, whichever the button says now.
+func _rest_or_wake() -> void:
+	var list: Array = core.snapshot().get("digimon", [])
+	var resting: bool = digimon_index < list.size() and list[digimon_index].get("resting", false)
+	var refusal := String(core.wake(digimon_index) if resting else core.rest(digimon_index))
+	if refusal == "no_such_digimon":
+		close()
+	else:
+		_refresh_from_core()  # done or refused, the button follows the farm (a refusal is its hint)
 
 
 func _set_button(button: Button, refusal: String, hint: String) -> void:
@@ -281,10 +307,10 @@ func _panel_open() -> bool:
 	return _training.visible or _guide_panel.visible
 
 
-## Where the Train, Guide, Feed and Clean buttons are, in the canvas's coordinates.
+## Where the Train, Guide, Feed, Clean and Rest buttons are, in the canvas's coordinates.
 func button_rects() -> Dictionary:
 	return {"train": _train.get_global_rect(), "guide": _guide.get_global_rect(), "feed": _feed.get_global_rect(),
-		"clean": _clean.get_global_rect()}
+		"clean": _clean.get_global_rect(), "rest": _rest.get_global_rect()}
 
 
 ## The worst of the Digimon's flags, as a translation key.
@@ -331,7 +357,7 @@ func _link_focus() -> void:
 		ring[i].focus_neighbor_top = ring[i].get_path_to(ring[i - 1])
 		ring[i].focus_neighbor_bottom = ring[i].get_path_to(ring[(i + 1) % ring.size()])
 	var footer: Array[Button] = []
-	for button in [_train, _guide, _feed, _clean, _close]:
+	for button in [_train, _guide, _feed, _clean, _rest, _close]:
 		if button.visible:
 			footer.append(button)
 	for i in footer.size():

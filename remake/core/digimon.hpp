@@ -30,7 +30,12 @@ struct Digimon {
     uint32_t care_mistakes = 0;  // +0x45
     uint32_t battles = 0, wins = 0;  // in this stage (+0x24, +0x28)
     uint32_t renown = 0;         // +0x20: 50 or more lets the deadline be extended at the deadline
-    uint32_t fatigue = 0;        // +0x48: never goes down
+    uint32_t stress = 0;         // +0x48, at most 100: training and lost battles raise it, nothing lowers it
+    // The battle (docs/rom-facts.md, "Golpes" and "Natureza"): the SP (+0x134, +0x138: SP n, 0 none) and the nature
+    // (+0x18, 0..7), kept through evolution and egg returns; in the infirmary (task 13 of the battle plan).
+    std::array<uint32_t, 2> sp{};
+    uint32_t nature = 0;
+    bool resting = false;
     bool deadline_extended = false;  // +0x54
     uint32_t deadline_override = 0;  // the extended deadline (0: the species')
     uint32_t hatch_at = 0;           // core minutes when an egg hatches; eggs only
@@ -38,6 +43,9 @@ struct Digimon {
     // first species of its stage when the table does not know its species (unknown_species).
     CareParams care;
     bool unknown_species = false;
+    // The base object's +0x460 (ov018:0x0211CBD8): ticks toward the next HP step, counted while HP is below the
+    // maximum. Never saved: the original builds the object when the base opens, so it is 0 on loading and every morning.
+    uint32_t regen_ticks = 0;
     bool operator==(const Digimon&) const = default;
 };
 

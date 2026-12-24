@@ -1,5 +1,6 @@
 #include "save.hpp"
 
+#include <algorithm>
 #include <set>
 
 #include "data_files.hpp"
@@ -76,10 +77,51 @@ bool v1_to_v2(json::Value& save, std::string& error) {
     return true;
 }
 
+// v2 -> v3 (docs/plano-remake-batalha.md, task 9): fatigue is stress (at most 100), every Digimon gets the SP and the
+// nature of the new game's first one (decision 5: a migration sees only the JSON, not the species), none rests, and
+// no title has been won.
+bool v2_to_v3(json::Value& save, std::string& error) {
+    const json::Value* old_farm = save.find("farm");
+    const json::Value* old_list = old_farm ? old_farm->find("digimon") : nullptr;
+    if (!old_list || old_list->type() != json::Value::Type::Array) {
+        error = "no farm.digimon list";
+        return false;
+    }
+    const auto fresh = json::parse(data_file("remake/new_game.json"));
+    const json::Value* first = fresh ? fresh->find("digimon") : nullptr;
+    if (!first || first->items().empty()) {
+        error = "new_game.json has no Digimon";
+        return false;
+    }
+    const json::Value& model = first->items()[0];
+    json::Value farm = *old_farm;
+    json::Value list = json::Value::array();
+    for (const json::Value& old : old_list->items()) {
+        if (old.type() != json::Value::Type::Object) {
+            error = "a Digimon that is not an object";
+            return false;
+        }
+        json::Value d = json::Value::object();
+        for (const auto& [key, value] : old.members()) {
+            if (key != "fatigue") d.set(key, value);
+            else d.set("stress", value.type() == json::Value::Type::Int
+                                     ? json::Value(std::clamp<int64_t>(value.as_int(), 0, 100))
+                                     : value);
+        }
+        for (const char* key : {"sp", "nature"}) d.set(key, *model.find(key));
+        d.set("resting", false);
+        list.push(d);
+    }
+    farm.set("digimon", list);
+    farm.set("titles_won", json::Value::array());
+    save.set("farm", farm);
+    return true;
+}
+
 }  // namespace
 
 const Migrations& migrations() {
-    static const Migrations chain = {{1, v1_to_v2}};
+    static const Migrations chain = {{1, v1_to_v2}, {2, v2_to_v3}};
     return chain;
 }
 

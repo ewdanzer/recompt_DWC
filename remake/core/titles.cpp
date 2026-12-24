@@ -1,0 +1,292 @@
+#include "titles.hpp"
+
+#include <algorithm>
+#include <charconv>
+#include <set>
+
+namespace remake::core {
+
+namespace {
+
+constexpr std::string_view kFreePrefix = "free:";
+constexpr uint64_t kFreeListSalt = 0x6672656562617474ull;  // the date's generator for the free list
+constexpr uint64_t kNatureSalt = 0x6e61747572650000ull;    // the opponents' natures, from the battle's seed
+constexpr uint32_t kCounterTop = 999;                      // battles and wins (ov019:0x02115C90)
+constexpr uint32_t kStressTop = 100, kFameTop = 100;
+constexpr uint32_t kStressPerLoss = 10, kStressPerFall = 10;
+constexpr uint32_t kCareMistakesTop = 7;  // the injury at home raises +0x45 only below 7 (arm9:0x0205F3F0)
+constexpr uint32_t kDraw = 103;
+constexpr uint32_t kClockFramesPerMinute = 25, kClockExtraFrames = 600, kMinutesToBase = 19;
+
+// An offer as the tables have it: a title, or the models of a free team.
+struct Resolved {
+    const Title* title = nullptr;
+    std::vector<std::string> models;
+    bool known() const { return title || !models.empty(); }
+};
+
+Resolved resolve(const Farm& f, const BattleData& data, std::string_view offer) {
+    Resolved r;
+    if (offer.substr(0, kFreePrefix.size()) == kFreePrefix) {
+        const std::string_view digits = offer.substr(kFreePrefix.size());
+        size_t k = 0;
+        const auto [end, ec] = std::from_chars(digits.data(), digits.data() + digits.size(), k);
+        if (digits.empty() || ec != std::errc() || end != digits.data() + digits.size()) return r;
+        const FreeList list = free_list(f, data);
+        if (k < list.singles.size()) r.models = {list.singles[k]};
+        else if (k - list.singles.size() < list.triples.size())
+            r.models.assign(list.triples[k - list.singles.size()].begin(), list.triples[k - list.singles.size()].end());
+        return r;
+    }
+    r.title = data.title(offer);
+    if (r.title && r.title->index >= kYearTitles) r.title = nullptr;  // the tutorial's battle (kYearTitles)
+    return r;
+}
+
+bool today(const Farm& f, const Title& t) {
+    return t.season == season(f.clock) && t.day == day_of_season(f.clock) + 1 && f.rank / 2 >= t.group;
+}
+
+Offer offer_of(const Farm& f, const BattleData& data, const std::string& id, const Resolved& r) {
+    Offer o;
+    o.id = id;
+    if (r.title) {
+        const Title& t = *r.title;
+        o.title = true;
+        o.name = t.name;
+        o.fee = t.fee;
+        o.prize = t.prize;
+        o.team_size = t.team_size;
+        o.opponents = t.opponents;
+        o.min_stage = std::max(kFirstBattleStage, t.min_stage);
+        o.max_stage = t.max_stage;
+        o.field = t.field;
+        o.won_this_year = std::any_of(f.titles_won.begin(), f.titles_won.end(), [&](const TitleWin& w) {
+            return w.id == t.id && w.year == f.clock.year;
+        });
+        return o;
+    }
+    for (const std::string& m : r.models) {
+        const FreeModel* model = data.free_model(m);
+        o.name += (o.name.empty() ? "" : " / ") + (model ? model->name : m);
+    }
+    o.prize = data.free_prize(r.models);
+    o.team_size = o.opponents = uint32_t(r.models.size());  // a "3 VS 3" also takes one (rom-facts, "Títulos")
+    o.min_stage = kFirstBattleStage;
+    o.field = data.free_field();
+    return o;
+}
+
+Combatant combatant(const TeamMember& m) {
+    Combatant c;
+    c.species = m.species;
+    c.hp = c.max_hp = m.hp;
+    c.tp = c.max_tp = m.tp;
+    c.attack = m.attack;
+    c.defense = m.defense;
+    c.wisdom = m.wisdom;
+    c.speed = m.speed;
+    c.ap = m.ap;
+    c.sp = m.sp;
+    c.strategy = m.strategy;
+    return c;
+}
+
+std::array<uint32_t, 5> won_by_group(const Farm& f, const BattleData& data) {
+    // ov008:0x02114B48 marks each title won once and counts the marks by group
+    std::array<uint32_t, 5> count{};
+    std::set<std::string> seen;
+    for (const TitleWin& w : f.titles_won) {
+        if (!seen.insert(w.id).second) continue;
+        if (const Title* t = data.title(w.id); t && t->group < count.size()) count[t->group]++;
+    }
+    return count;
+}
+
+}  // namespace
+
+FreeList free_list(const Farm& f, const BattleData& data) {
+    uint64_t state = kFreeListSalt ^ (uint64_t(f.clock.year) << 32) ^ day_of_year(f.clock);
+    Rng rng{state};
+    return data.draw_free_list(season(f.clock), rng);
+}
+
+std::vector<Offer> offers(const Farm& f, const BattleData& data) {
+    std::vector<Offer> out;
+    if (!data.loaded()) return out;
+    for (const Title& t : data.titles())
+        if (t.index < kYearTitles && today(f, t)) out.push_back(offer_of(f, data, t.id, Resolved{&t, {}}));
+    const FreeList list = free_list(f, data);
+    for (size_t k = 0; k < list.singles.size() + list.triples.size(); k++) {
+        const std::string id = std::string(kFreePrefix) + std::to_string(k);
+        out.push_back(offer_of(f, data, id, resolve(f, data, id)));
+    }
+    return out;
+}
+
+EntryRefusal can_enter(const Farm& f, const BattleData& data, std::string_view offer,
+                       const std::vector<uint32_t>& team) {
+    if (!data.loaded()) return EntryRefusal::NoData;
+    const Resolved r = resolve(f, data, offer);
+    if (!r.known()) return EntryRefusal::NoSuchOffer;
+    const Offer o = offer_of(f, data, std::string(offer), r);
+    if (r.title) {
+        if (!today(f, *r.title)) return EntryRefusal::NotToday;
+        // ov010:0x02119E14: from 07:00 to before 15:10; the free battle at any hour of the played day
+        const uint32_t minute = minute_of_day(f.clock);
+        if (minute < r.title->start_minute || minute >= r.title->end_minute) return EntryRefusal::Closed;
+    }
+    if (team.empty()) return EntryRefusal::NoTeam;
+    if (team.size() > o.team_size) return EntryRefusal::TooMany;
+    for (size_t k = 0; k < team.size(); k++)
+        if (std::find(team.begin(), team.begin() + k, team[k]) != team.begin() + k) return EntryRefusal::Repeated;
+    for (const uint32_t i : team) {
+        if (i >= f.digimon.size()) return EntryRefusal::NoSuchDigimon;
+        const Digimon& d = f.digimon[i];
+        if (d.stage == 0) return EntryRefusal::IsEgg;
+        if (d.injured || d.sick || d.near_death) return EntryRefusal::Unwell;
+        if (d.resting) return EntryRefusal::Resting;
+        if (d.stage < o.min_stage || d.stage > o.max_stage) return EntryRefusal::Stage;
+        const Species* s = data.species().find(data.species().resolve(d.species));
+        if (!s || !s->battle) return EntryRefusal::NoBattleData;
+    }
+    if (o.fee > f.money) return EntryRefusal::NoMoney;
+    return EntryRefusal::None;
+}
+
+std::optional<BattleSetup> prepare(const Farm& f, const BattleData& data, std::string_view offer,
+                                   const std::vector<uint32_t>& team, const std::vector<Strategy>& strategies,
+                                   EntryRefusal& why) {
+    why = can_enter(f, data, offer, team);
+    if (why != EntryRefusal::None) return std::nullopt;
+    const Resolved r = resolve(f, data, offer);
+    BattleSetup s;
+    uint64_t peek = f.rng;  // decision 10: the seed is the farm generator's next draw, taken by finish
+    s.seed = Rng{peek}.next();
+    for (size_t k = 0; k < team.size(); k++) {
+        const Digimon& d = f.digimon[team[k]];
+        Combatant c;
+        c.species = d.species;
+        c.digimon = int32_t(team[k]);
+        c.hp = d.hp;
+        c.tp = d.tp;
+        c.max_hp = d.max_hp;
+        c.max_tp = d.max_tp;
+        c.attack = d.attack;
+        c.defense = d.defense;
+        c.wisdom = d.wisdom;
+        c.speed = d.speed;
+        c.ap = {d.heat, d.cold, d.thunder, d.light, d.darkness};
+        c.sp = d.sp;
+        c.strategy = k < strategies.size() ? strategies[k] : Strategy::Normal;
+        c.nature = d.nature;
+        s.sides[0].push_back(c);
+    }
+    // the opponents; a nature the table does not give is drawn (as arm9:0x020620E8 with -1, without the species'
+    // pull, which the remake's table does not carry), from the battle's seed so the farm does not change
+    uint64_t natures = s.seed ^ kNatureSalt;
+    Rng nature{natures};
+    const auto add = [&](const TeamMember& m) {
+        Combatant c = combatant(m);
+        c.nature = m.nature ? *m.nature : nature.below(kDraw) % 8;
+        s.sides[1].push_back(c);
+    };
+    if (r.title) {
+        for (const TeamMember& m : r.title->team) add(m);
+        s.field = r.title->field;
+        s.kind = r.title->kind;
+    } else {
+        for (const std::string& id : r.models)
+            if (const FreeModel* m = data.free_model(id)) add(m->member);
+        s.field = data.free_field();
+        s.kind = data.free_kind();
+    }
+    return s;
+}
+
+uint32_t battle_minutes(uint32_t ticks) {
+    return (ticks + kClockExtraFrames) / kClockFramesPerMinute + kMinutesToBase;
+}
+
+uint32_t fame_for(uint32_t kind, int32_t round) {
+    switch (kind) {
+        case 0: return round == 0 ? 3 : round == 1 ? 10 : 0;
+        case 1: return 3;
+        case 2: return 1;
+        default: return 0;
+    }
+}
+
+void apply_result(Farm& f, uint32_t kind, int32_t round, const BattleResult& r, std::vector<Event>& events) {
+    for (const FighterEnd& p : r.player) {
+        if (p.digimon < 0 || size_t(p.digimon) >= f.digimon.size()) continue;
+        Digimon& d = f.digimon[size_t(p.digimon)];
+        // the HP and TP stay as the battle ended
+        d.hp = uint32_t(std::clamp<int64_t>(p.hp, 0, d.max_hp));
+        d.tp = uint32_t(std::clamp<int64_t>(p.tp, 0, d.max_tp));
+        d.battles = std::min(d.battles + 1, kCounterTop);
+        if (p.fell || p.hp < 1) {
+            d.hp = 1;
+            d.stress = std::min(d.stress + kStressPerFall, kStressTop);
+        }
+        if (r.player_won) {
+            d.wins = std::min(d.wins + 1, kCounterTop);
+            d.renown = std::min(d.renown + fame_for(kind, round), kFameTop);
+        } else {
+            d.stress = std::min(d.stress + kStressPerLoss, kStressTop);
+        }
+        events.push_back({EventKind::Fought, p.digimon, f.clock.minutes, r.player_won ? 1 : 0});
+    }
+}
+
+CommandResult finish(Farm& f, const BattleData& data, const GrowthData& growth, std::string_view offer,
+                     const BattleSetup& setup, const BattleResult& result, std::vector<Digimon>* after_rewards) {
+    std::vector<uint32_t> team;
+    for (const Combatant& c : setup.sides[0])
+        if (c.digimon >= 0) team.push_back(uint32_t(c.digimon));
+    if (can_enter(f, data, offer, team) != EntryRefusal::None) return {Refusal::NotEntered, {}};
+    const Resolved r = resolve(f, data, offer);
+    CommandResult out;
+    Rng{f.rng}.next();  // the battle's seed
+    if (r.title) f.money -= r.title->fee;  // decision 5: the fee is saved with the result
+    apply_result(f, setup.kind, setup.round, result, out.events);
+    // the injury at home: one draw per fighter, injured when it falls below the stress (arm9:0x0205F3F0)
+    for (const FighterEnd& p : result.player) {
+        if (p.digimon < 0 || size_t(p.digimon) >= f.digimon.size()) continue;
+        Digimon& d = f.digimon[size_t(p.digimon)];
+        if (Rng{f.rng}.below(kDraw) % 100 < d.stress) {
+            d.injured = true;
+            if (d.care_mistakes < kCareMistakesTop) d.care_mistakes++;
+        }
+    }
+    if (result.player_won) {
+        f.money += r.title ? r.title->prize : data.free_prize(r.models);
+        if (r.title) {
+            f.titles_won.push_back({r.title->id, f.clock.year});
+            Event won{EventKind::TitleWon, -1, f.clock.minutes};
+            won.id = r.title->id;
+            out.events.push_back(won);
+            if (f.rank < kTopTitleRank) {
+                const uint32_t rank = data.next_rank(f.rank, won_by_group(f, data));
+                if (rank != f.rank) {
+                    f.rank = rank;
+                    out.events.push_back({EventKind::RankUp, -1, f.clock.minutes, int32_t(rank)});
+                }
+            }
+        }
+    }
+    if (after_rewards) {
+        after_rewards->clear();
+        for (const Combatant& c : setup.sides[0])
+            after_rewards->push_back(c.digimon >= 0 && size_t(c.digimon) < f.digimon.size() ? f.digimon[size_t(c.digimon)]
+                                                                                              : Digimon{});
+    }
+    // the care goes on through the battle's minutes, but not the base's HP return (battle_probe.py rewards: HP at home
+    // is HP at the result); the base builds its objects again at home
+    const auto later = f.step(battle_minutes(result.ticks), &growth, false);
+    out.events.insert(out.events.end(), later.begin(), later.end());
+    for (Digimon& d : f.digimon) d.regen_ticks = 0;
+    return out;
+}
+
+}  // namespace remake::core

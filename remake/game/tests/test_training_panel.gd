@@ -2,6 +2,8 @@ extends RefCounted
 ## TrainingPanel: the facilities that train, the preview of the one in focus, a session, and its refusals.
 
 const Growth := preload("res://tests/growth_layers.gd")
+const BattleLayers := preload("res://tests/battle_layers.gd")
+const Files := preload("res://tests/test_save_files.gd")
 
 
 func _tree() -> SceneTree:
@@ -34,7 +36,7 @@ func test_focus_and_preview() -> bool:
 	ok = ok and s["title"] == "Treino: Botamon" and lines.size() == 4
 	ok = ok and lines[0].begins_with("70 %: Defesa +") and lines[0].contains(" a +") and lines[0].contains(" · Ataque 0")
 	ok = ok and lines[1].begins_with("20 %: Inseto/Planta +") and lines[3].begins_with("Custos: Saciedade −1 · HP −")
-	ok = ok and lines[3].ends_with("Cansaço +1") and not s["accept_disabled"] and s["result"] == ""
+	ok = ok and lines[3].ends_with("Estresse +1") and not s["accept_disabled"] and s["result"] == ""
 	ok = ok and not panel.get_node("%Result").visible
 	if not ok:
 		print("training panel: %s, focus %s" % [s, focus])
@@ -52,7 +54,7 @@ func test_accept_trains_and_shows_the_result() -> bool:
 	var s := panel.shown()
 	var ok: bool = (s["result"].begins_with("Resultado: ") or s["result"] == "O treino falhou")
 	ok = ok and panel.get_node("%Result").visible
-	ok = ok and core.snapshot()["digimon"][0]["hp"] < hp and core.snapshot()["digimon"][0]["fatigue"] == 1
+	ok = ok and core.snapshot()["digimon"][0]["hp"] < hp and core.snapshot()["digimon"][0]["stress"] == 1
 	TranslationServer.set_locale("en")
 	panel.open(core, 0)
 	ok = ok and panel.shown()["preview"][0].begins_with("70 %: Defense +") and panel.shown()["result"] == "" and not panel.get_node("%Result").visible
@@ -79,6 +81,21 @@ func test_too_weak_disables_accept_with_the_reason() -> bool:
 	ok = ok and hint.text == accept.tooltip_text and core.train(0, "empty_lot")["refusal"] == "too_weak"
 	if not ok:
 		print("too weak: disabled %s, tooltip %s, hint %s" % [accept.disabled, accept.tooltip_text, hint.text])
+	panel.free()
+	core.free()
+	return ok
+
+
+# the panel names the Resting refusal (it showed the raw key "resting")
+func test_resting_disables_accept_with_the_reason() -> bool:
+	TranslationServer.set_locale("pt")
+	var core := BattleLayers.core_as(Files._fresh("training_resting"), "koromon", 2, {'"hp": 320,': '"hp": 100,'})
+	var ok := core.rest(0) == ""
+	var panel := await _panel(core)
+	var accept: Button = panel.get_node("%Accept")
+	ok = ok and accept.disabled and accept.tooltip_text == "Descansando: acorde-o antes"
+	if not ok:
+		print("resting accept: disabled %s, tooltip %s" % [accept.disabled, accept.tooltip_text])
 	panel.free()
 	core.free()
 	return ok

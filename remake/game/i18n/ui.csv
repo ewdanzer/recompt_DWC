@@ -78,8 +78,8 @@ AFFINITIES,Affinities,Afinidades
 AP_TITLE,AP,AP
 GENERATION,Generation,Geração
 HINT_GENERATION,Times it went back to an egg.,Quantas vezes voltou a ser ovo.
-FATIGUE,Fatigue,Cansaço
-HINT_FATIGUE,Grows with training and does not go down by itself.,Sobe com o treino e não cai sozinho.
+STRESS,Stress,Estresse
+HINT_STRESS,Grows with training and lost battles and does not go down by itself.,Sobe com o treino e com as derrotas e não cai sozinho.
 BATTLES,Battles,Batalhas
 BATTLES_VALUE,%d won of %d,%d vencidas de %d
 HINT_BATTLES,Battles in this stage and how many it won.,Batalhas neste estágio e quantas venceu.
@@ -147,3 +147,69 @@ NOTICE_HATCHED,%s hatched!,%s nasceu!
 NOTICE_EXTENDED,%s has more time to evolve,%s ganhou mais tempo para evoluir
 HINT_AFFINITIES,Leanings that training builds up. Some paths of the Guide ask for them.,Inclinações que o treino acumula. Alguns caminhos do Guia pedem por elas.
 HINT_AP,Attack power of each element.,Força de ataque de cada elemento.
+FIGHT_BUTTON,Battles,Lutar
+MATCH_TITLE,Today's battles,Lutas do dia
+MATCH_NONE,No battles today,Nenhuma luta hoje
+MATCH_TEAM,Team and strategies,Time e estratégias
+MATCH_RIVALS,Opponents,Adversários
+FIGHT,Fight,Lutar
+FIELD_N,Field %d,Campo %d
+OFFER_FORMAT,%d VS %d,%d VS %d
+OFFER_STAGES,From %s to %s,De %s a %s
+OFFER_STAGE_ONLY,%s only,Só %s
+OFFER_FEE,Fee: %d bits,Inscrição: %d bits
+OFFER_PRIZE,Prize: %d bits,Prêmio: %d bits
+OFFER_WON,★ Won this year,★ Vencido este ano
+STRATEGY_NORMAL,Normal,Normal
+STRATEGY_SPECIAL,Special,Especial
+STRATEGY_SUPPORT,Support,Suporte
+ENTRY_NO_SUCH_OFFER,That battle is not on today,Essa luta não existe hoje
+ENTRY_NOT_TODAY,Not today,Hoje não
+ENTRY_CLOSED,Entries are closed at this hour,Inscrições fechadas nesta hora
+ENTRY_NO_TEAM,No Digimon chosen,Nenhum Digimon escolhido
+ENTRY_TOO_MANY,Too many Digimon for this battle,Digimon demais para esta luta
+ENTRY_REPEATED,A Digimon is chosen twice,Um Digimon foi escolhido duas vezes
+ENTRY_NO_SUCH_DIGIMON,That Digimon is not on the farm,Esse Digimon não está na fazenda
+ENTRY_IS_EGG,An egg cannot fight,Um ovo não luta
+ENTRY_UNWELL,Digimon injured or sick,Digimon ferido ou doente
+ENTRY_RESTING,Resting: wake it first,Descansando: acorde-o antes
+ENTRY_NO_MONEY,Not enough bits,Bits insuficientes
+ENTRY_NO_DATA,No battle data yet (the ROM is needed),Ainda sem os dados de luta (falta a ROM)
+ENTRY_BUSY,A battle is already under way,Já há uma luta em andamento
+HINT_OFFER,Choose it to set up the team.,Escolha para montar o time.
+HINT_MEMBER,In or out of the team.,Entra ou sai do time.
+HINT_STRATEGY,"How it fights: Normal, Special or Support.","Como luta: Normal, Especial ou Suporte."
+HINT_FIGHT,Start the battle.,Começa a luta.
+HINT_MATCH_BACK,Back.,Volta.
+REST,Rest,Descansar
+WAKE,Wake,Acordar
+HINT_REST,Rest in the farm's infirmary until HP and TP are back.,Descansa na enfermaria da fazenda até o HP e o TP voltarem.
+HINT_WAKE,Take it out of the infirmary.,Tira da enfermaria.
+REFUSAL_REST_FULL,HP and TP full: no need to rest,HP e TP cheios: não precisa descansar
+REFUSAL_NO_INFIRMARY,The farm has no infirmary,A fazenda não tem enfermaria
+REFUSAL_RESTING,Already resting,Já está descansando
+SPEED_N,%d×,%d×
+SKIP,Skip,Pular
+CONTINUE,Continue,Continuar
+RESULT_VICTORY,Victory!,Vitória!
+RESULT_DEFEAT,Defeat,Derrota
+RESULT_TIME_UP,Time is up: the side with more HP left wins,Tempo esgotado: vence o lado com mais HP
+RESULT_BATTLES,Battles %s,Batalhas %s
+RESULT_WINS,Wins %s,Vitórias %s
+RESULT_RENOWN,Renown %s,Fama %s
+RESULT_STRESS,Stress %s,Estresse %s
+RESULT_FEE,Fee %s bits,Inscrição %s bits
+RESULT_PRIZE,Prize %s bits,Prêmio %s bits
+RESULT_TITLE,Title won: %s,Título conquistado: %s
+RESULT_RANK_UP,New rank: %d,Novo rank: %d
+LOG_HIT,%s hits %s: %d,%s acerta %s: %d
+LOG_MOVE_HIT,%s uses %s on %s: %d,%s usa %s em %s: %d
+LOG_HURT,%s loses %d HP,%s perde %d de HP
+LOG_CRITICAL," (critical!)"," (crítico!)"
+LOG_NO_DAMAGE,%s does not hurt %s,%s não fere %s
+LOG_SUPPORT,%s uses %s,%s usa %s
+LOG_STATUS,%s is under a status,%s sofre um estado
+LOG_FELL,%s is down,%s caiu
+LOG_TIME_UP,Time is up!,Tempo esgotado!
+LOG_MISS,Miss,Errou
+OFFER_STAGE_FROM,From %s on,De %s em diante

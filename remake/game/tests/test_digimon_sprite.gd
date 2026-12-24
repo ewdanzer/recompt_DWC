@@ -32,3 +32,33 @@ func test_unknown_species_fails_cleanly() -> bool:
 	var ok := not sprite.load_species("m999_nothing")
 	sprite.free()
 	return ok
+
+
+## Art of three one-cell animations, as ArtPacks gives it; `battle` is anim.json's pose map (none when empty).
+func _art(battle: Dictionary) -> Dictionary:
+	var image := Image.create_empty(4, 4, false, Image.FORMAT_RGBA8)
+	image.fill(Color.RED)
+	var cell := {"x": 0, "y": 0, "w": 2, "h": 2, "origin_x": 1, "origin_y": 2}
+	var one := {"frames": [{"cell": 0, "duration": 4}]}
+	var anim := {"scale": 1, "cells": [cell], "animations": [one, one, one]}
+	if not battle.is_empty():
+		anim["battle"] = battle
+	return {"image": image, "anim": anim, "source": "original"}
+
+
+## The battle plays a pose by its name through anim.json's "battle"; art without it plays the farm's walk (anim_0).
+func test_battle_poses() -> bool:
+	var sprite := DigimonSprite.new()
+	sprite.show_art(_art({"idle": 0, "walk": 1, "attack": 2, "special": 1, "hurt": 2, "down": 0, "win": 1}))
+	sprite.play_pose("attack")
+	var ok := sprite.animation == &"anim_2" and sprite.is_playing()
+	sprite.play_pose("special")
+	ok = ok and sprite.animation == &"anim_1"
+	sprite.show_art(_art({}))
+	sprite.play_pose("attack")
+	ok = ok and sprite.animation == &"anim_0" and sprite.poses.is_empty()
+	sprite.show_silhouette()
+	sprite.play_pose("hurt")
+	ok = ok and sprite.animation == &"anim_0"
+	sprite.free()
+	return ok

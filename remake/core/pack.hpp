@@ -7,6 +7,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -43,10 +44,14 @@ struct Anim {
     int32_t scale_hd;  // the image's pixels per original texel
     std::vector<AnimCell> cells;
     std::vector<std::vector<AnimFrame>> animations;
+    // The extractor's "battle": pose ("idle", "walk", "attack", "special", "hurt", "down", "win") -> animation index
+    // (docs/rom-facts.md, "Sprites dos Digimon", "Na luta"); empty when the file has none (an art pack may not).
+    std::map<std::string, int32_t> battle;
 };
 
 // nullopt and "anim.json: ..." when the text is larger than kMaxPackTextBytes, is not JSON, breaks the schema, has no
-// cells or no animations, has an animation without frames, or a frame names a cell that does not exist.
+// cells or no animations, has an animation without frames, a frame names a cell that does not exist, or a battle pose
+// names an animation that does not exist.
 std::optional<Anim> read_anim(std::string_view text, std::string& error);
 
 // True when an image of width x height pixels holds every cell at `scale` pixels per texel and neither side is larger

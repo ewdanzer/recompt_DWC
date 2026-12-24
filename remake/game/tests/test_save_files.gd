@@ -9,6 +9,10 @@ extends RefCounted
 ## test and docs/plano-remake-hd2d.md already hold, no table from the ROM.
 const V1_SAVE := '{"version": 1, "data_version": 1, "saved_at": "2026-12-23T10:00:00", "farm": {"clock": {"minutes": 700, "year": 0, "days": 0}, "money": 10000, "stock": {"food": 48, "protein": 10, "bandages": 10, "medicine": 10}, "digimon": [{"species": "botamon", "stage": 1, "satiety": 4, "hunger_clock": 103, "next_hunger": 360, "since_waste": 2, "food_on_floor": 6, "eating": true, "meal_timer": 3, "hp": 320, "tp": 11, "max_hp": 320, "max_tp": 11, "attack": 10, "defense": 11, "wisdom": 11, "speed": 11, "injured": false, "sick": false, "near_death": false}], "waste": [{"digimon": 0, "species": "botamon", "minutes": 690}]}, "checksum": 230139696}'
 
+## A save of the second version, as the build before the battle wrote it: the same farm with the growth fields, holy
+## 4 and fatigue 37, and its checksum (remake/core/tests/test_save.cpp's kV2Rookie is the core's case).
+const V2_SAVE := '{"version": 2, "data_version": 1, "saved_at": "2026-12-23T10:00:00", "farm": {"clock": {"minutes": 700, "year": 0, "days": 0}, "money": 10000, "stock": {"food": 48, "protein": 10, "bandages": 10, "medicine": 10}, "digimon": [{"species": "botamon", "stage": 1, "satiety": 4, "stage_clock": 103, "next_hunger": 360, "since_waste": 2, "food_on_floor": 6, "eating": true, "meal_timer": 3, "hp": 320, "tp": 11, "max_hp": 320, "max_tp": 11, "attack": 10, "defense": 11, "wisdom": 11, "speed": 11, "injured": false, "sick": false, "near_death": false, "affinity": {"virus": 0, "vaccine": 0, "data": 0, "dragon": 0, "beast": 0, "aquatic": 0, "bird": 0, "machine": 0, "holy": 4, "insect_plant": 0, "dark": 0}, "ap": {"heat": 13, "cold": 11, "thunder": 10, "light": 10, "darkness": 10}, "generation": 0, "care_mistakes": 0, "battles": 0, "wins": 0, "renown": 0, "fatigue": 37, "deadline_extended": false, "deadline_override": 0, "hatch_at": 0}], "waste": [{"digimon": 0, "species": "botamon", "minutes": 690}], "facilities": [{"id": "mini_ice", "level": 0}, {"id": "empty_lot", "level": 0}], "rank": 0, "rng": "9e3779b97f4a7c15", "guide": {"seen": ["botamon"], "paths": []}}, "checksum": 3847544493}'
+
 
 ## The test's folder, empty.
 static func _fresh(name: String) -> String:
@@ -133,15 +137,15 @@ func test_leftover_tmp_is_not_read() -> bool:
 
 
 func test_newer_save_is_set_aside_before_any_write() -> bool:
-	var text := _save_text("newer", 2).replace('"version": 2', '"version": 3')
+	var text := _save_text("newer", 2).replace('"version": 3', '"version": 4')
 	var dir := _fresh("newer")
 	_write(dir.path_join("farm.json"), text)
 	var core := FarmCore.new()
 	var r: Dictionary = core.start(dir)
 	var aside := dir.path_join("farm.broken-1.json")
-	var ok: bool = text.contains('"version": 3') and r.get("outcome", "") == "both_broken" and _read(aside) == text
+	var ok: bool = text.contains('"version": 4') and r.get("outcome", "") == "both_broken" and _read(aside) == text
 	ok = ok and core.save() and _read(aside) == text
-	ok = ok and _read(dir.path_join("farm.json")).contains('"version": 2')
+	ok = ok and _read(dir.path_join("farm.json")).contains('"version": 3')
 	core.free()
 	return ok
 
@@ -233,7 +237,7 @@ func test_file_over_4_mib_is_broken_unread() -> bool:
 func test_layer_is_current_wants_extractor_3() -> bool:
 	var dir := _fresh("layer")
 	var path := dir.path_join("species.json")
-	var ok: bool = RomCache.LAYER_FORMAT == 3 and not RomCache.layer_is_current(path)
+	var ok: bool = RomCache.LAYER_FORMAT == 4 and not RomCache.layer_is_current(path)
 	_write(path, '{"layer": "base", "format": 1, "extractor": 1, "species": []}')
 	ok = ok and not RomCache.layer_is_current(path)
 	_write(path, '{"layer": "base", "format": 1, "species": []}')
@@ -242,15 +246,15 @@ func test_layer_is_current_wants_extractor_3() -> bool:
 	ok = ok and not RomCache.layer_is_current(path)
 	_write(path, '{"layer": "base", "format": 1, "extractor": 2, "species": []}')
 	ok = ok and not RomCache.layer_is_current(path)
-	_write(path, '{"layer": "base", "format": 1, "extractor": 3, "species": []}')
+	_write(path, '{"layer": "base", "format": 1, "extractor": 4, "species": []}')
 	ok = ok and RomCache.layer_is_current(path)
 	return ok
 
 
-## A v1 save opens as v2: the start says "migrated" and copies the v1 file to farm.v1.json byte for byte, the farm is
-## the v1 one; the first save writes version 2 and rotates the v1 file to farm.bak.json, leaving farm.v1.json as it
-## was; the next start loads the v2 save and does not copy again.
-func test_v1_save_opens_as_v2() -> bool:
+## A v1 save opens as v3: the start says "migrated" and copies the v1 file to farm.v1.json byte for byte, the farm is
+## the v1 one; the first save writes version 3 and rotates the v1 file to farm.bak.json, leaving farm.v1.json as it
+## was; the next start loads the v3 save and does not copy again.
+func test_v1_save_opens_as_v3() -> bool:
 	var dir := _fresh("v1")
 	_write(dir.path_join("farm.json"), V1_SAVE)
 	var core := FarmCore.new()
@@ -263,7 +267,7 @@ func test_v1_save_opens_as_v2() -> bool:
 	var wrote := core.save()
 	ok = ok and wrote
 	var saved: Variant = JSON.parse_string(_read(dir.path_join("farm.json")))
-	ok = ok and saved is Dictionary and int(saved["version"]) == 2
+	ok = ok and saved is Dictionary and int(saved["version"]) == 3
 	ok = ok and _read(dir.path_join("farm.v1.json")) == V1_SAVE and _read(dir.path_join("farm.bak.json")) == V1_SAVE
 	var again := FarmCore.new()
 	var second := again.start(dir)
@@ -273,4 +277,27 @@ func test_v1_save_opens_as_v2() -> bool:
 	core.free()
 	again.free()
 	_fresh("v1")
+	return ok
+
+
+## A v2 save opens as v3 the same way: "migrated", farm.v2.json is the v2 file, fatigue is stress, the new game's SP and
+## nature; the first save writes version 3 and leaves farm.v2.json as it was.
+func test_v2_save_opens_as_v3() -> bool:
+	var dir := _fresh("v2")
+	_write(dir.path_join("farm.json"), V2_SAVE)
+	var core := FarmCore.new()
+	var start := core.start(dir)
+	var d: Dictionary = core.snapshot()["digimon"][0]
+	var ok: bool = start["outcome"] == "migrated" and _read(dir.path_join("farm.v2.json")) == V2_SAVE
+	ok = ok and d["stress"] == 37 and d["nature"] == 3 and d["sp"] == [0, 0] and d["resting"] == false
+	ok = ok and d["affinity"]["holy"] == 4 and d["satiety"] == 4
+	ok = ok and core.save()
+	var saved: Variant = JSON.parse_string(_read(dir.path_join("farm.json")))
+	ok = ok and saved is Dictionary and int(saved["version"]) == 3
+	ok = ok and saved["farm"]["titles_won"] == [] and int(saved["farm"]["digimon"][0]["stress"]) == 37
+	ok = ok and _read(dir.path_join("farm.v2.json")) == V2_SAVE and _read(dir.path_join("farm.bak.json")) == V2_SAVE
+	if not ok:
+		print("v2 save: start %s, files %s" % [start, DirAccess.get_files_at(dir)])
+	core.free()
+	_fresh("v2")
 	return ok

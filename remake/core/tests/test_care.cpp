@@ -96,6 +96,31 @@ void test_night() {
     CHECK(count(e, EventKind::Hungry) == 1 && f.digimon[0].satiety == 2 && f.clock.minutes == 1875);
 }
 
+// The waste follows the stage: the table at ov018:0x0212FEF4, 60 x (0, 3, 6, 10, 12, 14, 14) ticks, plus the 10 of the
+// decision by day (the Botamon's 190); a Rookie written into the slice soiled at +0x198 about 610, and not on the
+// morning its counter came to 565 (rom-facts "Cuidado na base").
+void test_waste_follows_the_stage() {
+    for (const auto& [stage, at] : {std::pair{1u, 190u}, {2u, 370u}, {3u, 610u}, {4u, 730u}, {5u, 850u}, {6u, 850u}}) {
+        Farm f = slice_farm();  // 08:40: the next tick is at 08:41
+        f.digimon[0].stage = stage;
+        f.digimon[0].since_waste = at - 2;
+        std::vector<Event> e = f.step(2);  // one tick: at - 1
+        CHECK(count(e, EventKind::Soiled) == 0 && f.digimon[0].since_waste == at - 1);
+        e = f.step(2);
+        CHECK(count(e, EventKind::Soiled) == 1 && f.digimon[0].since_waste == 0);
+    }
+    // the morning: a waste when the counter, with the night's 540, passes the table's entry
+    for (const auto& [stage, since, soiled] : {std::tuple{3u, 25u, false}, {3u, 61u, true}, {3u, 60u, false},
+                                               {1u, 0u, true}, {6u, 300u, false}, {6u, 301u, true}}) {
+        Farm f = slice_farm();
+        f.digimon[0].stage = stage;
+        f.digimon[0].since_waste = since;
+        std::vector<Event> e;
+        pass_night(f, 0, e);
+        CHECK((count(e, EventKind::Soiled) == 1) == soiled);
+    }
+}
+
 // The night costs 2 points of satiety, and the morning starts at 3 at least (probed with 0..6 written at 21:40).
 void test_morning_satiety() {
     const uint32_t morning[] = {3, 3, 3, 3, 3, 3, 4};
@@ -165,6 +190,7 @@ int main() {
     test_slice();
     test_first_drop_and_waste();
     test_night();
+    test_waste_follows_the_stage();
     test_morning_satiety();
     test_night_cost_follows_the_hunger_phase();
     test_never_below_zero();

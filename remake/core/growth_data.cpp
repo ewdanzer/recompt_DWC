@@ -14,7 +14,7 @@ namespace {
 constexpr std::array<std::string_view, kCategories> kCategoryIds = {
     "virus", "vaccine", "data", "dragon", "beast", "aquatic", "bird", "machine", "holy", "insect_plant", "dark",
     "heat",  "cold",    "thunder", "light", "darkness", "hp", "tp", "attack", "defense", "wisdom", "speed"};
-constexpr std::array<std::string_view, kEffectKinds> kEffectIds = {"satiety", "hp", "battles", "fatigue"};
+constexpr std::array<std::string_view, kEffectKinds> kEffectIds = {"satiety", "hp", "battles", "stress"};
 constexpr std::array<std::string_view, 7> kStatColumns = {"hp", "tp", "attack", "defense", "wisdom", "speed", "ap"};
 constexpr size_t kStatRows = 25, kRanks = 8, kExtensionEntries = 7, kMaxOutcomes = 3;
 
@@ -117,6 +117,12 @@ bool load_facilities(std::vector<FacilityKind>& out, std::string_view text, std:
             const auto at = std::find(kEffectIds.begin(), kEffectIds.end(), kind);
             k.effects.push_back({EffectKind(at - kEffectIds.begin()), int_of(e, "amount")});
         }
+        if (const auto* timed = f.find("timed"))
+            for (const auto& e : timed->items()) {
+                const auto at = std::find(kEffectIds.begin(), kEffectIds.end(), e.find("kind")->as_string());
+                k.timed.push_back({uint32_t(e.find("every")->as_int()), EffectKind(at - kEffectIds.begin()),
+                                   int_of(e, "amount")});
+            }
         out.push_back(std::move(k));
     }
     return true;

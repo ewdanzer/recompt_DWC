@@ -51,10 +51,17 @@ struct Outcome {
     uint32_t weight = 0;  // out of 100, rolled in order; past the sum the training fails
     std::vector<Gain> gains;
 };
-enum class EffectKind : uint8_t { Satiety, Hp, Battles, Fatigue };
+enum class EffectKind : uint8_t { Satiety, Hp, Battles, Stress };  // Stress: the record's +0x48
 inline constexpr size_t kEffectKinds = 4;
 struct Effect {
     EffectKind kind = EffectKind::Satiety;
+    int32_t amount = 0;
+};
+// An effect that acts every `every` ticks (2 minutes each) while the Digimon lives there: the original's list kind 6
+// (docs/rom-facts.md, "Enfermaria").
+struct TimedEffect {
+    uint32_t every = 1;
+    EffectKind kind = EffectKind::Hp;
     int32_t amount = 0;
 };
 struct FacilityKind {
@@ -62,6 +69,7 @@ struct FacilityKind {
     uint32_t index = 0;  // the original's kind
     std::vector<Outcome> outcomes;
     std::vector<Effect> effects;
+    std::vector<TimedEffect> timed;
 };
 
 struct Modifier {

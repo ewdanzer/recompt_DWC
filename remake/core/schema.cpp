@@ -14,7 +14,8 @@ constexpr std::string_view kRefPrefix = "#/$defs/";
 
 const std::set<std::string_view> kKeywords = {
     "$schema", "$id",  "title", "description", "$defs",   "$ref",    "type",    "required",
-    "properties", "additionalProperties", "items", "enum", "const", "minimum", "maximum", "oneOf", "pattern"};
+    "properties", "additionalProperties", "items", "enum", "const", "minimum", "maximum", "minItems", "maxItems", "oneOf",
+    "pattern"};
 const std::set<std::string_view> kTypes = {"null", "boolean", "integer", "string", "array", "object"};
 
 bool is_id(const std::string& s) {
@@ -99,6 +100,8 @@ bool check(const json::Value& s, const json::Value& root, const std::string& whe
             if (v.type() != json::Value::Type::Array || v.items().empty()) return bad("enum must be a list");
         } else if (key == "minimum" || key == "maximum") {
             if (v.type() != json::Value::Type::Int) return bad(key + " must be an integer");
+        } else if (key == "minItems" || key == "maxItems") {
+            if (v.type() != json::Value::Type::Int || v.as_int() < 0) return bad(key + " must be a count");
         } else if (key == "oneOf") {
             if (v.type() != json::Value::Type::Array || v.items().empty()) return bad("oneOf must be a list");
             for (size_t i = 0; i < v.items().size(); i++)
@@ -164,6 +167,11 @@ void validate_at(const json::Value& s, const json::Value& root, const json::Valu
                 if (const json::Value* member = doc.find(name)) validate_at(sub, root, *member, join(path, name), out);
     }
     if (doc.type() == json::Value::Type::Array) {
+        const int64_t count = int64_t(doc.items().size());
+        if (const json::Value* m = s.find("minItems"); m && count < m->as_int())
+            out.push_back({path, "minItems " + std::to_string(m->as_int())});
+        if (const json::Value* m = s.find("maxItems"); m && count > m->as_int())
+            out.push_back({path, "maxItems " + std::to_string(m->as_int())});
         if (const json::Value* items = s.find("items"))
             for (size_t i = 0; i < doc.items().size(); i++)
                 validate_at(*items, root, doc.items()[i], path + "[" + std::to_string(i) + "]", out);

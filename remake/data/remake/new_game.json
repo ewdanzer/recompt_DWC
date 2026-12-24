@@ -43,10 +43,13 @@
       "battles": 0,
       "wins": 0,
       "renown": 0,
-      "fatigue": 0,
+      "stress": 0,
       "deadline_extended": false,
       "deadline_override": 0,
-      "hatch_at": 0
+      "hatch_at": 0,
+      "sp": [0, 0],
+      "nature": 3,
+      "resting": false
     }
   ],
   "waste": [],
@@ -59,5 +62,6 @@
   ],
   "rank": 0,
   "rng": "9e3779b97f4a7c15",
-  "guide": {"seen": ["botamon"], "paths": []}
+  "guide": {"seen": ["botamon"], "paths": []},
+  "titles_won": []
 }

@@ -16,6 +16,7 @@
 #include <string>
 #include <vector>
 
+#include "battle_tables.hpp"
 #include "growth_tables.hpp"
 #include "known_rom.hpp"
 #include "nitro_sprite.hpp"
@@ -102,7 +103,10 @@ void write_sprite(const ntr::Rom& rom, const std::string& base, const fs::path& 
                  << "}";
         json << "]}";
     }
-    json << "\n  ]\n}\n";
+    const remake::rom::BattleAnims b;
+    json << "\n  ],\n  \"battle\": {\"idle\": " << b.idle << ", \"walk\": " << b.walk << ", \"attack\": " << b.attack
+         << ", \"special\": " << b.special << ", \"hurt\": " << b.hurt << ", \"down\": " << b.down
+         << ", \"win\": " << b.win << "}\n}\n";
 
     fs::create_directories(dir);
     write_png(dir / "sheet.png", sheet);
@@ -118,6 +122,9 @@ int extract(const ntr::Rom& rom, const fs::path& out, std::vector<std::string> b
                remake::rom::evolutions_layer_json(remake::rom::read_evolutions(rom), species));
     write_text(out / "data" / "facilities.json", remake::rom::facilities_layer_json(remake::rom::read_facilities(rom)));
     write_text(out / "data" / "rules.json", remake::rom::rules_layer_json(remake::rom::read_rules(rom, species)));
+    write_text(out / "data" / "battle.json", remake::rom::battle_layer_json(remake::rom::read_battle_tables(rom)));
+    write_text(out / "data" / "titles.json",
+               remake::rom::titles_layer_json(remake::rom::read_titles(rom, species), species));
 
     if (bases.empty()) {
         std::set<std::string> seen;

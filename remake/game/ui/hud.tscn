@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="PackedScene" path="res://ui/status_menu.tscn" id="1"]
+[ext_resource type="PackedScene" path="res://ui/match_menu.tscn" id="2"]
 
 [node name="Hud" type="CanvasLayer"]
 
@@ -46,4 +47,22 @@ grow_vertical = 0
 focus_mode = 0
 text = "STATUS_BUTTON"
 
+[node name="FightButton" type="Button" parent="."]
+unique_name_in_owner = true
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -420.0
+offset_top = -96.0
+offset_right = -236.0
+offset_bottom = -36.0
+grow_horizontal = 0
+grow_vertical = 0
+focus_mode = 0
+text = "FIGHT_BUTTON"
+
 [node name="StatusMenu" parent="." instance=ExtResource("1")]
+
+[node name="MatchMenu" parent="." instance=ExtResource("2")]
