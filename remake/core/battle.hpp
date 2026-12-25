@@ -91,6 +91,7 @@ struct BattleResult {
     bool player_won = false, time_up = false;
     uint32_t ticks = 0;
     std::vector<FighterEnd> player;  // side 0, in setup order
+    std::vector<FighterEnd> rival;   // side 1, in setup order (read by the practice battle: core/practice.hpp)
 };
 
 class Battle {

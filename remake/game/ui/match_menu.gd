@@ -7,7 +7,10 @@ extends Control
 ## FarmCore.begin_battle and hands the battle on (battle_started); it is disabled, with the reason, while the farm would
 ## refuse the team. Controller, keyboard and mouse: up and down walk the list; A (ui_accept) picks, toggles a Digimon or
 ## turns its strategy; B (ui_cancel) goes back to the list, then closes. b2 (docs/desenho-remake-ordens.md, "Rever"):
-## on the list, "Replay the last battle" while FarmCore has one (FarmCore.last_battle).
+## on the list, "Replay the last battle" while FarmCore has one (FarmCore.last_battle). c2 (docs/desenho-remake-treino.md):
+## the practice battle's row ends the list; its page puts each Digimon in Blue, Red or neither (A turns it), with its
+## strategy, the two teams' summary and the field (A turns it), each picked Digimon marked ▲ or ▼ when the field
+## favors or hinders it; Fight calls FarmCore.begin_practice.
 
 signal closed
 ## Fight started a battle: the scene of the battle plays it (FarmCore.finish_battle or abandon_battle ends it).
@@ -23,7 +26,10 @@ const REFUSALS := {"no_such_offer": "ENTRY_NO_SUCH_OFFER", "not_today": "ENTRY_N
 		"no_team": "ENTRY_NO_TEAM", "too_many": "ENTRY_TOO_MANY", "repeated": "ENTRY_REPEATED",
 		"no_such_digimon": "ENTRY_NO_SUCH_DIGIMON", "is_egg": "ENTRY_IS_EGG", "unwell": "ENTRY_UNWELL",
 		"resting": "ENTRY_RESTING", "no_battle_data": "ENTRY_NO_DATA", "no_money": "ENTRY_NO_MONEY",
-		"no_data": "ENTRY_NO_DATA", "busy": "ENTRY_BUSY", "not_qualified": "ENTRY_NOT_QUALIFIED"}
+		"no_data": "ENTRY_NO_DATA", "busy": "ENTRY_BUSY", "not_qualified": "ENTRY_NOT_QUALIFIED",
+		"no_such_field": "ENTRY_NO_SUCH_FIELD"}
+const PRACTICE_TEAM := 3  ## core::kPracticeTeam
+const MARKS := {1: "▲", -1: "▼"}
 
 @onready var _title: Label = %Title
 @onready var _panel: PanelContainer = %Panel
@@ -33,6 +39,9 @@ const REFUSALS := {"no_such_offer": "ENTRY_NO_SUCH_OFFER", "not_today": "ENTRY_N
 @onready var _members: VBoxContainer = %Members
 @onready var _rivals: HBoxContainer = %Rivals
 @onready var _field: Label = %Field
+@onready var _rivals_label: Label = $Panel/Column/TeamPage/RivalsLabel
+@onready var _teams: Label = %Teams
+@onready var _field_button: Button = %FieldButton
 @onready var _hint: Label = %Hint
 @onready var _fight: Button = %Fight
 @onready var _back: Button = %Back
@@ -48,6 +57,10 @@ var _names: Array[String] = []  ## the farm's Digimon, by index
 var _member_buttons: Array[Button] = []
 var _strategy_buttons: Array[Button] = []
 var _art: ArtPacks  ## read the first time a rival needs a picture
+var _blue: Array[int] = []  ## the practice's teams, in farm order
+var _red: Array[int] = []
+var _practice_field := 0  ## the practice's field, from 0
+var _marks := PackedInt32Array()  ## FarmCore.field_marks of the practice's field
 
 
 func _ready() -> void:
@@ -61,6 +74,9 @@ func _ready() -> void:
 	_replay.pressed.connect(replay_last)
 	_replay.focus_entered.connect(func() -> void: _hint.text = tr("HINT_REPLAY_LAST"))
 	_replay.focus_neighbor_right = _replay.get_path_to(_back)
+	_field_button.pressed.connect(cycle_field)
+	_field_button.focus_entered.connect(func() -> void: _hint.text = tr("HINT_PRACTICE_FIELD"))
+	_field_button.mouse_entered.connect(_field_button.grab_focus)
 
 
 ## Opens the list of today's battles of `core`'s farm.
@@ -91,10 +107,18 @@ func shown() -> Dictionary:
 	for child in _rivals.get_children():
 		if not child.is_queued_for_deletion():
 			rivals.append(child.get_meta("name"))
+	var practice := _page == "practice"
+	var marks := []
+	if practice:
+		for i in _names.size():
+			marks.append(_mark(i))
 	return {"page": _page, "title": _title.text, "offers": offers, "offer": String(_offer.get("id", "")),
-		"team": Array(_team), "members": Array(_names) if _page == "team" else [], "strategies": strategies,
-		"rivals": rivals, "field": _field.text if _page == "team" else "", "fight_disabled": _fight.disabled,
-		"hint": _hint.text, "replay_last": _replay.visible}
+		"team": Array(_team), "members": Array(_names) if _page == "team" or practice else [],
+		"strategies": strategies, "rivals": rivals, "field": _field.text if _page == "team" else "",
+		"fight_disabled": _fight.disabled, "hint": _hint.text, "replay_last": _replay.visible,
+		"blue": Array(_blue) if practice else [], "red": Array(_red) if practice else [],
+		"practice_field": _field_button.text if practice else "", "marks": marks,
+		"teams": _teams.text if practice else ""}
 
 
 ## "Replay the last battle": FarmCore.replay_battle to replay_started, and the menu closes.
@@ -115,6 +139,10 @@ func choose(id: String) -> void:
 			_offer = o
 	if _offer.get("id", "") != id:
 		return
+	if _offer.get("practice", false):
+		_open_practice()
+		return
+	_show_practice_nodes(false)
 	_team.clear()
 	for i in _offer.get("team", PackedInt32Array()):
 		_team.append(i)
@@ -160,16 +188,49 @@ func cycle_strategy(index: int) -> void:
 	_refresh_fight()
 
 
+## The practice's team button of Digimon `index`: out, Blue, Red, out..., a full team (PRACTICE_TEAM) skipped.
+func cycle_team(index: int) -> void:
+	if _page != "practice" or index < 0 or index >= _names.size():
+		return
+	var at := "blue" if _blue.has(index) else ("red" if _red.has(index) else "out")
+	_blue.erase(index)
+	_red.erase(index)
+	var after: Array = {"out": ["blue", "red"], "blue": ["red"], "red": []}[at]
+	for team: String in after:
+		var members: Array[int] = _blue if team == "blue" else _red
+		if members.size() < PRACTICE_TEAM:
+			members.append(index)
+			members.sort()
+			break
+	_refresh_practice()
+
+
+## The practice's field: the next one of the table, round.
+func cycle_field() -> void:
+	if _page != "practice" or _core == null:
+		return
+	_practice_field = (_practice_field + 1) % maxi(1, int(_offer.get("fields", 1)))
+	_marks = _core.field_marks(_practice_field)
+	_refresh_practice()
+
 ## Fight: FarmCore.begin_battle with the team and its strategies; the battle goes to battle_started and the menu
 ## closes. A refusal stays on the button.
 func fight() -> void:
-	if _core == null or _page != "team":
+	if _core == null or (_page != "team" and _page != "practice"):
 		return
 	var strategies := PackedStringArray()
 	for i in _team:
 		strategies.append(_strategy.get(i, "normal"))
 	var battle: BattleCore
-	if _offer.get("event", false):  # its rounds follow on the battle's scene (docs/desenho-remake-campeonato.md)
+	if _page == "practice":
+		var blue := PackedStringArray()
+		for i in _blue:
+			blue.append(_strategy.get(i, "normal"))
+		var red := PackedStringArray()
+		for i in _red:
+			red.append(_strategy.get(i, "normal"))
+		battle = _core.begin_practice(PackedInt32Array(_blue), PackedInt32Array(_red), blue, red, _practice_field)
+	elif _offer.get("event", false):  # its rounds follow on the battle's scene (docs/desenho-remake-campeonato.md)
 		battle = _core.begin_event(String(_offer["id"]), PackedInt32Array(_team), strategies)
 	else:
 		battle = _core.begin_battle(String(_offer["id"]), PackedInt32Array(_team), strategies)
@@ -182,7 +243,7 @@ func fight() -> void:
 
 ## B: from the team back to the list, from the list out.
 func back() -> void:
-	if _page == "team":
+	if _page == "team" or _page == "practice":
 		var id := String(_offer.get("id", ""))
 		_show_offers()
 		for child in _offers.get_children():
@@ -251,6 +312,8 @@ func _show_offers() -> void:
 ## "Spring Cup · 3 VS 3 · De Baby II a Mega · Inscrição: 100 bits · Prêmio: 1000 bits", and "★" for a title won this
 ## year. An event: its rounds in place of the fee ("Qualifiers · 3 VS 3 · De Baby II a Mega · 3 lutas · Prêmio: ...").
 func _offer_line(o: Dictionary) -> String:
+	if o.get("practice", false):
+		return "%s · %s" % [tr("MATCH_PRACTICE"), tr("MATCH_PRACTICE_LINE")]
 	var parts := PackedStringArray([String(o["name"]), tr("OFFER_FORMAT") % [int(o["team_size"]), int(o["opponents"])],
 		_stages(o)])
 	if o.get("event", false):
@@ -278,6 +341,8 @@ func _refusal_text(refusal: String, o: Dictionary) -> String:
 		return ""
 	if refusal == "stage":
 		return _stages(o)
+	if refusal == "no_team" and o.get("practice", false):
+		return tr("PRACTICE_NO_TEAM")
 	return tr(REFUSALS.get(refusal, refusal))
 
 
@@ -289,15 +354,20 @@ func _build_members() -> void:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 16)
 		var member := Button.new()
-		member.toggle_mode = true
-		member.text = _names[i]
 		member.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		member.custom_minimum_size = Vector2(340, 0)
-		member.set_pressed_no_signal(_team.has(i))
-		member.pressed.connect(func() -> void:
-			toggle(i)
-			member.set_pressed_no_signal(_team.has(i)))
-		member.focus_entered.connect(func() -> void: _hint.text = tr("HINT_MEMBER"))
+		if _page == "practice":  # the team button: out, Blue, Red ("Name ▲ · Vermelho" fits, the strategies in line)
+			member.custom_minimum_size = Vector2(440, 0)
+			member.pressed.connect(func() -> void: cycle_team(i))
+			member.focus_entered.connect(func() -> void: _hint.text = tr("HINT_PRACTICE_TEAM"))
+		else:
+			member.toggle_mode = true
+			member.text = _names[i]
+			member.set_pressed_no_signal(_team.has(i))
+			member.pressed.connect(func() -> void:
+				toggle(i)
+				member.set_pressed_no_signal(_team.has(i)))
+			member.focus_entered.connect(func() -> void: _hint.text = tr("HINT_MEMBER"))
 		member.mouse_entered.connect(member.grab_focus)
 		var strategy := Button.new()
 		strategy.text = tr(STRATEGY_KEYS[_strategy.get(i, "normal")])
@@ -313,7 +383,11 @@ func _build_members() -> void:
 	for i in _member_buttons.size():
 		_member_buttons[i].focus_neighbor_right = _member_buttons[i].get_path_to(_strategy_buttons[i])
 		_strategy_buttons[i].focus_neighbor_left = _strategy_buttons[i].get_path_to(_member_buttons[i])
-	_ring(_member_buttons, _fight)
+	var walk: Array[Button] = []
+	walk.append_array(_member_buttons)
+	if _page == "practice":
+		walk.append(_field_button)
+	_ring(walk, _fight)
 	# the strategy column walks with its row
 	for i in _strategy_buttons.size():
 		var n := _strategy_buttons.size()
@@ -353,6 +427,10 @@ func _picture(id: String, sprite_base: String) -> Texture2D:
 
 
 func _refresh_fight() -> void:
+	if _page == "practice":
+		_set_fight(_core.can_practice(PackedInt32Array(_blue), PackedInt32Array(_red), _practice_field)
+			if _core != null else "no_data")
+		return
 	var team := PackedInt32Array(_team)
 	_set_fight(_core.can_enter(String(_offer.get("id", "")), team) if _core != null else "no_data")
 
@@ -385,3 +463,62 @@ func _clear(box: Container) -> void:
 	for child in box.get_children():
 		box.remove_child(child)
 		child.queue_free()
+
+
+## The practice's page: the teams FarmCore proposes (its entry's "blue" and "red"), field 0.
+func _open_practice() -> void:
+	_blue.assign(Array(_offer.get("blue", PackedInt32Array())))
+	_red.assign(Array(_offer.get("red", PackedInt32Array())))
+	_practice_field = 0
+	_marks = _core.field_marks(_practice_field) if _core != null else PackedInt32Array()
+	_page = "practice"
+	_offer_scroll.visible = false
+	_team_page.visible = true
+	_fight.visible = true
+	_replay.visible = false
+	_back.focus_neighbor_left = _back.get_path_to(_fight)
+	_title.text = tr("MATCH_PRACTICE")
+	_show_practice_nodes(true)
+	_build_members()
+	_refresh_practice()
+	_fit_panel.call_deferred()
+	if not _member_buttons.is_empty():
+		_member_buttons[0].grab_focus()
+	else:
+		_back.grab_focus()
+
+
+## The team page's own nodes (the opponents and the field's line) or the practice's (the teams and the field button).
+func _show_practice_nodes(practice: bool) -> void:
+	_rivals_label.visible = not practice
+	_rivals.visible = not practice
+	_field.visible = not practice
+	_teams.visible = practice
+	_field_button.visible = practice
+
+
+## The practice's texts: each team button ("Koromon ▲ · Azul"), the summary, the field and Fight.
+func _refresh_practice() -> void:
+	for i in _member_buttons.size():
+		var team := tr("PRACTICE_BLUE") if _blue.has(i) else (tr("PRACTICE_RED") if _red.has(i) else tr("PRACTICE_OUT"))
+		var mark := _mark(i)
+		_member_buttons[i].text = "%s%s · %s" % [_names[i], "" if mark.is_empty() else " " + mark, team]
+	_teams.text = tr("PRACTICE_TEAMS") % [_team_names(_blue), _team_names(_red)]
+	_field_button.text = tr("FIELD_N") % (_practice_field + 1)
+	_refresh_fight()
+
+
+## "▲" or "▼" for a picked Digimon the practice's field favors or hinders; "" otherwise.
+func _mark(i: int) -> String:
+	if not (_blue.has(i) or _red.has(i)) or i >= _marks.size():
+		return ""
+	return MARKS.get(_marks[i], "")
+
+
+func _team_names(team: Array[int]) -> String:
+	if team.is_empty():
+		return "—"
+	var names := PackedStringArray()
+	for i in team:
+		names.append(_names[i] if i < _names.size() else "?")
+	return ", ".join(names)

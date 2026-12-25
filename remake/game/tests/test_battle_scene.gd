@@ -3,6 +3,7 @@ extends RefCounted
 ## invented layers of battle_layers.gd.
 
 const Layers := preload("res://tests/battle_layers.gd")
+const Hunt := preload("res://tests/hunt_layers.gd")
 const Files := preload("res://tests/test_save_files.gd")
 
 
@@ -158,4 +159,55 @@ func test_rest_and_wake_on_the_sheet() -> bool:
 	ok = ok and rest.disabled and rest.tooltip_text == "HP e TP cheios: não precisa descansar"
 	menu.free()
 	full.free()
+	return ok
+
+
+## c2 (docs/plano-remake-treino.md, task 5): the practice's result names each fighter's team and has no money or
+## honors; Replay as after a free battle.
+func test_a_practice_result() -> bool:
+	TranslationServer.set_locale("pt")
+	var core := Hunt.core_with(Files._fresh("scene_practice"), 2)
+	var offers := core.offers()
+	var battle := core.begin_practice(PackedInt32Array([0]), PackedInt32Array([1]), PackedStringArray(),
+		PackedStringArray(), 0)
+	var scene: BattleScene = load("res://scenes/battle.tscn").instantiate()
+	_tree().root.add_child(scene)
+	await _tree().process_frame
+	scene.set_process(false)
+	scene.start(core, battle, offers[offers.size() - 1])
+	scene.get_node("%Skip").pressed.emit()
+	var r: Dictionary = scene.shown()["result"]
+	var won: bool = scene.result().get("won", false)
+	var ok: bool = r["visible"] and r["title"] == (tr("RESULT_BLUE_WINS") if won else tr("RESULT_RED_WINS"))
+	ok = ok and r["lines"].size() == 2
+	if r["lines"].size() == 2:
+		ok = ok and String(r["lines"][0]).begins_with(tr("PRACTICE_BLUE") + " — Koromon")
+		ok = ok and String(r["lines"][1]).begins_with(tr("PRACTICE_RED") + " — Koromon")
+		ok = ok and String(r["lines"][0]).contains("Batalhas +1")
+	ok = ok and r["money"] == "" and r["honors"] == "" and r["replay"]
+	var panel: BattleResult = scene.get_node("%Result")
+	ok = ok and not panel.get_node("%Money").visible and not panel.get_node("%Honors").visible
+	if not ok:
+		print("practice result: %s / %s" % [r, scene.result()])
+	scene.free()
+	core.free()
+	return ok
+
+
+# Review Focus 5: time up is Red's win
+func test_a_practice_time_up() -> bool:
+	TranslationServer.set_locale("pt")
+	var panel: BattleResult = load("res://ui/battle_result.tscn").instantiate()
+	_tree().root.add_child(panel)
+	await _tree().process_frame
+	var fighters := [{"digimon": 0, "team": 0, "battles": 1, "wins": 0, "renown": 0, "stress": 10},
+		{"digimon": 1, "team": 1, "battles": 1, "wins": 1, "renown": 0, "stress": 0}]
+	panel.show_result({"practice": true, "won": false, "time_up": true, "fighters": fighters, "fee": 0, "prize": 0},
+		{}, {0: "Koromon", 1: "Numemon"}, {"id": "practice", "practice": true})
+	var s := panel.shown()
+	var ok: bool = s["title"] == tr("RESULT_RED_WINS") and s["note"] == tr("RESULT_TIME_UP")
+	ok = ok and s["lines"].size() == 2 and String(s["lines"][1]).begins_with(tr("PRACTICE_RED") + " — Numemon")
+	if not ok:
+		print("practice time up: %s" % [s])
+	panel.free()
 	return ok

@@ -97,6 +97,22 @@ public:
     // Lets the farm go on; nothing changes. An event's round: giving up the event (give_up).
     void abandon_battle(BattleCore* battle);
 
+    // The practice battle between the farm's own Digimon (docs/plano-remake-treino.md, task 3; core: practice.hpp).
+    // offers() ends with its entry: {"id": "practice", "practice": true, "name": "", "fields" (the field table's
+    // count), "min_stage" and "max_stage" (the free battle's: core::kPracticeMaxStage), "blue": [the first Digimon that may fight], "red": [the second], "refusal" (can_practice's for them on
+    // field 0)}. finish_battle ends it: {"refusal", "practice": true, "won" (Blue won), "time_up", "fighters":
+    // [{"digimon", "team" (0 Blue, 1 Red), "battles", "wins", "renown", "stress", "hp", "tp", "fell"}], "fee": 0,
+    // "prize": 0, "title": "", "rank", "rank_up": false, "qualified": "", "events"}.
+    // "" or the refusal in lower case: can_enter's, and "no_such_field" (a negative field too).
+    godot::String can_practice(const godot::PackedInt32Array& blue, const godot::PackedInt32Array& red,
+                               int field) const;
+    // The practice as it starts now, as begin_battle starts a battle (busy, the farm paused, the offer "practice").
+    BattleCore* begin_practice(const godot::PackedInt32Array& blue, const godot::PackedInt32Array& red,
+                               const godot::PackedStringArray& blue_strategies,
+                               const godot::PackedStringArray& red_strategies, int field);
+    // core::field_mark of each farm Digimon, by index: 1 favored, -1 hindered, 0 neither.
+    godot::PackedInt32Array field_marks(int field) const;
+
     // The qualifiers and the championship (docs/plano-remake-campeonato.md, task 6; core: events.hpp). While an event
     // is under way the farm is paused and save() writes the farm of before the event; its end saves the new one.
     // The event's first round, as begin_battle starts a battle. null and last_error (the refusal's name, "busy" while a
@@ -164,6 +180,7 @@ private:
     // trained). `before` is each Digimon's species before the events, for evolved's "from".
     void emit_events(const std::vector<core::Event>& events, std::vector<std::string> before = {});
     std::vector<std::string> species_now() const;
+    godot::Dictionary finish_practice(BattleCore* battle, godot::Dictionary out);  // finish_battle's practice end
     void reload_growth();  // over the current table, from the growth texts
     void reload_battle();  // over the current table, from the battle texts
     void reload_hunt();    // over the current table, from the hunt text

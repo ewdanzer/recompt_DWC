@@ -791,7 +791,7 @@ BattleResult Battle::result() const {
     r.time_up = time_up_;
     r.ticks = ticks_;
     for (const Fighter& f : fighters_)
-        if (f.side == 0) r.player.push_back({f.digimon, f.s.hp, f.tp, f.down});
+        (f.side == 0 ? r.player : r.rival).push_back({f.digimon, f.s.hp, f.tp, f.down});
     return r;
 }
 

@@ -7,6 +7,7 @@
 #include "evolution.hpp"
 #include "guide.hpp"
 #include "hunt.hpp"
+#include "practice.hpp"
 #include "titles.hpp"
 #include "training.hpp"
 
@@ -172,6 +173,7 @@ godot::String entry_refusal_name(core::EntryRefusal r) {
         case core::EntryRefusal::NoMoney: return "no_money";
         case core::EntryRefusal::NoData: return "no_data";
         case core::EntryRefusal::NotQualified: return "not_qualified";
+        case core::EntryRefusal::NoSuchField: return "no_such_field";
     }
     return "unknown";
 }
@@ -707,6 +709,140 @@ godot::Array FarmCore::offers() {
         one["rivals"] = rivals;
         out.push_back(one);
     }
+    // the practice battle, after today's offers (invented: docs/desenho-remake-treino.md, "Escolhas do remake"): the
+    // first Digimon that may fight in Blue, the second in Red
+    std::vector<uint32_t> able;
+    for (uint32_t i = 0; i < farm_.digimon.size() && able.size() < 2; i++)
+        if (core::digimon_refusal(farm_, *battle_data_, i, core::kFirstBattleStage, core::kPracticeMaxStage) ==
+            core::EntryRefusal::None)
+            able.push_back(i);
+    godot::Dictionary practice;
+    practice["id"] = str(std::string(core::kPracticeOffer));
+    practice["practice"] = true;
+    practice["name"] = "";
+    practice["fields"] = battle_data_->tables().fields;
+    practice["min_stage"] = core::kFirstBattleStage;  // a Stage refusal reads them, as a free battle's
+    practice["max_stage"] = core::kPracticeMaxStage;
+    godot::PackedInt32Array blue, red;
+    if (able.size() > 0) blue.push_back(int32_t(able[0]));
+    if (able.size() > 1) red.push_back(int32_t(able[1]));
+    practice["blue"] = blue;
+    practice["red"] = red;
+    practice["refusal"] = can_practice(blue, red, 0);
+    out.push_back(practice);
+    return out;
+}
+
+godot::String FarmCore::can_practice(const godot::PackedInt32Array& blue, const godot::PackedInt32Array& red,
+                                     int field) const {
+    if (!battle_data_ || !battle_data_->loaded()) return entry_refusal_name(core::EntryRefusal::NoData);
+    const std::optional<std::vector<uint32_t>> b = members(blue), r = members(red);
+    if (!b || !r) return entry_refusal_name(core::EntryRefusal::NoSuchDigimon);
+    if (field < 0) return entry_refusal_name(core::EntryRefusal::NoSuchField);
+    return entry_refusal_name(core::can_practice(farm_, *battle_data_, *b, *r, uint32_t(field)));
+}
+
+BattleCore* FarmCore::begin_practice(const godot::PackedInt32Array& blue, const godot::PackedInt32Array& red,
+                                     const godot::PackedStringArray& blue_strategies,
+                                     const godot::PackedStringArray& red_strategies, int field) {
+    if (busy()) {
+        last_error_ = "busy";
+        return nullptr;
+    }
+    if (!started_ || !battle_data_ || !battle_data_->loaded() || !growth_) {
+        last_error_ = entry_refusal_name(core::EntryRefusal::NoData);
+        return nullptr;
+    }
+    const godot::String refusal = can_practice(blue, red, field);
+    if (!refusal.is_empty()) {
+        last_error_ = refusal;
+        return nullptr;
+    }
+    const std::optional<std::vector<core::Strategy>> bs = strategies_of(blue_strategies), rs = strategies_of(red_strategies);
+    if (!bs || !rs) {
+        last_error_ = "unknown strategy";
+        return nullptr;
+    }
+    core::EntryRefusal why = core::EntryRefusal::None;
+    const std::optional<core::BattleSetup> setup =
+        core::prepare_practice(farm_, *battle_data_, *members(blue), *members(red), *bs, *rs, uint32_t(field), why);
+    if (!setup) {
+        last_error_ = entry_refusal_name(why);
+        return nullptr;
+    }
+    BattleCore* battle = memnew(BattleCore);
+    std::string error;
+    const std::string offer(core::kPracticeOffer);
+    if (!battle->setup(battle_data_, growth_->rules(), *setup, offer, next_battle_token_, labels_of(*setup), error)) {
+        memdelete(battle);
+        last_error_ = str(error);
+        return nullptr;
+    }
+    battle_token_ = next_battle_token_++;
+    paused_ = true;
+    return battle;
+}
+
+godot::PackedInt32Array FarmCore::field_marks(int field) const {
+    godot::PackedInt32Array out;
+    for (const core::Digimon& d : farm_.digimon)
+        out.push_back(battle_data_ && battle_data_->loaded() && field >= 0
+                          ? core::field_mark(*battle_data_, d, uint32_t(field))
+                          : 0);
+    return out;
+}
+
+godot::Dictionary FarmCore::finish_practice(BattleCore* battle, godot::Dictionary out) {
+    const core::BattleResult result = *battle->final_result();
+    const std::vector<std::string> before = species_now();
+    std::vector<core::Digimon> after_rewards;  // what the battle did, before a deadline in its minutes changes it
+    const core::CommandResult r = core::finish_practice(farm_, *battle_data_, *growth_, battle->battle_setup(), result,
+                                                        &after_rewards);
+    battle_token_ = 0;
+    paused_ = false;
+    out["refusal"] = refusal_name(r.refusal);
+    out["practice"] = true;
+    out["won"] = result.player_won;
+    out["time_up"] = result.time_up;
+    if (r.refusal != core::Refusal::None) return out;
+    godot::Array fighters, events;
+    const core::BattleSetup& setup = battle->battle_setup();
+    size_t k = 0;
+    for (size_t side = 0; side < setup.sides.size(); side++) {
+        const std::vector<core::FighterEnd>& ends = side == 0 ? result.player : result.rival;
+        for (size_t slot = 0; slot < setup.sides[side].size(); slot++, k++) {
+            const int32_t i = setup.sides[side][slot].digimon;
+            if (i < 0 || size_t(i) >= farm_.digimon.size() || k >= after_rewards.size()) continue;
+            const core::Digimon& d = after_rewards[k];
+            godot::Dictionary f;
+            f["digimon"] = i;
+            f["team"] = int32_t(side);
+            f["battles"] = d.battles;
+            f["wins"] = d.wins;
+            f["renown"] = d.renown;
+            f["stress"] = d.stress;
+            f["hp"] = d.hp;
+            f["tp"] = d.tp;
+            f["fell"] = slot < ends.size() && ends[slot].fell;
+            fighters.push_back(f);
+        }
+    }
+    out["fighters"] = fighters;
+    out["rank"] = farm_.rank;
+    // rever: kept as any battle's (invented: docs/desenho-remake-ordens.md, "Rever"); the menu names it
+    last_battle_ = LastBattle{battle->data(), setup, battle->given_orders(), battle->labels(), battle->offer(), "",
+                              result.player_won};
+    for (const core::Event& e : r.events) {
+        godot::Dictionary one;
+        one["kind"] = event_name(e.kind);
+        one["digimon"] = e.digimon;
+        one["id"] = str(e.id);
+        events.push_back(one);
+    }
+    out["events"] = events;
+    emit_events(r.events, before);
+    save();
+    emit_signal("snapshot_updated", snapshot());
     return out;
 }
 
@@ -778,6 +914,7 @@ godot::Dictionary FarmCore::finish_battle(BattleCore* battle) {
     out["qualified"] = "";
     if (!battle || !battle_token_ || battle->token() != battle_token_ || event_) return out;
     if (!battle->is_over()) battle->skip();
+    if (battle->offer() == core::kPracticeOffer) return growth_ ? finish_practice(battle, out) : out;
     const core::BattleResult result = *battle->final_result();
     // the offer as it stands before the end changes the farm: its fee, prize and whether it is a title
     std::optional<core::Offer> offer;
@@ -1409,6 +1546,10 @@ void FarmCore::_bind_methods() {
     ClassDB::bind_method(D_METHOD("can_enter", "offer", "team"), &FarmCore::can_enter);
     ClassDB::bind_method(D_METHOD("begin_battle", "offer", "team", "strategies"), &FarmCore::begin_battle);
     ClassDB::bind_method(D_METHOD("finish_battle", "battle"), &FarmCore::finish_battle);
+    ClassDB::bind_method(D_METHOD("can_practice", "blue", "red", "field"), &FarmCore::can_practice);
+    ClassDB::bind_method(D_METHOD("begin_practice", "blue", "red", "blue_strategies", "red_strategies", "field"),
+                         &FarmCore::begin_practice);
+    ClassDB::bind_method(D_METHOD("field_marks", "field"), &FarmCore::field_marks);
     ClassDB::bind_method(D_METHOD("abandon_battle", "battle"), &FarmCore::abandon_battle);
     ClassDB::bind_method(D_METHOD("last_battle"), &FarmCore::last_battle);
     ClassDB::bind_method(D_METHOD("replay_battle"), &FarmCore::replay_battle);

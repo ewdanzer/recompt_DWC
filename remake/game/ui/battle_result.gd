@@ -5,7 +5,9 @@ extends Control
 ## Continue (A or B) goes back to the farm. b2: Replay (docs/desenho-remake-ordens.md, "Rever") plays the battle
 ## again, its orders with it, and comes back to this screen. b3 (docs/desenho-remake-campeonato.md): an event's end
 ## (FarmCore.finish_round or give_up): "Eliminated" unless every round was won, the champion, and each classification.
-## c1: a hunt's fight (show_hunt), with what it means for the hunt.
+## c1: a hunt's fight (show_hunt), with what it means for the hunt. c2 (docs/desenho-remake-treino.md): a practice's
+## end ("practice" in the result): "Blue wins!" or "Red wins!" and each fighter's team before its name; no money, no
+## honors.
 
 signal continued
 signal replay_requested
@@ -38,7 +40,10 @@ func _ready() -> void:
 func show_result(result: Dictionary, before: Dictionary, names: Dictionary, offer: Dictionary, replay := false) -> void:
 	var won: bool = result.get("won", false)
 	var event: bool = offer.get("event", false)
+	var practice: bool = result.get("practice", false)
 	_title.text = tr("RESULT_VICTORY") if won else tr("RESULT_ELIMINATED") if event else tr("RESULT_DEFEAT")
+	if practice:  # won: Blue's, the side the player leads
+		_title.text = tr("RESULT_BLUE_WINS") if won else tr("RESULT_RED_WINS")
 	_note.text = tr("RESULT_TIME_UP") if result.get("time_up", false) else ""
 	_note.visible = not _note.text.is_empty()
 	for child in _lines.get_children():
@@ -52,6 +57,8 @@ func show_result(result: Dictionary, before: Dictionary, names: Dictionary, offe
 			parts.append(tr(stat[1]) % GrowthText.signed(int(f.get(stat[0], 0)) - int(was.get(stat[0], 0))))
 		var line := Label.new()
 		line.text = "%s: %s" % [names.get(i, "?"), " · ".join(parts)]
+		if practice:
+			line.text = "%s — %s" % [tr("PRACTICE_BLUE") if int(f.get("team", 0)) == 0 else tr("PRACTICE_RED"), line.text]
 		_lines.add_child(line)
 	var money := PackedStringArray()
 	if int(result.get("fee", 0)) > 0:

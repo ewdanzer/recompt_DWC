@@ -177,17 +177,23 @@ EntryRefusal can_enter(const Farm& f, const BattleData& data, std::string_view o
     if (team.size() > o.team_size) return EntryRefusal::TooMany;
     for (size_t k = 0; k < team.size(); k++)
         if (std::find(team.begin(), team.begin() + k, team[k]) != team.begin() + k) return EntryRefusal::Repeated;
-    for (const uint32_t i : team) {
-        if (i >= f.digimon.size()) return EntryRefusal::NoSuchDigimon;
-        const Digimon& d = f.digimon[i];
-        if (d.stage == 0) return EntryRefusal::IsEgg;
-        if (d.injured || d.sick || d.near_death) return EntryRefusal::Unwell;
-        if (d.resting) return EntryRefusal::Resting;
-        if (d.stage < o.min_stage || d.stage > o.max_stage) return EntryRefusal::Stage;
-        const Species* s = data.species().find(data.species().resolve(d.species));
-        if (!s || !s->battle) return EntryRefusal::NoBattleData;
-    }
+    for (const uint32_t i : team)
+        if (const EntryRefusal why = digimon_refusal(f, data, i, o.min_stage, o.max_stage); why != EntryRefusal::None)
+            return why;
     if (o.fee > f.money) return EntryRefusal::NoMoney;
+    return EntryRefusal::None;
+}
+
+EntryRefusal digimon_refusal(const Farm& f, const BattleData& data, uint32_t i, uint32_t min_stage,
+                             uint32_t max_stage) {
+    if (i >= f.digimon.size()) return EntryRefusal::NoSuchDigimon;
+    const Digimon& d = f.digimon[i];
+    if (d.stage == 0) return EntryRefusal::IsEgg;
+    if (d.injured || d.sick || d.near_death) return EntryRefusal::Unwell;
+    if (d.resting) return EntryRefusal::Resting;
+    if (d.stage < min_stage || d.stage > max_stage) return EntryRefusal::Stage;
+    const Species* s = data.species().find(data.species().resolve(d.species));
+    if (!s || !s->battle) return EntryRefusal::NoBattleData;
     return EntryRefusal::None;
 }
 
@@ -323,7 +329,12 @@ uint32_t fame_for(uint32_t kind, int32_t round) {
 }
 
 void apply_result(Farm& f, uint32_t kind, int32_t round, const BattleResult& r, std::vector<Event>& events) {
-    for (const FighterEnd& p : r.player) {
+    apply_side(f, kind, round, r.player, r.player_won, events);
+}
+
+void apply_side(Farm& f, uint32_t kind, int32_t round, const std::vector<FighterEnd>& ends, bool won,
+                std::vector<Event>& events) {
+    for (const FighterEnd& p : ends) {
         if (p.digimon < 0 || size_t(p.digimon) >= f.digimon.size()) continue;
         Digimon& d = f.digimon[size_t(p.digimon)];
         // the HP and TP stay as the battle ended
@@ -334,13 +345,13 @@ void apply_result(Farm& f, uint32_t kind, int32_t round, const BattleResult& r, 
             d.hp = 1;
             d.stress = std::min(d.stress + kStressPerFall, kStressTop);
         }
-        if (r.player_won) {
+        if (won) {
             d.wins = std::min(d.wins + 1, kCounterTop);
             d.renown = std::min(d.renown + fame_for(kind, round), kFameTop);
         } else {
             d.stress = std::min(d.stress + kStressPerLoss, kStressTop);
         }
-        events.push_back({EventKind::Fought, p.digimon, f.clock.minutes, r.player_won ? 1 : 0});
+        events.push_back({EventKind::Fought, p.digimon, f.clock.minutes, won ? 1 : 0});
     }
 }
 
@@ -391,13 +402,17 @@ CommandResult finish(Farm& f, const BattleData& data, const GrowthData& growth, 
             after_rewards->push_back(c.digimon >= 0 && size_t(c.digimon) < f.digimon.size() ? f.digimon[size_t(c.digimon)]
                                                                                               : Digimon{});
     }
+    home_after_battle(f, growth, result.ticks, out.events);
+    return out;
+}
+
+void home_after_battle(Farm& f, const GrowthData& growth, uint32_t ticks, std::vector<Event>& events) {
     // the battle's minutes, the base's pass over the counters when it opens, then the minutes at the base (HP comes back
     // only after 11 ticks of the new object: HP at home is HP at the result, battle_probe.py rewards)
-    const auto home = come_home(f, growth, result.ticks);
-    out.events.insert(out.events.end(), home.begin(), home.end());
+    const auto home = come_home(f, growth, ticks);
+    events.insert(events.end(), home.begin(), home.end());
     const auto later = f.step(kMinutesToBase, &growth);
-    out.events.insert(out.events.end(), later.begin(), later.end());
-    return out;
+    events.insert(events.end(), later.begin(), later.end());
 }
 
 }  // namespace remake::core

@@ -17,7 +17,7 @@
 namespace remake::core {
 
 enum class EntryRefusal { None, NoSuchOffer, NotToday, Closed, NoTeam, TooMany, Repeated, NoSuchDigimon, IsEgg,
-                          Unwell, Resting, Stage, NoBattleData, NoMoney, NoData, NotQualified };
+                          Unwell, Resting, Stage, NoBattleData, NoMoney, NoData, NotQualified, NoSuchField };
 
 inline constexpr uint32_t kFirstBattleStage = 2;  // ov010:0x0211798C: a Digimon of stage 2 or more can fight
 inline constexpr uint32_t kTopTitleRank = 7;      // ov008:0x02114B48 raises the rank only below 7
@@ -48,6 +48,9 @@ std::vector<Offer> offers(const Farm&, const BattleData&);
 // (NotQualified), empty, over team_size, repeated index, then per Digimon (no such, egg, injured/sick/near death,
 // resting, stage, species without battle data), then money.
 EntryRefusal can_enter(const Farm&, const BattleData&, std::string_view offer, const std::vector<uint32_t>& team);
+// One Digimon's refusals, in can_enter's order: no such, egg, injured/sick/near death, resting, a stage outside
+// [min_stage, max_stage], species without battle data. None when it may fight.
+EntryRefusal digimon_refusal(const Farm&, const BattleData&, uint32_t digimon, uint32_t min_stage, uint32_t max_stage);
 // The battle as it would start now: the team's values and SP, the opponents from the table, the seed peeked from a
 // copy of farm.rng (decision 10): the farm does not change. nullopt and `why` when can_enter refuses; an event is
 // fought through its run (events.hpp), so its offer is NoSuchOffer here and NotEntered in finish.
@@ -101,8 +104,16 @@ std::vector<Event> come_home(Farm&, const GrowthData&, uint32_t ticks);
 // them back into eggs.
 CommandResult finish(Farm&, const BattleData&, const GrowthData&, std::string_view offer, const BattleSetup&,
                      const BattleResult&, std::vector<Digimon>* after_rewards = nullptr);
-// The rewards of ov019:0x02115C90 for each Digimon of the player in the result.
+// The rewards of ov019:0x02115C90 for each Digimon of the player in the result: apply_side with side 0's ends.
 void apply_result(Farm&, uint32_t kind, int32_t round, const BattleResult&, std::vector<Event>&);
+// The rewards of ov019:0x02115C90 for one team's ends (the loop runs once per team the player owns: both in a practice
+// battle), `won` when that team won: battles +1, a fallen one back at HP 1 with stress +10, then a win (+1 and the
+// kind's fame) or a loss (stress +10); a Fought event each.
+void apply_side(Farm&, uint32_t kind, int32_t round, const std::vector<FighterEnd>& ends, bool won,
+                std::vector<Event>&);
+// A battle of `ticks` from its result to the base: come_home, then the kMinutesToBase minutes at the base through
+// Farm::step with `growth`. Events in that order.
+void home_after_battle(Farm&, const GrowthData&, uint32_t ticks, std::vector<Event>&);
 // The fame a win gives by the battle's kind (ov019:0x02116180): 0 by the round (3, then 10), 1 a title 3, 2 the free
 // battle 1, others nothing.
 uint32_t fame_for(uint32_t kind, int32_t round);

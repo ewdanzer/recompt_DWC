@@ -803,7 +803,11 @@ O foco começa no botão Fechar.
        luta e o scan de quem cai (a corda com tensão saiu: você não quis a mecânica "estilo pesca"); o cartão; o fim
        da caça com soltar até caber; a volta com o relógio; e a fazenda com vários Digimon (ficha, troca e toque). O
        desenho é docs/desenho-remake-caca.md e o plano, docs/plano-remake-caca.md;
-     - c2, a luta de treino entre os seus (o tipo 5 do original), que pede os Digimon que a caça traz;
+     - c2, a luta de treino entre os seus (feito: docs/notes/treino.md). O que entrou: a linha do treino no menu de
+       lutas; a página com os times Azul e Vermelho (de 1 a 3 cada), a estratégia e o campo com ▲ e ▼; a luta em que
+       você comanda o Azul; a recompensa do tipo 5 do original para os dois times, sem dinheiro nem fama; e o
+       resultado "Azul venceu!" ou "Vermelho venceu!". O desenho é docs/desenho-remake-treino.md e o plano,
+       docs/plano-remake-treino.md;
      - c3, a loja (`ov017`) e os itens da caça (tiros, fios, armadilhas, bombas, radares, analisadores e cartões
        maiores);
    - cartas e desafios: as cartas que chegam à base (rivais, desafiantes de outros países, dicas, presentes) e o

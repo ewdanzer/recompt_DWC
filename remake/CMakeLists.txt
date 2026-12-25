@@ -70,6 +70,7 @@ add_library(remake_core STATIC
   core/damage.cpp
   core/battle.cpp
   core/titles.cpp
+  core/practice.cpp
   core/events.cpp
   core/hunt_data.cpp
   core/hunt.cpp
@@ -119,6 +120,9 @@ if(YDIE_BUILD_TESTS)
   add_executable(test_titles core/tests/test_titles.cpp)
   target_link_libraries(test_titles PRIVATE remake_core)
   add_test(NAME remake_core_titles COMMAND test_titles)
+  add_executable(test_practice core/tests/test_practice.cpp)
+  target_link_libraries(test_practice PRIVATE remake_core)
+  add_test(NAME remake_core_practice COMMAND test_practice)
   add_executable(test_events core/tests/test_events.cpp)
   target_link_libraries(test_events PRIVATE remake_core)
   add_test(NAME remake_core_events COMMAND test_events)
@@ -397,6 +401,15 @@ if(YDIE_BUILD_TESTS AND DWC_GODOT)
   if(TARGET remake-extract)
     set_tests_properties(remake_hunt_shots PROPERTIES ENVIRONMENT "${DWC_REMAKE_ENV}")
   endif()
+  # The practice battle's pictures on the ROM's layers (docs/plano-remake-treino.md, task 6).
+  add_test(NAME remake_practice_shots
+           COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/shots.py" practice "${DWC_GODOT}"
+                   "${DWC_REMAKE_PROJECT}" "${PROJECT_SOURCE_DIR}/build/practice/shots")
+  set_tests_properties(remake_practice_shots PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 300
+                       SKIP_RETURN_CODE 77 LABELS display)
+  if(TARGET remake-extract)
+    set_tests_properties(remake_practice_shots PROPERTIES ENVIRONMENT "${DWC_REMAKE_ENV}")
+  endif()
   # The vertical slice end to end, with the recompiled game behind the bridge.
   add_test(NAME remake_slice_acceptance
            COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/slice_acceptance.py" "${DWC_GODOT}"
@@ -439,6 +452,12 @@ if(YDIE_BUILD_TESTS AND DWC_GODOT)
            COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/hunt_acceptance.py" "${DWC_GODOT}"
                    "${DWC_REMAKE_PROJECT}" "${CMAKE_BINARY_DIR}/remake/hunt-acceptance")
   set_tests_properties(remake_hunt_acceptance PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 900
+                       RUN_SERIAL ON SKIP_RETURN_CODE 77 LABELS display)
+  # The practice battle end to end, twice, with the controller (docs/plano-remake-treino.md, task 6).
+  add_test(NAME remake_practice_acceptance
+           COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/practice_acceptance.py" "${DWC_GODOT}"
+                   "${DWC_REMAKE_PROJECT}" "${CMAKE_BINARY_DIR}/remake/practice-acceptance")
+  set_tests_properties(remake_practice_acceptance PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 900
                        RUN_SERIAL ON SKIP_RETURN_CODE 77 LABELS display)
   # Frame times on this machine's GPU (60 fps budget); run alone (RUN_SERIAL), it measures the machine.
   add_test(NAME remake_perf

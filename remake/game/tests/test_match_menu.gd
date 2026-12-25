@@ -3,6 +3,7 @@ extends RefCounted
 ## invented layers of battle_layers.gd.
 
 const Layers := preload("res://tests/battle_layers.gd")
+const Hunt := preload("res://tests/hunt_layers.gd")
 const Files := preload("res://tests/test_save_files.gd")
 
 
@@ -220,4 +221,167 @@ func test_the_event_row() -> bool:
 		print("event row: %s" % [menu.shown()])
 	menu.free()
 	closed.free()
+	return ok
+
+
+## core_as's Koromon copied to `count` Digimon (hunt_layers.gd): the practice battle's farms (docs/plano-remake-treino.md,
+## task 4). The Koromon is of type 0: the fixture's field 1 ("Campo 2") favors it.
+func _koromons(name: String, count := 2) -> FarmCore:
+	return Hunt.core_with(Files._fresh("match_" + name), count)
+
+
+func test_the_practice_row() -> bool:
+	TranslationServer.set_locale("pt")
+	var core := _koromons("practice_row")
+	var menu := await _menu(core)
+	var offers: Array = menu.shown()["offers"]
+	var row: Dictionary = offers[offers.size() - 1]
+	var ok: bool = row["id"] == "practice" and String(row["text"]).begins_with(tr("MATCH_PRACTICE"))
+	ok = ok and row["refusal"] == ""
+	menu.free()
+	core.free()
+	var one := _koromon("practice_one")
+	var lone := await _menu(one)
+	var only: Dictionary = _line(lone, "practice")
+	ok = ok and only.get("refusal", "") == tr("PRACTICE_NO_TEAM")
+	if not ok:
+		print("practice row: %s / %s" % [row, only])
+	lone.free()
+	one.free()
+	return ok
+
+
+func test_the_practice_page() -> bool:
+	TranslationServer.set_locale("pt")
+	var core := _koromons("practice_page")
+	var menu := await _menu(core)
+	menu.choose("practice")
+	var fight: Button = menu.get_node("%Fight")
+	var s := menu.shown()
+	var ok: bool = s["page"] == "practice" and s["blue"] == [0] and s["red"] == [1] and not fight.disabled
+	ok = ok and s["teams"] == tr("PRACTICE_TEAMS") % ["Koromon", "Koromon"]
+	menu.cycle_team(0)
+	s = menu.shown()
+	ok = ok and s["blue"] == [] and s["red"] == [0, 1] and fight.disabled
+	ok = ok and fight.tooltip_text == tr("PRACTICE_NO_TEAM")
+	menu.cycle_team(0)
+	ok = ok and menu.shown()["blue"] == [] and menu.shown()["red"] == [1]
+	menu.cycle_team(0)
+	ok = ok and menu.shown()["blue"] == [0] and menu.shown()["red"] == [1] and not fight.disabled
+	if not ok:
+		print("practice page: %s" % [menu.shown()])
+	menu.free()
+	core.free()
+	return ok
+
+
+func test_a_full_team_is_skipped() -> bool:
+	TranslationServer.set_locale("pt")
+	var core := _koromons("practice_full", 5)
+	var menu := await _menu(core)
+	menu.choose("practice")
+	menu.cycle_team(2)
+	menu.cycle_team(3)
+	menu.cycle_team(4)
+	var s := menu.shown()
+	var ok: bool = s["blue"] == [0, 2, 3] and s["red"] == [1, 4]
+	if not ok:
+		print("full team: %s" % [s])
+	menu.free()
+	core.free()
+	return ok
+
+
+func test_the_field_and_its_marks() -> bool:
+	TranslationServer.set_locale("pt")
+	var core := _koromons("practice_field")
+	var menu := await _menu(core)
+	menu.choose("practice")
+	var ok: bool = menu.shown()["practice_field"] == tr("FIELD_N") % 1 and menu.shown()["marks"] == ["", ""]
+	menu.cycle_field()
+	ok = ok and menu.shown()["practice_field"] == tr("FIELD_N") % 2 and menu.shown()["marks"] == ["▲", "▲"]
+	menu.cycle_field()
+	ok = ok and menu.shown()["marks"] == ["▼", "▼"]
+	menu.cycle_field()
+	ok = ok and menu.shown()["practice_field"] == tr("FIELD_N") % 1
+	if not ok:
+		print("field: %s" % [menu.shown()])
+	menu.free()
+	core.free()
+	return ok
+
+
+func test_practice_fight_starts_the_battle() -> bool:
+	TranslationServer.set_locale("pt")
+	var core := _koromons("practice_fight")
+	var menu := await _menu(core)
+	menu.choose("practice")
+	menu.cycle_strategy(0)
+	var started := []
+	menu.battle_started.connect(func(battle: BattleCore, offer: Dictionary) -> void: started.append([battle, offer]))
+	menu.get_node("%Fight").pressed.emit()
+	var ok: bool = started.size() == 1 and not menu.visible and core.paused
+	if started.size() == 1:
+		var battle: BattleCore = started[0][0]
+		var fighters: Array = battle.snapshot()["fighters"]
+		ok = ok and started[0][1]["id"] == "practice" and fighters.size() == 2
+		ok = ok and fighters[0]["strategy"] == "special" and fighters[1]["strategy"] == "normal"
+		core.abandon_battle(battle)
+		battle.free()
+	menu.free()
+	core.free()
+	return ok
+
+
+## Down to the practice row and A open its page; A on a team button turns it; B goes back to the list.
+func test_practice_controller() -> bool:
+	TranslationServer.set_locale("pt")
+	var core := _koromons("practice_pad")
+	var menu := await _menu(core)
+	for k in menu.shown()["offers"].size() - 1:
+		_press(menu, JOY_BUTTON_DPAD_DOWN)
+		await _tree().process_frame
+	_press(menu, JOY_BUTTON_A)
+	await _tree().process_frame
+	var ok: bool = menu.shown()["page"] == "practice"
+	_press(menu, JOY_BUTTON_A)
+	await _tree().process_frame
+	ok = ok and menu.shown()["blue"] == [] and menu.shown()["red"] == [0, 1]
+	_press(menu, JOY_BUTTON_B)
+	await _tree().process_frame
+	ok = ok and menu.shown()["page"] == "offers" and menu.visible
+	if not ok:
+		print("practice pad: %s" % [menu.shown()])
+	menu.free()
+	core.free()
+	return ok
+
+
+## Final review: a Baby I put in a team; Fight off with the stage's reason, as the free battle gives it
+func test_a_baby_in_a_team_says_why() -> bool:
+	TranslationServer.set_locale("pt")
+	var dir := Files._fresh("match_practice_baby")
+	var made := Hunt.core_with(dir, 3)
+	made.free()
+	var path := dir.path_join("farm.json")
+	var text := FileAccess.get_file_as_string(path)
+	var at := text.rfind('"species": "koromon"')  # the third Koromon becomes a Botamon
+	var stage := text.find('"stage": 2', at)
+	text = text.substr(0, stage) + '"stage": 1' + text.substr(stage + '"stage": 2'.length())
+	text = text.substr(0, at) + '"species": "botamon"' + text.substr(at + '"species": "koromon"'.length())
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(text)
+	f.close()
+	var core := Hunt.core_on(dir)
+	core.start(dir)
+	var menu := await _menu(core)
+	menu.choose("practice")
+	menu.cycle_team(2)  # into Blue
+	var fight: Button = menu.get_node("%Fight")
+	var ok: bool = core.snapshot()["digimon"][2]["species"] == "botamon" and menu.shown()["blue"] == [0, 2]
+	ok = ok and fight.disabled and fight.tooltip_text == tr("OFFER_STAGE_FROM") % tr("STAGE_2")
+	if not ok:
+		print("baby in a team: %s, tooltip '%s'" % [menu.shown(), fight.tooltip_text])
+	menu.free()
+	core.free()
 	return ok

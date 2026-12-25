@@ -301,3 +301,15 @@ HUNT_END_TOO_MANY,Let Digimon go until they fit,Solte Digimon até caber
 HUNT_END_EMPTY,No Digimon caught,Nenhum Digimon capturado
 HUNT_END_MINUTES,%d min of hunting,%d min de caça
 HINT_HUNT_END,A: keep or let go. Back goes home.,A: manter ou soltar. Voltar leva à fazenda.
+MATCH_PRACTICE,Practice Battle,Luta de treino
+MATCH_PRACTICE_LINE,Your Digimon in two teams · no prize,Os seus em dois times · sem prêmio
+PRACTICE_BLUE,Blue,Azul
+PRACTICE_RED,Red,Vermelho
+PRACTICE_OUT,Out,Fora
+PRACTICE_TEAMS,Blue: %s · Red: %s,Azul: %s · Vermelho: %s
+PRACTICE_NO_TEAM,Each team needs a Digimon that can fight,Cada time precisa de um Digimon que possa lutar
+ENTRY_NO_SUCH_FIELD,No such field,Esse campo não existe
+HINT_PRACTICE_TEAM,"A: Blue, Red or out · you lead Blue","A: Azul, Vermelho ou fora · você comanda o Azul"
+HINT_PRACTICE_FIELD,"A: next field · ▲ favored, ▼ hindered","A: próximo campo · ▲ favorece, ▼ atrapalha"
+RESULT_BLUE_WINS,Blue wins!,Azul venceu!
+RESULT_RED_WINS,Red wins!,Vermelho venceu!
