@@ -18,6 +18,7 @@
 
 #include "battle_tables.hpp"
 #include "growth_tables.hpp"
+#include "hunt_tables.hpp"
 #include "known_rom.hpp"
 #include "nitro_sprite.hpp"
 #include "ntr/rom.hpp"
@@ -125,6 +126,7 @@ int extract(const ntr::Rom& rom, const fs::path& out, std::vector<std::string> b
     write_text(out / "data" / "battle.json", remake::rom::battle_layer_json(remake::rom::read_battle_tables(rom)));
     write_text(out / "data" / "titles.json",
                remake::rom::titles_layer_json(remake::rom::read_titles(rom, species), species));
+    write_text(out / "data" / "hunt.json", remake::rom::hunt_layer_json(remake::rom::read_gates(rom, species)));
 
     if (bases.empty()) {
         std::set<std::string> seen;

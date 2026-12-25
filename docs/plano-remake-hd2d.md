@@ -797,8 +797,15 @@ O foco começa no botão Fechar.
        do remake), o rank 8 e o rank 9. A sonda no port mostrou que toda luta começa com o HP cheio, e o núcleo do b1
        foi corrigido. A luta de treino entre os seus foi para a caça; o desafio do "President", para cartas e desafios.
        O desenho é docs/desenho-remake-campeonato.md e o plano, docs/plano-remake-campeonato.md;
-   - caça com mira e tensão da corda, e a luta de treino entre os seus (o tipo 5 do original), que pede os Digimon que
-     a caça traz;
+   - a caça, em três partes:
+     - c1, a caça (feito: docs/notes/caca.md). O que entrou: os portões com taxa, rank e títulos, e o parceiro; o
+       sorteio do original por estação e noite; o campo 3D de cada terreno; a mira; a luta com o selvagem na cena de
+       luta e o scan de quem cai (a corda com tensão saiu: você não quis a mecânica "estilo pesca"); o cartão; o fim
+       da caça com soltar até caber; a volta com o relógio; e a fazenda com vários Digimon (ficha, troca e toque). O
+       desenho é docs/desenho-remake-caca.md e o plano, docs/plano-remake-caca.md;
+     - c2, a luta de treino entre os seus (o tipo 5 do original), que pede os Digimon que a caça traz;
+     - c3, a loja (`ov017`) e os itens da caça (tiros, fios, armadilhas, bombas, radares, analisadores e cartões
+       maiores);
    - cartas e desafios: as cartas que chegam à base (rivais, desafiantes de outros países, dicas, presentes) e o
      desafio do "President" depois do campeonato;
    - Windows, e a web se o M0 aprovar.

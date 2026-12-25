@@ -51,4 +51,9 @@ void grow_minute(Farm&, const GrowthData&, bool day_started, std::vector<Event>&
 // The early check, at most once a day (Farm::early_check_day), from 07:00 to 21:30.
 void early_check(Farm&, const GrowthData&, std::vector<Event>&);
 
+// The farm's capacity in use: the sum of each Digimon's species size (species_for), the count the evolution's block
+// by capacity makes. capacity_of: the rank's capacity (growth_rules ranks), no limit when the rules have no ranks.
+uint64_t capacity_taken(const Farm&, const GrowthData&);
+uint32_t capacity_of(const Farm&, const GrowthData&);
+
 }  // namespace remake::core

@@ -41,6 +41,7 @@ const AFFINITY_SCALE := 20  ## the affinity bars are full at this value, or at t
 @onready var _panel: PanelContainer = %Panel
 @onready var _name: Label = %Name
 @onready var _stage: Label = %Stage
+@onready var _count: Label = %Count
 @onready var _clock: Label = %Clock
 @onready var _rows: VBoxContainer = %Rows
 @onready var _side: VBoxContainer = %Side
@@ -57,6 +58,7 @@ const AFFINITY_SCALE := 20  ## the affinity bars are full at this value, or at t
 ## The remake's farm the buttons act on; null (the recompiled game, or no farm) hides them.
 var core: FarmCore
 var digimon_index := 0  ## which Digimon of the farm the sheet shows
+var digimon_count := 1  ## how many the farm has: "N of M" on the sheet, and L/R go round them, when more than one
 
 var _values := {}  # value kind ("satiety", "affinity_holy") -> Label
 var _bars := {}  # "bar_hp"/"bar_tp"/"affinity_<id>" -> ProgressBar
@@ -103,6 +105,19 @@ func show_digimon(d: Dictionary, minute_of_day: int, days: int) -> void:
 	_close.grab_focus()
 
 
+## Shows farm.digimon[index] (round the farm's list) from the core's snapshot, at the time it shows: L and R on the
+## sheet.
+func show_index(index: int) -> void:
+	if core == null:
+		return
+	var list: Array = core.snapshot().get("digimon", [])
+	if list.is_empty():
+		return
+	digimon_index = posmod(index, list.size())
+	digimon_count = list.size()
+	_fill(list[digimon_index], _minute, _days)
+
+
 ## Keeps an open sheet in step with the game (focus stays where it is).
 func refresh(d: Dictionary, minute_of_day: int, days: int) -> void:
 	if visible:
@@ -112,6 +127,8 @@ func refresh(d: Dictionary, minute_of_day: int, days: int) -> void:
 ## The texts on the sheet the player can see, by field: what the player reads.
 func shown() -> Dictionary:
 	var out := {"name": _name.text, "stage": _stage.text, "clock": _clock.text}
+	if _count.visible:
+		out["count"] = _count.text
 	for kind in _values:
 		if _row_visible(kind):
 			out[kind.trim_prefix("bar_")] = _values[kind].text
@@ -132,6 +149,8 @@ func _fill(d: Dictionary, minute_of_day: int, days: int) -> void:
 	if d.get("unknown", false):
 		_name.text = str(d.get("species", ""))  # a species the table does not know: its ID
 	_stage.text = tr("STAGE_%d" % int(d.get("stage", 0)))
+	_count.visible = digimon_count > 1
+	_count.text = tr("SHEET_COUNT") % [digimon_index + 1, digimon_count]
 	var minute := posmod(minute_of_day, 1440)
 	_clock.text = tr("DAY_TIME") % [days + 1, minute / 60, minute % 60]
 	var egg: bool = d.get("is_egg", false)
@@ -339,8 +358,13 @@ func panel_rect() -> Rect2:
 
 
 func _input(event: InputEvent) -> void:
-	if visible and not _panel_open() and (event.is_action_pressed("ui_cancel") or event.is_action_pressed("open_status")):
+	if not visible or _panel_open():
+		return
+	if event.is_action_pressed("ui_cancel") or event.is_action_pressed("open_status"):
 		close()
+		get_viewport().set_input_as_handled()
+	elif digimon_count > 1 and (event.is_action_pressed("sheet_next") or event.is_action_pressed("sheet_prev")):
+		show_index(digimon_index + (1 if event.is_action_pressed("sheet_next") else -1))
 		get_viewport().set_input_as_handled()
 
 

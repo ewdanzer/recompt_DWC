@@ -15,9 +15,10 @@ namespace remake::core {
 
 // The battle's (docs/plano-remake-batalha.md, tasks 12 and 13): Fought (outcome 1 won, 0 lost; one per Digimon of the
 // player), TitleWon (id: the title), RankUp (outcome: the new rank), Rested and Woke (the infirmary). The events'
-// (docs/desenho-remake-campeonato.md): Qualified (outcome: the new classification).
+// (docs/desenho-remake-campeonato.md): Qualified (outcome: the new classification). The hunt's
+// (docs/desenho-remake-caca.md): Caught (digimon: the new one's index; species).
 enum class EventKind { DayStarted, Hungry, Soiled, Ate, Cleaned, Trained, Evolved, Blocked, Extended, Lost, Hatched,
-                       Fought, TitleWon, RankUp, Rested, Woke, Qualified };
+                       Fought, TitleWon, RankUp, Rested, Woke, Qualified, Caught };
 
 inline constexpr uint32_t kNightCounters = 540;    // what the night adds to the stage clock and the waste counter
 inline constexpr uint32_t kHungerAfterMeal = 360;  // the next drop, in stage-clock units after the last point eaten
@@ -41,7 +42,8 @@ struct Event {
     int32_t outcome = 0;  // Trained: the outcome 0..2, or -1 when the roll fell past the weights (nothing changes)
     std::vector<AppliedGain> gains{};
     std::vector<AppliedEffect> effects{};  // the facility's, then +3 stress when it trained hungry
-    // Evolved, Blocked: the target; Lost: the egg; Hatched: the Baby I; Blocked by no Baby I to hatch: the egg.
+    // Evolved, Blocked: the target; Lost: the egg; Hatched: the Baby I; Blocked by no Baby I to hatch: the egg; Caught:
+    // the new one's.
     std::string species{};
     std::string id{};  // TitleWon: the title
     bool operator==(const Event&) const = default;

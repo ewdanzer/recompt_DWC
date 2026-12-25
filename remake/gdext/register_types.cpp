@@ -6,6 +6,7 @@
 #include <godot_cpp/godot.hpp>
 
 #include "battle_core.hpp"
+#include "hunt_core.hpp"
 #include "farm_core.hpp"
 #include "oracle_bridge.hpp"
 #include "pack_reader.hpp"
@@ -21,6 +22,7 @@ void initialize(godot::ModuleInitializationLevel level) {
     GDREGISTER_CLASS(remake::OracleBridge);
     GDREGISTER_CLASS(remake::FarmCore);
     GDREGISTER_CLASS(remake::BattleCore);
+    GDREGISTER_CLASS(remake::HuntCore);
     GDREGISTER_CLASS(remake::PackReader);
 }
 

@@ -6,6 +6,7 @@
 #include "battle_core.hpp"
 #include "evolution.hpp"
 #include "guide.hpp"
+#include "hunt.hpp"
 #include "titles.hpp"
 #include "training.hpp"
 
@@ -97,6 +98,7 @@ godot::String event_name(core::EventKind k) {
         case core::EventKind::Rested: return "rested";
         case core::EventKind::Woke: return "woke";
         case core::EventKind::Qualified: return "qualified";
+        case core::EventKind::Caught: return "caught";
     }
     return "unknown";
 }
@@ -256,6 +258,7 @@ void FarmCore::set_species_json(const godot::String& path) {
     }
     reload_growth();
     reload_battle();
+    reload_hunt();
 }
 
 void FarmCore::set_battle_json(const godot::String& battle, const godot::String& titles) {
@@ -716,7 +719,7 @@ godot::String FarmCore::can_enter(const godot::String& offer, const godot::Packe
 
 BattleCore* FarmCore::begin_battle(const godot::String& offer, const godot::PackedInt32Array& team,
                                    const godot::PackedStringArray& strategies) {
-    if (battle_token_ || event_) {
+    if (busy()) {
         last_error_ = "busy";
         return nullptr;
     }
@@ -867,7 +870,7 @@ BattleCore* FarmCore::start_round(const core::BattleSetup& setup) {
 
 BattleCore* FarmCore::begin_event(const godot::String& offer, const godot::PackedInt32Array& team,
                                   const godot::PackedStringArray& strategies) {
-    if (battle_token_ || event_) {
+    if (busy()) {
         last_error_ = "busy";
         return nullptr;
     }
@@ -1219,6 +1222,162 @@ void FarmCore::emit_events(const std::vector<core::Event>& events, std::vector<s
     }
 }
 
+namespace {
+
+godot::String hunt_refusal_name(core::HuntRefusal r) {
+    switch (r) {
+        case core::HuntRefusal::None: return "";
+        case core::HuntRefusal::NoData: return "no_data";
+        case core::HuntRefusal::NoSuchGate: return "no_such_gate";
+        case core::HuntRefusal::Closed: return "closed";
+        case core::HuntRefusal::TooLate: return "too_late";
+        case core::HuntRefusal::NoMoney: return "no_money";
+        case core::HuntRefusal::NoPartner: return "no_partner";
+    }
+    return "unknown";
+}
+
+godot::String unlock_name(core::Unlock u) {
+    switch (u) {
+        case core::Unlock::Always: return "always";
+        case core::Unlock::Rank: return "rank";
+        case core::Unlock::Title: return "title";
+        case core::Unlock::Password: return "password";
+    }
+    return "unknown";
+}
+
+}  // namespace
+
+void FarmCore::set_hunt_json(const godot::String& path) {
+    hunt_text_ = read_text(path);
+    reload_hunt();
+}
+
+void FarmCore::reload_hunt() {
+    hunt_data_.reset();
+    if (!hunt_text_) return;
+    std::string error;
+    std::optional<core::HuntData> data = core::HuntData::load(*hunt_text_, table(), error);
+    if (!data) {
+        last_error_ = str(error);
+        return;
+    }
+    // a hunt under way keeps the data it started with
+    hunt_data_ = std::make_shared<const core::HuntData>(std::move(*data));
+}
+
+godot::Array FarmCore::gates() const {
+    godot::Array out;
+    if (!hunt_data_) return out;
+    const uint32_t minutes = core::hunt_minutes(core::minute_of_day(farm_.clock));
+    for (const core::GateView& v : core::gates(farm_, *hunt_data_)) {
+        const core::Gate& g = *hunt_data_->gate(v.id);
+        godot::Dictionary one;
+        one["id"] = str(v.id);
+        one["name"] = str(g.name);
+        one["description"] = str(g.description);
+        one["terrain"] = str(g.terrain);
+        one["fee"] = v.fee;
+        one["open"] = v.open;
+        one["night"] = v.night;
+        one["unlock"] = unlock_name(v.unlock);
+        one["value"] = v.value;
+        const core::Title* title = battle_data_ && !v.title.empty() ? battle_data_->title(v.title) : nullptr;
+        one["title_name"] = title ? str(title->name) : str(v.title);
+        one["minutes"] = minutes;
+        out.push_back(one);
+    }
+    return out;
+}
+
+godot::Array FarmCore::partners() const {
+    godot::Array out;
+    if (!started_ || !growth_) return out;
+    for (uint32_t i : core::partners(farm_, growth_->species())) {
+        const core::Digimon& d = farm_.digimon[i];
+        const core::Species* s = growth_->species().find(d.species);
+        godot::Dictionary one;
+        one["index"] = i;
+        one["name"] = s ? str(s->name) : str(d.species);
+        one["species"] = str(d.species);
+        one["sprite_base"] = s ? str(s->sprite_base) : godot::String();
+        out.push_back(one);
+    }
+    return out;
+}
+
+godot::String FarmCore::can_hunt(const godot::String& gate, int partner) const {
+    if (busy()) return "busy";
+    if (!started_ || !growth_) return hunt_refusal_name(core::HuntRefusal::NoData);
+    return hunt_refusal_name(core::can_hunt(farm_, hunt_data_.get(), growth_->species(), utf8(gate), partner));
+}
+
+HuntCore* FarmCore::begin_hunt(const godot::String& gate, int partner) {
+    last_error_ = can_hunt(gate, partner);
+    if (!last_error_.is_empty()) return nullptr;
+    core::HuntRefusal why = core::HuntRefusal::None;
+    std::optional<core::HuntSession> session =
+        core::begin_hunt(farm_, *hunt_data_, *growth_, utf8(gate), partner, why);
+    if (!session) {
+        last_error_ = hunt_refusal_name(why);
+        return nullptr;
+    }
+    HuntCore* hunt = memnew(HuntCore);
+    hunt->setup(std::move(*session), hunt_data_, std::make_shared<const core::SpeciesTable>(growth_->species()),
+                battle_data_, growth_->rules(), farm_, next_hunt_token_, minutes_per_second_,
+                core::capacity_of(farm_, *growth_), core::capacity_taken(farm_, *growth_));
+    hunt_token_ = next_hunt_token_++;
+    paused_ = true;
+    save();  // the fee paid stays paid (docs/desenho-remake-caca.md, "O save não muda de versão")
+    emit_signal("snapshot_updated", snapshot());
+    return hunt;
+}
+
+godot::Dictionary FarmCore::finish_hunt(HuntCore* hunt, const godot::PackedInt32Array& keep) {
+    godot::Dictionary out;
+    godot::Array events, arrived;
+    out["refusal"] = "no_hunt";
+    out["events"] = events;
+    out["arrived"] = arrived;
+    if (!hunt || !hunt_token_ || hunt->token() != hunt_token_ || !hunt->session() || !growth_) return out;
+    std::vector<uint32_t> positions;
+    for (int64_t k = 0; k < keep.size(); k++) {
+        if (keep[k] < 0) {
+            out["refusal"] = "bad_keep";
+            return out;
+        }
+        positions.push_back(uint32_t(keep[k]));
+    }
+    const std::vector<std::string> before = species_now();
+    std::vector<core::Event> happened;
+    const core::FinishRefusal r = core::finish_hunt(farm_, *growth_, *hunt->session(), positions, happened);
+    if (r == core::FinishRefusal::BadKeep) {
+        out["refusal"] = "bad_keep";
+        return out;
+    }
+    if (r == core::FinishRefusal::OverCapacity) {
+        out["refusal"] = "over_capacity";
+        return out;
+    }
+    hunt_token_ = 0;
+    paused_ = false;
+    out["refusal"] = "";
+    for (const core::Event& e : happened) {
+        godot::Dictionary one;
+        one["kind"] = event_name(e.kind);
+        one["digimon"] = e.digimon;
+        one["id"] = str(e.id);
+        one["species"] = str(e.species);
+        events.push_back(one);
+        if (e.kind == core::EventKind::Caught) arrived.push_back(e.digimon);
+    }
+    emit_events(happened, before);
+    save();
+    emit_signal("snapshot_updated", snapshot());
+    return out;
+}
+
 void FarmCore::_bind_methods() {
     using godot::ClassDB;
     using godot::D_METHOD;
@@ -1261,6 +1420,12 @@ void FarmCore::_bind_methods() {
     ClassDB::bind_method(D_METHOD("rest", "digimon"), &FarmCore::rest);
     ClassDB::bind_method(D_METHOD("rest_refusal", "digimon"), &FarmCore::rest_refusal);
     ClassDB::bind_method(D_METHOD("wake", "digimon"), &FarmCore::wake);
+    ClassDB::bind_method(D_METHOD("set_hunt_json", "path"), &FarmCore::set_hunt_json);
+    ClassDB::bind_method(D_METHOD("gates"), &FarmCore::gates);
+    ClassDB::bind_method(D_METHOD("partners"), &FarmCore::partners);
+    ClassDB::bind_method(D_METHOD("can_hunt", "gate", "partner"), &FarmCore::can_hunt, DEFVAL(-1));
+    ClassDB::bind_method(D_METHOD("begin_hunt", "gate", "partner"), &FarmCore::begin_hunt, DEFVAL(-1));
+    ClassDB::bind_method(D_METHOD("finish_hunt", "hunt", "keep"), &FarmCore::finish_hunt);
     ADD_PROPERTY(PropertyInfo(Variant::STRING, "species_json"), "set_species_json", "get_species_json");
     ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "minutes_per_second"), "set_minutes_per_second", "get_minutes_per_second");
     ADD_PROPERTY(PropertyInfo(Variant::BOOL, "paused"), "set_paused", "get_paused");

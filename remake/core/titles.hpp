@@ -72,6 +72,10 @@ struct AwayClock {
 // A battle of `ticks` away from the base, left at minute `left_at` of the day: its minutes on the clock while nothing
 // on the farm runs (the base's overlay is not loaded), and the units it adds.
 void clock_away(Farm&, uint32_t left_at, uint32_t ticks, AwayClock&);
+// A hunt of `minutes` away from the base, left at minute `left_at`: its minutes on the clock while nothing on the farm
+// runs, and as many units, up to 22:00 - left_at. The original's hunt adds the minutes away and not the battle's
+// rule (away_units): from 13:00, 83 units for 83 minutes (remake/tools/hunt_probe.py noon, docs/notes/caca.md).
+void clock_away_minutes(Farm&, uint32_t left_at, uint32_t minutes, AwayClock&);
 // The base opening again: each Digimon's pass_away with the units, and the night when a day started meanwhile
 // (arm9:0x02083064 runs it after the units when the base opens at 07:00), one even when more started (invented:
 // docs/desenho-remake-campeonato.md, "O tempo"), with the growth rules of the day's start. Events in that order.

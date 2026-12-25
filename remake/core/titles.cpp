@@ -276,6 +276,12 @@ void clock_away(Farm& f, uint32_t left_at, uint32_t ticks, AwayClock& away) {
     away.days_started += advance(f.clock, fought).days_started;
 }
 
+void clock_away_minutes(Farm& f, uint32_t left_at, uint32_t minutes, AwayClock& away) {
+    const uint32_t room = kDayEnd - std::min(left_at, kDayEnd);
+    away.units = uint32_t(std::min<uint64_t>(uint64_t(away.units) + minutes, room));
+    away.days_started += advance(f.clock, minutes).days_started;
+}
+
 std::vector<Event> back_at_base(Farm& f, const GrowthData& growth, const AwayClock& away) {
     std::vector<Event> events;
     for (size_t d = 0; d < f.digimon.size(); d++) pass_away(f, int32_t(d), away.units, events, &growth);

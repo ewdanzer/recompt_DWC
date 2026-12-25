@@ -5,6 +5,7 @@ extends Control
 ## Continue (A or B) goes back to the farm. b2: Replay (docs/desenho-remake-ordens.md, "Rever") plays the battle
 ## again, its orders with it, and comes back to this screen. b3 (docs/desenho-remake-campeonato.md): an event's end
 ## (FarmCore.finish_round or give_up): "Eliminated" unless every round was won, the champion, and each classification.
+## c1: a hunt's fight (show_hunt), with what it means for the hunt.
 
 signal continued
 signal replay_requested
@@ -76,6 +77,32 @@ func show_result(result: Dictionary, before: Dictionary, names: Dictionary, offe
 	_continue.text = tr("CONTINUE")
 	_replay.text = tr("REPLAY")
 	_replay.visible = replay
+	visible = true
+	_continue.grab_focus()
+
+
+## Shows HuntCore.finish_fight's `result` for the fight with `wild_name`: victory with "Scan it!", or a defeat with the
+## partner resting or the wild one gone; "The time is up" when the fight's minutes ended the hunt. No record lines,
+## money or Replay.
+func show_hunt(result: Dictionary, wild_name: String) -> void:
+	var down: bool = result.get("down", false)
+	_title.text = tr("RESULT_VICTORY") if down else tr("RESULT_DEFEAT")
+	if result.get("over", false):
+		_note.text = tr("HUNT_TIME_UP")
+	elif down:
+		_note.text = tr("HUNT_SCAN_NOW") % wild_name
+	elif result.get("partner_down", false):
+		_note.text = tr("HUNT_PARTNER_REST")
+	else:
+		_note.text = tr("HUNT_RAN_OFF") % wild_name
+	_note.visible = true
+	for child in _lines.get_children():
+		_lines.remove_child(child)
+		child.queue_free()
+	_money.visible = false
+	_honors.visible = false
+	_continue.text = tr("CONTINUE")
+	_replay.visible = false
 	visible = true
 	_continue.grab_focus()
 

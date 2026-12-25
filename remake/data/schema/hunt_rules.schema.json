@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "remake/schema/hunt_rules",
+  "title": "The remake's hunt numbers",
+  "description": "Numbers of the hunt the original does not show or the remake changes (docs/desenho-remake-caca.md, Escolhas do remake): each gate's longitude on the turning world. All invented.",
+  "type": "object",
+  "required": ["format", "longitudes"],
+  "additionalProperties": false,
+  "properties": {
+    "format": {"const": 1},
+    "longitudes": {
+      "description": "thousandths of a turn, by gate index: night when (minute - 420) / 900 + longitude falls in [0.5, 1)",
+      "type": "array", "minItems": 16, "maxItems": 16, "items": {"type": "integer", "minimum": 0, "maximum": 999}
+    }
+  }
+}

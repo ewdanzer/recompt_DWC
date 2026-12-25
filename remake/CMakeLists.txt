@@ -28,6 +28,7 @@ add_library(dwc_remake SHARED
   gdext/oracle_bridge.cpp
   gdext/farm_core.cpp
   gdext/battle_core.cpp
+  gdext/hunt_core.cpp
   gdext/pack_reader.cpp)
 target_link_libraries(dwc_remake PRIVATE godot::cpp remake_oracle remake_core)
 set_target_properties(dwc_remake PROPERTIES CXX_VISIBILITY_PRESET hidden)
@@ -70,6 +71,8 @@ add_library(remake_core STATIC
   core/battle.cpp
   core/titles.cpp
   core/events.cpp
+  core/hunt_data.cpp
+  core/hunt.cpp
   core/training.cpp
   core/evolution.cpp
   core/guide.cpp
@@ -119,6 +122,9 @@ if(YDIE_BUILD_TESTS)
   add_executable(test_events core/tests/test_events.cpp)
   target_link_libraries(test_events PRIVATE remake_core)
   add_test(NAME remake_core_events COMMAND test_events)
+  add_executable(test_hunt core/tests/test_hunt.cpp)
+  target_link_libraries(test_hunt PRIVATE remake_core)
+  add_test(NAME remake_core_hunt COMMAND test_hunt)
   add_executable(test_recovery core/tests/test_recovery.cpp)
   target_link_libraries(test_recovery PRIVATE remake_core)
   add_test(NAME remake_core_recovery COMMAND test_recovery)
@@ -291,6 +297,7 @@ if(TARGET ydie_rom)
     rom/game_text.cpp
     rom/growth_tables.cpp
     rom/battle_tables.cpp
+    rom/hunt_tables.cpp
     rom/nitro_sprite.cpp
     rom/png.cpp
     rom/upscale.cpp
@@ -332,6 +339,9 @@ if(TARGET ydie_rom)
     add_executable(test_battle_layer rom/tests/test_battle_layer.cpp)
     target_link_libraries(test_battle_layer PRIVATE remake_rom)
     add_test(NAME remake_battle_layer COMMAND test_battle_layer "${YDIE_ROM}")
+    add_executable(test_hunt_layer rom/tests/test_hunt_layer.cpp)
+    target_link_libraries(test_hunt_layer PRIVATE remake_rom)
+    add_test(NAME remake_hunt_layer COMMAND test_hunt_layer "${YDIE_ROM}")
   endif()
 endif()
 
@@ -379,6 +389,14 @@ if(YDIE_BUILD_TESTS AND DWC_GODOT)
   if(TARGET remake-extract)
     set_tests_properties(remake_battle_shots PROPERTIES ENVIRONMENT "${DWC_REMAKE_ENV}")
   endif()
+  add_test(NAME remake_hunt_shots
+           COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/shots.py" hunt "${DWC_GODOT}"
+                   "${DWC_REMAKE_PROJECT}" "${PROJECT_SOURCE_DIR}/build/hunt/shots")
+  set_tests_properties(remake_hunt_shots PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 300
+                       SKIP_RETURN_CODE 77 LABELS display)
+  if(TARGET remake-extract)
+    set_tests_properties(remake_hunt_shots PROPERTIES ENVIRONMENT "${DWC_REMAKE_ENV}")
+  endif()
   # The vertical slice end to end, with the recompiled game behind the bridge.
   add_test(NAME remake_slice_acceptance
            COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/slice_acceptance.py" "${DWC_GODOT}"
@@ -415,6 +433,12 @@ if(YDIE_BUILD_TESTS AND DWC_GODOT)
            COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/event_acceptance.py" "${DWC_GODOT}"
                    "${DWC_REMAKE_PROJECT}" "${CMAKE_BINARY_DIR}/remake/event-acceptance")
   set_tests_properties(remake_event_acceptance PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 900
+                       RUN_SERIAL ON SKIP_RETURN_CODE 77 LABELS display)
+  # The hunt end to end, twice, with the controller and the recorded moves (docs/plano-remake-caca.md, task 14).
+  add_test(NAME remake_hunt_acceptance
+           COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/hunt_acceptance.py" "${DWC_GODOT}"
+                   "${DWC_REMAKE_PROJECT}" "${CMAKE_BINARY_DIR}/remake/hunt-acceptance")
+  set_tests_properties(remake_hunt_acceptance PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 900
                        RUN_SERIAL ON SKIP_RETURN_CODE 77 LABELS display)
   # Frame times on this machine's GPU (60 fps budget); run alone (RUN_SERIAL), it measures the machine.
   add_test(NAME remake_perf

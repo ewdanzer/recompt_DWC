@@ -1,6 +1,7 @@
 #include "evolution.hpp"
 
 #include <algorithm>
+#include <limits>
 
 #include "rng.hpp"
 
@@ -159,10 +160,8 @@ Decision decide(const Farm& f, uint32_t index, CheckMode mode, const GrowthData&
                 if (can_extend && (mode == CheckMode::Early || d.renown >= kRenownToExtend)) return {Decision::Extend, ""};
                 return {mode == CheckMode::Deadline ? Decision::Lose : Decision::None, ""};
             }
-            uint64_t taken = target->size;
-            for (size_t j = 0; j < f.digimon.size(); j++)
-                if (j != index)
-                    if (const Species* s = g.species_for(f.digimon[j].species, f.digimon[j].stage)) taken += s->size;
+            const Species* own = g.species_for(d.species, d.stage);
+            const uint64_t taken = capacity_taken(f, g) - (own ? own->size : 0) + target->size;
             if (taken > rank.capacity) return {Decision::Blocked, target->id};
         }
         return {Decision::Evolve, target->id};
@@ -285,6 +284,19 @@ void grow_minute(Farm& f, const GrowthData& g, bool day_started, std::vector<Eve
         if (deadline == 0 || d.stage_clock <= deadline) continue;
         apply(f, uint32_t(i), decide(f, uint32_t(i), CheckMode::Deadline, g), g, minute % 60 == 0, events);
     }
+}
+
+uint64_t capacity_taken(const Farm& f, const GrowthData& g) {
+    uint64_t taken = 0;
+    for (const Digimon& d : f.digimon)
+        if (const Species* s = g.species_for(d.species, d.stage)) taken += s->size;
+    return taken;
+}
+
+uint32_t capacity_of(const Farm& f, const GrowthData& g) {
+    const Rules& rules = g.rules();
+    if (!rules.loaded || rules.ranks.empty()) return std::numeric_limits<uint32_t>::max();
+    return rules.ranks[std::min<size_t>(f.rank, rules.ranks.size() - 1)].capacity;
 }
 
 }  // namespace remake::core

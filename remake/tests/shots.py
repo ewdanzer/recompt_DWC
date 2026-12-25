@@ -313,12 +313,56 @@ def battle(godot, project, work):
                   f"the {panel} ({x:.0f}, {y:.0f}, {pw:.0f}x{ph:.0f}) is inside the picture")
 
 
+HUNT_SHOTS = ["gates", "field_day", "fight", "wild_down", "scan", "hunt_end", "field_night", "farm_three"]
+
+
+def hunt(godot, project, work):
+    """The hunt's pictures (docs/plano-remake-caca.md, tasks 14 and 19): res://tests/hunt_shots.tscn saves them as
+    PNGs."""
+    shutil.rmtree(work, ignore_errors=True)
+    work.mkdir(parents=True)
+    cmd = [godot, "--path", str(project), "--resolution", "1920x1080", "--fixed-fps", "60",
+           "res://tests/hunt_shots.tscn", "--", "--render-1080p", "--shots-dir", str(work)]
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+    if r.returncode == 77:
+        print(r.stdout[-500:])
+        sys.exit(77)
+    check(r.returncode == 0, f"the hunt's pictures were taken (exit {r.returncode})")
+    if r.returncode != 0:
+        print(r.stdout[-2000:], r.stderr[-2000:])
+        return
+    errors = [line for line in (r.stdout + r.stderr).splitlines() if "ERROR" in line]
+    check(not errors, f"the run logged no error ({errors[:3]})")
+    pictures = {}
+    for name in HUNT_SHOTS:
+        path = work / f"{name}.png"
+        check(path.exists(), f"{name}.png exists")
+        if path.exists():
+            pictures[name] = read_png(path)
+    for name, (w, h, _, _) in pictures.items():
+        check((w, h) == (1920, 1080), f"{name}.png is 1920x1080 ({w}x{h})")
+    for a, b in zip(HUNT_SHOTS, HUNT_SHOTS[1:]):
+        if a in pictures and b in pictures and pictures[a][:2] == pictures[b][:2]:
+            check(pictures[a][3] != pictures[b][3], f"{b}.png differs from {a}.png")
+    if "field_day" in pictures and "field_night" in pictures:
+        day, night = luminance(pictures["field_day"]), luminance(pictures["field_night"])
+        check(night < day, f"the night's field is darker than the day's ({night:.1f} < {day:.1f})")
+    for panel in ("gate_panel", "end_panel"):
+        rects = [tuple(float(v) for v in line.split()[2:6]) for line in r.stdout.splitlines()
+                 if line.startswith(f"ui {panel} ")]
+        check(len(rects) == 1, f"the scene reports where the {panel} is ({rects})")
+        if rects:
+            x, y, pw, ph = rects[0]
+            check(x >= 0 and y >= 0 and x + pw <= 1920 and y + ph <= 1080,
+                  f"the {panel} ({x:.0f}, {y:.0f}, {pw:.0f}x{ph:.0f}) is inside the picture")
+
+
 def main():
     what, godot, project, work = sys.argv[1], sys.argv[2], pathlib.Path(sys.argv[3]), pathlib.Path(sys.argv[4])
     if not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"):
         print("skipped: no display")
         return 77
-    {"farm": farm, "sky": sky, "post": post, "menu": menu, "battle": battle}[what](godot, project, work)
+    {"farm": farm, "sky": sky, "post": post, "menu": menu, "battle": battle, "hunt": hunt}[what](godot, project, work)
     print(f"{what}: " + ("all checks passed" if not failures else f"{failures} check(s) failed"))
     return 1 if failures else 0
 

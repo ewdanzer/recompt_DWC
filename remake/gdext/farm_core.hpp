@@ -21,6 +21,8 @@
 #include "farm.hpp"
 #include "farm_json.hpp"
 #include "growth_data.hpp"
+#include "hunt_core.hpp"
+#include "hunt_data.hpp"
 #include "save.hpp"
 #include "species.hpp"
 
@@ -128,6 +130,30 @@ public:
     godot::String rest_refusal(int digimon) const;  // what rest would answer, without resting (the sheet's button)
     godot::String wake(int digimon);  // "" or "no_such_digimon", "not_resting"
 
+    // The hunt (docs/plano-remake-caca.md, task 9; core: hunt.hpp). The base layer's hunt file (remake-extract's
+    // data/hunt.json) over the species table, with the remake's compiled-in hunt.json. Missing or refused, gates() is
+    // empty and can_hunt answers "no_data".
+    void set_hunt_json(const godot::String& path);
+    // The gates in table order: [{"id", "name", "description", "terrain", "fee", "open", "night", "unlock" ("always",
+    // "rank", "title", "password"), "value", "title_name" (the title's name, "" when none), "minutes" (the hunt's
+    // minutes from now: hunt_minutes)}].
+    godot::Array gates() const;
+    // The Digimon that can go along on a hunt (hunt.hpp partners), in order: [{"index", "name", "species",
+    // "sprite_base"}].
+    godot::Array partners() const;
+    // "" or the refusal in lower case: "no_data", "no_such_gate", "closed", "too_late", "no_money", "no_partner",
+    // "busy" (a battle, an event or a hunt under way). `partner`: the farm's index of the one along, -1 the first.
+    godot::String can_hunt(const godot::String& gate, int partner = -1) const;
+    // The hunt as it starts now: the fee charged, the farm paused and saved (the fee stays paid when the game closes
+    // in the hunt, which is not saved: docs/desenho-remake-caca.md). null and last_error (can_hunt's refusal) when it
+    // cannot.
+    HuntCore* begin_hunt(const godot::String& gate, int partner = -1);
+    // The hunt's end on the farm (hunt.hpp finish_hunt), the card's positions in `keep` joining the farm: {"refusal"
+    // ("" or "no_hunt", "bad_keep", "over_capacity"; the hunt goes on after the last two), "events": [{"kind",
+    // "digimon", "id", "species"}], "arrived": [the new Digimon's indexes]}. Emits the events, saves and lets the farm
+    // go on.
+    godot::Dictionary finish_hunt(HuntCore* hunt, const godot::PackedInt32Array& keep);
+
     void _process(double delta) override;
 
 protected:
@@ -140,6 +166,8 @@ private:
     std::vector<std::string> species_now() const;
     void reload_growth();  // over the current table, from the growth texts
     void reload_battle();  // over the current table, from the battle texts
+    void reload_hunt();    // over the current table, from the hunt text
+    bool busy() const { return battle_token_ || event_ || hunt_token_; }
     void entered();        // Farm::enter after a farm comes in, with its events
     core::LoadPlan plan(const godot::String& save_dir);  // reads the two files (over 4 MiB: broken, unread)
     void set_aside(const godot::String& from);           // to farm.broken-<n>.json, the lowest free n from 1
@@ -157,6 +185,10 @@ private:
     std::string battle_error_;      // why there is no battle data
     uint64_t battle_token_ = 0;      // the battle under way (0: none)
     uint64_t next_battle_token_ = 1;
+    std::optional<std::string> hunt_text_;
+    std::shared_ptr<const core::HuntData> hunt_data_;  // shared with the hunt under way
+    uint64_t hunt_token_ = 0;  // the hunt under way (0: none)
+    uint64_t next_hunt_token_ = 1;
     struct LastBattle {
         std::shared_ptr<const core::BattleData> data;  // the data it was fought on, even after a reload
         core::BattleSetup setup;

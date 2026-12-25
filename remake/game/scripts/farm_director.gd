@@ -3,7 +3,8 @@ extends Node
 ## Turns the farm's snapshots (FarmCore, or the recompiled game's through OracleBridge) into the scene: which Digimon
 ## stands on the farm, drawn from an art pack, the local upscale or the original sheet (ArtPacks), and the time of day
 ## for the light. The Digimon wanders inside the fence; the walk is seeded by its species ID, so the same species
-## always takes the same path.
+## always takes the same path. The farm's other Digimon (the hunt brings them: docs/desenho-remake-caca.md) each walk
+## with their own sprite, seeded by "<species>|<index>".
 
 signal time_changed(minute_of_day: int)
 
@@ -49,7 +50,9 @@ var _art_id := ""  ## the species _show_art draws
 var _art_base := ""  ## and its sprite set
 var _drawn := false  ## a Digimon was drawn: from then on a missing sprite set is extracted in the background
 var _extractor: Thread  ## remake-extract for a sprite set met in play, off the main thread; one at a time
-var _queued := ""  ## the sprite set to extract when the running extraction ends
+var _queued := PackedStringArray()  ## the sprite sets to extract when the running extraction ends, in order
+## The farm's other Digimon, farm.digimon[1..]: {"sprite", "shown", "id", "base", "egg", "rng", "target", "pause"}.
+var _pen: Array[Dictionary] = []
 
 
 ## Starts the game behind the bridge; on failure the HUD shows why and the farm stays empty.
@@ -77,6 +80,7 @@ func connect_core(core: FarmCore, save_dir := "") -> Dictionary:
 		core.set_growth_json(RomCache.layer_path("evolutions.json"), RomCache.layer_path("facilities.json"),
 				RomCache.layer_path("rules.json"))
 		core.set_battle_json(RomCache.layer_path("battle.json"), RomCache.layer_path("titles.json"))
+		core.set_hunt_json(RomCache.layer_path("hunt.json"))
 	var wiring := {core.snapshot_updated: apply_snapshot, core.event: _on_core_event,
 		core.save_failed: _on_save_failed, core.evolved: _on_evolved, core.blocked: _on_blocked,
 		core.lost: _on_lost, core.hatched: _on_hatched, core.extended: _on_extended}
@@ -165,7 +169,9 @@ func apply_snapshot(s: Dictionary) -> void:
 	_apply(s)
 	var list: Array = s.get("digimon", [])
 	if sheet and not list.is_empty():
-		sheet.refresh(list[0], minute_of_day, day_index(s))
+		sheet.digimon_index = mini(sheet.digimon_index, list.size() - 1)
+		sheet.digimon_count = list.size()
+		sheet.refresh(list[sheet.digimon_index], minute_of_day, day_index(s))
 	elif sheet and list.is_empty():
 		sheet.close()  # its Digimon is no longer on the farm
 	if _log:
@@ -181,6 +187,7 @@ func _apply(s: Dictionary) -> void:
 	last_snapshot = s
 	_emit_time(force_minute if force_minute >= 0 else int(s.get("minute_of_day", 0)))
 	var list: Array = s.get("digimon", [])
+	_apply_pen(list)
 	if list.is_empty():
 		current_species = ""
 		_shown = ""
@@ -202,6 +209,107 @@ func _apply(s: Dictionary) -> void:
 	_rng.seed = str(d.get("species", "")).hash()
 	_target = digimon.position
 	_pause = _rng.randf_range(1.0, 3.0)
+
+
+## Every Digimon's sprite on the farm, in the farm's order: `digimon` first, then the others.
+func pen_sprites() -> Array[DigimonSprite]:
+	var out: Array[DigimonSprite] = []
+	if digimon:
+		out.append(digimon)
+	for p in _pen:
+		out.append(p["sprite"])
+	return out
+
+
+## The index of the Digimon whose sprite is under `pos` (viewport pixels), the one nearest the camera when they
+## overlap; -1 when none is.
+func sprite_at(pos: Vector2) -> int:
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if camera == null:
+		return -1
+	var hit := -1
+	var nearest := INF
+	var sprites := pen_sprites()
+	for i in sprites.size():
+		if not _screen_rect(sprites[i], camera).has_point(pos):
+			continue
+		var distance := camera.global_position.distance_to(sprites[i].global_position)
+		if distance < nearest:
+			nearest = distance
+			hit = i
+	return hit
+
+
+## A sprite's box on screen: a click inside it hits the sprite. It comes from the current frame (the billboard faces
+## the camera, which does not turn sideways, so the quad stays in the node's XY plane).
+static func _screen_rect(sprite: DigimonSprite, camera: Camera3D) -> Rect2:
+	if not sprite.visible or sprite.sprite_frames == null:
+		return Rect2()
+	var texture := sprite.sprite_frames.get_frame_texture(sprite.animation, sprite.frame)
+	if texture == null:
+		return Rect2()
+	var low := sprite.offset * sprite.pixel_size
+	var high := low + texture.get_size() * sprite.pixel_size
+	var rect := Rect2(camera.unproject_position(sprite.to_global(Vector3(low.x, low.y, 0))), Vector2.ZERO)
+	rect = rect.expand(camera.unproject_position(sprite.to_global(Vector3(high.x, high.y, 0))))
+	rect = rect.expand(camera.unproject_position(sprite.to_global(Vector3(low.x, high.y, 0))))
+	rect = rect.expand(camera.unproject_position(sprite.to_global(Vector3(high.x, low.y, 0))))
+	return rect.grow(6.0)
+
+
+## The other Digimon's sprites, one per farm.digimon[1..]: made or freed to match, each drawn when its species or
+## sprite set changes, its walk seeded by "<species>|<index>" from a point of the walk area.
+func _apply_pen(list: Array) -> void:
+	var wanted := maxi(list.size() - 1, 0) if digimon else 0
+	while _pen.size() > wanted:
+		var gone: Dictionary = _pen.pop_back()
+		(gone["sprite"] as Node).queue_free()
+	while _pen.size() < wanted:
+		var sprite := DigimonSprite.new()
+		(digimon.get_parent() if digimon.get_parent() else self).add_child(sprite)
+		_pen.append({"sprite": sprite, "shown": "", "id": "", "base": "", "egg": false,
+			"rng": RandomNumberGenerator.new(), "target": Vector3.ZERO, "pause": 0.0})
+	for k in _pen.size():
+		var p: Dictionary = _pen[k]
+		var d: Dictionary = list[k + 1]
+		var id := str(d.get("species", ""))
+		var unknown: bool = d.get("unknown", false)
+		var base := "" if unknown else String(d.get("sprite_base", ""))
+		var sprite: DigimonSprite = p["sprite"]
+		p["egg"] = d.get("is_egg", false)
+		sprite.visible = not hidden
+		var shown := "%s|%s|%s" % [id, base, unknown]
+		if shown == p["shown"]:
+			continue
+		p["shown"] = shown
+		p["id"] = id
+		p["base"] = base
+		_draw_pen(p)
+		sprite.play(&"anim_0")
+		var rng: RandomNumberGenerator = p["rng"]
+		rng.seed = ("%s|%d" % [id, k + 1]).hash()
+		sprite.position = Vector3(rng.randf_range(WALK_AREA.position.x, WALK_AREA.end.x), 0.0,
+				rng.randf_range(WALK_AREA.position.y, WALK_AREA.end.y))
+		p["target"] = sprite.position
+		p["pause"] = rng.randf_range(1.0, 3.0)
+
+
+## Draws one of the other Digimon as _show_art does (a pack, then the cache's sprite set, else the silhouette), but a
+## sprite set the cache lacks is always extracted in the background, the silhouette shown meanwhile.
+func _draw_pen(p: Dictionary) -> void:
+	var id: String = p["id"]
+	var base: String = p["base"]
+	var sprite: DigimonSprite = p["sprite"]
+	var art := art_packs().from_packs(id)
+	if art.is_empty() and not base.is_empty():
+		if not RomCache.has_all(PackedStringArray([base])) and RomCache.can_extract():
+			_extract_later(base)
+		else:
+			art = ArtPacks.from_cache(base, RomCache.cache_dir)
+	if art.is_empty() or art.has("error"):
+		sprite.show_silhouette()
+	else:
+		sprite.show_art(art)
 
 
 ## The art packs, read from ArtPacks.packs_dir the first time a Digimon is drawn.
@@ -248,7 +356,8 @@ func _from_cache(base: String, extracted: bool, error: String) -> Dictionary:
 
 func _extract_later(base: String) -> void:
 	if _extractor != null:
-		_queued = base  # the extractors would write the same cache: this one waits (only the latest Digimon counts)
+		if not _queued.has(base):
+			_queued.append(base)  # the extractors would write the same cache: this one waits
 		return
 	_extractor = Thread.new()
 	_extractor.start(_extract.bind(base))
@@ -270,9 +379,16 @@ func _check_extractor() -> void:
 	var base: String = result[0]
 	if base == _art_base and digimon != null:
 		_draw(_art_id, _from_cache(base, result[1], result[2]))
+	for p in _pen:
+		if p["base"] == base:
+			var art := ArtPacks.from_cache(base, RomCache.cache_dir)
+			if art.has("error"):
+				(p["sprite"] as DigimonSprite).show_silhouette()
+			else:
+				(p["sprite"] as DigimonSprite).show_art(art)
 	if not _queued.is_empty():
-		var next := _queued
-		_queued = ""
+		var next := _queued[0]
+		_queued.remove_at(0)
 		_extract_later(next)
 
 
@@ -318,7 +434,10 @@ func _process(delta: float) -> void:
 			var error := _bridge.last_error()
 			if not error.is_empty():
 				_show_status(tr("NO_GAME") % error)
-	if not wander or digimon == null or current_species.is_empty() or _egg_on_farm():
+	if not wander or digimon == null:
+		return
+	_walk_pen(delta)
+	if current_species.is_empty() or _egg_on_farm():
 		return
 	if _pause > 0.0:
 		_pause -= delta
@@ -334,6 +453,29 @@ func _process(delta: float) -> void:
 	digimon.position += to.normalized() * step
 	if absf(to.x) > 0.01:
 		digimon.flip_h = to.x < 0.0  # the sheets face right
+
+
+## The other Digimon's walks, as the first one's: to a drawn point, a pause, the next point. An egg does not walk.
+func _walk_pen(delta: float) -> void:
+	for p in _pen:
+		if p["egg"]:
+			continue
+		if p["pause"] > 0.0:
+			p["pause"] -= delta
+			continue
+		var sprite: DigimonSprite = p["sprite"]
+		var rng: RandomNumberGenerator = p["rng"]
+		var to: Vector3 = p["target"] - sprite.position
+		var step := SPEED * delta
+		if to.length() <= step:
+			sprite.position = p["target"]
+			p["pause"] = rng.randf_range(1.0, 3.0)
+			p["target"] = Vector3(rng.randf_range(WALK_AREA.position.x, WALK_AREA.end.x), 0.0,
+					rng.randf_range(WALK_AREA.position.y, WALK_AREA.end.y))
+			continue
+		sprite.position += to.normalized() * step
+		if absf(to.x) > 0.01:
+			sprite.flip_h = to.x < 0.0
 
 
 ## An egg does not walk.

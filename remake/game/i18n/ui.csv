@@ -251,3 +251,53 @@ RESULT_CHAMPION,Digimon Champion!,Campeão Digimon!
 FINALE_CONGRATULATIONS,Congratulations!,Parabéns!
 FINALE_CHAMPIONS,The champions of the Digimon World Championship,Os campeões do Digimon World Championship
 FINALE_SKIP,A: skip,A: pular
+SHEET_COUNT,%d of %d,%d de %d
+HUNT_BUTTON,Hunt,Caçar
+GATE_TITLE,Gates,Portões
+GATE_FREE,Free,Grátis
+GATE_FEE,Fee: %d bits,Taxa: %d bits
+GATE_NIGHT,Night,Noite
+GATE_DAY,Day,Dia
+GATE_NEEDS_RANK,Rank %d needed,Rank %d necessário
+GATE_NEEDS_TITLE,Win: %s,Vença: %s
+GATE_NEEDS_PASSWORD,Opens with a password,Abre com senha
+GATE_TIME,Time: %d h %02d,Tempo: %d h %02d
+GATE_NONE,No gates yet (the ROM is needed),Ainda sem portões (falta a ROM)
+GATE_ENTER,Enter,Entrar
+HUNT_NO_MONEY,Not enough bits,Bits insuficientes
+HUNT_NO_PARTNER,None of your Digimon can fight now,Nenhum dos seus Digimon pode lutar agora
+GATE_PARTNER,Partner: %s,Parceiro: %s
+GATE_NO_PARTNER,Partner: none,Parceiro: nenhum
+HINT_GATE_PARTNER,A: the next partner.,A: troca o parceiro.
+HUNT_TOO_LATE,No time to hunt today,Não dá tempo de caçar hoje
+HUNT_BUSY,A battle or a hunt is under way,Já há uma luta ou uma caça em andamento
+HINT_GATE,A: enter the gate.,A: entra no portão.
+YES,Yes,Sim
+NO,No,Não
+HUNT_END_ASK,End the hunt?,Encerrar a caça?
+HUNT_TIME_UP,Time is up,O tempo acabou
+HUNT_LEFT,The hunt is over,A caça terminou
+HUNT_CLOCK,Time %d:%02d,Tempo %d:%02d
+HUNT_CARD,%d/%d G,%d/%d G
+HUNT_TOO_STRONG,Too strong for your rank,Forte demais para o seu rank
+HUNT_TOO_FAR,Get closer,Chegue mais perto
+HUNT_CAUGHT,%s is on the card,%s está no cartão
+HUNT_CARD_FULL,The card is full,O cartão está cheio
+HUNT_SCAN_NOW,Scan %s!,Escaneie %s!
+HUNT_RAN_OFF,%s ran off,%s fugiu
+HUNT_PARTNER_REST,Your partner needs to rest,Seu parceiro precisa descansar
+HUNT_PARTNER_TP,TP %d/%d,TP %d/%d
+HUNT_DOWN,Down,Caído
+HINT_HUNT_WALK,Walk up to a wild Digimon.,Ande até um Digimon selvagem.
+HINT_HUNT_FIGHT,A: fight it. L/R change the target.,A: lutar. L/R trocam de alvo.
+HINT_HUNT_SCAN,A: scan it to the card.,A: escanear para o cartão.
+HINT_HUNT_SCANNING,Scanning...,Escaneando...
+HUNT_END_TITLE,The card,O cartão
+HUNT_END_KEEP,Keep,Manter
+HUNT_END_RELEASE,Let go,Soltar
+HUNT_END_SIZE,%d G,%d G
+HUNT_END_CAPACITY,Farm: %d/%d G,Fazenda: %d/%d G
+HUNT_END_TOO_MANY,Let Digimon go until they fit,Solte Digimon até caber
+HUNT_END_EMPTY,No Digimon caught,Nenhum Digimon capturado
+HUNT_END_MINUTES,%d min of hunting,%d min de caça
+HINT_HUNT_END,A: keep or let go. Back goes home.,A: manter ou soltar. Voltar leva à fazenda.

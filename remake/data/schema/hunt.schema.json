@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "remake/schema/hunt",
+  "title": "A hunt layer",
+  "description": "The original's gates and who lives in each (docs/desenho-remake-caca.md, O que o original faz): the base layer comes from the player's ROM. The draw, the wild record, the rope and the hunt's time are code, in the core.",
+  "type": "object",
+  "required": ["layer", "format", "gates"],
+  "additionalProperties": false,
+  "properties": {
+    "layer": {"enum": ["base", "remake"]},
+    "format": {"const": 1},
+    "extractor": {"description": "remake-extract's format, in the base layer", "type": "integer", "minimum": 1},
+    "gates": {"type": "array", "minItems": 1, "maxItems": 16, "items": {"$ref": "#/$defs/gate"}}
+  },
+  "$defs": {
+    "u16": {"type": "integer", "minimum": 0, "maximum": 65535},
+    "gate": {
+      "type": "object",
+      "required": ["id", "index", "name", "description", "terrain", "fee", "icon", "unlock", "lists"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+        "index": {"type": "integer", "minimum": 0, "maximum": 15},
+        "name": {"type": "string"},
+        "description": {"type": "string"},
+        "terrain": {"type": "string"},
+        "fee": {"$ref": "#/$defs/u16"},
+        "icon": {"$ref": "#/$defs/u16"},
+        "unlock": {
+          "description": "ov008:0x02114A58: always open, a rank at least value, the title of index value won, a password",
+          "type": "object", "required": ["kind", "value"], "additionalProperties": false,
+          "properties": {
+            "kind": {"enum": ["always", "rank", "title", "password"]},
+            "value": {"type": "integer", "minimum": 0},
+            "title": {"description": "the title's id, with kind title", "type": "string", "pattern": "^[a-z][a-z0-9_]*$"}
+          }
+        },
+        "lists": {
+          "type": "object", "required": ["day", "night"], "additionalProperties": false,
+          "properties": {"day": {"$ref": "#/$defs/seasons"}, "night": {"$ref": "#/$defs/seasons"}}
+        }
+      }
+    },
+    "seasons": {"description": "spring, summer, autumn, winter", "type": "array", "minItems": 4, "maxItems": 4,
+                "items": {"$ref": "#/$defs/list"}},
+    "list": {
+      "type": "object", "required": ["count", "entries"], "additionalProperties": false,
+      "properties": {
+        "count": {"description": "how many Digimon the gate creates, before the herds", "type": "integer",
+                  "minimum": 0, "maximum": 64},
+        "entries": {
+          "type": "array", "maxItems": 64,
+          "items": {
+            "type": "object", "required": ["species", "weight"], "additionalProperties": false,
+            "properties": {
+              "species": {"type": "string"},
+              "weight": {"description": "the chance and the most copies", "type": "integer", "minimum": 1, "maximum": 7}
+            }
+          }
+        }
+      }
+    }
+  }
+}

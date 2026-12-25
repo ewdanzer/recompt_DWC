@@ -13,7 +13,9 @@ extends Node3D
 ## can open over the farm, hidden meanwhile, without two of them. b3 (docs/desenho-remake-campeonato.md): an event's
 ## rounds follow one another here: FarmCore.finish_round at each end, RoundPanel between them ("Next round",
 ## next_round; "Give up", give_up), the result once the event is over; Replay there shows its last round. The
-## championship won shows the finale (Finale: congratulations, credits) before the result; skip skips its pages.
+## championship won shows the finale (Finale: congratulations, credits) before the result; skip skips its pages. c1
+## (docs/desenho-remake-caca.md, "Revisão de 2026-12-25"): a hunt's fight (start_hunt_fight) ends in HuntCore.finish_fight
+## and a result that says what it means for the hunt, without Replay; Continue sends finish_fight's answer.
 
 signal finished(result: Dictionary)
 ## An event's next round, before the scene draws its fighters: the farm extracts the sprite sets the cache lacks (the
@@ -69,6 +71,8 @@ var _ballooned: Array[int] = []  ## fighters given a balloon by give_order whose
 var _paused := false  ## a replay's Pause
 var _replay_from := ""  ## "result" (Replay on the result screen) or "menu" (start_replay); "" in a battle
 var _farm_was_paused := false  ## the farm's clock before a replay from the result screen (it waits meanwhile)
+var _hunt: HuntCore  ## a hunt's fight: its hunt
+var _wild_name := ""  ## the wild one fought, as the result names it
 
 
 func _ready() -> void:
@@ -106,6 +110,14 @@ func start(core: FarmCore, a_battle: BattleCore, offer: Dictionary) -> void:
 	for i in records.size():
 		_before[i] = records[i]
 		_team_names[i] = GrowthText.display_name(String(records[i].get("name", records[i].get("species", ""))))
+	_attach(a_battle)
+
+
+## Shows a hunt's fight: `a_battle` from `a_hunt`.fight with the wild one `wild_name`. Its end goes to
+## HuntCore.finish_fight, whose answer the result shows and Continue sends.
+func start_hunt_fight(a_hunt: HuntCore, a_battle: BattleCore, wild_name: String) -> void:
+	_hunt = a_hunt
+	_wild_name = wild_name
 	_attach(a_battle)
 
 
@@ -382,6 +394,10 @@ func _on_over(_end: Dictionary) -> void:
 			_show_result()
 		else:
 			_back.grab_focus()
+		return
+	if _hunt != null:
+		_result = _hunt.finish_fight(battle)
+		_result_panel.show_hunt(_result, _wild_name)
 		return
 	if _offer.get("event", false):
 		var r := _core.finish_round(battle)

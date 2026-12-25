@@ -1,0 +1,134 @@
+// The hunt on the farm (docs/desenho-remake-caca.md): the gates as the farm sees them now, the night at each, the hunt's
+// time, the partner, entering, the wild Digimon, the session with its fights and scans, and the hunt's end.
+#pragma once
+
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "farm.hpp"
+#include "growth_data.hpp"
+#include "hunt_data.hpp"
+#include "battle.hpp"
+#include "battle_data.hpp"
+#include "rng.hpp"
+
+namespace remake::core {
+
+// The hunt lasts min(480, 1320 - now) minutes (desenho, "O tempo": probed); the remake refuses fewer than 30 (invented:
+// docs/desenho-remake-caca.md, "Pouco tempo").
+inline constexpr uint32_t kHuntMinMinutes = 30, kHuntMaxMinutes = 480;
+
+struct GateView {
+    std::string id;
+    uint32_t index = 0, fee = 0;
+    bool open = false, night = false;
+    Unlock unlock = Unlock::Always;
+    uint32_t value = 0;
+    std::string title;
+};
+
+// The gates in table order, open or not and day or night now.
+std::vector<GateView> gates(const Farm&, const HuntData&);
+// Night at the gate in this minute of the day: the world turns once in the played day (07:00 to 22:00) and the gate is on
+// its dark half (invented, after the globe of ov012:0x02114C10: docs/desenho-remake-caca.md, "A noite").
+bool is_night(const Gate&, uint32_t minute_of_day);
+// The hunt's minutes from this minute of the day: 0 outside 07:00..22:00.
+uint32_t hunt_minutes(uint32_t minute_of_day);
+
+// A Digimon that can fight (docs/desenho-remake-caca.md, "Revisão de 2026-12-25"): its species has battle data, which
+// no egg and no Baby has. A wild one that cannot is scanned without a fight.
+bool can_fight(const Digimon&, const SpeciesTable&);
+// One of the farm's that can go along as the partner: it can fight and the farm's own battles would take it, so not
+// injured, sick, near death nor resting (as titles.cpp can_enter's Unwell and Resting).
+bool can_partner(const Digimon&, const SpeciesTable&);
+// The farm's Digimon that can be the partner, by index, in order.
+std::vector<uint32_t> partners(const Farm&, const SpeciesTable&);
+
+enum class HuntRefusal { None, NoData, NoSuchGate, Closed, TooLate, NoMoney, NoPartner };
+// Checked in this order; the fee is only charged by begin_hunt, after them all. `partner` is the farm's index of the
+// Digimon that goes along, -1 for the first that can; NoPartner when it cannot be the partner or there is none.
+HuntRefusal can_hunt(const Farm&, const HuntData*, const SpeciesTable&, std::string_view gate, int32_t partner);
+
+// The original's Petimon (species 0x13), which a gate creates only one time in ten (ov000:0x021216A4).
+inline constexpr uint32_t kPetimonIndex = 19;
+// The species a gate's list creates, in order, with the herds' copies right after the one that pulled them
+// (ov000:0x021216A4); empty for an empty list.
+std::vector<std::string> draw_wild(const WildList&, const SpeciesTable&, Rng&);
+// A wild Digimon's record (arm9:0x020618E8): each stat from its level's row and a draw below half the step to the next
+// row, the AP at their range's low end as a hatching, HP and TP full, a drawn nature; the farm's counters at zero.
+Digimon wild_record(const Species&, const GrowthData&, Rng&);
+
+// The hunt's memory card: 5 slots and 32 G, the smallest card of the original (texts 440-442; invented starter:
+// docs/desenho-remake-caca.md, "O cartão").
+inline constexpr uint32_t kCardSlots = 5, kCardCapacity = 32;
+
+struct Wild {
+    Digimon record;
+    bool caught = false;
+    bool operator==(const Wild&) const = default;
+};
+
+// What a fight takes of the hunt's clock (invented: docs/desenho-remake-caca.md, "Revisão de 2026-12-25").
+inline constexpr uint32_t kFightMinutes = 10;
+
+enum class HuntAction { None, Over, NoSuchWild, Caught, TooStrong, Down, NoFight, NoPartner, PartnerDown, NotDown, CardFull };
+
+// One hunt under way (docs/desenho-remake-caca.md, "Caminhos considerados", 1, and "Revisão de 2026-12-25"): the gate's
+// wild Digimon, the hunt's clock, the card and the partner; the scene tells it what happened. Its own generator (rng)
+// draws everything, from the seed begin_hunt took of the farm's. A wild Digimon at HP 0 is down.
+class HuntSession {
+public:
+    std::string gate;
+    bool night = false;
+    uint32_t season = 0, left_at = 0, minutes_total = 0, minutes_left = 0;
+    uint32_t max_stage = 0;  // the rank's: a wild above it is too strong to fight or scan (invented)
+    std::vector<Wild> wild;
+    std::vector<uint32_t> card;  // indexes into wild, in capture order
+    int32_t partner = -1;        // the farm's index of the Digimon along
+    uint32_t partner_tp = 0;     // its TP, from fight to fight (the farm's record does not change)
+    bool partner_down = false;   // it fell in a fight and fights no more in this hunt
+    uint64_t rng = 0;
+
+    bool over() const { return minutes_left == 0; }
+    uint32_t card_used(const SpeciesTable&) const;  // G
+    // The hunt's minutes; at 0 the hunt is over.
+    void tick(uint32_t minutes);
+    // The fight with `wild`, 1 against 1: refused (nullopt and `why`) Over, NoSuchWild, Caught, TooStrong, Down, NoFight
+    // (a species without battle data), NoPartner (the partner is not on `farm` or cannot fight), PartnerDown. Side 0 is
+    // the partner as player_side makes it (the HP full), with partner_tp; side 1 the wild one with the HP it has; the free
+    // battles' field and kind; the seed one next() of the session's generator. The clock does not move until end_fight.
+    std::optional<BattleSetup> fight(uint32_t wild, const Farm&, const BattleData&, HuntAction& why);
+    HuntAction fight_refusal(uint32_t wild, const Farm&, const SpeciesTable&) const;  // fight()'s, without fighting
+    // The fight's end: the wild one keeps `wild_hp` (0: down), the partner's TP comes from the result and a fallen
+    // partner is down; then kFightMinutes pass. Nothing for an index out of the list.
+    void end_fight(uint32_t wild, const BattleResult&, uint32_t wild_hp);
+    // `wild` to the card: refused Over, NoSuchWild, Caught, TooStrong, NotDown (standing and able to fight: a Baby is
+    // scanned standing), CardFull (5 slots, or past 32 G with the species' size).
+    HuntAction scan(uint32_t wild, const SpeciesTable&);
+    HuntAction scan_refusal(uint32_t wild, const SpeciesTable&) const;  // scan()'s, without scanning
+    bool operator==(const HuntSession&) const = default;
+};
+
+// can_hunt, then the fee charged (ov012:0x02117290), the session's seed taken from the farm's generator (one next()),
+// the partner (the first that can fight for -1) with its TP, and the wild Digimon of the gate's list for the night and
+// the season now, with their records. nullopt and `why` when refused; the farm does not change then.
+std::optional<HuntSession> begin_hunt(Farm&, const HuntData&, const GrowthData&, std::string_view gate,
+                                      int32_t partner, HuntRefusal& why);
+
+// A caught Digimon arriving at the farm (docs/desenho-remake-caca.md, "O resto da ficha de quem chega"), as a hatching
+// makes a record: the wild one's species, stage, stats, AP and nature, its species' care, HP and TP full, satiety full,
+// next_hunger kHungerAfterMeal, everything else 0.
+Digimon arrival(const Digimon& wild, const Species&);
+
+enum class FinishRefusal { None, BadKeep, OverCapacity };
+// The hunt's end: the minutes it took pass (clock_away_minutes from left_at, then back_at_base: the units and, past
+// 22:00, the night), then the card's Digimon at the positions `keep` join the farm (arrival), each with a Caught event,
+// after the night. The others are released. BadKeep (a position out of the card or repeated) and OverCapacity (the
+// farm after the minutes plus those kept above capacity_of) leave the farm and `events` as they were.
+FinishRefusal finish_hunt(Farm&, const GrowthData&, const HuntSession&, const std::vector<uint32_t>& keep,
+                          std::vector<Event>& events);
+
+}  // namespace remake::core

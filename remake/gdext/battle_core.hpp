@@ -60,6 +60,7 @@ public:
     const std::string& offer() const { return offer_; }
     uint64_t token() const { return token_; }
     std::optional<core::BattleResult> final_result() const;
+    std::vector<core::FighterView> fighter_views() const { return battle_ ? battle_->view() : std::vector<core::FighterView>{}; }
     const std::vector<Label>& labels() const { return labels_; }
     std::vector<core::Order> given_orders() const { return battle_ ? battle_->orders() : std::vector<core::Order>{}; }
     const std::shared_ptr<const core::BattleData>& data() const { return data_; }

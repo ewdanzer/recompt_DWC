@@ -6,7 +6,7 @@ extends Node3D
 ## --no-glow, --no-fireflies, --report-lamps (prints "lamp <name> <x> <y>" and "lamp_base <name> <x> <y>": each lamp
 ## and the ground under it on screen, in pixels),
 ## --open-status (the Digimon's sheet open), --open-training and --open-guide (the sheet with that panel over it),
-## --open-match (the day's battles),
+## --open-match (the day's battles), --open-hunt (the hunt's gates),
 ## --report-ui (prints "ui status_panel <x> <y> <w> <h>", in pixels),
 ## --render-1080p (the content rendered at exactly 1920x1080, see render_at_1080p) and --save-dir DIR (load and save
 ## the farm there; without it, and without the title screen's, the farm starts new and does not save).
@@ -23,6 +23,7 @@ const POST_SPACING := 2.0
 @onready var camera: Camera3D = $Camera
 @onready var status_menu: StatusMenu = $Hud/StatusMenu
 @onready var match_menu: MatchMenu = $Hud/MatchMenu
+@onready var gate_menu: GateMenu = $Hud/GateMenu
 
 ## Where the farm comes from: "core" (the remake's rules, the default), "oracle" (the recompiled game: --oracle) or
 ## "offline" (the core standing still, for pictures: --offline). Empty: from the command line.
@@ -31,6 +32,8 @@ var source := ""
 ## farm does not save.
 ## The battle on screen (scenes/battle.tscn), while there is one: the farm is hidden behind it.
 var battle_scene: BattleScene
+## The hunt on screen (scenes/hunt.tscn), while there is one: the farm is hidden behind it, as behind a battle.
+var hunt_scene: HuntScene
 var save_dir := ""
 ## The warning the title screen showed about the save; the real load's shows on the farm only when it differs.
 var shown_warning := ""
@@ -51,8 +54,10 @@ func _ready() -> void:
 		_report_lamps.call_deferred()
 	$Hud/StatusButton.pressed.connect(open_status)
 	$Hud/FightButton.pressed.connect(open_match)
+	$Hud/HuntButton.pressed.connect(open_hunt)
 	match_menu.battle_started.connect(_on_battle_started)
 	match_menu.replay_started.connect(_on_replay_started)
+	gate_menu.hunt_started.connect(_on_hunt_started)
 	director.time_changed.connect(sky.apply)
 	sky.apply(720)
 	var at := args.find("--minute")
@@ -81,9 +86,12 @@ func _ready() -> void:
 		status_menu.open_guide()
 	if "--open-match" in args:
 		open_match()
+	if "--open-hunt" in args:
+		open_hunt()
 	if "--report-ui" in args:
 		_report_ui.call_deferred()
 	$Hud/FightButton.visible = source != "oracle"
+	$Hud/HuntButton.visible = source != "oracle"
 
 
 ## Renders the window's content at exactly 1920x1080, whatever size the window got (the screen may be too small for
@@ -94,23 +102,35 @@ static func render_at_1080p(window: Window) -> void:
 	window.content_scale_size = Vector2i(1920, 1080)
 
 
-## Opens the sheet of the Digimon on the farm (if there is one).
-func open_status() -> void:
+## Opens the sheet of farm.digimon[index] (-1: the first), if there is one; L and R then go round the others.
+func open_status(index := -1) -> void:
 	var list: Array = director.last_snapshot.get("digimon", [])
-	if list.is_empty() or status_menu.visible or match_menu.visible:
+	var i := maxi(index, 0)
+	if i >= list.size() or status_menu.visible or match_menu.visible or gate_menu.visible or hunt_scene != null:
 		return
-	status_menu.show_digimon(list[0], director.minute_of_day, FarmDirector.day_index(director.last_snapshot))
+	status_menu.digimon_index = i
+	status_menu.digimon_count = list.size()
+	status_menu.show_digimon(list[i], director.minute_of_day, FarmDirector.day_index(director.last_snapshot))
 
 
 ## Opens the day's battles (the remake's rules only: the recompiled game has its own menus).
 func open_match() -> void:
-	if source == "oracle" or match_menu.visible or status_menu.visible or battle_scene != null:
+	if source == "oracle" or match_menu.visible or status_menu.visible or gate_menu.visible or battle_scene != null \
+			or hunt_scene != null:
 		return
 	var rivals := []
 	for o: Dictionary in core.offers():
 		rivals.append_array(o.get("rivals", []))
 	_extract_missing(rivals)  # the opposing teams' pictures
 	match_menu.open(core)
+
+
+## Opens the hunt's gates (the remake's rules only).
+func open_hunt() -> void:
+	if source == "oracle" or gate_menu.visible or match_menu.visible or status_menu.visible or battle_scene != null \
+			or hunt_scene != null:
+		return
+	gate_menu.open(core)
 
 
 ## The sprite sets of `entries` ({species, sprite_base}) that no art pack draws and the cache lacks, extracted now when
@@ -160,6 +180,27 @@ func _on_replay_started(battle: BattleCore) -> void:
 	$Hud.visible = false
 
 
+## The hunt's scene over the farm, hidden meanwhile (begin_hunt paused the farm's clock). The wild ones' sprite sets
+## the cache lacks are extracted first: the hunt is loading.
+func _on_hunt_started(hunt: HuntCore, gate: Dictionary) -> void:
+	_extract_missing(hunt.snapshot().get("wild", []))
+	hunt_scene = preload("res://scenes/hunt.tscn").instantiate()
+	get_tree().root.add_child(hunt_scene)
+	hunt_scene.start(core, hunt, gate)
+	hunt_scene.finished.connect(_on_hunt_finished)
+	visible = false
+	$Hud.visible = false
+
+
+## Back on the end of the hunt: to the farm, which finish_hunt already changed (the ones kept) and saved.
+func _on_hunt_finished(_result: Dictionary) -> void:
+	hunt_scene.queue_free()
+	hunt_scene = null
+	visible = true
+	$Hud.visible = true
+	camera.make_current()
+
+
 ## Continue on the result: back to the farm, which finish_battle already changed and saved.
 func _on_battle_finished(_result: Dictionary) -> void:
 	battle_scene.queue_free()
@@ -175,7 +216,7 @@ func _notification(what: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if battle_scene != null:
+	if battle_scene != null or hunt_scene != null:
 		return
 	if event.is_action_pressed("open_status"):
 		open_status()
@@ -183,27 +224,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("open_match"):
 		open_match()
 		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("open_hunt"):
+		open_hunt()
+		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		if _digimon_screen_rect().has_point(event.position):
-			open_status()
+		var hit := director.sprite_at(event.position)
+		if hit >= 0:
+			open_status(hit)
 			get_viewport().set_input_as_handled()
-
-
-## The Digimon's box on screen: a click inside it hits the sprite. It comes from the current frame (the billboard
-## faces the camera, which does not turn sideways, so the quad stays in the node's XY plane).
-func _digimon_screen_rect() -> Rect2:
-	if not digimon.visible or digimon.sprite_frames == null:
-		return Rect2()
-	var texture := digimon.sprite_frames.get_frame_texture(digimon.animation, digimon.frame)
-	if texture == null:
-		return Rect2()
-	var low := digimon.offset * digimon.pixel_size
-	var high := low + texture.get_size() * digimon.pixel_size
-	var rect := Rect2(camera.unproject_position(digimon.to_global(Vector3(low.x, low.y, 0))), Vector2.ZERO)
-	rect = rect.expand(camera.unproject_position(digimon.to_global(Vector3(high.x, high.y, 0))))
-	rect = rect.expand(camera.unproject_position(digimon.to_global(Vector3(low.x, high.y, 0))))
-	rect = rect.expand(camera.unproject_position(digimon.to_global(Vector3(high.x, low.y, 0))))
-	return rect.grow(6.0)
 
 
 ## Frames --report-ui waits before it reports: the picture tests take their picture 30 frames in (shots.py), so the
