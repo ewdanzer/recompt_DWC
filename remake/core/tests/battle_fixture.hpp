@@ -70,8 +70,41 @@ inline std::string battle_member(const char* species, int k = 0, const char* str
            ", \"darkness\": " + v + "}, \"strategy\": \"" + strategy + "\", \"sp\": [1, 0]}";
 }
 
-// Three titles (spring day 3, the Rookie cup of spring day 5, summer day 1); six free models in three bands; ranks
-// rise at 2 then 3 titles of group 0, then 1 of group 1.
+// The two events, invented and smaller: the qualifiers (rounds of 2, 2 and 1 teams, prize 5000) and the championship
+// (2, 1, 1, 1 and 1 teams, prize 30000); the teams grow round by round.
+inline std::string events_layer() {
+    auto team = [](const char* name, const std::string& members) {
+        return std::string("{\"name\": \"") + name + "\", \"team\": [" + members + "]}";
+    };
+    auto trio = [](const char* a, const char* b, const char* c, int k) {
+        return battle_member(a, k) + ", " + battle_member(b, k) + ", " + battle_member(c, k);
+    };
+    auto round = [](const std::string& teams) { return "{\"teams\": [" + teams + "]}"; };
+    auto event = [](const char* id, int index, const char* name, int prize, int field, const std::string& rounds) {
+        return std::string("{\"id\": \"") + id + "\", \"index\": " + std::to_string(index) + ", \"name\": \"" +
+               name + "\", \"rule\": \"Invented rule\", \"prize\": " + std::to_string(prize) +
+               ", \"field\": " + std::to_string(field) + ", \"kind\": 0, \"team_size\": 3, \"rounds\": [" + rounds +
+               "]}";
+    };
+    const std::string qualifiers =
+        round(team("Team A1", trio("koromon", "tokomon", "pagumon", 0)) + ", " +
+              team("Team A2", trio("tokomon", "koromon", "pagumon", 1))) +
+        ", " + round(team("Team B1", trio("pagumon", "koromon", "tokomon", 2)) + ", " +
+                     team("Team B2", battle_member("numemon", 2))) +
+        ", " + round(team("Team C1", trio("numemon", "pagumon", "koromon", 3)));
+    const std::string championship =
+        round(team("Team D1", trio("koromon", "tokomon", "pagumon", 4)) + ", " +
+              team("Team D2", battle_member("numemon", 4))) +
+        ", " + round(team("Team E1", trio("numemon", "tokomon", "koromon", 5))) +
+        ", " + round(team("Team F1", trio("pagumon", "numemon", "tokomon", 6))) +
+        ", " + round(team("Team G1", trio("monzaemon", "koromon", "pagumon", 6))) +
+        ", " + round(team("Team H1", battle_member("andromon", 7)));
+    return event("event_qualifiers", 0, "Qualifiers", 5000, 1, qualifiers) + ", " +
+           event("event_championship", 1, "Championship", 30000, 2, championship);
+}
+
+// Three titles (spring day 3, the Rookie cup of spring day 5, summer day 1); the two events; six free models in three
+// bands; ranks rise at 2 then 3 titles of group 0, then 1 of group 1.
 inline std::string titles_layer() {
     auto title = [](int index, const char* name, int group, int season, int day, int team_size, int stage_min,
                     int stage_max, int fee, int prize, const std::string& team, const char* extra = "") {
@@ -99,6 +132,7 @@ inline std::string titles_layer() {
                                model(12, "pagumon", 200, 2) + ", " + model(13, "numemon", 220, 2) + ", " +
                                model(14, "monzaemon", 300, 3) + ", " + model(15, "andromon", 400, 3);
     return R"({"layer": "base", "format": 1, "extractor": 4, "titles": [)" + titles + R"(],
+    "events": [)" + events_layer() + R"(],
     "free_battle": {"kind": 2, "field": 2, "rotation": "draw", "models": [)" + models + R"(],
         "bands": [{"seasons": [["free_10"], [], [], []], "general": ["free_11"]},
                   {"seasons": [["free_12"], ["free_12"], [], []], "general": ["free_13"]},

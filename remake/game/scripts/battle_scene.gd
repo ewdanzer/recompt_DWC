@@ -10,9 +10,15 @@ extends Node3D
 ## did; Continue sends finished, Replay (replay) plays the same battle again from FarmCore.replay_battle, without
 ## orders, with Pause, 1x/2x/4x, Skip and Back, and comes back to the same result. start_replay shows the last battle
 ## from the match menu: it holds on its end, and Back sends finished({}). The environment rides on the camera (no WorldEnvironment), so the scene
-## can open over the farm, hidden meanwhile, without two of them.
+## can open over the farm, hidden meanwhile, without two of them. b3 (docs/desenho-remake-campeonato.md): an event's
+## rounds follow one another here: FarmCore.finish_round at each end, RoundPanel between them ("Next round",
+## next_round; "Give up", give_up), the result once the event is over; Replay there shows its last round. The
+## championship won shows the finale (Finale: congratulations, credits) before the result; skip skips its pages.
 
 signal finished(result: Dictionary)
+## An event's next round, before the scene draws its fighters: the farm extracts the sprite sets the cache lacks (the
+## round's opponents are new species), as it does before the first round.
+signal round_starting(battle: BattleCore)
 
 const METERS_PER_UNIT := 0.5  ## a core unit is 16 original pixels; an original texel is 1/32 m
 const ARENA_UNITS := Vector2(16.0, 10.0)  ## remake/core/battle.cpp, Pace::width and height
@@ -42,6 +48,7 @@ var battle: BattleCore
 @onready var _pause: Button = %Pause
 @onready var _back: Button = %Back
 @onready var _replay_tag: Label = %ReplayTag
+@onready var _round_panel: RoundPanel = %RoundPanel
 
 var _core: FarmCore
 var _offer: Dictionary = {}
@@ -57,6 +64,7 @@ var _log: Array[String] = []
 var _art: ArtPacks
 var _orders_open := false
 var _balloons: Array = []  ## [PanelContainer (its Label inside), seconds left, fighter]
+var _finale: Finale  ## the championship's finale while it is on
 var _ballooned: Array[int] = []  ## fighters given a balloon by give_order whose order event has not come yet
 var _paused := false  ## a replay's Pause
 var _replay_from := ""  ## "result" (Replay on the result screen) or "menu" (start_replay); "" in a battle
@@ -73,6 +81,8 @@ func _ready() -> void:
 	_back.pressed.connect(leave_replay)
 	_menu.order_chosen.connect(func(kind: String, fighter: int, target: int) -> void: give_order(kind, fighter, target))
 	_menu.closed.connect(_on_menu_closed)
+	_round_panel.next_requested.connect(next_round)
+	_round_panel.give_up_requested.connect(give_up)
 	_speed.focus_neighbor_right = _speed.get_path_to(_skip)
 	_skip.focus_neighbor_left = _skip.get_path_to(_speed)
 	_pause.focus_neighbor_right = _pause.get_path_to(_speed)
@@ -212,7 +222,7 @@ func advance(delta: float) -> void:
 		return
 	# the orders' menu pauses the battle (its orders' lengths with it); a replay has Pause; nothing plays under the
 	# result screen
-	if not _orders_open and not _paused and not _result_panel.visible:
+	if not _orders_open and not _paused and not _result_panel.visible and not _round_panel.visible:
 		battle.advance(delta)
 	_age(delta)
 	_refresh()
@@ -232,14 +242,19 @@ func cycle_speed() -> void:
 
 ## To the end at once (the same end as playing it: the battle does not depend on the frames).
 func skip() -> void:
-	if battle != null and not battle.is_over() and not _orders_open and not _result_panel.visible:
+	if _finale != null:  # the finale's next page
+		_finale.skip()
+		return
+	if battle != null and not battle.is_over() and not _orders_open and not _result_panel.visible \
+			and not _round_panel.visible:
 		battle.skip()
 		_refresh()
 
 
 ## Opens the orders' menu, which pauses the battle; nothing once it is over, in a replay or with the result up.
 func open_orders() -> void:
-	if battle == null or battle.is_over() or battle.is_replay() or _orders_open or _result_panel.visible:
+	if battle == null or battle.is_over() or battle.is_replay() or _orders_open or _result_panel.visible \
+			or _round_panel.visible:
 		return
 	_orders_open = true
 	_menu.open(battle, _names)
@@ -272,7 +287,8 @@ func shown() -> Dictionary:
 		"meter": battle.meter() if battle != null else 0, "orders_open": _orders_open,
 		"balloons": _balloons.map(func(b: Array) -> String: return (b[0].get_child(0) as Label).text),
 		"names": Array(_names),
-		"replay": battle != null and battle.is_replay(), "paused": _paused}
+		"replay": battle != null and battle.is_replay(), "paused": _paused, "round_panel": _round_panel.shown(),
+		"event": _core.event_state() if _core != null else {}, "finale": _finale.shown() if _finale != null else {}}
 
 
 ## The log's line for a battle event.
@@ -310,7 +326,7 @@ func event_line(e: Dictionary) -> String:
 
 
 func _input(event: InputEvent) -> void:
-	if battle == null or _result_panel.visible:
+	if battle == null or _result_panel.visible or _round_panel.visible or _finale != null:
 		return
 	if event.is_action_pressed("battle_speed"):
 		cycle_speed()
@@ -367,7 +383,59 @@ func _on_over(_end: Dictionary) -> void:
 		else:
 			_back.grab_focus()
 		return
+	if _offer.get("event", false):
+		var r := _core.finish_round(battle)
+		if r.get("over", true):
+			_result = r
+			if r.get("champion", false):
+				_start_finale()
+			else:
+				_show_result()
+		else:
+			_round_panel.show_round(r, _core.event_state())
+		return
 	_result = _core.finish_battle(battle)
+	_show_result()
+
+
+## The finale over the scene with the champion team (the player's side of the last round); the result after it.
+func _start_finale() -> void:
+	var team := []
+	for f: Dictionary in battle.snapshot().get("fighters", []):
+		if int(f.get("side", 0)) == 0:
+			team.append({"name": f.get("name", ""), "species": f.get("species", ""),
+				"sprite_base": f.get("sprite_base", "")})
+	_finale = preload("res://scenes/finale.tscn").instantiate()
+	_result_panel.get_parent().add_child(_finale)
+	_finale.finished.connect(func() -> void:
+		_finale.queue_free()
+		_finale = null
+		_show_result())
+	_finale.start(team)
+
+
+## "Next round" on the panel: the event's next battle (FarmCore.next_round) on the scene in place of the last one.
+func next_round() -> void:
+	if not _round_panel.visible:
+		return
+	var next := _core.next_round()
+	if next == null:
+		return
+	round_starting.emit(next)
+	_round_panel.visible = false
+	_detach()
+	_attach(next)
+
+
+## "Give up" on the panel: FarmCore.give_up ends the event; its result screen.
+func give_up() -> void:
+	if not _round_panel.visible:
+		return
+	var r := _core.give_up()
+	if String(r.get("refusal", "")) != "":
+		return
+	_round_panel.visible = false
+	_result = r
 	_show_result()
 
 

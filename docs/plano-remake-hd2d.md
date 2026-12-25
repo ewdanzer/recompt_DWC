@@ -791,6 +791,14 @@ O foco começa no botão Fechar.
        forte, recuar, animar) com o menu que pausa a luta, a obediência pela natureza, o balão e a linha no registro,
        e rever a luta (do resultado e do menu de lutas), igual evento por evento. As regras são todas do remake; sem
        ordens, a luta é a do b1. O desenho é docs/desenho-remake-ordens.md e o plano, docs/plano-remake-ordens.md;
-     - b3, o resto das lutas: treino entre os seus, eliminatórias, campeonato, o final e os títulos de várias rodadas;
-   - caça com mira e tensão da corda;
+     - b3, eliminatórias, campeonato e o final (feito: docs/notes/campeonato.md). O que entrou: a classificação na
+       fazenda e no save v4, os dois eventos no dia 5 do outono, as rodadas com o adversário sorteado e a volta de
+       `3 × (máximo / 10)` entre elas, a tela entre as rodadas, o resultado do evento, o final (parabéns e créditos
+       do remake), o rank 8 e o rank 9. A sonda no port mostrou que toda luta começa com o HP cheio, e o núcleo do b1
+       foi corrigido. A luta de treino entre os seus foi para a caça; o desafio do "President", para cartas e desafios.
+       O desenho é docs/desenho-remake-campeonato.md e o plano, docs/plano-remake-campeonato.md;
+   - caça com mira e tensão da corda, e a luta de treino entre os seus (o tipo 5 do original), que pede os Digimon que
+     a caça traz;
+   - cartas e desafios: as cartas que chegam à base (rivais, desafiantes de outros países, dicas, presentes) e o
+     desafio do "President" depois do campeonato;
    - Windows, e a web se o M0 aprovar.

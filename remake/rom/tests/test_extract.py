@@ -43,7 +43,7 @@ def main():
 
     layer = json.loads((a / "data" / "species.json").read_text())
     head = {k: layer.get(k) for k in ("layer", "format", "extractor")}
-    check(head == {"layer": "base", "format": 1, "extractor": 4}, f"a base layer of format 1, extractor 4 ({head})")
+    check(head == {"layer": "base", "format": 1, "extractor": 5}, f"a base layer of format 1, extractor 5 ({head})")
     species = layer.get("species", [])
     check(len(species) == 228, f"data/species.json lists the 228 entries ({len(species)})")
     botamon = {"id": "botamon", "index": 14, "name": "BOTAMON", "sprite_base": "m007_botamon", "stage": 1,
@@ -54,8 +54,8 @@ def main():
 
     heads = {n: {k: json.loads(f.read_text()).get(k) for k in ("layer", "extractor")}
              for n, f in zip(("evolutions", "facilities", "rules", "battle", "titles"), layers[1:])}
-    check(all(h == {"layer": "base", "extractor": 4} for h in heads.values()),
-          f"evolutions, facilities, rules, battle and titles are base layers of extractor 4 ({heads})")
+    check(all(h == {"layer": "base", "extractor": 5} for h in heads.values()),
+          f"evolutions, facilities, rules, battle and titles are base layers of extractor 5 ({heads})")
     evolutions = json.loads(layers[1].read_text()).get("evolutions", [])
     from_botamon = [(e["to"], e["priority"], e["default"]) for e in evolutions if e["from"] == "botamon"]
     check(len(evolutions) == 477 and from_botamon == [("tokomon", 30, False), ("pagumon", 20, False), ("koromon", 10, True)],
@@ -72,6 +72,9 @@ def main():
     titles = json.loads(layers[5].read_text())
     check(len(titles.get("titles", [])) == 62 and len(titles.get("free_battle", {}).get("models", [])) == 120,
           "titles: 62 titles and 120 free battle models")
+    events = titles.get("events", [])
+    check([e.get("id") for e in events] == ["event_qualifiers", "event_championship"] and
+          [len(e["rounds"]) for e in events] == [3, 5], "titles: the qualifiers (3 rounds) and the championship (5)")
     with_battle = [s["id"] for s in species if "battle" in s]
     check("botamon" not in with_battle and "koromon" in with_battle and "agumon" in with_battle,
           f"the species with moves have battle; Botamon has none ({len(with_battle)})")

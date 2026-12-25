@@ -3,7 +3,8 @@ extends Control
 ## The end of a battle (docs/plano-remake-batalha.md, task 18): victory or defeat; for each Digimon of the team what
 ## the battle changed on its record (battles, wins, renown, stress); the fee, the prize, the title won and the new rank.
 ## Continue (A or B) goes back to the farm. b2: Replay (docs/desenho-remake-ordens.md, "Rever") plays the battle
-## again, its orders with it, and comes back to this screen.
+## again, its orders with it, and comes back to this screen. b3 (docs/desenho-remake-campeonato.md): an event's end
+## (FarmCore.finish_round or give_up): "Eliminated" unless every round was won, the champion, and each classification.
 
 signal continued
 signal replay_requested
@@ -35,7 +36,8 @@ func _ready() -> void:
 ## `replay`: Replay is offered.
 func show_result(result: Dictionary, before: Dictionary, names: Dictionary, offer: Dictionary, replay := false) -> void:
 	var won: bool = result.get("won", false)
-	_title.text = tr("RESULT_VICTORY") if won else tr("RESULT_DEFEAT")
+	var event: bool = offer.get("event", false)
+	_title.text = tr("RESULT_VICTORY") if won else tr("RESULT_ELIMINATED") if event else tr("RESULT_DEFEAT")
 	_note.text = tr("RESULT_TIME_UP") if result.get("time_up", false) else ""
 	_note.visible = not _note.text.is_empty()
 	for child in _lines.get_children():
@@ -60,6 +62,13 @@ func show_result(result: Dictionary, before: Dictionary, names: Dictionary, offe
 	var honors := PackedStringArray()
 	if not String(result.get("title", "")).is_empty():
 		honors.append(tr("RESULT_TITLE") % String(offer.get("name", result["title"])))
+	if result.get("champion", false):
+		honors.append(tr("RESULT_CHAMPION"))
+	var qualified := String(result.get("qualified", ""))
+	if qualified == "preliminaries":
+		honors.append(tr("RESULT_QUALIFIED_PRELIMINARIES"))
+	elif qualified == "championship":
+		honors.append(tr("RESULT_QUALIFIED_CHAMPIONSHIP"))
 	if result.get("rank_up", false):
 		honors.append(tr("RESULT_RANK_UP") % int(result.get("rank", 0)))
 	_honors.text = " · ".join(honors)

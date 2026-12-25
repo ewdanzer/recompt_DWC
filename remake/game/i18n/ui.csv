@@ -236,3 +236,18 @@ REPLAY_RESUME,Resume,Continuar
 HINT_REPLAY_LAST,"The last battle again, with its orders; the farm does not change.","A última luta de novo, com as ordens; a fazenda não muda."
 HINT_ORDERS,"The battle waits while you choose. Focus: everyone on one rival. Strong move: its strongest special now. Retreat: keeps away for a while. Cheer: clears a status.","A luta espera enquanto você escolhe. Focar: todos num rival. Golpe forte: o especial mais forte agora. Recuar: fica longe por um tempo. Animar: tira um estado."
 OFFER_STAGE_FROM,From %s on,De %s em diante
+OFFER_ROUNDS,%d battles,%d lutas
+ENTRY_NOT_QUALIFIED,Not qualified yet,Ainda não classificado
+ROUND_TITLE,Round %d of %d,Rodada %d de %d
+ROUND_WON,"Round won! TP came back a little, and HP fills up for the next battle","Rodada vencida! O TP voltou um pouco, e o HP enche na próxima luta"
+ROUND_NEXT_FOE,Next opponent: %s,Próximo adversário: %s
+ROUND_NEXT,Next round,Próxima rodada
+ROUND_GIVE_UP,Give up,Desistir
+HINT_ROUND,"A: the next round. Giving up ends the event, without the prize","A: a próxima rodada. Desistir encerra o evento, sem o prêmio"
+RESULT_ELIMINATED,Eliminated,Eliminado
+RESULT_QUALIFIED_PRELIMINARIES,Qualified for the preliminaries!,Classificado para as eliminatórias!
+RESULT_QUALIFIED_CHAMPIONSHIP,Qualified for the championship!,Classificado para o campeonato!
+RESULT_CHAMPION,Digimon Champion!,Campeão Digimon!
+FINALE_CONGRATULATIONS,Congratulations!,Parabéns!
+FINALE_CHAMPIONS,The champions of the Digimon World Championship,Os campeões do Digimon World Championship
+FINALE_SKIP,A: skip,A: pular

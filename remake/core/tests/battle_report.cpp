@@ -14,6 +14,13 @@
 // `--orders greedy` each battle is also fought with the calibration's greedy orders (order_policy.hpp, b2's ruler:
 // docs/desenho-remake-ordens.md), in a second column with the mean of the orders given; the days go on until both
 // columns have reached half. `--strategy` is the one the Digimon enters with (normal by default).
+//   battle_report --base DIR --event qualifiers|championship [--seeds 200]
+// The event's balance (docs/plano-remake-campeonato.md, task 9), a measure: nothing changes. For each round, the chance
+// of winning it (the mean over the round's teams, `seeds` battles each) for the strongest species of each stage
+// (Champion, Ultimate, Mega: the largest sum of the top of its attack, defense, wisdom and speed ranges) alone and the
+// three as a trio, all at the level of the round's highest model (its attributes copied: the largest attack + defense
+// + wisdom + speed); then the whole event through the core (the draws, the rewards and the recovery between rounds),
+// `seeds` runs, at the level of the event's highest model, with how many rounds each run won.
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -27,6 +34,7 @@
 #include "battle.hpp"
 #include "battle_data.hpp"
 #include "calendar.hpp"
+#include "events.hpp"
 #include "farm_json.hpp"
 #include "growth_data.hpp"
 #include "order_policy.hpp"
@@ -130,10 +138,175 @@ Wins wins(const Farm& f, const BattleData& data, const GrowthData& growth, const
     return w;
 }
 
+constexpr uint32_t kChampion = 4, kUltimate = 5, kMega = 6;
+
+const Species* strongest(const SpeciesTable& table, const GrowthData& growth, uint32_t stage) {
+    const Species* best = nullptr;
+    int64_t top = -1;
+    for (const Species& s : table.all()) {
+        if (s.stage != stage || !s.battle) continue;
+        int64_t sum = 0;
+        for (Category c : {Category::Attack, Category::Defense, Category::Wisdom, Category::Speed})
+            sum += growth.range(s, c).max;
+        if (sum > top) top = sum, best = &s;
+    }
+    return best;
+}
+
+uint32_t power(const TeamMember& m) { return m.attack + m.defense + m.wisdom + m.speed; }
+
+const TeamMember* top_model(const std::vector<EventTeam>& teams, const TeamMember* best = nullptr) {
+    for (const EventTeam& t : teams)
+        for (const TeamMember& m : t.team)
+            if (!best || power(m) > power(*best)) best = &m;
+    return best;
+}
+
+// The Digimon `d` as `s` with the attributes of the model `m`, full and well.
+void as_model(Digimon& d, const Species& s, const TeamMember& m) {
+    d.species = s.id;
+    d.stage = s.stage;
+    d.care = s.care;
+    set(d, Category::Hp, m.hp);
+    set(d, Category::Tp, m.tp);
+    set(d, Category::Attack, m.attack);
+    set(d, Category::Defense, m.defense);
+    set(d, Category::Wisdom, m.wisdom);
+    set(d, Category::Speed, m.speed);
+    const Category ap[5] = {Category::Heat, Category::Cold, Category::Thunder, Category::Light, Category::Darkness};
+    for (size_t k = 0; k < 5; k++) set(d, ap[k], m.ap[k]);
+    d.hp = d.max_hp;
+    d.tp = d.max_tp;
+    d.injured = d.sick = d.near_death = d.resting = false;
+    if (s.battle) d.sp = s.battle->sp_pairs[0];
+}
+
+// The farm on the event's day with `team` (species) at the level of `m`, classified for it.
+Farm event_farm(const Farm& base, const EventData& e, const std::vector<const Species*>& team, const TeamMember& m) {
+    Farm f = base;
+    f.clock.year = e.index == 1 ? kChampionshipYear : 0;
+    f.clock.minutes = ((kEventSeason * kDaysPerSeason) + kEventDay - 1) * kMinutesPerDay + 480;
+    f.classification = e.index == 1 ? kChampionshipClass : kQualifiersClass;
+    f.digimon.resize(team.size(), f.digimon[0]);
+    for (size_t k = 0; k < team.size(); k++) as_model(f.digimon[k], *team[k], m);
+    return f;
+}
+
+std::vector<uint32_t> indices(size_t n) {
+    std::vector<uint32_t> out(n);
+    for (size_t k = 0; k < n; k++) out[k] = uint32_t(k);
+    return out;
+}
+
+// The chance (0..1) of winning round `r` against each of its teams in turn, `seeds` battles each.
+double round_chance(const Farm& f, const BattleData& data, const GrowthData& growth, const EventData& e, uint32_t r,
+                    uint32_t seeds, std::string& why) {
+    uint32_t won = 0, fought = 0;
+    for (uint32_t t = 0; t < e.rounds[r].size(); t++) {
+        Farm g = f;
+        EntryRefusal refusal = EntryRefusal::None;
+        const std::vector<uint32_t> team = indices(g.digimon.size());
+        auto run = begin_event(g, data, e.id, team, std::vector<Strategy>(team.size(), Strategy::Normal), refusal);
+        if (!run) {
+            why = "entry refused (" + std::to_string(int(refusal)) + ")";
+            return -1;
+        }
+        run->round = r;
+        run->opponent = t;
+        const auto setup = prepare_round(g, data, *run);
+        for (uint32_t s = 0; setup && s < seeds; s++) {
+            BattleSetup one = *setup;
+            one.seed = 0x9E3779B97F4A7C15ull * (s + 1);
+            auto battle = Battle::start(one, data, growth.rules(), why);
+            if (!battle) return -1;
+            battle->run_to_end();
+            won += battle->result().player_won;
+            fought++;
+        }
+    }
+    return fought ? double(won) / fought : -1;
+}
+
+// `seeds` runs of the whole event: how many runs won each number of rounds (index = rounds won).
+std::vector<uint32_t> event_runs(const Farm& f, const BattleData& data, const GrowthData& growth, const EventData& e,
+                                 uint32_t seeds, std::string& why) {
+    std::vector<uint32_t> out(e.rounds.size() + 1, 0);
+    for (uint32_t s = 0; s < seeds; s++) {
+        Farm g = f;
+        g.rng = 0x9E3779B97F4A7C15ull * (s + 1) ^ 0xD1B54A32D192ED03ull;
+        EntryRefusal refusal = EntryRefusal::None;
+        const std::vector<uint32_t> team = indices(g.digimon.size());
+        auto run = begin_event(g, data, e.id, team, std::vector<Strategy>(team.size(), Strategy::Normal), refusal);
+        if (!run) {
+            why = "entry refused (" + std::to_string(int(refusal)) + ")";
+            return {};
+        }
+        while (!run->over) {
+            const auto setup = prepare_round(g, data, *run);
+            if (!setup) break;
+            auto battle = Battle::start(*setup, data, growth.rules(), why);
+            if (!battle) return {};
+            battle->run_to_end();
+            finish_round(g, data, growth, *run, *setup, battle->result());
+        }
+        out[std::min<size_t>(run->won, e.rounds.size())]++;
+    }
+    return out;
+}
+
+int event_report(const SpeciesTable& table, const BattleData& data, const GrowthData& growth, const Farm& base,
+                 const std::string& which, uint32_t seeds) {
+    const EventData* e = data.event(which == "championship" ? "event_championship" : "event_qualifiers");
+    const Species* stages[3] = {strongest(table, growth, kChampion), strongest(table, growth, kUltimate),
+                                strongest(table, growth, kMega)};
+    if (!e || !stages[0] || !stages[1] || !stages[2]) {
+        std::fprintf(stderr, "battle_report: no %s in the data, or a stage without a species\n", which.c_str());
+        return 1;
+    }
+    std::printf("event %s (%s): %zu rounds, prize %u, %u vs 3, %u seeds\n", e->id.c_str(), e->name.c_str(),
+                e->rounds.size(), e->prize, e->team_size, seeds);
+    std::printf("strongest: champion %s, ultimate %s, mega %s\n", stages[0]->id.c_str(), stages[1]->id.c_str(),
+                stages[2]->id.c_str());
+    const std::vector<std::vector<const Species*>> teams = {
+        {stages[0]}, {stages[1]}, {stages[2]}, {stages[0], stages[1], stages[2]}};
+    const char* names[4] = {"champion", "ultimate", "mega", "trio"};
+    std::string why;
+    const TeamMember* event_top = nullptr;
+    for (uint32_t r = 0; r < e->rounds.size(); r++) {
+        const TeamMember* top = top_model(e->rounds[r]);
+        event_top = top_model(e->rounds[r], event_top);
+        std::printf("round %u: %zu teams, highest model %s (hp %u atk %u def %u wis %u spd %u)", r + 1,
+                    e->rounds[r].size(), top->species.c_str(), top->hp, top->attack, top->defense, top->wisdom,
+                    top->speed);
+        for (size_t k = 0; k < teams.size(); k++) {
+            const double c = round_chance(event_farm(base, *e, teams[k], *top), data, growth, *e, r, seeds, why);
+            if (c < 0) {
+                std::fprintf(stderr, "\nbattle_report: round %u: %s\n", r + 1, why.c_str());
+                return 1;
+            }
+            std::printf("  %s %5.1f %%", names[k], 100.0 * c);
+        }
+        std::printf("\n");
+    }
+    std::printf("the whole event at the level of %s (hp %u atk %u def %u wis %u spd %u):\n", event_top->species.c_str(),
+                event_top->hp, event_top->attack, event_top->defense, event_top->wisdom, event_top->speed);
+    for (size_t k = 0; k < teams.size(); k++) {
+        const auto runs = event_runs(event_farm(base, *e, teams[k], *event_top), data, growth, *e, seeds, why);
+        if (runs.empty()) {
+            std::fprintf(stderr, "battle_report: the whole event: %s\n", why.c_str());
+            return 1;
+        }
+        std::printf("  %-8s won %5.1f %%; runs by rounds won:", names[k], 100.0 * runs.back() / seeds);
+        for (size_t w = 0; w < runs.size(); w++) std::printf(" %zu:%u", w, runs[w]);
+        std::printf("\n");
+    }
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
-    std::string base, species_id = "agumon", title_id;
+    std::string base, species_id = "agumon", title_id, event;
     uint32_t seeds = 200, days = 60;
     bool orders = false;
     Strategy strategy = Strategy::Normal;
@@ -145,6 +318,7 @@ int main(int argc, char** argv) {
         else if (a == "--seeds") seeds = uint32_t(std::atoi(argv[i + 1]));
         else if (a == "--days") days = uint32_t(std::atoi(argv[i + 1]));
         else if (a == "--orders") orders = std::string(argv[i + 1]) == "greedy";
+        else if (a == "--event") event = argv[i + 1];
         else if (a == "--strategy") {
             const std::string v = argv[i + 1];
             strategy = v == "special" ? Strategy::Special : v == "support" ? Strategy::Support : Strategy::Normal;
@@ -152,7 +326,8 @@ int main(int argc, char** argv) {
     }
     if (base.empty()) {
         std::fprintf(stderr, "usage: battle_report --base DIR [--species agumon] [--title ID] [--seeds 200] [--days 60]"
-                             " [--orders greedy] [--strategy normal|special|support]\n");
+                             " [--orders greedy] [--strategy normal|special|support]\n"
+                             "       battle_report --base DIR --event qualifiers|championship [--seeds 200]\n");
         return 2;
     }
     const std::filesystem::path dir = std::filesystem::path(base) / "data";
@@ -172,6 +347,7 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "battle_report: %s\n", error.c_str());
         return 1;
     }
+    if (!event.empty()) return event_report(*table, *data, *growth, *farm, event, seeds);
     const Species* rookie = table->find(species_id);
     const Title* title = title_id.empty() ? first_rookie_title(*data) : data->title(title_id);
     if (!rookie || rookie->stage != kRookie || !title) {

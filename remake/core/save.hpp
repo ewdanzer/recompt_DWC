@@ -1,5 +1,5 @@
-// The save, v3 (docs/desenho-remake-especies-save.md, "Save v1"; v2 adds growth: docs/desenho-remake-ciclo-treino.md;
-// v3 the battle: docs/plano-remake-batalha.md, task 9):
+// The save, v4 (docs/desenho-remake-especies-save.md, "Save v1"; v2 adds growth: docs/desenho-remake-ciclo-treino.md;
+// v3 the battle: docs/plano-remake-batalha.md, task 9; v4 the classification: docs/desenho-remake-campeonato.md):
 // the farm in JSON with a version, a checksum that only warns, a migration chain, and the load table that picks
 // between the save, its backup and a new game. No files here: FarmCore reads and writes them and passes the text.
 #pragma once
@@ -17,12 +17,13 @@
 
 namespace remake::core {
 
-inline constexpr int64_t kSaveVersion = 3;
+inline constexpr int64_t kSaveVersion = 4;
 
 // One step turns a save of version v (the key) into v + 1; false and `error` when it cannot. The chain sets
 // "version" after each step.
 using Migrations = std::map<int64_t, std::function<bool(json::Value&, std::string&)>>;
-const Migrations& migrations();  // the real chain: 1 -> 2 (the growth fields), 2 -> 3 (the battle's)
+// the real chain: 1 -> 2 (the growth fields), 2 -> 3 (the battle's), 3 -> 4 (the classification)
+const Migrations& migrations();
 
 // {"version", "checksum", "data_version", "saved_at", "farm"}; checksum = crc32(write_canonical(save without
 // "checksum")), as an integer.

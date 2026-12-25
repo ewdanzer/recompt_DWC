@@ -55,6 +55,15 @@ constexpr uint32_t kStatTable = 0x020CA60C, kStatRows = 25;  // hp tp attack def
 constexpr uint32_t kEntryStart = 420, kEntryEnd = 910;  // ov010:0x02119E14, literal ov010:0x0211A448
 constexpr uint32_t kAnyStage = 7, kMinFightStage = 2, kMaxStage = 6;  // ov010:0x0211798C
 constexpr uint32_t kFreeField = 2;  // the free battle of the slice (docs/rom-facts.md, "Luta")
+// The events (docs/desenho-remake-campeonato.md, "Os eventos"): the records are pointed at by ov010's literal
+// 0x02118A40; each is 0x10 bytes: +0x00 rounds (byte), +0x04 prize, +0x0C a list of 8 bytes per round (+0 the count of
+// teams). The list's pointers are BSS copies that __sinit arm9:0x0209A058 makes of the opponent records 71 to 98, in
+// the events' order (the qualifiers' rounds, then the championship's): the extractor reads the records.
+constexpr uint32_t kEventRecords[2] = {0x020AA210, 0x020AA200};  // qualifiers, championship
+constexpr uint32_t kEventRounds[2] = {3, 5};
+constexpr uint32_t kFirstEventRecord = 71, kLastEventRecord = 98;
+constexpr uint32_t kEventNameText = 799, kEventRuleText = 801;  // + the event's index
+constexpr uint32_t kEventField = 10;  // ov010:0x02118B00 writes 10 to the battle setup's field (+0xFCBC) for kind 0
 
 // The ARM9 static image and one overlay, by RAM address.
 class Memory {
@@ -293,6 +302,37 @@ TitleTables read_titles(const ntr::Rom& rom, const std::vector<SpeciesEntry>& sp
             throw std::runtime_error("titles: title " + std::to_string(n) + " out of range");
         out.titles.push_back(std::move(e));
     }
+    uint32_t record = kFirstEventRecord;
+    for (uint32_t index = 0; index < 2; index++) {
+        const uint32_t a = kEventRecords[index];
+        EventEntry e;
+        e.index = index;
+        e.name = text.at(kEventNameText + index);
+        e.rule = text.at(kEventRuleText + index);
+        e.prize = image.u32(a + 0x04);
+        e.field = kEventField;
+        const uint32_t rounds = image.u8(a + 0x00), list = image.u32(a + 0x0C);
+        if (rounds != kEventRounds[index]) throw std::runtime_error("titles: an event's rounds out of range");
+        for (uint32_t r = 0; r < rounds; r++) {
+            std::vector<EventTeamEntry> teams;
+            // ov010:0x02118518 draws the round's opponent among these
+            for (uint32_t t = 0, count = image.u8(list + 8 * r); t < count; t++, record++) {
+                if (record > kLastEventRecord) throw std::runtime_error("titles: an event's teams past record 98");
+                const uint32_t o = kOpponents + kOpponentSize * record;
+                EventTeamEntry team;
+                team.record = record;
+                team.name = text.at(image.u32(o + 0x0C));
+                for (uint32_t k = 0; k < 3; k++) {
+                    const uint32_t model = image.u32(o + 4 * k);
+                    if (image.u8(kModelTable + kModelSize * model) == kEmptyModelSpecies) continue;
+                    team.team.push_back(member_of(image, model, species));
+                }
+                teams.push_back(std::move(team));
+            }
+            e.rounds.push_back(std::move(teams));
+        }
+        out.events.push_back(std::move(e));
+    }
     for (uint32_t k = 0; k < kFreeCount; k++) {
         const uint32_t model = kFreeFirst + k, m = kModelTable + kModelSize * model;
         FreeModel f;
@@ -420,6 +460,36 @@ std::string titles_layer_json(const TitleTables& t, const std::vector<SpeciesEnt
         titles.push(o);
     }
     v.set("titles", titles);
+    json::Value events = json::Value::array();
+    for (const auto& e : t.events) {
+        json::Value o = json::Value::object();
+        o.set("id", e.index == 0 ? "event_qualifiers" : "event_championship");
+        o.set("index", int64_t(e.index));
+        o.set("name", e.name);
+        o.set("rule", e.rule);
+        o.set("prize", int64_t(e.prize));
+        o.set("field", int64_t(e.field));
+        o.set("kind", int64_t(0));
+        o.set("team_size", int64_t(3));  // ov010:0x02119950: up to three, as the titles
+        json::Value rounds = json::Value::array();
+        for (const auto& r : e.rounds) {
+            json::Value teams = json::Value::array();
+            for (const auto& team : r) {
+                json::Value tm = json::Value::object();
+                tm.set("name", team.name);
+                json::Value members = json::Value::array();
+                for (const auto& m : team.team) members.push(member_json(m, ids));
+                tm.set("team", members);
+                teams.push(tm);
+            }
+            json::Value round = json::Value::object();
+            round.set("teams", teams);
+            rounds.push(round);
+        }
+        o.set("rounds", rounds);
+        events.push(o);
+    }
+    v.set("events", events);
     json::Value free = json::Value::object();
     free.set("kind", int64_t(2));
     free.set("field", int64_t(kFreeField));

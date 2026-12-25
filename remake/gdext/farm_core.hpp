@@ -17,6 +17,7 @@
 
 #include "battle_core.hpp"
 #include "battle_data.hpp"
+#include "events.hpp"
 #include "farm.hpp"
 #include "farm_json.hpp"
 #include "growth_data.hpp"
@@ -78,7 +79,8 @@ public:
     // "refusal" (that team's, "" when it can enter), "rivals": [{"species", "name", "sprite_base"}]}].
     godot::Array offers();
     // "" or the refusal in lower case: "no_data", "no_such_offer", "not_today", "closed", "no_team", "too_many",
-    // "repeated", "no_such_digimon", "is_egg", "unwell", "resting", "stage", "no_battle_data", "no_money".
+    // "repeated", "no_such_digimon", "is_egg", "unwell", "resting", "stage", "no_battle_data", "no_money",
+    // "not_qualified" (an event: docs/desenho-remake-campeonato.md).
     godot::String can_enter(const godot::String& offer, const godot::PackedInt32Array& team) const;
     // The battle as it starts now, with the strategies ("normal", "special", "support"; missing ones normal), and the
     // farm paused. null and last_error (the refusal's name, "busy" while another battle is under way, or why the
@@ -90,7 +92,31 @@ public:
     // "stress", "hp", "tp", "fell"}], "fee", "prize", "title" ("" or the id won), "rank", "rank_up", "events":
     // [{"kind", "digimon", "id"}]}. Emits the events, saves and lets the farm go on.
     godot::Dictionary finish_battle(BattleCore* battle);
-    void abandon_battle(BattleCore* battle);  // lets the farm go on; nothing changes
+    // Lets the farm go on; nothing changes. An event's round: giving up the event (give_up).
+    void abandon_battle(BattleCore* battle);
+
+    // The qualifiers and the championship (docs/plano-remake-campeonato.md, task 6; core: events.hpp). While an event
+    // is under way the farm is paused and save() writes the farm of before the event; its end saves the new one.
+    // The event's first round, as begin_battle starts a battle. null and last_error (the refusal's name, "busy" while a
+    // battle or an event is under way, "no_data") when it cannot.
+    BattleCore* begin_event(const godot::String& offer, const godot::PackedInt32Array& team,
+                            const godot::PackedStringArray& strategies);
+    // The round's end (played to the end first): {"refusal" ("" or "no_battle"), "won", "time_up", "round" (the one
+    // fought, from 0), "rounds", "over", "fighters": [{"digimon", "battles", "wins", "renown", "stress", "hp", "tp",
+    // "fell"}] (HP and TP after the recovery between rounds)} and, once over, the end: "prize", "champion",
+    // "qualified" ("", "preliminaries" or "championship": the classification it gave), "rank", "rank_up", "events".
+    godot::Dictionary finish_round(BattleCore* battle);
+    // The next round's battle (its opponent already drawn: event_state's "next"). null and last_error: "no_event"
+    // without a round to fight, "busy" while the round is under way.
+    BattleCore* next_round();
+    // Gives the event up between rounds (or in one): the same dictionary as finish_round's end; {"refusal":
+    // "no_event"} without an event.
+    godot::Dictionary give_up();
+    // {} without an event, or {"offer", "name", "round" (the one to fight), "rounds", "won", "beaten": [the names of
+    // the teams beaten, by round], "next": {"name", "species": [ids]}, "team": [{"digimon", "species", "hp", "max_hp",
+    // "tp", "max_tp"}]}. The team's numbers are the ones the next round starts with (its prepared battle: the HP full,
+    // core::player_side), or the records' while a round is under way.
+    godot::Dictionary event_state() const;
     // The last battle that went through finish_battle (this session only: docs/desenho-remake-ordens.md, "Rever"):
     // {} or {"offer", "name", "won", "orders" (how many were given)}.
     godot::Dictionary last_battle() const;
@@ -140,6 +166,19 @@ private:
         bool won = false;
     };
     std::optional<LastBattle> last_battle_;
+    struct EventUnderWay {
+        core::EventRun run;
+        core::Farm before;                       // the farm of before the entry: what save() writes meanwhile
+        std::optional<core::BattleSetup> next;   // the round to fight, prepared (its opponent drawn)
+        std::vector<std::string> foes;           // the team drawn for each round so far
+        std::shared_ptr<const core::BattleData> data;
+    };
+    std::optional<EventUnderWay> event_;
+    // The round's battle on the setup, with a new token, the farm paused; null and last_error when it cannot.
+    BattleCore* start_round(const core::BattleSetup&);
+    std::vector<BattleCore::Label> labels_of(const core::BattleSetup&);
+    godot::Dictionary event_end(const core::CommandResult&, godot::Dictionary out);  // the end's fields; saves
+    void note_foe();  // after prepare_round: the drawn team's name into foes
     godot::String last_error_;
     godot::String save_dir_;  // "" when the farm does not save (tests, --offline)
     double minutes_per_second_ = 4.8;  // 12.5 frames a minute at 60 frames a second, as the original

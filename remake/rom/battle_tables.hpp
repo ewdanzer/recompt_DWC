@@ -76,8 +76,21 @@ struct Band {
     std::array<std::vector<uint32_t>, 4> seasons;  // model indices
     std::vector<uint32_t> general;
 };
+// A team of the qualifiers or the championship: a record of the opponent table (arm9:0x020EEE64), 71 to 98.
+struct EventTeamEntry {
+    uint32_t record = 0;
+    std::string name;
+    std::vector<Member> team;
+};
+// The qualifiers (index 0) or the championship (1): arm9:0x020AA210 and arm9:0x020AA200.
+struct EventEntry {
+    uint32_t index = 0, prize = 0, field = 0;
+    std::string name, rule;
+    std::vector<std::vector<EventTeamEntry>> rounds;  // the teams a round's opponent is drawn from
+};
 struct TitleTables {
     std::vector<TitleEntry> titles;
+    std::vector<EventEntry> events;
     std::vector<FreeModel> models;
     std::vector<Band> bands;
     std::vector<std::pair<uint32_t, uint32_t>> rank_steps;  // (group, titles)

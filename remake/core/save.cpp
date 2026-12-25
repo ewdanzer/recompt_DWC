@@ -118,10 +118,25 @@ bool v2_to_v3(json::Value& save, std::string& error) {
     return true;
 }
 
+// v3 -> v4 (invented: docs/desenho-remake-campeonato.md, "Save v4"): the classification; a farm already at rank 4 or
+// past has the preliminaries' (ov008:0x02114B48 gives it on reaching rank 4).
+bool v3_to_v4(json::Value& save, std::string& error) {
+    const json::Value* old_farm = save.find("farm");
+    const json::Value* rank = old_farm ? old_farm->find("rank") : nullptr;
+    if (!rank || rank->type() != json::Value::Type::Int) {
+        error = "no farm.rank";
+        return false;
+    }
+    json::Value farm = *old_farm;
+    farm.set("classification", int64_t(rank->as_int() >= 4 ? 1 : 0));
+    save.set("farm", farm);
+    return true;
+}
+
 }  // namespace
 
 const Migrations& migrations() {
-    static const Migrations chain = {{1, v1_to_v2}, {2, v2_to_v3}};
+    static const Migrations chain = {{1, v1_to_v2}, {2, v2_to_v3}, {3, v3_to_v4}};
     return chain;
 }
 

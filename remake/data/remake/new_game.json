@@ -61,6 +61,7 @@
     {"id": "mini_mountain", "level": 0}
   ],
   "rank": 0,
+  "classification": 0,
   "rng": "9e3779b97f4a7c15",
   "guide": {"seen": ["botamon"], "paths": []},
   "titles_won": []

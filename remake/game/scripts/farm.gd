@@ -134,8 +134,14 @@ func _on_battle_started(battle: BattleCore, offer: Dictionary) -> void:
 	get_tree().root.add_child(battle_scene)
 	battle_scene.start(core, battle, offer)
 	battle_scene.finished.connect(_on_battle_finished)
+	battle_scene.round_starting.connect(_on_round_starting)
 	visible = false
 	$Hud.visible = false
+
+
+## An event's next round: its opponents' sprite sets, as for the first round.
+func _on_round_starting(battle: BattleCore) -> void:
+	_extract_missing(battle.snapshot().get("fighters", []))
 
 
 ## "Replay the last battle" from the match menu: the battle's scene with the replay (docs/desenho-remake-ordens.md,

@@ -225,7 +225,10 @@ O ledger teve 152 decisões, contando as da revisão final. As que mudam o que s
   - não há "120" na RAM: o relógio é 120 − contador/60 e a luta acaba em 7 200;
   - a fazenda anda (contagens + 600)/25 + 19 minutos;
   - o HP em casa é o do fim da luta: a volta do HP para durante a luta. Na revisão do relógio do estágio (abaixo), a
-    fome e o lixo também param na luta e andam de uma vez quando a base abre.
+    fome e o lixo também param na luta e andam de uma vez quando a base abre;
+  - **corrigido no b3:** a luta seguinte começa com o HP cheio e o TP como está. O b1 começava com o HP da ficha, uma
+    suposição; a sonda `battle_probe.py event` e uma luta livre no port mostraram o HP enchendo no começo da luta
+    (docs/notes/campeonato.md). A ficha continua com o HP do fim da luta.
 - **Ofertas:**
   - um título acima do grupo do rank não aparece;
   - o time proposto é quem pode entrar sozinho, na ordem da fazenda;
@@ -258,9 +261,9 @@ O ledger teve 152 decisões, contando as da revisão final. As que mudam o que s
 ## O que fica para o b2 e o b3
 
 - **b2:** feito; ver docs/notes/ordens.md (o medidor, as quatro ordens, a obediência pela natureza e rever a luta).
-- **b3:**
-  - treino entre os seus, eliminatórias, campeonato, o final e o desafio do "President";
-  - os títulos de mais de uma rodada e a recuperação de 30 % entre rodadas (`ov019:0x02115C90`, já lida).
+- **b3:** feito; ver docs/notes/campeonato.md (a classificação, as eliminatórias e o campeonato com a volta entre as
+  rodadas, o final, os ranks 8 e 9, e o HP cheio no começo de toda luta). A luta de treino entre os seus foi para a
+  caça; o desafio do "President", para o item novo de cartas e desafios.
 - **O relógio do estágio durante a luta** (resolvido depois do b1; rom-facts, "Os minutos da luta"): na luta nada
   anda. Quando a base abre, `arm9:0x020843CC` (a função da noite) soma de uma vez as unidades que `ov019:0x02118340`
   guardou: os minutos da luta, ou os minutos até as 22:00 desde a saída quando minutos + saída passam de 1320 − saída

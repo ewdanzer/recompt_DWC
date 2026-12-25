@@ -23,7 +23,7 @@ const REFUSALS := {"no_such_offer": "ENTRY_NO_SUCH_OFFER", "not_today": "ENTRY_N
 		"no_team": "ENTRY_NO_TEAM", "too_many": "ENTRY_TOO_MANY", "repeated": "ENTRY_REPEATED",
 		"no_such_digimon": "ENTRY_NO_SUCH_DIGIMON", "is_egg": "ENTRY_IS_EGG", "unwell": "ENTRY_UNWELL",
 		"resting": "ENTRY_RESTING", "no_battle_data": "ENTRY_NO_DATA", "no_money": "ENTRY_NO_MONEY",
-		"no_data": "ENTRY_NO_DATA", "busy": "ENTRY_BUSY"}
+		"no_data": "ENTRY_NO_DATA", "busy": "ENTRY_BUSY", "not_qualified": "ENTRY_NOT_QUALIFIED"}
 
 @onready var _title: Label = %Title
 @onready var _panel: PanelContainer = %Panel
@@ -168,7 +168,11 @@ func fight() -> void:
 	var strategies := PackedStringArray()
 	for i in _team:
 		strategies.append(_strategy.get(i, "normal"))
-	var battle: BattleCore = _core.begin_battle(String(_offer["id"]), PackedInt32Array(_team), strategies)
+	var battle: BattleCore
+	if _offer.get("event", false):  # its rounds follow on the battle's scene (docs/desenho-remake-campeonato.md)
+		battle = _core.begin_event(String(_offer["id"]), PackedInt32Array(_team), strategies)
+	else:
+		battle = _core.begin_battle(String(_offer["id"]), PackedInt32Array(_team), strategies)
 	if battle == null:
 		_set_fight(_core.last_error())
 		return
@@ -245,10 +249,15 @@ func _show_offers() -> void:
 
 
 ## "Spring Cup · 3 VS 3 · De Baby II a Mega · Inscrição: 100 bits · Prêmio: 1000 bits", and "★" for a title won this
-## year.
+## year. An event: its rounds in place of the fee ("Qualifiers · 3 VS 3 · De Baby II a Mega · 3 lutas · Prêmio: ...").
 func _offer_line(o: Dictionary) -> String:
 	var parts := PackedStringArray([String(o["name"]), tr("OFFER_FORMAT") % [int(o["team_size"]), int(o["opponents"])],
-		_stages(o), tr("OFFER_FEE") % int(o["fee"]), tr("OFFER_PRIZE") % int(o["prize"])])
+		_stages(o)])
+	if o.get("event", false):
+		parts.append(tr("OFFER_ROUNDS") % int(o.get("rounds", 1)))
+	else:
+		parts.append(tr("OFFER_FEE") % int(o["fee"]))
+	parts.append(tr("OFFER_PRIZE") % int(o["prize"]))
 	if o.get("won_this_year", false):
 		parts.append(tr("OFFER_WON"))
 	return " · ".join(parts)

@@ -77,6 +77,17 @@ struct Title {
              opponents = 3, min_stage = 0, max_stage = 6, field = 0, fee = 0, prize = 0, kind = 0, rounds = 1;
     std::vector<TeamMember> team;
 };
+// A team of an event round (docs/desenho-remake-campeonato.md, "Os eventos").
+struct EventTeam {
+    std::string name;
+    std::vector<TeamMember> team;
+};
+// The qualifiers (index 0) or the championship (1): index is the original's +0xCE8.
+struct EventData {
+    std::string id, name, rule;
+    uint32_t index = 0, prize = 0, field = 0, kind = 0, team_size = 3;
+    std::vector<std::vector<EventTeam>> rounds;  // by round, the teams its opponent is drawn from
+};
 struct FreeModel {
     std::string id, name;
     uint32_t index = 0, prize = 0, stars = 1;
@@ -101,7 +112,8 @@ public:
     // Both texts ("" and "" = no ROM yet: loaded() is false and nothing can be fought) over `species`. Checked: the
     // species' moves, the support moves, the team species (known, with battle data) and the bands' models resolve;
     // every by_type row has `fields` columns and every species type has a row; support[i].index is i; ids are
-    // unique; a title's stages and minutes are in order; a rank step's group never goes down. nullopt and `error`
+    // unique (titles and events together); a title's stages and minutes are in order; a rank step's group never goes
+    // down; an event's team species are known and have battle data. nullopt and `error`
     // with the layer and the path ("titles: titles[4].team[0].species: unknown species ghostmon").
     static std::optional<BattleData> load(std::string_view battle, std::string_view titles,
                                           const SpeciesTable& species, std::string& error);
@@ -113,6 +125,8 @@ public:
     const std::string& support_name(uint32_t sp) const;  // "" past 29
     const std::vector<Title>& titles() const { return titles_; }
     const Title* title(std::string_view id) const;
+    const std::vector<EventData>& events() const { return events_; }  // empty without "events" in the layer
+    const EventData* event(std::string_view id) const;
     const std::vector<FreeModel>& free_models() const { return models_; }
     const FreeModel* free_model(std::string_view id) const;
     const std::vector<FreeBand>& free_bands() const { return bands_; }
@@ -140,6 +154,8 @@ private:
     std::array<std::string, 30> support_names_{};
     std::vector<Title> titles_;
     std::map<std::string, size_t, std::less<>> title_at_;
+    std::vector<EventData> events_;
+    std::map<std::string, size_t, std::less<>> event_at_;
     std::vector<FreeModel> models_;
     std::map<std::string, size_t, std::less<>> model_at_;
     std::vector<FreeBand> bands_;

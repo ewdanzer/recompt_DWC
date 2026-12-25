@@ -28,9 +28,10 @@ TITLES = [("title_0", "Spring Cup", 100, 1000, 0), ("title_1", "Rookie Cup", 200
           ("title_3", "Bloom Cup", 100, 1500, 2)]
 
 
-def run(godot, project, work, save, which):
-    """One run of battle_acceptance.gd; its summary, or None (the reason checked)."""
-    cmd = [godot, "--path", str(project), "--resolution", "1920x1080", "-s", "res://tests/battle_acceptance.gd", "--",
+def run(godot, project, work, save, which, script="battle_acceptance"):
+    """One run of res://tests/<script>.gd (battle_acceptance by default; event_acceptance.py uses it too); its summary,
+    or None (the reason checked)."""
+    cmd = [godot, "--path", str(project), "--resolution", "1920x1080", "-s", f"res://tests/{script}.gd", "--",
            "--render-1080p", "--save-dir", str(save), "--run", which, "--out", str(work)]
     log_path = work / f"{which}.log"
     with open(log_path, "w") as log:

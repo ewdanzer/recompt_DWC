@@ -237,6 +237,47 @@ std::optional<BattleData> BattleData::load(std::string_view battle, std::string_
         d.titles_.push_back(std::move(title));
     }
 
+    if (const json::Value* events = t->find("events")) {
+        const auto& list = events->items();
+        for (size_t i = 0; i < list.size(); i++) {
+            const json::Value& e = list[i];
+            const std::string where = "titles: events[" + std::to_string(i) + "]";
+            EventData event;
+            event.id = e.find("id")->as_string();
+            event.name = e.find("name")->as_string();
+            if (const auto* r = e.find("rule")) event.rule = r->as_string();
+            event.index = u32(e, "index");
+            event.prize = u32(e, "prize");
+            event.field = u32(e, "field");
+            event.kind = u32(e, "kind");
+            event.team_size = u32(e, "team_size");
+            if (d.title_at_.count(event.id) || d.event_at_.count(event.id)) {
+                error = "titles: duplicate id " + event.id;
+                return std::nullopt;
+            }
+            const auto& rounds = e.find("rounds")->items();
+            for (size_t r = 0; r < rounds.size(); r++) {
+                const auto& teams = rounds[r].find("teams")->items();
+                std::vector<EventTeam> round;
+                for (size_t k = 0; k < teams.size(); k++) {
+                    const std::string at = where + ".rounds[" + std::to_string(r) + "].teams[" + std::to_string(k) + "]";
+                    EventTeam team;
+                    team.name = teams[k].find("name")->as_string();
+                    const auto& members = teams[k].find("team")->items();
+                    for (size_t m = 0; m < members.size(); m++) {
+                        auto member = member_from(members[m], species, at + ".team[" + std::to_string(m) + "]", error);
+                        if (!member) return std::nullopt;
+                        team.team.push_back(std::move(*member));
+                    }
+                    round.push_back(std::move(team));
+                }
+                event.rounds.push_back(std::move(round));
+            }
+            d.event_at_[event.id] = d.events_.size();
+            d.events_.push_back(std::move(event));
+        }
+    }
+
     const json::Value* free = t->find("free_battle");
     d.free_kind_ = u32(*free, "kind");
     d.free_field_ = u32(*free, "field");
@@ -313,6 +354,11 @@ const std::string& BattleData::support_name(uint32_t sp) const {
 const Title* BattleData::title(std::string_view id) const {
     const auto it = title_at_.find(id);
     return it != title_at_.end() ? &titles_[it->second] : nullptr;
+}
+
+const EventData* BattleData::event(std::string_view id) const {
+    const auto it = event_at_.find(id);
+    return it != event_at_.end() ? &events_[it->second] : nullptr;
 }
 
 const FreeModel* BattleData::free_model(std::string_view id) const {

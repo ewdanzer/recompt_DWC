@@ -137,15 +137,15 @@ func test_leftover_tmp_is_not_read() -> bool:
 
 
 func test_newer_save_is_set_aside_before_any_write() -> bool:
-	var text := _save_text("newer", 2).replace('"version": 3', '"version": 4')
+	var text := _save_text("newer", 2).replace('"version": 4', '"version": 5')
 	var dir := _fresh("newer")
 	_write(dir.path_join("farm.json"), text)
 	var core := FarmCore.new()
 	var r: Dictionary = core.start(dir)
 	var aside := dir.path_join("farm.broken-1.json")
-	var ok: bool = text.contains('"version": 4') and r.get("outcome", "") == "both_broken" and _read(aside) == text
+	var ok: bool = text.contains('"version": 5') and r.get("outcome", "") == "both_broken" and _read(aside) == text
 	ok = ok and core.save() and _read(aside) == text
-	ok = ok and _read(dir.path_join("farm.json")).contains('"version": 3')
+	ok = ok and _read(dir.path_join("farm.json")).contains('"version": 4')
 	core.free()
 	return ok
 
@@ -237,7 +237,7 @@ func test_file_over_4_mib_is_broken_unread() -> bool:
 func test_layer_is_current_wants_extractor_3() -> bool:
 	var dir := _fresh("layer")
 	var path := dir.path_join("species.json")
-	var ok: bool = RomCache.LAYER_FORMAT == 4 and not RomCache.layer_is_current(path)
+	var ok: bool = RomCache.LAYER_FORMAT == 5 and not RomCache.layer_is_current(path)
 	_write(path, '{"layer": "base", "format": 1, "extractor": 1, "species": []}')
 	ok = ok and not RomCache.layer_is_current(path)
 	_write(path, '{"layer": "base", "format": 1, "species": []}')
@@ -246,7 +246,9 @@ func test_layer_is_current_wants_extractor_3() -> bool:
 	ok = ok and not RomCache.layer_is_current(path)
 	_write(path, '{"layer": "base", "format": 1, "extractor": 2, "species": []}')
 	ok = ok and not RomCache.layer_is_current(path)
-	_write(path, '{"layer": "base", "format": 1, "extractor": 4, "species": []}')
+	_write(path, '{"layer": "base", "format": 1, "extractor": 4, "species": []}')  # before the events (b3)
+	ok = ok and not RomCache.layer_is_current(path)
+	_write(path, '{"layer": "base", "format": 1, "extractor": 5, "species": []}')
 	ok = ok and RomCache.layer_is_current(path)
 	return ok
 
@@ -267,7 +269,7 @@ func test_v1_save_opens_as_v3() -> bool:
 	var wrote := core.save()
 	ok = ok and wrote
 	var saved: Variant = JSON.parse_string(_read(dir.path_join("farm.json")))
-	ok = ok and saved is Dictionary and int(saved["version"]) == 3
+	ok = ok and saved is Dictionary and int(saved["version"]) == 4
 	ok = ok and _read(dir.path_join("farm.v1.json")) == V1_SAVE and _read(dir.path_join("farm.bak.json")) == V1_SAVE
 	var again := FarmCore.new()
 	var second := again.start(dir)
@@ -281,7 +283,7 @@ func test_v1_save_opens_as_v3() -> bool:
 
 
 ## A v2 save opens as v3 the same way: "migrated", farm.v2.json is the v2 file, fatigue is stress, the new game's SP and
-## nature; the first save writes version 3 and leaves farm.v2.json as it was.
+## nature; the first save writes version 4 and leaves farm.v2.json as it was.
 func test_v2_save_opens_as_v3() -> bool:
 	var dir := _fresh("v2")
 	_write(dir.path_join("farm.json"), V2_SAVE)
@@ -293,8 +295,9 @@ func test_v2_save_opens_as_v3() -> bool:
 	ok = ok and d["affinity"]["holy"] == 4 and d["satiety"] == 4
 	ok = ok and core.save()
 	var saved: Variant = JSON.parse_string(_read(dir.path_join("farm.json")))
-	ok = ok and saved is Dictionary and int(saved["version"]) == 3
+	ok = ok and saved is Dictionary and int(saved["version"]) == 4
 	ok = ok and saved["farm"]["titles_won"] == [] and int(saved["farm"]["digimon"][0]["stress"]) == 37
+	ok = ok and int(saved["farm"]["classification"]) == 0  # and on to v4 (docs/desenho-remake-campeonato.md)
 	ok = ok and _read(dir.path_join("farm.v2.json")) == V2_SAVE and _read(dir.path_join("farm.bak.json")) == V2_SAVE
 	if not ok:
 		print("v2 save: start %s, files %s" % [start, DirAccess.get_files_at(dir)])

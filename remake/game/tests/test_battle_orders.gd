@@ -15,7 +15,8 @@ func _koromon(name: String, edits := {}) -> FarmCore:
 
 
 ## A farm of three Koromon (the new game's Digimon written three times into the save, as edited outside the game);
-## `hp` gives each its HP, in farm order.
+## `hp` gives each its HP and its max, in farm order (every battle starts with the HP full, docs/notes/campeonato.md:
+## a Digimon meant to fall at the first hits needs a max of 1).
 func _trio(name: String, hp: Array) -> FarmCore:
 	var dir := Files._fresh("orders_" + name)
 	var paths := Layers.write(dir.path_join("layers"))
@@ -41,9 +42,10 @@ func _trio(name: String, hp: Array) -> FarmCore:
 	var copies := []
 	for h in hp:
 		var copy := one
-		var hp_at := copy.find('"hp": ')
-		var hp_end := copy.find(",", hp_at)
-		copy = copy.substr(0, hp_at) + '"hp": %d' % h + copy.substr(hp_end)
+		for key in ['"hp": ', '"max_hp": ']:
+			var at_key := copy.find(key)
+			var end := copy.find(",", at_key)
+			copy = copy.substr(0, at_key) + key + str(h) + copy.substr(end)
 		copies.append(copy)
 	text = text.substr(0, open) + ", ".join(copies) + text.substr(close + 1)
 	text = text.replace('"species": "botamon"', '"species": "koromon"').replace('"stage": 1', '"stage": 2')

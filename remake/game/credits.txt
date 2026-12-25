@@ -1,0 +1,30 @@
+[en]
+# Digimon World Championship HD-2D
+A fan remake built on the native port of the original
+# Made with
+Godot Engine 4.8
+godot-cpp
+xBRZ (the sprites' upscaling)
+The native Linux port: static recompilation of the DS game
+ntr-recomp and ntr-runtime, from FFCCEOT-Recomp
+melonDS (the DS hardware under the port)
+# The original
+Based on Digimon World Championship (Bandai Namco, 2008). A fan project, not for profit.
+Original game developed by Epics and published by Bandai Namco Games
+All rights to the original game belong to their owners
+# Thank you for playing!
+[pt]
+# Digimon World Championship HD-2D
+Um remake de fã construído sobre o port nativo do original
+# Feito com
+Godot Engine 4.8
+godot-cpp
+xBRZ (a ampliação dos sprites)
+O port nativo para Linux: recompilação estática do jogo de DS
+ntr-recomp e ntr-runtime, do FFCCEOT-Recomp
+melonDS (o hardware do DS por baixo do port)
+# O original
+Baseado em Digimon World Championship (Bandai Namco, 2008). Projeto de fã, sem fins lucrativos.
+Jogo original desenvolvido pela Epics e publicado pela Bandai Namco Games
+Todos os direitos do jogo original pertencem aos seus donos
+# Obrigado por jogar!

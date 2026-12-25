@@ -386,6 +386,14 @@ dificuldade o byte `+0x43` (1 a 10 estrelas). As listas das faixas guardam o mod
   vencê-las (libera o campeonato); 3 ao ser campeão. Quem escreve é `ov008:0x02114B48`.
 - Vencer o campeonato leva ao `ov002` ("Congratulations!"), ao `ov011` (créditos) e ao resultado, com o rank ChampTamer:
   200 G, todas as lojas e todos os portões de caça. Na base, chega um desafio do "President".
+- Os eventos são registros de `0x10` bytes, `arm9:0x020AA210` (eliminatórias) e `arm9:0x020AA200` (campeonato): o
+  byte das rodadas, o prêmio, um campo de valor 118 (não identificado) e a lista das rodadas (8 bytes cada: quantos
+  times e o ponteiro). Os times são os registros 71 a 98 de `arm9:0x020EEE64`, na ordem dos eventos (6, 6 e 4; 4, 3,
+  2, 2 e 1), copiados para a BSS pelo `__sinit_0209a058`. O adversário de cada rodada é sorteado
+  (`ov010:0x02118518`), e a luta é no campo 10 (`ov010:0x02118B00`).
+- Medido no port (`remake/tools/battle_probe.py event`): a rodada vencida leva à tela entre as rodadas, no `ov010`,
+  com `+0xCEC` = 1 e `+0xCF4` = 1; a fama sobe 3; o HP e o TP sobem `3 × (máximo / 10)`, até o máximo (890 → 2 390
+  com máximo 5 000; TP 2 → 5 com máximo 11). Uma rodada perdida volta à base (`ov018`) com HP 1.
 
 ### Corrotina da medalha (`ov008`)
 
@@ -736,6 +744,11 @@ Lido em `ov019:0x0211C468` [A] e verificado golpe a golpe no melonDS de referên
 `python3 -I remake/tools/battle_probe.py hits` (o `ydie-capture` com `--gdb-port` e o `gdb-multiarch` com
 `remake/tools/battle_gdb.py`). Na luta da rota, com `--rtc 2000-01-01T00:00:00`: 80 chamadas, 78 com dano, nenhuma
 diferença da leitura abaixo; não houve crítico nem golpe sem dano.
+
+**HP no começo.** Toda luta começa com o HP cheio, e o TP fica como estava. Na base, o HP 100 de 320 foi escrito na
+ficha antes da luta, e na luta ele virou 320. O TP 2 continuou 2. Isso foi visto numa luta livre e na rodada 0 das
+eliminatórias (`remake/tools/battle_probe.py event`). Se o máximo sobe no mesmo quadro em que o HP enche, o HP vai ao
+máximo novo; se sobe 200 quadros depois, o HP fica onde estava. Depois da luta, a ficha guarda o HP com que ela acabou.
 
 **Quem chama.** O dano é chamado de `ov019:0x02124468`, `0x0212551C` e `0x02125538`, com r0 = lutador alvo, r1 = a
 ação (o golpe em `+0x20`, o atacante em `+0xE4`) e r2 = a posição. Devolve 0 (nada), 1 (sem dano) ou 2.

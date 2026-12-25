@@ -86,7 +86,8 @@ void test_round_trip_of_the_growth_fields() {
     f.titles_won = {{"title_8", 0}, {"title_2", 1}, {"title_8", 1}};
     d.deadline_extended = true, d.deadline_override = 5760, d.hatch_at = 1234;
     f.facilities[1].level = 2;
-    f.rank = 3;
+    f.rank = 8;  // the championship's (docs/desenho-remake-campeonato.md)
+    f.classification = 2;
     f.rng = 0xFFFFFFFFFFFFFFFFull;  // past what a JSON integer of the core holds
     f.early_check_day = 33;
     f.guide.seen = {"botamon", "koromon"};
@@ -97,6 +98,13 @@ void test_round_trip_of_the_growth_fields() {
     CHECK(back && *back == f);
     const json::Value v = farm_to_json(f);
     CHECK(v.find("rng")->as_string() == "ffffffffffffffff");
+    CHECK(v.find("classification") && v.find("classification")->as_int() == 2);
+    json::Value four = v;
+    four.set("classification", int64_t(4));
+    CHECK(!farm_from_json(four, botamon_table(), error));  // 0 to 3
+    json::Value ten = v;
+    ten.set("rank", int64_t(10));
+    CHECK(!farm_from_json(ten, botamon_table(), error));  // 0 to 9
     CHECK(v.find("digimon")->items()[0].find("affinity")->find("insect_plant")->as_int() == -7);
     json::Value bad_rng = v;
     bad_rng.set("rng", "xyz");

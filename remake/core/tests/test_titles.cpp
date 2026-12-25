@@ -265,6 +265,21 @@ void test_prepare() {
     CHECK(free && free->kind == 2 && free->field == 2 && free->sides[1].size() == 1);
 }
 
+// Every battle starts with the HP full and the TP as it is (remake/tools/battle_probe.py event and a free battle on the
+// port: HP 100 of 320 written at the base became 320 when the battle began, TP 2 stayed 2).
+void test_a_battle_starts_with_full_hp() {
+    const BattleData d = data();
+    Farm f = farm();
+    f.digimon[0].hp = 1;
+    f.digimon[0].tp = 7;
+    EntryRefusal why = EntryRefusal::NoData;
+    const auto s = prepare(f, d, "title_0", {0}, {}, why);
+    CHECK(s && s->sides[0][0].hp == 500 && s->sides[0][0].max_hp == 500 && s->sides[0][0].tp == 7);
+    const auto free = prepare(f, d, "free:0", {0}, {}, why);
+    CHECK(free && free->sides[0][0].hp == 500 && free->sides[0][0].tp == 7);
+    CHECK(f.digimon[0].hp == 1);  // the farm's record keeps its HP until the battle's end writes it
+}
+
 void test_finish_title() {
     const BattleData d = data();
     const GrowthData g = growth();
@@ -324,6 +339,59 @@ void test_finish_title() {
     const Farm before = gone;
     r = finish(gone, d, g, "title_0", gs, result(true));
     CHECK(r.refusal == Refusal::NotEntered && r.events.empty() && gone == before);
+}
+
+// docs/plano-remake-campeonato.md, task 4: reaching rank 4 gives the preliminaries (ov008:0x02114B48). The fixture's
+// steps get a fourth one, rank 3 -> 4 at one title of group 1 (the Summer Cup).
+void test_rank_four_qualifies() {
+    const BattleData d = data(replace_once(titles_layer(), "{\"group\": 1, \"titles\": 1}]",
+                                           "{\"group\": 1, \"titles\": 1}, {\"group\": 1, \"titles\": 1}]"));
+    const GrowthData g = growth();
+    EntryRefusal why;
+    Farm f = farm(at_day(kSummerCupDay, 600));
+    f.rank = 3;
+    CommandResult r = finish(f, d, g, "title_2", *prepare(f, d, "title_2", {0}, {}, why), result(true));
+    CHECK(f.rank == 4 && f.classification == 1);
+    const auto up = std::find_if(r.events.begin(), r.events.end(), [](const Event& e) {
+        return e.kind == EventKind::RankUp;
+    });
+    CHECK(up != r.events.end() && up + 1 != r.events.end() && (up + 1)->kind == EventKind::Qualified &&
+          (up + 1)->outcome == 1);
+    // already qualified for the championship: it stays 2, no event
+    Farm two = farm(at_day(kSummerCupDay, 600));
+    two.rank = 3;
+    two.classification = 2;
+    r = finish(two, d, g, "title_2", *prepare(two, d, "title_2", {0}, {}, why), result(true));
+    CHECK(two.rank == 4 && two.classification == 2 &&
+          std::none_of(r.events.begin(), r.events.end(), [](const Event& e) { return e.kind == EventKind::Qualified; }));
+}
+
+// At rank 8 the win that completes the year's titles (BattleData's titles below kYearTitles: 61 in the real layer, 3
+// in the fixture; each counted once, as ov008:0x02114B48 marks them) raises the rank to 9 (docs/rom-facts.md, "Rank").
+void test_rank_nine_with_every_title() {
+    const BattleData d = data();
+    const GrowthData g = growth();
+    EntryRefusal why;
+    Farm f = farm();
+    f.rank = 8;
+    f.titles_won = {{"title_1", 0}, {"title_2", 0}};
+    CommandResult r = finish(f, d, g, "title_0", *prepare(f, d, "title_0", {0}, {}, why), result(true));
+    const auto up = std::find_if(r.events.begin(), r.events.end(), [](const Event& e) {
+        return e.kind == EventKind::RankUp;
+    });
+    CHECK(f.rank == 9 && up != r.events.end() && up->outcome == 9);
+    // one title missing: it stays 8
+    Farm missing = farm();
+    missing.rank = 8;
+    missing.titles_won = {{"title_1", 0}, {"title_1", 1}};
+    finish(missing, d, g, "title_0", *prepare(missing, d, "title_0", {0}, {}, why), result(true));
+    CHECK(missing.rank == 8);
+    // every title, but not at rank 8: no jump to 9
+    Farm seven = farm();
+    seven.rank = 7;
+    seven.titles_won = {{"title_1", 0}, {"title_2", 0}};
+    finish(seven, d, g, "title_0", *prepare(seven, d, "title_0", {0}, {}, why), result(true));
+    CHECK(seven.rank == 7);
 }
 
 void test_free_battle() {
@@ -479,11 +547,14 @@ int main() {
     test_offers();
     test_refusals();
     test_prepare();
+    test_a_battle_starts_with_full_hp();
     test_finish_title();
     test_free_battle();
     test_injury();
     test_night_and_deadline();
     test_battle_stage_clock();
+    test_rank_four_qualifies();
+    test_rank_nine_with_every_title();
     if (failures) std::fprintf(stderr, "%d check(s) failed\n", failures);
     return failures ? 1 : 0;
 }

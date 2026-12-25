@@ -197,3 +197,27 @@ func test_replay_last_appears_after_a_battle() -> bool:
 	menu.free()
 	core.free()
 	return ok
+
+
+## docs/plano-remake-campeonato.md, task 7: the event of autumn day 5 in the list, with its rounds and, without the
+## classification, why it is closed.
+func test_the_event_row() -> bool:
+	TranslationServer.set_locale("pt")
+	var edits := {'"minutes": 520,': '"minutes": %d,' % ((2 * 8 + 4) * 1440 + 480), '"classification": 0':
+		'"classification": 1'}
+	var core := _koromon("event_row", edits)
+	var menu := await _menu(core)
+	var line := _line(menu, "event_qualifiers")
+	var ok: bool = String(line.get("text", "")).contains("3 lutas") and line.get("refusal", "x") == ""
+	ok = ok and not String(line.get("text", "")).contains("Inscrição")
+	menu.free()
+	core.free()
+	edits.erase('"classification": 0')
+	var closed := _koromon("event_row_closed", edits)
+	menu = await _menu(closed)
+	ok = ok and _line(menu, "event_qualifiers").get("refusal", "") == "Ainda não classificado"
+	if not ok:
+		print("event row: %s" % [menu.shown()])
+	menu.free()
+	closed.free()
+	return ok

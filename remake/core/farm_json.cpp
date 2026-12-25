@@ -119,6 +119,7 @@ json::Value farm_to_json(const Farm& f) {
     }
     out.set("facilities", facilities);
     out.set("rank", int64_t(f.rank));
+    out.set("classification", int64_t(f.classification));
     out.set("rng", hex16(f.rng));
     if (f.early_check_day) out.set("early_check_day", int64_t(*f.early_check_day));
     json::Value seen = json::Value::array();
@@ -218,6 +219,7 @@ std::optional<Farm> farm_from_json(const json::Value& v, const SpeciesTable& tab
     for (const json::Value& e : v.find("facilities")->items())
         f.facilities.push_back(Facility{e.find("id")->as_string(), u(e, "level")});
     f.rank = u(v, "rank");
+    f.classification = u(v, "classification");
     f.rng = from_hex16(v.find("rng")->as_string());
     if (const json::Value* day = v.find("early_check_day")) f.early_check_day = uint32_t(day->as_int());
     const json::Value& guide = *v.find("guide");

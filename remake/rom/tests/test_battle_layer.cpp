@@ -134,6 +134,25 @@ int main(int argc, char** argv) {
                    e.start_minute == 420 && e.end_minute == 910;
         }));
     }
+    // the qualifiers and the championship (docs/desenho-remake-campeonato.md, "Os eventos")
+    CHECK(titles.events.size() == 2);
+    if (titles.events.size() == 2) {
+        const EventEntry& q = titles.events[0];
+        const EventEntry& c = titles.events[1];
+        const auto sizes = [](const EventEntry& e) {
+            std::vector<size_t> n;
+            for (const auto& r : e.rounds) n.push_back(r.size());
+            return n;
+        };
+        CHECK(q.index == 0 && q.prize == 50000 && sizes(q) == (std::vector<size_t>{6, 6, 4}) && q.field == 10);
+        CHECK(c.index == 1 && c.prize == 300000 && sizes(c) == (std::vector<size_t>{4, 3, 2, 2, 1}) && c.field == 10);
+        CHECK(q.name == text.at(799) && c.name == text.at(800) && q.rule == text.at(801));
+        if (sizes(q).size() == 3 && sizes(c).size() == 5)
+            CHECK(q.rounds[0][0].record == 71 && c.rounds[4][0].record == 98 && c.rounds[4][0].name == text.at(901));
+        CHECK(std::all_of(q.rounds.begin(), q.rounds.end(), [](const auto& r) {
+            return std::all_of(r.begin(), r.end(), [](const EventTeamEntry& t) { return t.team.size() == 3; });
+        }));
+    }
     CHECK(titles.models.size() == 120 && titles.bands.size() == 10);
     if (!titles.models.empty()) CHECK(titles.models[0].index == 456 && titles.models[0].stars >= 1);
     CHECK(titles.rank_steps.size() == 7 && titles.rank_steps[0] == std::make_pair(0u, 2u));
@@ -141,6 +160,14 @@ int main(int argc, char** argv) {
     // the documents
     CHECK(valid("battle", battle_layer_json(t)));
     CHECK(valid("titles", titles_layer_json(titles, species)));
+    const auto tdoc = core::json::parse(titles_layer_json(titles, species));
+    const core::json::Value* events = tdoc ? tdoc->find("events") : nullptr;
+    CHECK(events && events->items().size() == 2);
+    if (events && events->items().size() == 2) {
+        const core::json::Value& c = events->items()[1];
+        CHECK(c.find("id") && c.find("id")->as_string() == "event_championship" && c.find("rounds") &&
+              c.find("rounds")->items().size() == 5 && c.find("field") && c.find("field")->as_int() == 10);
+    }
     CHECK(valid("species", base_layer_json(species)));
     const auto doc = core::json::parse(base_layer_json(species));
     CHECK(doc && doc->find("species") && (*doc->find("species")).items().at(189).find("battle"));

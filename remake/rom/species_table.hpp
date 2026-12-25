@@ -41,7 +41,7 @@ std::vector<SpeciesEntry> read_species(const ntr::Rom& rom);
 // remake-extract's format of the base layer: 2 since data/species.json (1 was species.json with index, name, sprite
 // base and stage); 4 with the battle (battle.json, titles.json, the species' battle). RomCache extracts again when
 // the cache has another.
-inline constexpr int kBaseLayerExtractor = 4;
+inline constexpr int kBaseLayerExtractor = 5;
 
 // The base layer (remake/data/schema/species.schema.json): {"layer": "base", "format": 1, "extractor": 2,
 // "species": [{id, index, name, sprite_base, stage, care: {max_satiety}, ..., battle}]}, IDs from

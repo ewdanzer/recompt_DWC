@@ -78,7 +78,8 @@ const std::string kFarmFields = R"("clock": {"minutes": 1200, "year": 0, "days":
     "facilities": [{"id": "mini_ice", "level": 0}, {"id": "empty_lot", "level": 1}], "rank": 0,
     "rng": "00000000000004d2", "early_check_day": 0, "guide": {"seen": ["botamon", "numemon"], "paths": []})";
 const std::string kV2Rookie = "{" + kFarmFields + ", \"digimon\": [{" + kRookieFields + ", \"fatigue\": 37}]}";
-const std::string kV3Rookie = "{" + kFarmFields + ", \"titles_won\": [], \"digimon\": [{" + kRookieFields +
+const std::string kV3Rookie = "{" + kFarmFields + ", \"titles_won\": [], \"classification\": 0, \"digimon\": [{" +
+                              kRookieFields +
                               ", \"stress\": 37, \"sp\": [0, 0], \"nature\": 3, \"resting\": false}]}";
 
 std::string v2_save() {
@@ -275,6 +276,35 @@ void test_v2_to_v3() {
     CHECK(p.outcome == LoadOutcome::Migrated && p.copy_before_migration == 2 && p.farm == *r.farm);
 }
 
+// v3 -> v4 (docs/desenho-remake-campeonato.md, "Save v4"): the classification, 1 for a farm already at rank 4 or past.
+std::string v3_with_rank(int64_t rank) {
+    return sealed(good_main(), [rank](json::Value& v) {
+        v.set("version", int64_t(3));
+        json::Value farm = *v.find("farm");
+        farm.erase("classification");
+        farm.set("rank", rank);
+        v.set("farm", farm);
+    });
+}
+void test_v3_to_v4() {
+    const SaveRead five = read_save(v3_with_rank(5), botamon_table());
+    if (!five.farm) std::fprintf(stderr, "%s\n", five.error.c_str());
+    CHECK(five.status == SaveStatus::Migrated && five.version == 3 && five.farm && five.farm->classification == 1 &&
+          five.farm->rank == 5);
+    const SaveRead four = read_save(v3_with_rank(4), botamon_table());
+    CHECK(four.farm && four.farm->classification == 1);
+    const SaveRead three = read_save(v3_with_rank(3), botamon_table());
+    CHECK(three.status == SaveStatus::Migrated && three.farm && three.farm->classification == 0);
+    // a v4 with a classification past 3 is a broken save
+    const std::string past = sealed(good_main(), [](json::Value& v) {
+        json::Value farm = *v.find("farm");
+        farm.set("classification", int64_t(4));
+        v.set("farm", farm);
+    });
+    CHECK(read_save(past, botamon_table()).status == SaveStatus::Invalid);
+    CHECK(kSaveVersion == 4);
+}
+
 void test_v3_fields() {
     Farm f = slice_farm();
     f.digimon[0].sp = {11, 19};
@@ -283,7 +313,7 @@ void test_v3_fields() {
     f.digimon[0].resting = true;
     f.titles_won = {{"title_8", 0}};
     const SaveRead r = read_save(write_save(f, 1, kMainAt), botamon_table());
-    CHECK(r.status == SaveStatus::Ok && r.version == kSaveVersion && kSaveVersion == 3 && r.farm && *r.farm == f);
+    CHECK(r.status == SaveStatus::Ok && r.version == kSaveVersion && r.farm && *r.farm == f);
     const std::string sp30 = sealed(good_main(), [](json::Value& v) {
         json::Value sp = json::Value::array();
         sp.push(int64_t(0));
@@ -295,7 +325,7 @@ void test_v3_fields() {
     const std::string stress = sealed(good_main(), [](json::Value& v) { set_digimon_field(v, "stress", int64_t(101)); });
     CHECK(read_save(stress, botamon_table()).status == SaveStatus::Invalid);
     const std::string fatigue = sealed(good_main(), [](json::Value& v) { set_digimon_field(v, "fatigue", int64_t(1)); });
-    CHECK(read_save(fatigue, botamon_table()).status == SaveStatus::Invalid);  // a v3 has no fatigue
+    CHECK(read_save(fatigue, botamon_table()).status == SaveStatus::Invalid);  // a v3 or later has no fatigue
 }
 
 void test_broken_main() {
@@ -303,7 +333,7 @@ void test_broken_main() {
     CHECK(restored(p) && p.keep_main && !p.keep_backup && !p.error.empty());
     const std::string stage = edited(good_main(), [](json::Value& v) { set_digimon_field(v, "stage", "x"); });
     CHECK(restored(plan(stage, good_backup())));
-    const std::string newer = sealed(good_main(), [](json::Value& v) { v.set("version", int64_t(4)); });
+    const std::string newer = sealed(good_main(), [](json::Value& v) { v.set("version", kSaveVersion + 1); });
     const LoadPlan n = plan(newer, good_backup());
     CHECK(restored(n) && n.keep_main);
     CHECK(read_save(newer, botamon_table()).status == SaveStatus::TooNew);
@@ -346,6 +376,7 @@ int main() {
     test_migration();
     test_v1_to_v2();
     test_v2_to_v3();
+    test_v3_to_v4();
     test_v3_fields();
     test_broken_main();
     test_both_broken_and_none();

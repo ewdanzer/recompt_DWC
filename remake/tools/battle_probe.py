@@ -11,6 +11,7 @@
     python3 -I remake/tools/battle_probe.py rewards [--native N] [--rom R] [--save F] [--species S] --out FILE.json
     python3 -I remake/tools/battle_probe.py levels|timeup|clock|anims [--native N] [--rom R] [--save F] [--species S]
                                                  [--hp P/PMAX:O/OMAX] --out FILE.json[l]
+    python3 -I remake/tools/battle_probe.py event [--native N] [--rom R] [--save F] [--species S] --out FILE.json
 
 hits: runs ydie-capture with melonDS's GDB stub and gdb-multiarch with remake/tools/battle_gdb.py; every call of the
 damage function, ov019:0x0211C468 [A], becomes one JSON line (the fighters, the move, the field, the adjustment, the
@@ -40,6 +41,15 @@ HP 1) and then a harmless one, to compare the farm clock and the units the base 
 again (state + 0xC4, docs/rom-facts.md "Os minutos da luta") with each battle's length. anims: a free battle sampled every
 2 frames: each fighter's state (+0x17C, +0x168, +0x84), HP and the animation sequence its sprite shows, found by
 matching the animation banks in RAM with the fighter's own digimon/<base>_main.nanr.
+
+event (docs/plano-remake-campeonato.md, task 9): from the slice save, autumn's fifth day at 8:00 of year 0 and the
+classification 1 written (*(state + 4) + 0x4D8), the match menu's Championship face to the qualifiers' round 0, won
+against opponents that cannot hurt and fall at a hit. HP 100 and TP 2 written at the base: the battle starts with the
+HP full and the TP as it was (as every battle: a free battle does the same). At the screen between the rounds (ov010)
+it checks the recovery of HP and TP, 3 x (max / 10) up to the max (the max HP raised to 5000 once the battle has
+filled the HP, so the HP's is seen too: below its max the Digimon also heals itself with its SP, +300 a time), the renown (+3), the round (+0xCEC = 1) and that the teams of rounds 0 and 1
+are those of one of the opponent records 71..76 and 77..82 (arm9:0x020EEE64). Prints "event: all checks passed" and
+exits 0 when everything matches.
 
 The tables the check needs (levels, critical chances, fields) come from the game's RAM, in the output's first line;
 the output stays in build/. Exits 77 without the ROM, ydie-capture or gdb-multiarch; 1 if a call does not match.
@@ -555,6 +565,124 @@ def run_rewards(args):
     return 0 if all(d.get("home") and d.get("exit") == 0 for d in doc.values()) else 1
 
 
+# event: the classification (*(state + 4) + 0x4D8), the opponent records and the models they point at (battle_tables.cpp)
+CLASSIFICATION = 0x4D8
+OPPONENTS, OPPONENT_SIZE, MODELS, MODEL_SIZE, EMPTY_MODEL = 0x020EEE64, 0x14, 0x020E5564, 0x44, 228
+EVENT_DAY = (2 * 8 + 4) * 1440 + 480  # autumn's fifth day at 8:00 (ov010:0x02119950)
+
+
+def opponent_species(arm9, record):
+    """The species of the models of an opponent record, in order, without the empty places."""
+    out = []
+    for k in range(3):
+        model = struct.unpack_from("<I", arm9, OPPONENTS - 0x02000000 + OPPONENT_SIZE * record + 4 * k)[0]
+        species = arm9[MODELS - 0x02000000 + MODEL_SIZE * model]
+        if species != EMPTY_MODEL:
+            out.append(species)
+    return out
+
+
+def run_event(args):
+    """event: the qualifiers' round 0 on the port and the screen between the rounds (above)."""
+    arm9 = arm9_bytes(args)
+    g = open_base(args, "event")
+    doc = {}
+    try:
+        state = g.u32(STATE)
+        extra = g.u32(state + 4)
+        mine = first_record(g)
+        g.write(mine, args.species if args.species is not None else 50)
+        g.write(MINUTES, EVENT_DAY)
+        g.write(extra + CLASSIFICATION, 1)
+        g.run(300)
+        g.write(mine + 0x58, 100)                             # HP 100 of 320 and TP 2, before the battle loads
+        g.write(mine + 0x5C, 2)
+        renown_before = s32(g.u32(mine + 0x20))
+        g.tap(219, 178, 100)                                  # the door icon
+        g.tap(86, 145, 100)                                   # Battle
+        doc["menu"] = until(g, MATCH_MENU, 1000)
+        g.run(150)
+        g.drag(200, 150, 60, 150, 20, 120)                    # turns the cube to Championship
+        g.run(60)
+        g.tap(105, 85, 150)
+        g.tap(105, 85, 250)
+        for x, y, wait in ENTRY_TAPS:                         # "enter the championship?" Yes, the team, Battle
+            g.tap(x, y, wait)
+        seen = started(g, {})
+        doc.update({k: seen.get(k) for k in ("started", "battle_kind", "title", "prize", "rounds", "teams")})
+        if not seen["started"]:
+            raise RuntimeError("the qualifiers did not start")
+        team0 = records_of(g, state, 0)
+        doc["hp_loaded"] = s32(g.u32(team0[0] + 0x58))
+        doc["max_hp_start"] = s32(g.u32(team0[0] + 0x60))
+        for r in team0:
+            g.write(r + LEVELS, 24)                           # attack level 24; defense and AP 24: nothing hurts it
+            for k in [1] + list(range(4, 9)):
+                g.write(r + LEVELS + 4 * k, 24)
+        for r in records_of(g, state, 1):
+            g.write(r + 0x60, 1)
+            g.write(r + 0x58, 1)
+            for k in [0, 1] + list(range(4, 9)):              # no attack, no defense
+                g.write(r + LEVELS + 4 * k, 0)
+        # the HP goes to the max when the battle begins (some 600 frames after the overlay); the max is raised after
+        # (raised with the fill itself, the battle fills to the new max: 200 frames later it does not)
+        raised_max = 5000
+        start, hp_start, filled, hp_end, tp_end, overlays = g.frame, None, None, None, None, []
+        while g.frame < start + 12000:
+            rnd = g.u32(state + 0xCEC)
+            if rnd == 0:
+                hp_end, tp_end = s32(g.u32(team0[0] + 0x58)), s32(g.u32(team0[0] + 0x5C))
+                if hp_start is None and hp_end != doc["hp_loaded"]:
+                    hp_start, filled = hp_end, g.frame
+                if filled is not None and g.frame >= filled + 200 and s32(g.u32(team0[0] + 0x60)) != raised_max:
+                    g.write(team0[0] + 0x60, raised_max)
+            here = list(g.overlay())
+            if not overlays or overlays[-1] != here:
+                overlays.append(here)
+            if rnd == 1 and BATTLE not in here:
+                break
+            g.run(4)
+        g.run(300)                                            # the screen between the rounds sets the next team
+        r = team0[0]
+        doc.update({"overlays": overlays, "hp_start": hp_start, "hp_end": hp_end, "tp_end": tp_end, "hp": s32(g.u32(r + 0x58)),
+                    "max_hp": s32(g.u32(r + 0x60)), "tp": s32(g.u32(r + 0x5C)), "max_tp": s32(g.u32(r + 0x64)),
+                    "renown": s32(g.u32(mine + 0x20)) - renown_before, "round": g.u32(state + 0xCEC),
+                    "won_flag": g.u32(state + 0xCF4), "teams_between": teams_of(g, state),
+                    "between_overlay": list(g.overlay())})
+    finally:
+        doc["exit"] = g.close()
+    recover = lambda value, top: min(top, value + 3 * (top // 10))  # noqa: E731 (ov019:0x02115C90)
+    team = lambda teams, k: next((t["species"] for t in teams or [] if t["team"] == k), None)  # noqa: E731
+    sets = lambda first, last: [opponent_species(arm9, n) for n in range(first, last + 1)]  # noqa: E731
+    checks = {
+        "qualifiers set up (kind 0, rounds 3, prize 50000)":
+            (doc.get("battle_kind"), doc.get("rounds"), doc.get("prize")) == (0, 3, 50000),
+        "the battle starts with the HP full (100 written at the base) and the TP as it was":
+            doc.get("hp_loaded") == 100 and doc.get("hp_start") == doc.get("max_hp_start") and doc.get("tp_end") == 2,
+        "round 0 won, to the screen between the rounds (ov010)":
+            doc.get("round") == 1 and MATCH_MENU in doc.get("between_overlay", []),
+        "HP: 3 x (max / 10)": doc.get("hp_end") is not None and doc.get("hp_end") < doc.get("max_hp", 0) and
+            doc.get("hp") == recover(doc["hp_end"], doc.get("max_hp", 0)),
+        "TP: 3 x (max / 10)": doc.get("tp_end") is not None and doc.get("tp") ==
+            recover(doc["tp_end"], doc.get("max_tp", 0)),
+        "renown +3": doc.get("renown") == 3,
+        "round 0's team is one of records 71..76": team(doc.get("teams"), 1) in sets(71, 76),
+        "round 1's team is one of records 77..82": team(doc.get("teams_between"), 1) in sets(77, 82),
+        "the game ended well": doc.get("exit") == 0,
+    }
+    doc["checks"] = checks
+    os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
+    with open(args.out, "w") as f:
+        f.write(json.dumps(doc) + "\n")
+    for name, ok in checks.items():
+        print(("ok    " if ok else "FAIL  ") + name)
+    if all(checks.values()):
+        print("event: all checks passed")
+        return 0
+    print(json.dumps(doc))
+    return 1
+
+
 def hp_spec(text):
     """"P/PMAX:O/OMAX" -> {0: (P, PMAX), 1: (O, OMAX)}"""
     sides = [tuple(int(v) for v in side.split("/")) for side in text.split(":")]
@@ -756,7 +884,7 @@ def anim_summary(doc):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("mode", choices=["hits", "check", "moves", "menu", "levels", "timeup", "clock", "anims",
-                                    "rewards"])
+                                    "rewards", "event"])
     p.add_argument("--hp", default="30000/30000:30000/30000")
     p.add_argument("--native")
     p.add_argument("--species", type=int)
@@ -788,6 +916,8 @@ def main():
         sys.exit(run_anims(args))
     if args.mode == "rewards":
         sys.exit(run_rewards(args))
+    if args.mode == "event":
+        sys.exit(run_event(args))
     if args.mode in ("timeup", "clock"):
         sys.exit(run_fights(args))
     sys.exit(run_hits(args))

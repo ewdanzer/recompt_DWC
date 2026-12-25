@@ -205,6 +205,53 @@ void test_errors_name_the_path() {
     CHECK(fails("", titles, "battle: empty while titles is not"));
 }
 
+// docs/plano-remake-campeonato.md, task 2: the events of the titles layer.
+void test_events_load() {
+    const BattleData d = fixture();
+    CHECK(d.events().size() == 2);
+    const EventData* q = d.event("event_qualifiers");
+    const EventData* c = d.event("event_championship");
+    CHECK(q && c && d.event("nope") == nullptr);
+    if (!q || !c) return;
+    CHECK(q->index == 0 && q->prize == 5000 && q->field == 1 && q->kind == 0 && q->team_size == 3 &&
+          q->name == "Qualifiers" && q->rule == "Invented rule");
+    CHECK(q->rounds.size() == 3 && q->rounds[0].size() == 2 && q->rounds[2].size() == 1);
+    CHECK(c->rounds.size() == 5 && c->index == 1 && c->prize == 30000);
+    CHECK(q->rounds[0][1].name == "Team A2" && q->rounds[0][1].team.size() == 3 &&
+          q->rounds[0][1].team[0].species == "tokomon" && q->rounds[0][1].team[0].hp == 310);
+    CHECK(c->rounds[4][0].team.size() == 1 && c->rounds[4][0].team[0].species == "andromon");
+
+    std::string error;
+    const std::string battle = battle_layer(), titles = titles_layer();
+    auto fails = [&](const std::string& t, const std::string& expected) {
+        error.clear();
+        const bool refused = !load(battle, t, error);
+        if (!refused || error.find(expected) == std::string::npos)
+            std::fprintf(stderr, "expected \"%s\", got \"%s\"\n", expected.c_str(), error.c_str());
+        return refused && error.find(expected) != std::string::npos;
+    };
+    CHECK(fails(replace_once(titles, "{\"name\": \"Team A1\", \"team\": [{\"species\": \"koromon\"",
+                             "{\"name\": \"Team A1\", \"team\": [{\"species\": \"ghostmon\""),
+                "titles: events[0].rounds[0].teams[0].team[0].species: unknown species ghostmon"));
+    const size_t from = titles.find("\"rounds\": [{\"teams\"", titles.find("event_championship"));
+    const size_t to = titles.find("],\n    \"free_battle\"");  // the championship and the events end there
+    std::string no_rounds = titles;
+    no_rounds.replace(from, to - from, "\"rounds\": []}");
+    CHECK(fails(no_rounds, "titles: events[1].rounds: minItems 1"));
+    CHECK(fails(replace_once(titles, "\"id\": \"event_championship\"", "\"id\": \"event_qualifiers\""),
+                "titles: duplicate id event_qualifiers"));
+    CHECK(fails(replace_once(titles, "\"id\": \"event_qualifiers\"", "\"id\": \"title_0\""),
+                "titles: duplicate id title_0"));
+
+    // a layer without events (the ones before the b3) has none
+    const size_t start = titles.find("\n    \"events\": [");
+    const size_t end = titles.find("\n    \"free_battle\"");
+    std::string without = titles;
+    without.erase(start, end - start);
+    const auto old = load(battle, without, error);
+    CHECK(old && old->events().empty() && old->event("event_qualifiers") == nullptr);
+}
+
 void test_empty_layers() {
     std::string error;
     const auto d = load("", "", error);
@@ -226,6 +273,7 @@ int main() {
     test_free_battle();
     test_errors_name_the_path();
     test_empty_layers();
+    test_events_load();
     if (failures) std::fprintf(stderr, "%d check(s) failed\n", failures);
     else std::printf("battle data: all checks passed\n");
     return failures ? 1 : 0;

@@ -11,6 +11,10 @@
     "format": {"const": 1},
     "extractor": {"description": "remake-extract's format, in the base layer", "type": "integer", "minimum": 1},
     "titles": {"type": "array", "items": {"$ref": "#/$defs/title"}},
+    "events": {
+      "description": "the qualifiers and the championship (docs/desenho-remake-campeonato.md); without it, no event",
+      "type": "array", "items": {"$ref": "#/$defs/event"}
+    },
     "free_battle": {
       "type": "object", "required": ["kind", "field", "rotation", "models", "bands"], "additionalProperties": false,
       "properties": {
@@ -92,6 +96,39 @@
         "strategy": {"enum": ["normal", "special", "support"]},
         "sp": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/$defs/sp"}},
         "nature": {"type": "integer", "minimum": 0, "maximum": 7}
+      }
+    },
+    "event": {
+      "type": "object", "required": ["id", "index", "name", "prize", "field", "kind", "team_size", "rounds"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "index": {"description": "the original's +0xCE8: 0 qualifiers, 1 championship", "type": "integer", "minimum": 0, "maximum": 1},
+        "name": {"type": "string"},
+        "rule": {"description": "the condition's text, shown when the event is closed", "type": "string"},
+        "prize": {"$ref": "#/$defs/money"},
+        "field": {"$ref": "#/$defs/field"},
+        "kind": {"$ref": "#/$defs/kind"},
+        "team_size": {"type": "integer", "minimum": 1, "maximum": 3},
+        "rounds": {
+          "type": "array", "minItems": 1, "maxItems": 5,
+          "items": {
+            "type": "object", "required": ["teams"], "additionalProperties": false,
+            "properties": {
+              "teams": {
+                "description": "the round's opponent is drawn among them",
+                "type": "array", "minItems": 1, "maxItems": 6,
+                "items": {
+                  "type": "object", "required": ["name", "team"], "additionalProperties": false,
+                  "properties": {
+                    "name": {"type": "string"},
+                    "team": {"type": "array", "minItems": 1, "maxItems": 3, "items": {"$ref": "#/$defs/member"}}
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     },
     "title": {

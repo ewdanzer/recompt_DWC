@@ -97,9 +97,36 @@ static func _title(index: int, name: String, group: int, season: int, day: int, 
 		"max_stage": stage_max, "field": 1, "fee": fee, "prize": prize, "kind": 1, "team": team}
 
 
+## The two events of remake/core/tests/battle_fixture.hpp (events_layer), invented and smaller: the qualifiers (rounds
+## of 2, 2 and 1 teams, prize 5000) and the championship (2, 1, 1, 1 and 1 teams, prize 30000).
+static func events() -> Array:
+	var trio := func(a: String, b: String, c: String, k: int) -> Array:
+		return [_member(a, k), _member(b, k), _member(c, k)]
+	var team := func(name: String, members: Array) -> Dictionary:
+		return {"name": name, "team": members}
+	var qualifiers := [
+		{"teams": [team.call("Team A1", trio.call("koromon", "tokomon", "pagumon", 0)),
+			team.call("Team A2", trio.call("tokomon", "koromon", "pagumon", 1))]},
+		{"teams": [team.call("Team B1", trio.call("pagumon", "koromon", "tokomon", 2)),
+			team.call("Team B2", [_member("numemon", 2)])]},
+		{"teams": [team.call("Team C1", trio.call("numemon", "pagumon", "koromon", 3))]}]
+	var championship := [
+		{"teams": [team.call("Team D1", trio.call("koromon", "tokomon", "pagumon", 4)),
+			team.call("Team D2", [_member("numemon", 4)])]},
+		{"teams": [team.call("Team E1", trio.call("numemon", "tokomon", "koromon", 5))]},
+		{"teams": [team.call("Team F1", trio.call("pagumon", "numemon", "tokomon", 6))]},
+		{"teams": [team.call("Team G1", trio.call("monzaemon", "koromon", "pagumon", 6))]},
+		{"teams": [team.call("Team H1", [_member("andromon", 7)])]}]
+	return [
+		{"id": "event_qualifiers", "index": 0, "name": "Qualifiers", "rule": "Invented rule", "prize": 5000, "field": 1,
+			"kind": 0, "team_size": 3, "rounds": qualifiers},
+		{"id": "event_championship", "index": 1, "name": "Championship", "rule": "Invented rule", "prize": 30000,
+			"field": 2, "kind": 0, "team_size": 3, "rounds": championship}]
+
+
 ## Four titles (the Spring Cup on spring day 1, the Rookie Cup of spring day 5, the Summer Cup of summer day 1, the
 ## Bloom Cup of spring day 8: the third of group 0, so a farm can reach rank 2 in its first spring); six free models in
-## three bands; ranks rise at 2 then 3 titles of group 0, then 1 of group 1.
+## three bands; ranks rise at 2 then 3 titles of group 0, then 1 of group 1. The two events (events()).
 static func titles_layer() -> String:
 	var titles := [
 		_title(0, "Spring Cup", 0, 0, 1, 3, 2, 6, 100, 1000,
@@ -114,7 +141,7 @@ static func titles_layer() -> String:
 	for p in picks:
 		models.append({"id": "free_%d" % p[0], "index": p[0], "name": "Team %d" % p[0], "prize": p[2],
 			"stars": p[3], "member": _member(p[1], p[3])})
-	return JSON.stringify({"layer": "base", "format": 1, "extractor": 4, "titles": titles,
+	return JSON.stringify({"layer": "base", "format": 1, "extractor": 4, "titles": titles, "events": events(),
 		"free_battle": {"kind": 2, "field": 2, "rotation": "draw", "models": models,
 			"bands": [{"seasons": [["free_10"], [], [], []], "general": ["free_11"]},
 				{"seasons": [["free_12"], ["free_12"], [], []], "general": ["free_13"]},

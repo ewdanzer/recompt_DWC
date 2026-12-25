@@ -69,6 +69,7 @@ add_library(remake_core STATIC
   core/damage.cpp
   core/battle.cpp
   core/titles.cpp
+  core/events.cpp
   core/training.cpp
   core/evolution.cpp
   core/guide.cpp
@@ -115,6 +116,9 @@ if(YDIE_BUILD_TESTS)
   add_executable(test_titles core/tests/test_titles.cpp)
   target_link_libraries(test_titles PRIVATE remake_core)
   add_test(NAME remake_core_titles COMMAND test_titles)
+  add_executable(test_events core/tests/test_events.cpp)
+  target_link_libraries(test_events PRIVATE remake_core)
+  add_test(NAME remake_core_events COMMAND test_events)
   add_executable(test_recovery core/tests/test_recovery.cpp)
   target_link_libraries(test_recovery PRIVATE remake_core)
   add_test(NAME remake_core_recovery COMMAND test_recovery)
@@ -236,6 +240,15 @@ if(YDIE_BUILD_TESTS)
                      $<TARGET_FILE:battle_oracle> "${CMAKE_BINARY_DIR}/remake/extract-test/a")
     set_tests_properties(remake_battle_rewards PROPERTIES FIXTURES_REQUIRED "remake_slice_save;remake_base_layer"
                          TIMEOUT 900 LABELS long SKIP_RETURN_CODE 77)
+    # The qualifiers' round 0 on the port and the screen between the rounds: the recovery, the renown, the round and
+    # the teams drawn (docs/plano-remake-campeonato.md, task 9).
+    add_test(NAME remake_battle_event
+             COMMAND ${DWC_PYTHON3} -I "${CMAKE_CURRENT_SOURCE_DIR}/tools/battle_probe.py" event
+                     --native $<TARGET_FILE:dwc-native> --rom "${YDIE_ROM}" --save "${DWC_SLICE_SAVE}"
+                     --out "${PROJECT_SOURCE_DIR}/build/battle/event.json")
+    set_tests_properties(remake_battle_event PROPERTIES FIXTURES_REQUIRED "remake_slice_save;remake_base_layer"
+                         TIMEOUT 900 LABELS long SKIP_RETURN_CODE 77
+                         PASS_REGULAR_EXPRESSION "event: all checks passed")
     # The core's battles against the original's, in statistics: six match-ups, 20 battles each on the port (three at a
     # time, about 11 minutes) and 200 in the core (docs/plano-remake-batalha.md, task 15).
     add_test(NAME remake_battle_stats
@@ -396,6 +409,12 @@ if(YDIE_BUILD_TESTS AND DWC_GODOT)
            COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/battle_acceptance.py" "${DWC_GODOT}"
                    "${DWC_REMAKE_PROJECT}" "${CMAKE_BINARY_DIR}/remake/battle-acceptance")
   set_tests_properties(remake_battle_acceptance PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 900
+                       RUN_SERIAL ON SKIP_RETURN_CODE 77 LABELS display)
+  # The championship end to end, with the controller only (docs/plano-remake-campeonato.md, task 10).
+  add_test(NAME remake_event_acceptance
+           COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/event_acceptance.py" "${DWC_GODOT}"
+                   "${DWC_REMAKE_PROJECT}" "${CMAKE_BINARY_DIR}/remake/event-acceptance")
+  set_tests_properties(remake_event_acceptance PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 900
                        RUN_SERIAL ON SKIP_RETURN_CODE 77 LABELS display)
   # Frame times on this machine's GPU (60 fps budget); run alone (RUN_SERIAL), it measures the machine.
   add_test(NAME remake_perf

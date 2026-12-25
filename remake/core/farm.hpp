@@ -14,9 +14,10 @@
 namespace remake::core {
 
 // The battle's (docs/plano-remake-batalha.md, tasks 12 and 13): Fought (outcome 1 won, 0 lost; one per Digimon of the
-// player), TitleWon (id: the title), RankUp (outcome: the new rank), Rested and Woke (the infirmary).
+// player), TitleWon (id: the title), RankUp (outcome: the new rank), Rested and Woke (the infirmary). The events'
+// (docs/desenho-remake-campeonato.md): Qualified (outcome: the new classification).
 enum class EventKind { DayStarted, Hungry, Soiled, Ate, Cleaned, Trained, Evolved, Blocked, Extended, Lost, Hatched,
-                       Fought, TitleWon, RankUp, Rested, Woke };
+                       Fought, TitleWon, RankUp, Rested, Woke, Qualified };
 
 inline constexpr uint32_t kNightCounters = 540;    // what the night adds to the stage clock and the waste counter
 inline constexpr uint32_t kHungerAfterMeal = 360;  // the next drop, in stage-clock units after the last point eaten
@@ -89,6 +90,9 @@ public:
     uint32_t money = 0;  // carried: no rule of this plan spends or earns it
     std::vector<Facility> facilities;
     uint32_t rank = 0;  // the tamer's rank (state + 4, +0xAF4): it limits the stage and the capacity
+    // 0 none, 1 the preliminaries (rank 4), 2 the championship (the qualifiers won), 3 champion (state + 4, +0x4D8;
+    // written by new game arm9:0x02067150, the save loader and ov008:0x02114B48, never lowered)
+    uint32_t classification = 0;
     uint64_t rng = 0;   // the state of the farm's generator (splitmix64)
     std::optional<uint32_t> early_check_day;  // day_of_year + 32 * year of the last early evolution check
     Guide guide;

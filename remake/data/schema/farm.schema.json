@@ -4,7 +4,8 @@
   "title": "A farm",
   "description": "The core's farm (remake/core/farm.hpp): new_game.json, and the farm member of a save. Care parameters are not here: they come from the species table on load.",
   "type": "object",
-  "required": ["clock", "money", "stock", "digimon", "waste", "facilities", "rank", "rng", "guide", "titles_won"],
+  "required": ["clock", "money", "stock", "digimon", "waste", "facilities", "rank", "classification", "rng", "guide",
+               "titles_won"],
   "additionalProperties": false,
   "properties": {
     "clock": {
@@ -58,7 +59,12 @@
         "properties": {"id": {"$ref": "#/$defs/id"}, "level": {"type": "integer", "minimum": 0, "maximum": 2}}
       }
     },
-    "rank": {"description": "the tamer's rank", "type": "integer", "minimum": 0, "maximum": 7},
+    "rank": {"description": "the tamer's rank: 8 the champion's, 9 every title of a year on top", "type": "integer",
+             "minimum": 0, "maximum": 9},
+    "classification": {
+      "description": "0 none, 1 the preliminaries, 2 the championship, 3 champion (docs/desenho-remake-campeonato.md)",
+      "type": "integer", "minimum": 0, "maximum": 3
+    },
     "rng": {
       "description": "the generator's state (splitmix64), 16 hex digits",
       "type": "string",

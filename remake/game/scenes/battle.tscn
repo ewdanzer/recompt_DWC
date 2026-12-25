@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://scenes/post_fx.tscn" id="4"]
 [ext_resource type="PackedScene" path="res://ui/battle_result.tscn" id="5"]
 [ext_resource type="PackedScene" path="res://ui/orders_menu.tscn" id="6"]
+[ext_resource type="PackedScene" path="res://ui/round_panel.tscn" id="7"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_material"]
 sky_top_color = Color(0.36, 0.56, 0.85, 1)
@@ -187,4 +188,7 @@ text = "REPLAY_BACK"
 unique_name_in_owner = true
 
 [node name="Result" parent="Hud" instance=ExtResource("5")]
+unique_name_in_owner = true
+
+[node name="RoundPanel" parent="Hud" instance=ExtResource("7")]
 unique_name_in_owner = true

@@ -96,6 +96,7 @@ godot::String event_name(core::EventKind k) {
         case core::EventKind::RankUp: return "rank_up";
         case core::EventKind::Rested: return "rested";
         case core::EventKind::Woke: return "woke";
+        case core::EventKind::Qualified: return "qualified";
     }
     return "unknown";
 }
@@ -168,11 +169,35 @@ godot::String entry_refusal_name(core::EntryRefusal r) {
         case core::EntryRefusal::NoBattleData: return "no_battle_data";
         case core::EntryRefusal::NoMoney: return "no_money";
         case core::EntryRefusal::NoData: return "no_data";
+        case core::EntryRefusal::NotQualified: return "not_qualified";
     }
     return "unknown";
 }
 
 // The team's indices; nullopt when one is negative (no such Digimon).
+// "preliminaries" (classification 1) or "championship" (2) when the events hold a Qualified, else "".
+godot::String qualified_name(const std::vector<core::Event>& events) {
+    for (const core::Event& e : events)
+        if (e.kind == core::EventKind::Qualified) {
+            if (e.outcome == int32_t(core::kQualifiersClass)) return "preliminaries";
+            if (e.outcome == int32_t(core::kChampionshipClass)) return "championship";
+        }
+    return "";
+}
+
+// "normal", "special", "support"; nullopt for another.
+std::optional<std::vector<core::Strategy>> strategies_of(const godot::PackedStringArray& strategies) {
+    std::vector<core::Strategy> chosen;
+    for (int64_t k = 0; k < strategies.size(); k++) {
+        const godot::String s = strategies[k];
+        if (s == "normal") chosen.push_back(core::Strategy::Normal);
+        else if (s == "special") chosen.push_back(core::Strategy::Special);
+        else if (s == "support") chosen.push_back(core::Strategy::Support);
+        else return std::nullopt;
+    }
+    return chosen;
+}
+
 std::optional<std::vector<uint32_t>> members(const godot::PackedInt32Array& team) {
     std::vector<uint32_t> out;
     for (int64_t k = 0; k < team.size(); k++) {
@@ -347,7 +372,9 @@ bool FarmCore::save() {
     if (!started_ || save_dir_.is_empty()) return false;
     godot::DirAccess::make_dir_recursive_absolute(save_dir_);  // a failure shows when the .tmp is written
     const godot::String saved_at = godot::Time::get_singleton()->get_datetime_string_from_system();
-    const std::string text = core::write_save(farm_, table().data_version(), utf8(saved_at));
+    // an event under way is not saved: the farm of before it (invented: docs/desenho-remake-campeonato.md)
+    const core::Farm& farm = event_ ? event_->before : farm_;
+    const std::string text = core::write_save(farm, table().data_version(), utf8(saved_at));
     const godot::String main = save_dir_.path_join("farm.json");
     const godot::String tmp = save_dir_.path_join("farm.json.tmp");
     {
@@ -461,6 +488,7 @@ godot::Dictionary FarmCore::snapshot() const {
     }
     out["digimon"] = list;
     out["rank"] = farm_.rank;
+    out["classification"] = farm_.classification;
     godot::Array titles;
     for (const core::TitleWin& w : farm_.titles_won) {
         godot::Dictionary one;
@@ -619,6 +647,7 @@ godot::Array FarmCore::offers() {
     // the opponents' species of an offer: a title's team, or the models of today's free team "free:<k>"
     const auto rivals_of = [&](const core::Offer& o) {
         std::vector<std::string> species;
+        if (o.event) return species;  // drawn round by round (event_state's "next")
         if (o.title) {
             if (const core::Title* t = battle_data_->title(o.id))
                 for (const core::TeamMember& m : t->team) species.push_back(m.species);
@@ -637,6 +666,8 @@ godot::Array FarmCore::offers() {
         godot::Dictionary one;
         one["id"] = str(o.id);
         one["title"] = o.title;
+        one["event"] = o.event;
+        one["rounds"] = o.rounds;
         one["name"] = str(o.name);
         one["fee"] = o.fee;
         one["prize"] = o.prize;
@@ -685,7 +716,7 @@ godot::String FarmCore::can_enter(const godot::String& offer, const godot::Packe
 
 BattleCore* FarmCore::begin_battle(const godot::String& offer, const godot::PackedInt32Array& team,
                                    const godot::PackedStringArray& strategies) {
-    if (battle_token_) {
+    if (battle_token_ || event_) {
         last_error_ = "busy";
         return nullptr;
     }
@@ -715,15 +746,9 @@ BattleCore* FarmCore::begin_battle(const godot::String& offer, const godot::Pack
         last_error_ = entry_refusal_name(why);
         return nullptr;
     }
-    std::vector<BattleCore::Label> labels;
-    for (const auto& side : setup->sides)
-        for (const core::Combatant& c : side) {
-            const core::Species* s = table().find(table().resolve(c.species));
-            labels.push_back(s ? BattleCore::Label{s->name, s->sprite_base} : BattleCore::Label{c.species, ""});
-        }
     BattleCore* battle = memnew(BattleCore);
     std::string error;
-    if (!battle->setup(battle_data_, growth_->rules(), *setup, utf8(offer), next_battle_token_, std::move(labels),
+    if (!battle->setup(battle_data_, growth_->rules(), *setup, utf8(offer), next_battle_token_, labels_of(*setup),
                        error)) {
         memdelete(battle);
         last_error_ = str(error);
@@ -747,7 +772,8 @@ godot::Dictionary FarmCore::finish_battle(BattleCore* battle) {
     out["rank"] = farm_.rank;
     out["rank_up"] = false;
     out["events"] = events;
-    if (!battle || !battle_token_ || battle->token() != battle_token_) return out;
+    out["qualified"] = "";
+    if (!battle || !battle_token_ || battle->token() != battle_token_ || event_) return out;
     if (!battle->is_over()) battle->skip();
     const core::BattleResult result = *battle->final_result();
     // the offer as it stands before the end changes the farm: its fee, prize and whether it is a title
@@ -788,6 +814,7 @@ godot::Dictionary FarmCore::finish_battle(BattleCore* battle) {
     out["rank"] = farm_.rank;
     out["rank_up"] = std::any_of(r.events.begin(), r.events.end(),
                                  [](const core::Event& e) { return e.kind == core::EventKind::RankUp; });
+    out["qualified"] = qualified_name(r.events);
     // rever: the last battle finished, kept for this session (invented: docs/desenho-remake-ordens.md, "Rever")
     last_battle_ = LastBattle{battle->data(), battle->battle_setup(), battle->given_orders(), battle->labels(),
                               battle->offer(), offer ? offer->name : battle->offer(), result.player_won};
@@ -806,8 +833,264 @@ godot::Dictionary FarmCore::finish_battle(BattleCore* battle) {
 
 void FarmCore::abandon_battle(BattleCore* battle) {
     if (!battle || !battle_token_ || battle->token() != battle_token_) return;
+    if (event_) {
+        give_up();
+        return;
+    }
     battle_token_ = 0;
     paused_ = false;
+}
+
+std::vector<BattleCore::Label> FarmCore::labels_of(const core::BattleSetup& setup) {
+    std::vector<BattleCore::Label> labels;
+    for (const auto& side : setup.sides)
+        for (const core::Combatant& c : side) {
+            const core::Species* s = table().find(table().resolve(c.species));
+            labels.push_back(s ? BattleCore::Label{s->name, s->sprite_base} : BattleCore::Label{c.species, ""});
+        }
+    return labels;
+}
+
+BattleCore* FarmCore::start_round(const core::BattleSetup& setup) {
+    BattleCore* battle = memnew(BattleCore);
+    std::string error;
+    if (!battle->setup(event_->data, growth_->rules(), setup, event_->run.offer, next_battle_token_, labels_of(setup),
+                       error)) {
+        memdelete(battle);
+        last_error_ = str(error);
+        return nullptr;
+    }
+    battle_token_ = next_battle_token_++;
+    paused_ = true;
+    return battle;
+}
+
+BattleCore* FarmCore::begin_event(const godot::String& offer, const godot::PackedInt32Array& team,
+                                  const godot::PackedStringArray& strategies) {
+    if (battle_token_ || event_) {
+        last_error_ = "busy";
+        return nullptr;
+    }
+    if (!started_ || !battle_data_ || !battle_data_->loaded() || !growth_) {
+        last_error_ = entry_refusal_name(core::EntryRefusal::NoData);
+        return nullptr;
+    }
+    const std::optional<std::vector<uint32_t>> m = members(team);
+    if (!m) {
+        last_error_ = entry_refusal_name(core::EntryRefusal::NoSuchDigimon);
+        return nullptr;
+    }
+    const std::optional<std::vector<core::Strategy>> chosen = strategies_of(strategies);
+    if (!chosen) {
+        last_error_ = "unknown strategy";
+        return nullptr;
+    }
+    core::EntryRefusal why = core::EntryRefusal::None;
+    std::optional<core::EventRun> run = core::begin_event(farm_, *battle_data_, utf8(offer), *m, *chosen, why);
+    if (!run) {
+        last_error_ = entry_refusal_name(why);
+        return nullptr;
+    }
+    EventUnderWay e{*run, farm_, std::nullopt, {}, battle_data_};
+    e.next = core::prepare_round(farm_, *battle_data_, e.run);
+    if (!e.next) {
+        farm_ = e.before;
+        last_error_ = "no_event";
+        return nullptr;
+    }
+    event_ = std::move(e);
+    note_foe();
+    BattleCore* battle = start_round(*event_->next);
+    if (!battle) {
+        farm_ = event_->before;
+        event_.reset();
+    }
+    return battle;
+}
+
+godot::Dictionary FarmCore::finish_round(BattleCore* battle) {
+    godot::Dictionary out;
+    out["refusal"] = "no_battle";
+    out["won"] = false;
+    out["time_up"] = false;
+    out["round"] = event_ ? int64_t(event_->run.round) : int64_t(0);
+    out["rounds"] = 0;
+    out["over"] = false;
+    out["fighters"] = godot::Array();
+    if (!event_ || !battle || !battle_token_ || battle->token() != battle_token_ || !growth_) return out;
+    if (!battle->is_over()) battle->skip();
+    const core::BattleResult result = *battle->final_result();
+    const core::EventData* data = event_->data->event(event_->run.offer);
+    out["rounds"] = data ? int64_t(data->rounds.size()) : int64_t(0);
+    const std::vector<std::string> before = species_now();
+    const core::CommandResult r =
+        core::finish_round(farm_, *event_->data, *growth_, event_->run, battle->battle_setup(), result);
+    battle_token_ = 0;
+    out["refusal"] = refusal_name(r.refusal);
+    out["won"] = result.player_won;
+    out["time_up"] = result.time_up;
+    if (r.refusal != core::Refusal::None) return out;
+    godot::Array fighters;
+    const auto& side = battle->battle_setup().sides[0];
+    for (size_t k = 0; k < side.size(); k++) {
+        const int32_t i = side[k].digimon;
+        if (i < 0 || size_t(i) >= farm_.digimon.size()) continue;
+        const core::Digimon& d = farm_.digimon[size_t(i)];
+        godot::Dictionary f;
+        f["digimon"] = i;
+        f["battles"] = d.battles;
+        f["wins"] = d.wins;
+        f["renown"] = d.renown;
+        f["stress"] = d.stress;
+        f["hp"] = d.hp;
+        f["tp"] = d.tp;
+        f["fell"] = k < result.player.size() && result.player[k].fell;
+        fighters.push_back(f);
+    }
+    out["fighters"] = fighters;
+    // rever: each round is the last battle (invented: docs/desenho-remake-campeonato.md)
+    last_battle_ = LastBattle{battle->data(), battle->battle_setup(), battle->given_orders(), battle->labels(),
+                              battle->offer(), data ? data->name : battle->offer(), result.player_won};
+    emit_events(r.events, before);
+    if (!event_->run.over) {
+        event_->next = core::prepare_round(farm_, *event_->data, event_->run);  // the next opponent, drawn now
+        note_foe();
+        return out;
+    }
+    return event_end(r, out);
+}
+
+godot::Dictionary FarmCore::event_end(const core::CommandResult& r, godot::Dictionary out) {
+    const core::EventData* data = event_->data->event(event_->run.offer);
+    const bool all = data && event_->run.won == data->rounds.size();
+    out["over"] = true;
+    out["prize"] = all ? data->prize : 0u;
+    out["champion"] = all && data->index == 1;
+    out["qualified"] = qualified_name(r.events);
+    out["rank"] = farm_.rank;
+    out["rank_up"] = std::any_of(r.events.begin(), r.events.end(),
+                                 [](const core::Event& e) { return e.kind == core::EventKind::RankUp; });
+    godot::Array events;
+    for (const core::Event& e : r.events) {
+        godot::Dictionary one;
+        one["kind"] = event_name(e.kind);
+        one["digimon"] = e.digimon;
+        one["id"] = str(e.id);
+        one["outcome"] = e.outcome;
+        events.push_back(one);
+    }
+    out["events"] = events;
+    event_.reset();
+    paused_ = false;
+    save();
+    emit_signal("snapshot_updated", snapshot());
+    return out;
+}
+
+void FarmCore::note_foe() {
+    const core::EventData* data = event_->data->event(event_->run.offer);
+    const uint32_t round = event_->run.round;
+    if (!data || !event_->run.opponent || round >= data->rounds.size() ||
+        *event_->run.opponent >= data->rounds[round].size())
+        return;
+    event_->foes.resize(round);
+    event_->foes.push_back(data->rounds[round][*event_->run.opponent].name);
+}
+
+BattleCore* FarmCore::next_round() {
+    if (!event_ || event_->run.over || !event_->next) {
+        last_error_ = "no_event";
+        return nullptr;
+    }
+    if (battle_token_) {
+        last_error_ = "busy";
+        return nullptr;
+    }
+    return start_round(*event_->next);
+}
+
+godot::Dictionary FarmCore::give_up() {
+    godot::Dictionary out;
+    if (!event_ || !growth_) {
+        out["refusal"] = "no_event";
+        return out;
+    }
+    battle_token_ = 0;  // a round under way is given up with the event
+    const std::vector<std::string> before = species_now();
+    const core::CommandResult r = core::end_event(farm_, *event_->data, *growth_, event_->run);
+    const core::EventData* data = event_->data->event(event_->run.offer);
+    out["refusal"] = refusal_name(r.refusal);
+    out["won"] = false;
+    out["time_up"] = false;
+    out["round"] = int64_t(event_->run.round);  // the round given up
+    out["rounds"] = data ? int64_t(data->rounds.size()) : int64_t(0);
+    godot::Array fighters;  // the team's records, for the result's lines (nobody fell: the event ended between rounds)
+    for (const uint32_t i : event_->run.team) {
+        if (i >= farm_.digimon.size()) continue;
+        const core::Digimon& d = farm_.digimon[i];
+        godot::Dictionary f;
+        f["digimon"] = int64_t(i);
+        f["battles"] = d.battles;
+        f["wins"] = d.wins;
+        f["renown"] = d.renown;
+        f["stress"] = d.stress;
+        f["hp"] = d.hp;
+        f["tp"] = d.tp;
+        f["fell"] = false;
+        fighters.push_back(f);
+    }
+    out["fighters"] = fighters;
+    emit_events(r.events, before);
+    return event_end(r, out);
+}
+
+godot::Dictionary FarmCore::event_state() const {
+    godot::Dictionary out;
+    if (!event_) return out;
+    const core::EventData* data = event_->data->event(event_->run.offer);
+    out["offer"] = str(event_->run.offer);
+    out["name"] = data ? str(data->name) : str(event_->run.offer);
+    out["round"] = int64_t(event_->run.round);
+    out["rounds"] = data ? int64_t(data->rounds.size()) : int64_t(0);
+    out["won"] = int64_t(event_->run.won);
+    godot::PackedStringArray beaten;
+    for (size_t k = 0; k < event_->run.round && k < event_->foes.size(); k++) beaten.push_back(str(event_->foes[k]));
+    out["beaten"] = beaten;
+    godot::Dictionary next;
+    if (data && event_->run.opponent && event_->run.round < data->rounds.size() &&
+        *event_->run.opponent < data->rounds[event_->run.round].size()) {
+        const core::EventTeam& t = data->rounds[event_->run.round][*event_->run.opponent];
+        next["name"] = str(t.name);
+        godot::PackedStringArray species;
+        for (const core::TeamMember& m : t.team) species.push_back(str(m.species));
+        next["species"] = species;
+    }
+    out["next"] = next;
+    godot::Array team;
+    for (const uint32_t i : event_->run.team) {
+        if (i >= farm_.digimon.size()) continue;
+        const core::Digimon& d = farm_.digimon[i];
+        godot::Dictionary one;
+        one["digimon"] = int64_t(i);
+        one["species"] = str(d.species);
+        one["hp"] = d.hp;
+        one["max_hp"] = d.max_hp;
+        one["tp"] = d.tp;
+        one["max_tp"] = d.max_tp;
+        // between the rounds: as the next round starts it (the battle fills the HP: remake/tools/battle_probe.py event)
+        if (event_->next) {
+            for (const core::Combatant& c : event_->next->sides[0]) {
+                if (c.digimon != int32_t(i)) continue;
+                one["hp"] = c.hp;
+                one["max_hp"] = c.max_hp;
+                one["tp"] = c.tp;
+                one["max_tp"] = c.max_tp;
+            }
+        }
+        team.push_back(one);
+    }
+    out["team"] = team;
+    return out;
 }
 
 godot::Dictionary FarmCore::last_battle() const {
@@ -970,6 +1253,11 @@ void FarmCore::_bind_methods() {
     ClassDB::bind_method(D_METHOD("abandon_battle", "battle"), &FarmCore::abandon_battle);
     ClassDB::bind_method(D_METHOD("last_battle"), &FarmCore::last_battle);
     ClassDB::bind_method(D_METHOD("replay_battle"), &FarmCore::replay_battle);
+    ClassDB::bind_method(D_METHOD("begin_event", "offer", "team", "strategies"), &FarmCore::begin_event);
+    ClassDB::bind_method(D_METHOD("finish_round", "battle"), &FarmCore::finish_round);
+    ClassDB::bind_method(D_METHOD("next_round"), &FarmCore::next_round);
+    ClassDB::bind_method(D_METHOD("give_up"), &FarmCore::give_up);
+    ClassDB::bind_method(D_METHOD("event_state"), &FarmCore::event_state);
     ClassDB::bind_method(D_METHOD("rest", "digimon"), &FarmCore::rest);
     ClassDB::bind_method(D_METHOD("rest_refusal", "digimon"), &FarmCore::rest_refusal);
     ClassDB::bind_method(D_METHOD("wake", "digimon"), &FarmCore::wake);
