@@ -106,6 +106,12 @@ visible = false
 layout_mode = 2
 text = "FIGHT"
 
+[node name="Replay" type="Button" parent="Panel/Column/Footer"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "REPLAY_LAST"
+
 [node name="Back" type="Button" parent="Panel/Column/Footer"]
 unique_name_in_owner = true
 layout_mode = 2

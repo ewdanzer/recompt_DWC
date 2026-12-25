@@ -248,3 +248,122 @@ func test_rest_and_wake() -> bool:
 	ok = ok and core.rest(7) == "no_such_digimon"
 	core.free()
 	return ok
+
+
+## b2's orders through the bridge (docs/plano-remake-ordens.md, task 6). The fixture's Digimon is lazy (nature 3):
+## it never ignores a Retreat. In the Spring Cup it is fighter 0, the three rivals 1 to 3.
+func test_orders_through_the_bridge() -> bool:
+	var core := _koromon("orders")
+	var battle := core.begin_battle("title_0", PackedInt32Array([0]), PackedStringArray())
+	var ok := battle.meter() == 30 and not battle.is_replay()
+	ok = ok and battle.costs() == {"focus": 40, "strong": 60, "retreat": 30, "cheer": 50}
+	ok = ok and battle.order_refusal("retreat", 0, -1) == "" and battle.order_refusal("focus", 0, 1) == "meter"
+	var r := battle.order("retreat", 0, -1)
+	ok = ok and r.get("accepted", false) and r["obeyed"] and r["refusal"] == "" and r["cost"] == 30
+	ok = ok and r.get("recipients", []) == [{"fighter": 0, "obeyed": true}]
+	ok = ok and battle.meter() == 0
+	var short := battle.order("focus", 0, 1)
+	ok = ok and not short.get("accepted", true) and short["refusal"] == "meter"
+	# not one of the four: "kind", the empty name too (review: it read as accepted)
+	ok = ok and battle.order("dance", 0, -1).get("refusal", "") == "kind" and battle.order_refusal("", 0, -1) == "kind"
+	ok = ok and battle.order("", 0, -1).get("refusal", "") == "kind" and battle.meter() == 0
+	ok = ok and battle.order("cheer", 2, -1).get("refusal", "") == "fighter"
+	var events := []
+	battle.battle_event.connect(func(e: Dictionary) -> void: events.append(e))
+	battle.advance(1.0 / 60.0)
+	var orders := events.filter(func(e: Dictionary) -> bool: return e["kind"] == "order")
+	ok = ok and orders.size() == 1 and orders[0]["order"] == "retreat" and orders[0]["obeyed"] == true
+	ok = ok and orders[0]["actor"] == 0 and orders[0]["target"] == -1 and events[0]["kind"] == "order"
+	if not ok:
+		print("orders: %s %s %s" % [r, short, orders])
+	core.abandon_battle(battle)
+	battle.free()
+	core.free()
+	return ok
+
+
+func test_snapshot_shows_the_meter_and_the_order() -> bool:
+	var core := _koromon("order_snapshot")
+	var battle := core.begin_battle("title_0", PackedInt32Array([0]), PackedStringArray())
+	var me: Dictionary = battle.snapshot()["fighters"][0]
+	var ok: bool = battle.snapshot().get("meter", -1) == 30 and me.get("order", "?") == "" and me.get("focus", 0) == -1
+	ok = ok and me.get("order_ticks", -1) == 0
+	battle.order("retreat", 0, -1)
+	battle.advance(10.0 / 60.0)
+	var s := battle.snapshot()
+	me = s["fighters"][0]
+	ok = ok and s["meter"] == battle.meter() and me["order"] == "retreat" and me["order_ticks"] == 170
+	core.abandon_battle(battle)
+	battle.free()
+	core.free()
+	return ok
+
+
+## Review Focus 3: a replay is the same battle and leaves the farm as it was, twice.
+func test_replay_is_the_same_battle_and_changes_nothing() -> bool:
+	var core := _koromon("replay")
+	var ok := core.last_battle().is_empty() and core.replay_battle() == null
+	var battle := core.begin_battle("title_0", PackedInt32Array([0]), PackedStringArray())
+	var events := []
+	battle.battle_event.connect(func(e: Dictionary) -> void: events.append(e))
+	for frame in 40:
+		battle.advance(1.0 / 60.0)
+	ok = ok and battle.order("retreat", 0, -1).get("accepted", false)
+	battle.skip()
+	var end := core.finish_battle(battle)
+	var last := core.last_battle()
+	ok = ok and end["refusal"] == "" and last.get("offer", "") == "title_0" and last["name"] == "Spring Cup"
+	ok = ok and last["won"] == end["won"] and last["orders"] == 1
+	var kept := core.snapshot()
+	var keys := ["kind", "tick", "actor", "target", "amount"]
+	for round in 2:
+		var replay := core.replay_battle()
+		ok = ok and replay != null and replay.is_replay() and replay.snapshot()["fighters"][0]["name"] == "KOROMON"
+		if replay == null:
+			break
+		ok = ok and replay.order("cheer", 0, -1).get("refusal", "") == "replay"
+		var again: Array = _play(replay)["events"]
+		ok = ok and again.size() == events.size()
+		for k in mini(again.size(), events.size()):
+			for key in keys:
+				ok = ok and again[k][key] == events[k][key]
+		ok = ok and core.finish_battle(replay)["refusal"] == "no_battle"
+		core.abandon_battle(replay)
+		ok = ok and core.snapshot() == kept and not core.paused and core.last_battle() == last
+		replay.free()
+	battle.free()
+	core.free()
+	return ok
+
+
+## A strong Koromon wins unhurt, so it may enter the free battle after the title.
+func test_abandoned_battle_is_not_the_last() -> bool:
+	var core := _koromon("abandoned", {'"hp": 320,': '"hp": 9999,', '"max_hp": 320,': '"max_hp": 9999,',
+		'"attack": 10,': '"attack": 400,', '"defense": 11,': '"defense": 400,', '"speed": 11,': '"speed": 400,'})
+	var battle := core.begin_battle("title_0", PackedInt32Array([0]), PackedStringArray())
+	for frame in 60:
+		battle.advance(1.0 / 60.0)
+	core.abandon_battle(battle)
+	var ok := core.last_battle().is_empty() and core.replay_battle() == null
+	battle.free()
+	# after a finished one, an abandoned one leaves the finished one as the last
+	var won := core.begin_battle("title_0", PackedInt32Array([0]), PackedStringArray())
+	core.finish_battle(won)
+	var last := core.last_battle()
+	ok = ok and not last.is_empty()
+	var free_offer := ""
+	for o: Dictionary in core.offers():
+		if String(o["id"]).begins_with("free:") and o["refusal"] == "":
+			free_offer = o["id"]
+			break
+	var left := core.begin_battle(free_offer, PackedInt32Array([0]), PackedStringArray()) if free_offer != "" else null
+	if left != null:
+		core.abandon_battle(left)
+		left.free()
+	ok = ok and free_offer != "" and core.last_battle() == last
+	if not ok:
+		print("abandoned: last %s free '%s' offers %s" % [last, free_offer,
+			core.offers().map(func(o: Dictionary) -> String: return "%s:%s" % [o["id"], o["refusal"]])])
+	won.free()
+	core.free()
+	return ok

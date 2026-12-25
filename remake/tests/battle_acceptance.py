@@ -61,6 +61,22 @@ def fight_checks(fight, title):
     check(fight.get("scene_opened") is True and fight.get("farm_hidden") is True and fight.get("fighters", 0) >= 2,
           f"{where}: the battle opens over the hidden farm ({fight.get('fighters')} fighters; {fight.get('hint', '')})")
     check(fight.get("speed") == 4, f"{where}: the shoulder twice gives 4x ({fight.get('speed')})")
+    if "orders_menu" in fight:  # the first battle: b2's orders and Replay
+        menu = fight["orders_menu"]
+        retreat = next((o for o in menu.get("orders", []) if o.get("kind") == "retreat"), {})
+        check(menu.get("visible") is True and menu.get("step") == "order" and retreat.get("enabled") is True,
+              f"{where}: Y opens the orders, Retreat enabled ({menu})")
+        given = fight.get("order_given", {})
+        check(given.get("balloons") == ["Recuar"] and given.get("menu_open") is False and given.get("order") == "retreat"
+              and given.get("meter") == 0, f"{where}: A gives Retreat, the balloon shows it ({given})")
+        check(fight.get("replay_opened") is True and fight.get("farm_waits") is True and fight.get("replay_speed") == 4,
+              f"{where}: left and A on the result replay the battle at 4x, the farm waiting "
+              f"({fight.get('replay_opened')}, {fight.get('farm_waits')}, {fight.get('replay_speed')})")
+        check(fight.get("replay_log_matches") is True and fight.get("order_line") == [True, True],
+              f"{where}: the replay's log is the battle's, the order in both ({fight.get('replay_lines')} lines, "
+              f"order {fight.get('order_line')})")
+        check(fight.get("replay_screen") == fight.get("screen") and fight.get("farm_after_replay") is True,
+              f"{where}: the same result comes back, the farm's clock as before ({fight.get('replay_screen')})")
     screen = fight.get("screen", {})
     check(screen.get("visible") is True and screen.get("title") == "Vitória!",
           f"{where}: the result says Vitória! ('{screen.get('title')}', clock {fight.get('clock')})")

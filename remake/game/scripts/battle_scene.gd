@@ -4,8 +4,12 @@ extends Node3D
 ## arena of 16 x 10 units (16 of the original's pixels each) as 8 x 5 m of ground, the fighters' HD sprites standing
 ## on it as on the farm, with the farm's kind of camera; HP and TP bars over each fighter, damage numbers that rise
 ## (bigger for a critical), a burst of particles in the move's element, the last five lines of the battle, the clock,
-## 1x/2x/4x (R or a shoulder button) and Skip. At the end FarmCore.finish_battle changes the farm and BattleResult
-## shows what it did; Continue sends finished. The environment rides on the camera (no WorldEnvironment), so the scene
+## 1x/2x/4x (R or a shoulder button) and Skip. b2 (docs/desenho-remake-ordens.md): the team's meter at the bottom,
+## with a mark at each order's cost, and Orders (E or Y), whose menu pauses the battle; an order shows a balloon over
+## the Digimon and a line in the log. At the end FarmCore.finish_battle changes the farm and BattleResult shows what it
+## did; Continue sends finished, Replay (replay) plays the same battle again from FarmCore.replay_battle, without
+## orders, with Pause, 1x/2x/4x, Skip and Back, and comes back to the same result. start_replay shows the last battle
+## from the match menu: it holds on its end, and Back sends finished({}). The environment rides on the camera (no WorldEnvironment), so the scene
 ## can open over the farm, hidden meanwhile, without two of them.
 
 signal finished(result: Dictionary)
@@ -16,6 +20,7 @@ const SPEEDS := [1, 2, 4]
 const LOG_LINES := 5
 const NUMBER_SECONDS := 0.9
 const BURST_SECONDS := 0.7
+const BALLOON_SECONDS := 1.5
 const ELEMENT_COLORS := {"none": Color(1.0, 0.95, 0.8), "heat": Color(1.0, 0.45, 0.15), "cold": Color(0.55, 0.85, 1.0),
 		"thunder": Color(1.0, 0.92, 0.3), "light": Color(1.0, 1.0, 0.85), "darkness": Color(0.6, 0.35, 0.9)}
 
@@ -31,6 +36,12 @@ var battle: BattleCore
 @onready var _speed: Button = %Speed
 @onready var _skip: Button = %Skip
 @onready var _result_panel: BattleResult = %Result
+@onready var _orders: Button = %Orders
+@onready var _meter: ProgressBar = %Meter
+@onready var _menu: OrdersMenu = %OrdersMenu
+@onready var _pause: Button = %Pause
+@onready var _back: Button = %Back
+@onready var _replay_tag: Label = %ReplayTag
 
 var _core: FarmCore
 var _offer: Dictionary = {}
@@ -44,32 +55,102 @@ var _numbers: Array = []  ## [Label3D, seconds left]
 var _bursts: Array = []  ## [CPUParticles3D, seconds left]
 var _log: Array[String] = []
 var _art: ArtPacks
+var _orders_open := false
+var _balloons: Array = []  ## [PanelContainer (its Label inside), seconds left, fighter]
+var _ballooned: Array[int] = []  ## fighters given a balloon by give_order whose order event has not come yet
+var _paused := false  ## a replay's Pause
+var _replay_from := ""  ## "result" (Replay on the result screen) or "menu" (start_replay); "" in a battle
+var _farm_was_paused := false  ## the farm's clock before a replay from the result screen (it waits meanwhile)
 
 
 func _ready() -> void:
 	_speed.pressed.connect(cycle_speed)
 	_skip.pressed.connect(skip)
+	_orders.pressed.connect(open_orders)
 	_result_panel.continued.connect(func() -> void: finished.emit(_result))
+	_result_panel.replay_requested.connect(replay)
+	_pause.pressed.connect(toggle_pause)
+	_back.pressed.connect(leave_replay)
+	_menu.order_chosen.connect(func(kind: String, fighter: int, target: int) -> void: give_order(kind, fighter, target))
+	_menu.closed.connect(_on_menu_closed)
 	_speed.focus_neighbor_right = _speed.get_path_to(_skip)
 	_skip.focus_neighbor_left = _skip.get_path_to(_speed)
+	_pause.focus_neighbor_right = _pause.get_path_to(_speed)
+	_skip.focus_neighbor_right = _skip.get_path_to(_back)
+	_back.focus_neighbor_left = _back.get_path_to(_skip)
+	# the meter and the replay's tag read at a glance over the grass
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color(1.0, 0.8, 0.3)
+	fill.set_corner_radius_all(6)
+	_meter.add_theme_stylebox_override("fill", fill)
+	_meter.add_theme_stylebox_override("background", _pill(Color(0.05, 0.06, 0.1, 0.85)))
+	_replay_tag.add_theme_stylebox_override("normal", _pill(Color(0.05, 0.06, 0.1, 0.85)))
+	_replay_tag.add_theme_color_override("font_color", Color(1.0, 0.92, 0.55))
 
 
 ## Shows `battle` (just begun by FarmCore.begin_battle for `offer`) and plays it from the next frame.
 func start(core: FarmCore, a_battle: BattleCore, offer: Dictionary) -> void:
 	_core = core
-	battle = a_battle
 	_offer = offer
+	var records: Array = core.snapshot().get("digimon", [])
+	for i in records.size():
+		_before[i] = records[i]
+		_team_names[i] = GrowthText.display_name(String(records[i].get("name", records[i].get("species", ""))))
+	_attach(a_battle)
+
+
+## Shows the replay `a_battle` (FarmCore.replay_battle, from the match menu): it holds on its end; Back sends
+## finished({}). The farm is not touched.
+func start_replay(core: FarmCore, a_battle: BattleCore) -> void:
+	_core = core
+	_replay_from = "menu"
+	_attach(a_battle)
+
+
+## Replay on the result screen: the same battle again, from FarmCore.replay_battle; at its end, or with Back, the same
+## result screen. Nothing (the result stays) unless this battle is the farm's last one.
+func replay() -> void:
+	if not _can_replay():
+		return
+	var again := _core.replay_battle()
+	if again == null:
+		return
+	_result_panel.visible = false
+	_detach()
+	_replay_from = "result"
+	_farm_was_paused = _core.paused  # as from the match menu (farm.gd), the farm waits while the battle is replayed
+	_core.paused = true
+	_attach(again)
+
+
+## A replay's Pause and Resume.
+func toggle_pause() -> void:
+	if battle == null or not battle.is_replay() or battle.is_over():
+		return
+	_paused = not _paused
+	_pause.text = tr("REPLAY_RESUME") if _paused else tr("REPLAY_PAUSE")
+
+
+## A replay's Back: the result screen again (from Replay), or finished({}) (from the match menu).
+func leave_replay() -> void:
+	if battle == null or not battle.is_replay():
+		return
+	if _replay_from == "result":
+		_show_result()
+	else:
+		finished.emit({})
+
+
+## Puts `a_battle` on the scene: its fighters, their bars, the controls of a battle or of a replay.
+func _attach(a_battle: BattleCore) -> void:
+	battle = a_battle
 	add_child(battle)
 	battle.set_process(false)
 	battle.battle_event.connect(_on_event)
 	battle.battle_over.connect(_on_over)
-	var records: Array = core.snapshot().get("digimon", [])
 	var fighters: Array = battle.snapshot().get("fighters", [])
 	for f: Dictionary in fighters:
 		_names.append(GrowthText.display_name(String(f["name"])))
-	for i in records.size():
-		_before[i] = records[i]
-		_team_names[i] = GrowthText.display_name(String(records[i].get("name", records[i].get("species", ""))))
 	for f: Dictionary in fighters:
 		var sprite := DigimonSprite.new()
 		var art := _art_for(String(f["species"]), String(f["sprite_base"]))
@@ -84,15 +165,55 @@ func start(core: FarmCore, a_battle: BattleCore, offer: Dictionary) -> void:
 		_bar_boxes.append(box)
 	_speed.text = tr("SPEED_N") % battle.speed
 	_skip.text = tr("SKIP")
-	_skip.grab_focus()
+	_orders.text = tr("ORDERS")
+	_pause.text = tr("REPLAY_PAUSE")
+	_back.text = tr("REPLAY_BACK")
+	_replay_tag.text = tr("REPLAY")
+	var replaying := battle.is_replay()
+	_paused = false
+	_orders.visible = not replaying
+	_meter.visible = not replaying
+	_pause.visible = replaying
+	_back.visible = replaying
+	_replay_tag.visible = replaying
+	_pause.disabled = false
+	_skip.disabled = false
+	_speed.focus_neighbor_left = _speed.get_path_to(_pause if replaying else _orders)
+	_meter_marks()
+	(_pause if replaying else _skip).grab_focus()
 	_refresh()
+
+
+## Takes the battle off the scene, with all it drew.
+func _detach() -> void:
+	if battle != null:
+		remove_child(battle)
+		battle.queue_free()
+		battle = null
+	for list in [_numbers, _bursts, _balloons]:
+		for item in list:
+			item[0].queue_free()
+		list.clear()
+	for node in _sprites:
+		node.queue_free()
+	for node in _bar_boxes:
+		node.queue_free()
+	_sprites.clear()
+	_bar_boxes.clear()
+	_names.clear()
+	_ballooned.clear()
+	_log.clear()
+	_log_label.text = ""
 
 
 ## Plays `delta` seconds of the battle at its speed and moves what is on screen.
 func advance(delta: float) -> void:
 	if battle == null:
 		return
-	battle.advance(delta)
+	# the orders' menu pauses the battle (its orders' lengths with it); a replay has Pause; nothing plays under the
+	# result screen
+	if not _orders_open and not _paused and not _result_panel.visible:
+		battle.advance(delta)
 	_age(delta)
 	_refresh()
 
@@ -103,7 +224,7 @@ func _process(delta: float) -> void:
 
 ## 1x, 2x, 4x, 1x...
 func cycle_speed() -> void:
-	if battle == null:
+	if battle == null or _orders_open:
 		return
 	battle.speed = SPEEDS[(SPEEDS.find(battle.speed) + 1) % SPEEDS.size()]
 	_speed.text = tr("SPEED_N") % battle.speed
@@ -111,9 +232,31 @@ func cycle_speed() -> void:
 
 ## To the end at once (the same end as playing it: the battle does not depend on the frames).
 func skip() -> void:
-	if battle != null and not battle.is_over():
+	if battle != null and not battle.is_over() and not _orders_open and not _result_panel.visible:
 		battle.skip()
 		_refresh()
+
+
+## Opens the orders' menu, which pauses the battle; nothing once it is over, in a replay or with the result up.
+func open_orders() -> void:
+	if battle == null or battle.is_over() or battle.is_replay() or _orders_open or _result_panel.visible:
+		return
+	_orders_open = true
+	_menu.open(battle, _names)
+
+
+## Gives the order: BattleCore.order's answer; accepted, a balloon over each Digimon it went to (the order, or that it
+## ignored it, fighter by fighter: a Focus reaches the whole team) and, with the next tick's events, a line for each in
+## the log.
+func give_order(kind: String, fighter: int, target: int) -> Dictionary:
+	if battle == null:
+		return {"accepted": false, "obeyed": false, "refusal": "over", "cost": 0, "recipients": []}
+	var r := battle.order(kind, fighter, target)
+	for to: Dictionary in r.get("recipients", []):
+		_balloon(int(to["fighter"]), tr(OrdersMenu.NAMES.get(kind, kind)) if to["obeyed"] else tr("ORDER_IGNORED"))
+		_ballooned.append(int(to["fighter"]))
+	_refresh()
+	return r
 
 
 ## FarmCore.finish_battle's answer, once the battle is over; {} before.
@@ -125,7 +268,11 @@ func result() -> Dictionary:
 func shown() -> Dictionary:
 	return {"fighters": _names.size(), "sprites": _sprites.size(), "bars": _bar_boxes.size(), "clock": _clock.text,
 		"speed": battle.speed if battle != null else 1, "over": battle != null and battle.is_over(),
-		"log": Array(_log), "numbers": _numbers.size(), "result": _result_panel.shown()}
+		"log": Array(_log), "numbers": _numbers.size(), "result": _result_panel.shown(),
+		"meter": battle.meter() if battle != null else 0, "orders_open": _orders_open,
+		"balloons": _balloons.map(func(b: Array) -> String: return (b[0].get_child(0) as Label).text),
+		"names": Array(_names),
+		"replay": battle != null and battle.is_replay(), "paused": _paused}
 
 
 ## The log's line for a battle event.
@@ -156,6 +303,9 @@ func event_line(e: Dictionary) -> String:
 			return tr("LOG_TIME_UP")
 		"end":
 			return tr("RESULT_VICTORY") if int(e.get("amount", 1)) == 0 else tr("RESULT_DEFEAT")
+		"order":
+			var order := tr(OrdersMenu.NAMES.get(String(e.get("order", "")), String(e.get("order", ""))))
+			return (tr("LOG_ORDER") if e.get("obeyed", false) else tr("LOG_ORDER_IGNORED")) % [actor, order]
 	return ""
 
 
@@ -165,6 +315,18 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("battle_speed"):
 		cycle_speed()
 		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("battle_orders") and not _orders_open:
+		open_orders()
+		get_viewport().set_input_as_handled()
+	elif battle.is_replay() and event.is_action_pressed("ui_cancel"):
+		leave_replay()
+		get_viewport().set_input_as_handled()
+
+
+func _on_menu_closed() -> void:
+	_orders_open = false
+	if _orders.is_visible_in_tree():
+		_orders.grab_focus()
 
 
 func _name_of(fighter: int) -> String:
@@ -178,6 +340,14 @@ func _on_event(e: Dictionary) -> void:
 		while _log.size() > LOG_LINES:
 			_log.pop_front()
 		_log_label.text = "\n".join(_log)
+	if e.get("kind", "") == "order":  # given here, its balloons are up; in a replay the events bring them
+		var actor := int(e.get("actor", -1))
+		if _ballooned.has(actor):
+			_ballooned.erase(actor)
+		elif actor >= 0 and actor < _sprites.size():
+			var order := tr(OrdersMenu.NAMES.get(String(e.get("order", "")), ""))
+			_balloon(actor, order if e.get("obeyed", false) else tr("ORDER_IGNORED"))
+		return
 	var target := int(e.get("target", -1))
 	if target < 0 or target >= _sprites.size():
 		return
@@ -188,12 +358,33 @@ func _on_event(e: Dictionary) -> void:
 
 
 func _on_over(_end: Dictionary) -> void:
-	_result = _core.finish_battle(battle)
 	_refresh()
+	if battle.is_replay():  # the farm changed with the battle, not with its replay
+		_pause.disabled = true
+		_skip.disabled = true
+		if _replay_from == "result":
+			_show_result()
+		else:
+			_back.grab_focus()
+		return
+	_result = _core.finish_battle(battle)
+	_show_result()
+
+
+## The result screen of the battle (kept: a replay shows it again; the farm's clock as it was before the replay).
+func _show_result() -> void:
+	if battle != null and battle.is_replay() and _replay_from == "result":
+		_core.paused = _farm_was_paused
 	var names := {}
 	for f: Dictionary in _result.get("fighters", []):
 		names[int(f["digimon"])] = _team_names.get(int(f["digimon"]), "?")
-	_result_panel.show_result(_result, _before, names, _offer)
+	_result_panel.show_result(_result, _before, names, _offer, _can_replay())
+
+
+## This battle can be replayed: the farm took its end (finish_battle refused nothing), so it is the farm's last one.
+func _can_replay() -> bool:
+	return _core != null and not _result.is_empty() and String(_result.get("refusal", "")) == "" \
+		and not _core.last_battle().is_empty()
 
 
 ## A number over the fighter that rises and fades (NUMBER_SECONDS); bigger for a critical.
@@ -209,6 +400,62 @@ func _number(fighter: int, amount: int, critical: bool) -> void:
 	label.position = _top_of(fighter) + Vector3(0, 0.1, 0)
 	_effects.add_child(label)
 	_numbers.append([label, NUMBER_SECONDS])
+
+
+## A balloon over the fighter's bars with an order's text, for BALLOON_SECONDS; it follows the fighter.
+func _balloon(fighter: int, text: String) -> void:
+	if fighter < 0 or fighter >= _sprites.size():
+		return
+	var balloon := PanelContainer.new()
+	balloon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	balloon.add_theme_stylebox_override("panel", _pill(Color(0.05, 0.06, 0.1, 0.88)))
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", 30)
+	label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.55))
+	balloon.add_child(label)
+	_bars.add_child(balloon)
+	balloon.size = balloon.get_combined_minimum_size()
+	_balloons.append([balloon, BALLOON_SECONDS, fighter])
+	_place_balloon(_balloons[-1])
+
+
+## A balloon centred over its fighter's bars.
+func _place_balloon(b: Array) -> void:
+	var balloon: Control = b[0]
+	var box := _bar_boxes[int(b[2])]
+	balloon.size = balloon.get_combined_minimum_size()
+	balloon.position = Vector2(box.position.x + (box.size.x - balloon.size.x) / 2.0, box.position.y - balloon.size.y - 6.0)
+	balloon.visible = box.visible
+
+
+## A rounded panel of `color`, with room around its text.
+func _pill(color: Color) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = color
+	box.set_corner_radius_all(10)
+	box.content_margin_left = 14
+	box.content_margin_right = 14
+	box.content_margin_top = 4
+	box.content_margin_bottom = 4
+	return box
+
+
+## A mark on the meter at each order's cost.
+func _meter_marks() -> void:
+	for child in _meter.get_children():
+		child.queue_free()
+	var costs: Dictionary = battle.costs()
+	for cost in costs.values():
+		var mark := ColorRect.new()
+		mark.color = Color(1, 1, 1, 0.8)
+		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mark.anchor_left = float(cost) / 100.0
+		mark.anchor_right = mark.anchor_left
+		mark.anchor_bottom = 1.0
+		mark.offset_left = -1.0
+		mark.offset_right = 1.0
+		_meter.add_child(mark)
 
 
 ## A short burst of sparks in the move's element at the fighter.
@@ -248,7 +495,10 @@ func _age(delta: float) -> void:
 		label.modulate.a = clampf(n[1] / NUMBER_SECONDS, 0.0, 1.0)
 	for b in _bursts:
 		b[1] -= delta
-	for list in [_numbers, _bursts]:
+	for b in _balloons:
+		b[1] -= delta
+		(b[0] as Control).modulate.a = clampf(b[1] / 0.4, 0.0, 1.0)
+	for list in [_numbers, _bursts, _balloons]:
 		for k in range(list.size() - 1, -1, -1):
 			if list[k][1] <= 0.0:
 				list[k][0].queue_free()
@@ -259,6 +509,7 @@ func _refresh() -> void:
 	if battle == null:
 		return
 	var s := battle.snapshot()
+	_meter.value = int(s.get("meter", 0))
 	var seconds := int(s.get("seconds_left", 0))
 	_clock.text = "%d:%02d" % [seconds / 60, seconds % 60]
 	var fighters: Array = s.get("fighters", [])
@@ -281,6 +532,8 @@ func _refresh() -> void:
 		# a tall model's top may be off the screen: the bars stay in it, under the clock
 		box.position = box.position.clamp(Vector2(8, 96), _bars.size - box.size - Vector2(8, 8))
 		box.visible = not _camera.is_position_behind(_top_of(i))
+	for b in _balloons:
+		_place_balloon(b)
 
 
 ## The mean x of the fighter's living foes (its own x when none is left).

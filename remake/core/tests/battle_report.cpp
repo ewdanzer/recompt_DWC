@@ -1,6 +1,7 @@
 // How long a Rookie trains before it wins its first title half the time (docs/plano-remake-batalha.md, task 19). A
 // report, not a test: nothing is asked of the number; it goes to docs/notes/batalha.md.
-//   battle_report --base DIR [--species agumon] [--title ID] [--seeds 200] [--days 60]
+//   battle_report --base DIR [--species agumon] [--title ID] [--seeds 200] [--days 60] [--orders greedy]
+//                 [--strategy normal|special|support]
 // With the real base layer (DIR/data/*.json): the new game's farm (the slice's facilities), its Digimon made a Rookie of
 // the Botamon line at the start of its species' ranges (as a hatching sets them, evolution.cpp), full. Each day it trains
 // 6 sessions in the slice's facility whose preview raises attack and defense the most (the weighted middle of each
@@ -9,7 +10,10 @@
 // report's own simplifications (the remake's, not the original's): the Digimon is full for each try (as after the
 // infirmary), a session refused as too weak is preceded by a refill (the infirmary again), the day passes without
 // growth data (no evolution, no deadline: the Rookie stays), and the stock is topped up. Prints a line a day and the
-// first day with 50 % of wins or more; exits 77 without the base layer, 1 when the data cannot be read.
+// first day with 50 % of wins or more; exits 77 without the base layer, 1 when the data cannot be read. With
+// `--orders greedy` each battle is also fought with the calibration's greedy orders (order_policy.hpp, b2's ruler:
+// docs/desenho-remake-ordens.md), in a second column with the mean of the orders given; the days go on until both
+// columns have reached half. `--strategy` is the one the Digimon enters with (normal by default).
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -25,6 +29,7 @@
 #include "calendar.hpp"
 #include "farm_json.hpp"
 #include "growth_data.hpp"
+#include "order_policy.hpp"
 #include "species.hpp"
 #include "titles.hpp"
 #include "training.hpp"
@@ -83,9 +88,15 @@ const Title* first_rookie_title(const BattleData& data) {
     return best;
 }
 
-// Wins of `seeds` battles from a copy of `f` on the title's day, its Digimon full; -1 when the entry is refused.
-int wins(const Farm& f, const BattleData& data, const GrowthData& growth, const Title& t, uint32_t seeds,
-         std::string& why) {
+struct Wins {
+    int plain = 0, greedy = 0;  // -1: the entry was refused
+    uint32_t orders = 0;        // the greedy orders accepted, over every seed
+};
+
+// Wins of `seeds` battles from a copy of `f` on the title's day, its Digimon full, and with `orders` the same battles
+// fought with the greedy orders.
+Wins wins(const Farm& f, const BattleData& data, const GrowthData& growth, const Title& t, uint32_t seeds, bool orders,
+          Strategy strategy, std::string& why) {
     Farm g = f;
     g.clock.minutes = (t.season * kDaysPerSeason + t.day - 1) * kMinutesPerDay + t.start_minute;
     g.money = std::max(g.money, t.fee);
@@ -94,21 +105,29 @@ int wins(const Farm& f, const BattleData& data, const GrowthData& growth, const 
     d.tp = d.max_tp;
     d.injured = d.resting = false;
     EntryRefusal refusal = EntryRefusal::None;
-    const auto setup = prepare(g, data, t.id, {0}, {Strategy::Normal}, refusal);
+    const auto setup = prepare(g, data, t.id, {0}, {strategy}, refusal);
+    Wins w;
     if (!setup) {
         why = "entry refused (" + std::to_string(int(refusal)) + ")";
-        return -1;
+        w.plain = -1;
+        return w;
     }
-    int won = 0;
     for (uint32_t s = 0; s < seeds; s++) {
         BattleSetup one = *setup;
         one.seed = 0x9E3779B97F4A7C15ull * (s + 1);
         auto battle = Battle::start(one, data, growth.rules(), why);
-        if (!battle) return -1;
+        if (!battle) {
+            w.plain = -1;
+            return w;
+        }
         battle->run_to_end();
-        won += battle->result().player_won;
+        w.plain += battle->result().player_won;
+        if (!orders) continue;
+        auto ordered = Battle::start(one, data, growth.rules(), why);
+        w.orders += play_greedy(*ordered);
+        w.greedy += ordered->result().player_won;
     }
-    return won;
+    return w;
 }
 
 }  // namespace
@@ -116,6 +135,8 @@ int wins(const Farm& f, const BattleData& data, const GrowthData& growth, const 
 int main(int argc, char** argv) {
     std::string base, species_id = "agumon", title_id;
     uint32_t seeds = 200, days = 60;
+    bool orders = false;
+    Strategy strategy = Strategy::Normal;
     for (int i = 1; i + 1 < argc; i += 2) {
         const std::string a = argv[i];
         if (a == "--base") base = argv[i + 1];
@@ -123,9 +144,15 @@ int main(int argc, char** argv) {
         else if (a == "--title") title_id = argv[i + 1];
         else if (a == "--seeds") seeds = uint32_t(std::atoi(argv[i + 1]));
         else if (a == "--days") days = uint32_t(std::atoi(argv[i + 1]));
+        else if (a == "--orders") orders = std::string(argv[i + 1]) == "greedy";
+        else if (a == "--strategy") {
+            const std::string v = argv[i + 1];
+            strategy = v == "special" ? Strategy::Special : v == "support" ? Strategy::Support : Strategy::Normal;
+        }
     }
     if (base.empty()) {
-        std::fprintf(stderr, "usage: battle_report --base DIR [--species agumon] [--title ID] [--seeds 200] [--days 60]\n");
+        std::fprintf(stderr, "usage: battle_report --base DIR [--species agumon] [--title ID] [--seeds 200] [--days 60]"
+                             " [--orders greedy] [--strategy normal|special|support]\n");
         return 2;
     }
     const std::filesystem::path dir = std::filesystem::path(base) / "data";
@@ -171,22 +198,26 @@ int main(int argc, char** argv) {
         std::printf("facility %-16s attack+defense per session %.2f\n", fac.id.c_str(), v);
         if (v > best) best = v, cage = fac.id;
     }
-    std::printf("rookie %s; trains at %s; tries %s (%s, season %u day %u, %u vs %u, fee %u) with %u seeds a day\n",
-                rookie->id.c_str(), cage.c_str(), title->id.c_str(), title->name.c_str(), title->season,
+    std::printf("rookie %s (strategy %u); trains at %s; tries %s (%s, season %u day %u, %u vs %u, fee %u) with %u seeds"
+                " a day\n",
+                rookie->id.c_str(), uint32_t(strategy), cage.c_str(), title->id.c_str(), title->name.c_str(), title->season,
                 title->day, title->team_size, uint32_t(title->team.size()), title->fee, seeds);
-    std::printf("day  hp    tp   atk  def  wis  spd  wins\n");
-    int first = -1;
+    std::printf("day  hp    tp   atk  def  wis  spd  wins%s\n", orders ? "     with orders  orders a battle" : "");
+    int first = -1, first_ordered = -1;
     for (uint32_t day = 1; day <= days; day++) {
         std::string why;
-        const int won = wins(f, *data, *growth, *title, seeds, why);
-        if (won < 0) {
+        const Wins won = wins(f, *data, *growth, *title, seeds, orders, strategy, why);
+        if (won.plain < 0) {
             std::fprintf(stderr, "battle_report: day %u: %s\n", day, why.c_str());
             return 1;
         }
-        std::printf("%3u %5u %4u %4u %4u %4u %4u  %3d/%u\n", day, d.max_hp, d.max_tp, d.attack, d.defense, d.wisdom,
-                    d.speed, won, seeds);
-        if (first < 0 && won >= kHalf * seeds) first = int(day);
-        if (first > 0) break;
+        std::printf("%3u %5u %4u %4u %4u %4u %4u  %3d/%u", day, d.max_hp, d.max_tp, d.attack, d.defense, d.wisdom,
+                    d.speed, won.plain, seeds);
+        if (orders) std::printf("  %3d/%u      %.2f", won.greedy, seeds, double(won.orders) / seeds);
+        std::printf("\n");
+        if (first < 0 && won.plain >= kHalf * seeds) first = int(day);
+        if (first_ordered < 0 && won.greedy >= kHalf * seeds) first_ordered = int(day);
+        if (first > 0 && (!orders || first_ordered > 0)) break;
         for (uint32_t s = 0; s < kSessionsPerDay; s++) {
             if (preview(f, 0, cage, *growth).refusal == Refusal::TooWeak) d.hp = d.max_hp;  // the infirmary
             f.train(0, cage, *growth);
@@ -197,5 +228,7 @@ int main(int argc, char** argv) {
     }
     if (first > 0) std::printf("first day with 50 %% of wins or more: day %d\n", first);
     else std::printf("no day with 50 %% of wins or more within %u days\n", days);
+    if (orders && first_ordered > 0) std::printf("with orders: day %d\n", first_ordered);
+    else if (orders) std::printf("with orders: no day within %u days\n", days);
     return 0;
 }

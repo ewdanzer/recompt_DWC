@@ -2,9 +2,11 @@
 // task 16). FarmCore::begin_battle makes it, set up and ready; the scene plays it with advance (or _process, once in
 // the tree) and hands it back to FarmCore::finish_battle or abandon_battle. It is a Node that nobody owns: the scene
 // adds it to the tree or frees it.
-// Signals: battle_event({"kind": hit/no_damage/support/status/fell/time_up/end, "tick", "actor", "target", "move",
-// "move_name", "element" (the move's: none/heat/cold/light/darkness/thunder), "amount", "critical"}) and, once,
-// battle_over(result()).
+// Signals: battle_event({"kind": hit/no_damage/support/status/fell/time_up/end/order, "tick", "actor", "target",
+// "move", "move_name", "element" (the move's: none/heat/cold/light/darkness/thunder), "amount", "critical"}; an order
+// also has "order" (focus/strong/retreat/cheer) and "obeyed") and, once, battle_over(result()).
+// The orders (docs/desenho-remake-ordens.md) are given between advances; a replay (FarmCore::replay_battle) gives its
+// recorded ones itself and refuses any other.
 #pragma once
 
 #include <memory>
@@ -36,9 +38,18 @@ public:
     void advance(double delta);
     void skip();  // to the end, with every event and battle_over
     bool is_over() const { return battle_ && battle_->over(); }
-    // {"ticks", "seconds_left", "over", "fighters": [{"side", "slot", "species", "sprite_base", "name", "x", "y" (arena
-    // units, float), "hp", "tp", "max_hp", "max_tp", "anim", "down", "status", "buff", "strategy"}]}; {} unset.
+    // {"ticks", "seconds_left", "over", "meter", "fighters": [{"side", "slot", "species", "sprite_base", "name", "x",
+    // "y" (arena units, float), "hp", "tp", "max_hp", "max_tp", "anim", "down", "status", "buff", "strategy", "order"
+    // ("", "strong" or "retreat": the one running), "focus" (the foe of a Focus, -1), "order_ticks"}]}; {} unset.
     godot::Dictionary snapshot() const;
+    // An order to the battle: {"accepted", "obeyed", "refusal" ("" or the core's: over, fighter, target, pending,
+    // no_special, meter; "kind" when it is not one of the four; "replay" in a replay), "cost", "recipients" ([{"fighter",
+    // "obeyed"}], each fighter it went to, as their order events will say)}.
+    godot::Dictionary order(const godot::String& kind, int fighter, int target);
+    godot::String order_refusal(const godot::String& kind, int fighter, int target) const;  // order's, not given
+    int meter() const { return battle_ ? int(battle_->meter()) : 0; }
+    godot::Dictionary costs() const;  // {"focus": 40, ...}
+    bool is_replay() const { return replay_; }
     godot::Dictionary result() const;  // battle_over's dictionary; {} until over
     void _process(double delta) override;
 
@@ -49,6 +60,10 @@ public:
     const std::string& offer() const { return offer_; }
     uint64_t token() const { return token_; }
     std::optional<core::BattleResult> final_result() const;
+    const std::vector<Label>& labels() const { return labels_; }
+    std::vector<core::Order> given_orders() const { return battle_ ? battle_->orders() : std::vector<core::Order>{}; }
+    const std::shared_ptr<const core::BattleData>& data() const { return data_; }
+    void make_replay(std::vector<core::Order> orders);  // after setup: plays these and refuses any other
 
 protected:
     static void _bind_methods();
@@ -66,6 +81,7 @@ private:
     int speed_ = 1;
     double pending_ = 0.0;  // ticks due and not played yet
     bool told_over_ = false;
+    bool replay_ = false;
 };
 
 }  // namespace remake

@@ -2,8 +2,8 @@
 """Pictures of the remake's scenes through Godot's movie writer (needs a display), and what the tests measure in them.
     shots.py farm|sky|post|menu|battle <godot> <project folder> <work folder>
 battle: the day's battles, the team, the battle at three moments and the result on the ROM's own layers
-      (res://tests/battle_shots.tscn saves them as PNGs in the work folder): six 1920x1080 pictures, each different
-      from the one before, the menu's and the result's panels inside the picture. Exit 77 without the ROM.
+      (res://tests/battle_shots.tscn saves them as PNGs in the work folder): nine 1920x1080 pictures, each different
+      from the one before, the menu's, the orders' and the result's panels inside the picture. Exit 77 without the ROM.
 menu: the Digimon's sheet open (--open-status, --report-ui) at 1920x1080, with its Train, Guide, Feed, Clean and
       Rest buttons.
 post: tilt-shift (--no-tilt-shift), the glow around a lamp at 21:30 (--no-glow, --report-lamps), no shadow of the
@@ -273,13 +273,13 @@ def menu(godot, project, work):
               f"its box changed)")
 
 
-BATTLE_SHOTS = ("menu", "team", "battle_1", "battle_2", "battle_3", "result")
+BATTLE_SHOTS = ("menu", "team", "battle_1", "orders", "order_balloon", "battle_2", "battle_3", "result", "replay")
 
 
 def battle(godot, project, work):
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
-    # No movie writer: hundreds of 1080p frames would be gigabytes; the scene saves its own six pictures.
+    # No movie writer: hundreds of 1080p frames would be gigabytes; the scene saves its own nine pictures.
     cmd = [godot, "--path", str(project), "--resolution", "1920x1080", "--fixed-fps", "60",
            "res://tests/battle_shots.tscn", "--", "--render-1080p", "--shots-dir", str(work)]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
@@ -301,7 +301,7 @@ def battle(godot, project, work):
     for a, b in zip(BATTLE_SHOTS, BATTLE_SHOTS[1:]):
         if a in pictures and b in pictures and pictures[a][:2] == pictures[b][:2]:
             check(pictures[a][3] != pictures[b][3], f"{b}.png differs from {a}.png")
-    for panel in ("match_panel", "result_panel"):
+    for panel in ("match_panel", "orders_panel", "result_panel"):
         rects = [tuple(float(v) for v in line.split()[2:6]) for line in r.stdout.splitlines()
                  if line.startswith(f"ui {panel} ")]
         check(len(rects) == 1, f"the scene reports where the {panel} is ({rects})")

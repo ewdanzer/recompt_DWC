@@ -788,6 +788,9 @@ godot::Dictionary FarmCore::finish_battle(BattleCore* battle) {
     out["rank"] = farm_.rank;
     out["rank_up"] = std::any_of(r.events.begin(), r.events.end(),
                                  [](const core::Event& e) { return e.kind == core::EventKind::RankUp; });
+    // rever: the last battle finished, kept for this session (invented: docs/desenho-remake-ordens.md, "Rever")
+    last_battle_ = LastBattle{battle->data(), battle->battle_setup(), battle->given_orders(), battle->labels(),
+                              battle->offer(), offer ? offer->name : battle->offer(), result.player_won};
     for (const core::Event& e : r.events) {
         godot::Dictionary one;
         one["kind"] = event_name(e.kind);
@@ -805,6 +808,30 @@ void FarmCore::abandon_battle(BattleCore* battle) {
     if (!battle || !battle_token_ || battle->token() != battle_token_) return;
     battle_token_ = 0;
     paused_ = false;
+}
+
+godot::Dictionary FarmCore::last_battle() const {
+    godot::Dictionary out;
+    if (!last_battle_) return out;
+    out["offer"] = str(last_battle_->offer);
+    out["name"] = str(last_battle_->name);
+    out["won"] = last_battle_->won;
+    out["orders"] = int64_t(last_battle_->orders.size());
+    return out;
+}
+
+BattleCore* FarmCore::replay_battle() {
+    if (!last_battle_ || !growth_) return nullptr;
+    BattleCore* battle = memnew(BattleCore);
+    std::string error;
+    if (!battle->setup(last_battle_->data, growth_->rules(), last_battle_->setup, last_battle_->offer, 0,
+                       last_battle_->labels, error)) {
+        memdelete(battle);
+        last_error_ = str(error);
+        return nullptr;
+    }
+    battle->make_replay(last_battle_->orders);
+    return battle;
 }
 
 godot::String FarmCore::rest_refusal(int digimon) const {
@@ -941,6 +968,8 @@ void FarmCore::_bind_methods() {
     ClassDB::bind_method(D_METHOD("begin_battle", "offer", "team", "strategies"), &FarmCore::begin_battle);
     ClassDB::bind_method(D_METHOD("finish_battle", "battle"), &FarmCore::finish_battle);
     ClassDB::bind_method(D_METHOD("abandon_battle", "battle"), &FarmCore::abandon_battle);
+    ClassDB::bind_method(D_METHOD("last_battle"), &FarmCore::last_battle);
+    ClassDB::bind_method(D_METHOD("replay_battle"), &FarmCore::replay_battle);
     ClassDB::bind_method(D_METHOD("rest", "digimon"), &FarmCore::rest);
     ClassDB::bind_method(D_METHOD("rest_refusal", "digimon"), &FarmCore::rest_refusal);
     ClassDB::bind_method(D_METHOD("wake", "digimon"), &FarmCore::wake);

@@ -787,7 +787,10 @@ O foco começa no botão Fechar.
        port; recompensas, títulos, luta livre e rank; HP e TP entre lutas com a enfermaria e o descanso; a cena 3D da
        luta, o menu e o resultado; o save v3. O desenho é docs/desenho-remake-batalha.md e o plano,
        docs/plano-remake-batalha.md;
-     - b2, as ordens: o medidor, as quatro ordens, rever a luta, a obediência pela natureza;
+     - b2, as ordens (feito: docs/notes/ordens.md). O que entrou: o medidor do time, as quatro ordens (focar, golpe
+       forte, recuar, animar) com o menu que pausa a luta, a obediência pela natureza, o balão e a linha no registro,
+       e rever a luta (do resultado e do menu de lutas), igual evento por evento. As regras são todas do remake; sem
+       ordens, a luta é a do b1. O desenho é docs/desenho-remake-ordens.md e o plano, docs/plano-remake-ordens.md;
      - b3, o resto das lutas: treino entre os seus, eliminatórias, campeonato, o final e os títulos de várias rodadas;
    - caça com mira e tensão da corda;
    - Windows, e a web se o M0 aprovar.

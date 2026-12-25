@@ -10,6 +10,9 @@ extends SceneTree
 ##     after the third). Then: Continue; for
 ##     the Spring Cup (day 1), the Rookie Cup (day 5) and the Bloom Cup (day 8): Fight (controller X), the title, the
 ##     team of one, Fight, the battle at 4x (the controller's shoulder, twice) to its end, the result, Continue (A);
+##     in the Rookie Cup, before 4x, b2's orders (docs/plano-remake-ordens.md, task 9): Y opens them, A gives the one
+##     with the focus (Retreat, the only one the starting meter pays) to the Numemon, whose balloon is read; on the
+##     result, left and A take Replay, the replay plays at 4x to its end and the same result comes back;
 ##     Rest on the sheet until full (the button disabled, with its reason, when nothing is missing); the days pass
 ##     (600 game minutes a second) to the next title's morning. Rank 1 comes with the second title, rank 2 with the
 ##     third. Then the deadline passes: the Numemon evolves into the Monzaemon (the fixture's Champion, which rank 2
@@ -21,6 +24,9 @@ extends SceneTree
 
 const Layers := preload("res://tests/battle_layers.gd")
 const TITLES := [["title_0", 1], ["title_1", 5], ["title_3", 8]]  ## each title fought and its day of spring
+## The title of b2's orders and Replay: the Rookie Cup, 1 vs 1. In the 1 vs 3 Spring Cup a Retreat at the start backs
+## the Numemon into its wall, where the three rivals reach it together and the battle is lost (docs/notes/ordens.md).
+const ORDERS_TITLE := "title_1"
 const PACK_SPECIES := ["digitama", "botamon", "koromon", "tokomon", "pagumon", "numemon", "monzaemon", "andromon"]
 const TIMEOUT_MS := 60000
 ## The new game's 08:40 of day 1 plus 7204 counters is spring day 8 at 18:01 (ticks on the odd minutes from 07:03 to
@@ -115,7 +121,7 @@ func _first(farm: Node, core: FarmCore, menu: StatusMenu, summary: Dictionary) -
 		fight["reached"] = await _skip_to(core, t[1])
 		if not fight["reached"]:
 			break
-		await _fight(farm, core, String(t[0]), fight)
+		await _fight(farm, core, String(t[0]), fight, t[0] == ORDERS_TITLE)
 		if not fight.get("finished", false):
 			break
 		await _rest(core, menu, fight)
@@ -147,8 +153,8 @@ func _skip_to(core: FarmCore, day: int) -> bool:
 
 
 ## Fight on the HUD's menu, the title `id`, the team the menu proposes (one Digimon), the battle at 4x to its end, the
-## result and Continue.
-func _fight(farm: Node, core: FarmCore, id: String, fight: Dictionary) -> void:
+## result and Continue; with `orders`, a Retreat at the start and Replay on the result.
+func _fight(farm: Node, core: FarmCore, id: String, fight: Dictionary, orders := false) -> void:
 	var before: Dictionary = core.snapshot()
 	_press(JOY_BUTTON_X)
 	await process_frame
@@ -170,6 +176,14 @@ func _fight(farm: Node, core: FarmCore, id: String, fight: Dictionary) -> void:
 		return
 	fight["fighters"] = scene.shown()["fighters"]
 	fight["farm_hidden"] = not farm.visible
+	var fought := []
+	if orders:
+		scene.battle.battle_event.connect(func(e: Dictionary) -> void: fought.append(scene.event_line(e)))
+		_press(JOY_BUTTON_Y)
+		fight["orders_menu"] = (scene.get_node("%OrdersMenu") as OrdersMenu).shown()
+		_press(JOY_BUTTON_A)
+		fight["order_given"] = {"balloons": scene.shown()["balloons"], "menu_open": scene.shown()["orders_open"],
+			"order": scene.battle.snapshot()["fighters"][0]["order"], "meter": scene.shown()["meter"]}
 	for i in 2:
 		_press(JOY_BUTTON_LEFT_SHOULDER)
 		await process_frame
@@ -182,6 +196,8 @@ func _fight(farm: Node, core: FarmCore, id: String, fight: Dictionary) -> void:
 	fight["log"] = shown["log"]
 	fight["screen"] = shown["result"]
 	fight["result"] = scene.result()
+	if orders:
+		await _replay(scene, core, fight, fought)
 	_press(JOY_BUTTON_A)
 	for i in 3:
 		await process_frame
@@ -194,6 +210,33 @@ func _fight(farm: Node, core: FarmCore, id: String, fight: Dictionary) -> void:
 	fight["money"] = [before["money"], after["money"]]
 	fight["hp"] = [after["digimon"][0]["hp"], after["digimon"][0]["max_hp"]]
 	fight["battles"] = after["digimon"][0]["battles"]
+
+
+## On the result: left and A take Replay (the farm waits meanwhile); the shoulder twice; to the end, where the result
+## comes back. `fought`: the lines of the battle's events, which the replay's must end with.
+func _replay(scene: BattleScene, core: FarmCore, fight: Dictionary, fought: Array) -> void:
+	_press(JOY_BUTTON_DPAD_LEFT)
+	_press(JOY_BUTTON_A)
+	var replayed := []
+	fight["replay_opened"] = scene.shown()["replay"]
+	fight["farm_waits"] = core.paused
+	if not scene.shown()["replay"]:
+		return
+	scene.battle.battle_event.connect(func(e: Dictionary) -> void: replayed.append(scene.event_line(e)))
+	for i in 2:
+		_press(JOY_BUTTON_LEFT_SHOULDER)
+		await process_frame
+	fight["replay_speed"] = scene.shown()["speed"]
+	var deadline := Time.get_ticks_msec() + TIMEOUT_MS
+	while Time.get_ticks_msec() < deadline and not scene.shown()["result"]["visible"]:
+		await process_frame
+	var order := tr("LOG_ORDER") % ["Numemon", tr("ORDER_RETREAT")]
+	fight["replay_screen"] = scene.shown()["result"]
+	fight["replay_lines"] = [fought.size(), replayed.size()]
+	fight["order_line"] = [fought.has(order), replayed.has(order)]
+	fight["replay_log_matches"] = not fought.is_empty() and replayed.size() >= fought.size() and \
+		replayed.slice(replayed.size() - fought.size()) == fought
+	fight["farm_after_replay"] = not core.paused
 
 
 ## Rest on the sheet until full, the farm's minutes running (600 a second) until it wakes by itself; with nothing

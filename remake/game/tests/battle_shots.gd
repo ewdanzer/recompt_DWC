@@ -1,13 +1,14 @@
 extends Node
 ## The pictures of remake_battle_shots (remake/tests/shots.py battle): the farm on the ROM's own layers with a Rookie
-## of the ROM, the day's battles, the team, the battle at three moments and the result, each saved at 1920x1080 as
+## of the ROM, the day's battles, the team, the battle at three moments (b2: the orders' menu open after the first and
+## an order's balloon), the result and a replay of the battle (Replay), each saved at 1920x1080 as
 ## <name>.png in the folder after --shots-dir (run with -- --render-1080p --shots-dir DIR and --fixed-fps 60). It prints
-## "ui <panel> x y w h" for the menu's and the result's panels and quits; with code 77 when the cache has no base layer
+## "ui <panel> x y w h" for the menu's, the orders' and the result's panels and quits; with code 77 when the cache has no base layer
 ## and cannot extract it (no ROM), 1 when a step cannot be taken.
 
 const Layers := preload("res://tests/battle_layers.gd")
 const Files := preload("res://tests/test_save_files.gd")
-const SHOTS := ["menu", "team", "battle_1", "battle_2", "battle_3", "result"]
+const SHOTS := ["menu", "team", "battle_1", "orders", "order_balloon", "battle_2", "battle_3", "result", "replay"]
 
 var _dir := ""
 var _farm: Node
@@ -67,6 +68,18 @@ func _process(_delta: float) -> void:
 	match _frame - _fight_at:
 		50:
 			await _shot("battle_1")  # the sides walking to each other
+			scene.open_orders()
+		60:
+			await _shot("orders")
+			_report("orders_panel", scene.get_node("%OrdersMenu").get_node("Panel"))
+			var menu_of_orders: OrdersMenu = scene.get_node("%OrdersMenu")
+			var kinds: Array = menu_of_orders.shown()["orders"].map(func(o: Dictionary) -> String: return o["kind"])
+			menu_of_orders.pick(kinds.find("retreat"))  # the starting meter pays it
+			if scene.shown()["balloons"].is_empty():
+				_fail("the Retreat gave no balloon: %s" % [menu_of_orders.shown()])
+				return
+		75:
+			await _shot("order_balloon")
 			scene.cycle_speed()
 			scene.cycle_speed()  # 4x
 		200:
@@ -77,6 +90,12 @@ func _process(_delta: float) -> void:
 		380:
 			await _shot("result")
 			_report("result_panel", scene.get_node("%Result").get_node("%Panel"))
+			scene.get_node("%Result").get_node("%Replay").pressed.emit()
+			if not scene.shown()["replay"]:
+				_fail("Replay did not replay the battle")
+				return
+		440:
+			await _shot("replay")
 			get_tree().quit(0)
 
 

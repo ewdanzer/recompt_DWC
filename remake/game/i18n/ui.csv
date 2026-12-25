@@ -212,4 +212,27 @@ LOG_STATUS,%s is under a status,%s sofre um estado
 LOG_FELL,%s is down,%s caiu
 LOG_TIME_UP,Time is up!,Tempo esgotado!
 LOG_MISS,Miss,Errou
+ORDERS,Orders,Ordens
+ORDER_FOCUS,Focus,Focar
+ORDER_STRONG,Strong move,Golpe forte
+ORDER_RETREAT,Retreat,Recuar
+ORDER_CHEER,Cheer,Animar
+ORDER_COST_N,%d,%d
+ORDER_REFUSED_METER,The meter is not full enough,O medidor ainda não basta
+ORDER_REFUSED_PENDING,Already following an order,Já está seguindo uma ordem
+ORDER_REFUSED_NO_SPECIAL,No special move its TP can pay,Nenhum golpe especial que o TP pague
+ORDER_REFUSED_TARGET,No rival to aim at,Nenhum rival para mirar
+ORDER_REFUSED_OVER,The battle is over,A luta acabou
+ORDER_PICK_DIGIMON,Which Digimon?,Qual Digimon?
+ORDER_PICK_TARGET,Which rival?,Qual rival?
+ORDER_IGNORED,Ignored!,Ignorou!
+LOG_ORDER,%s: %s!,%s: %s!
+LOG_ORDER_IGNORED,%s ignores %s,%s ignora %s
+REPLAY,Replay,Rever
+REPLAY_LAST,Replay the last battle,Rever a última luta
+REPLAY_BACK,Back,Voltar
+REPLAY_PAUSE,Pause,Pausar
+REPLAY_RESUME,Resume,Continuar
+HINT_REPLAY_LAST,"The last battle again, with its orders; the farm does not change.","A última luta de novo, com as ordens; a fazenda não muda."
+HINT_ORDERS,"The battle waits while you choose. Focus: everyone on one rival. Strong move: its strongest special now. Retreat: keeps away for a while. Cheer: clears a status.","A luta espera enquanto você escolhe. Focar: todos num rival. Golpe forte: o especial mais forte agora. Recuar: fica longe por um tempo. Animar: tira um estado."
 OFFER_STAGE_FROM,From %s on,De %s em diante

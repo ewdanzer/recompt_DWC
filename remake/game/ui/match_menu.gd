@@ -6,11 +6,14 @@ extends Control
 ## with its strategy (Normal, Special, Support); the opposing team with its pictures; the field. Fight calls
 ## FarmCore.begin_battle and hands the battle on (battle_started); it is disabled, with the reason, while the farm would
 ## refuse the team. Controller, keyboard and mouse: up and down walk the list; A (ui_accept) picks, toggles a Digimon or
-## turns its strategy; B (ui_cancel) goes back to the list, then closes.
+## turns its strategy; B (ui_cancel) goes back to the list, then closes. b2 (docs/desenho-remake-ordens.md, "Rever"):
+## on the list, "Replay the last battle" while FarmCore has one (FarmCore.last_battle).
 
 signal closed
 ## Fight started a battle: the scene of the battle plays it (FarmCore.finish_battle or abandon_battle ends it).
 signal battle_started(battle: BattleCore, offer: Dictionary)
+## "Replay the last battle": the battle again (BattleCore.is_replay), for the scene's start_replay.
+signal replay_started(battle: BattleCore)
 
 const STRATEGIES := ["normal", "special", "support"]
 const LAST_STAGE := 6  ## Mega (STAGE_6)
@@ -33,6 +36,7 @@ const REFUSALS := {"no_such_offer": "ENTRY_NO_SUCH_OFFER", "not_today": "ENTRY_N
 @onready var _hint: Label = %Hint
 @onready var _fight: Button = %Fight
 @onready var _back: Button = %Back
+@onready var _replay: Button = %Replay
 
 var _core: FarmCore
 var _page := "offers"
@@ -54,6 +58,9 @@ func _ready() -> void:
 	_fight.focus_entered.connect(func() -> void: _hint.text = _fight.tooltip_text)
 	_fight.focus_neighbor_right = _fight.get_path_to(_back)
 	_back.focus_neighbor_left = _back.get_path_to(_fight)
+	_replay.pressed.connect(replay_last)
+	_replay.focus_entered.connect(func() -> void: _hint.text = tr("HINT_REPLAY_LAST"))
+	_replay.focus_neighbor_right = _replay.get_path_to(_back)
 
 
 ## Opens the list of today's battles of `core`'s farm.
@@ -87,7 +94,18 @@ func shown() -> Dictionary:
 	return {"page": _page, "title": _title.text, "offers": offers, "offer": String(_offer.get("id", "")),
 		"team": Array(_team), "members": Array(_names) if _page == "team" else [], "strategies": strategies,
 		"rivals": rivals, "field": _field.text if _page == "team" else "", "fight_disabled": _fight.disabled,
-		"hint": _hint.text}
+		"hint": _hint.text, "replay_last": _replay.visible}
+
+
+## "Replay the last battle": FarmCore.replay_battle to replay_started, and the menu closes.
+func replay_last() -> void:
+	if _core == null or _page != "offers":
+		return
+	var again := _core.replay_battle()
+	if again == null:
+		return
+	visible = false
+	replay_started.emit(again)
 
 
 ## The team page of the offer `id` (one of today's), with the team FarmCore proposes for it.
@@ -104,6 +122,8 @@ func choose(id: String) -> void:
 	_offer_scroll.visible = false
 	_team_page.visible = true
 	_fight.visible = true
+	_replay.visible = false
+	_back.focus_neighbor_left = _back.get_path_to(_fight)
 	_title.text = String(_offer["name"])
 	_build_members()
 	_build_rivals()
@@ -189,6 +209,9 @@ func _show_offers() -> void:
 	_offer_scroll.visible = true
 	_team_page.visible = false
 	_fight.visible = false
+	_replay.visible = not _core.last_battle().is_empty()
+	_replay.text = tr("REPLAY_LAST")
+	_back.focus_neighbor_left = _back.get_path_to(_replay if _replay.visible else _fight)
 	_back.text = tr("BACK")
 	_fight.text = tr("FIGHT")
 	_clear(_offers)

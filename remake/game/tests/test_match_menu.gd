@@ -171,3 +171,29 @@ func test_controller_navigation() -> bool:
 	menu.free()
 	core.free()
 	return ok
+
+
+func test_replay_last_appears_after_a_battle() -> bool:
+	TranslationServer.set_locale("pt")
+	var core := _koromon("replay")
+	var menu := await _menu(core)
+	var ok: bool = not menu.shown()["replay_last"]
+	menu.close()
+	var battle := core.begin_battle("title_0", PackedInt32Array([0]), PackedStringArray())
+	battle.skip()
+	core.finish_battle(battle)
+	battle.free()
+	menu.open(core)
+	ok = ok and menu.shown()["replay_last"]
+	var started := []
+	menu.replay_started.connect(func(b: BattleCore) -> void: started.append(b))
+	menu.replay_last()
+	ok = ok and started.size() == 1 and started[0] != null and started[0].is_replay() and not menu.visible
+	if not ok:
+		print("replay last: %s %s" % [menu.shown(), started])
+	for b in started:
+		if b != null:
+			b.free()
+	menu.free()
+	core.free()
+	return ok

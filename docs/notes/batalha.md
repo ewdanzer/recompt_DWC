@@ -257,8 +257,7 @@ O ledger teve 152 decisões, contando as da revisão final. As que mudam o que s
 
 ## O que fica para o b2 e o b3
 
-- **b2:** as ordens (o medidor e as quatro ordens), rever a luta, a obediência pela natureza.
-  `Battle::set_strategy` já existe para mudar a estratégia no meio da luta.
+- **b2:** feito; ver docs/notes/ordens.md (o medidor, as quatro ordens, a obediência pela natureza e rever a luta).
 - **b3:**
   - treino entre os seus, eliminatórias, campeonato, o final e o desafio do "President";
   - os títulos de mais de uma rodada e a recuperação de 30 % entre rodadas (`ov019:0x02115C90`, já lida).

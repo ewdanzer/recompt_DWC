@@ -15,6 +15,7 @@
 #include <godot_cpp/variant/packed_string_array.hpp>
 #include <godot_cpp/variant/string.hpp>
 
+#include "battle_core.hpp"
 #include "battle_data.hpp"
 #include "farm.hpp"
 #include "farm_json.hpp"
@@ -24,7 +25,6 @@
 
 namespace remake {
 
-class BattleCore;
 
 class FarmCore : public godot::Node {
     GDCLASS(FarmCore, godot::Node)
@@ -91,6 +91,12 @@ public:
     // [{"kind", "digimon", "id"}]}. Emits the events, saves and lets the farm go on.
     godot::Dictionary finish_battle(BattleCore* battle);
     void abandon_battle(BattleCore* battle);  // lets the farm go on; nothing changes
+    // The last battle that went through finish_battle (this session only: docs/desenho-remake-ordens.md, "Rever"):
+    // {} or {"offer", "name", "won", "orders" (how many were given)}.
+    godot::Dictionary last_battle() const;
+    // That battle again, with its orders, as a replay: token 0, so finish_battle refuses it ("no_battle") and
+    // abandon_battle does nothing; the farm is not paused by it. null without a last battle.
+    BattleCore* replay_battle();
     // "" or "no_such_digimon", "is_egg", "no_infirmary", "resting", "full", "no_data"
     godot::String rest(int digimon);
     godot::String rest_refusal(int digimon) const;  // what rest would answer, without resting (the sheet's button)
@@ -125,6 +131,15 @@ private:
     std::string battle_error_;      // why there is no battle data
     uint64_t battle_token_ = 0;      // the battle under way (0: none)
     uint64_t next_battle_token_ = 1;
+    struct LastBattle {
+        std::shared_ptr<const core::BattleData> data;  // the data it was fought on, even after a reload
+        core::BattleSetup setup;
+        std::vector<core::Order> orders;
+        std::vector<BattleCore::Label> labels;
+        std::string offer, name;
+        bool won = false;
+    };
+    std::optional<LastBattle> last_battle_;
     godot::String last_error_;
     godot::String save_dir_;  // "" when the farm does not save (tests, --offline)
     double minutes_per_second_ = 4.8;  // 12.5 frames a minute at 60 frames a second, as the original

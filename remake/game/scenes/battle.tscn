@@ -5,6 +5,7 @@
 [ext_resource type="Material" path="res://art/materials/dirt.tres" id="3"]
 [ext_resource type="PackedScene" path="res://scenes/post_fx.tscn" id="4"]
 [ext_resource type="PackedScene" path="res://ui/battle_result.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://ui/orders_menu.tscn" id="6"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_material"]
 sky_top_color = Color(0.36, 0.56, 0.85, 1)
@@ -88,6 +89,21 @@ theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 10
 theme_override_font_sizes/font_size = 48
 
+[node name="ReplayTag" type="Label" parent="Hud"]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -150.0
+offset_top = 92.0
+offset_right = 150.0
+offset_bottom = 132.0
+grow_horizontal = 2
+horizontal_alignment = 1
+theme_type_variation = &"Chip"
+text = "REPLAY"
+
 [node name="Log" type="Label" parent="Hud"]
 unique_name_in_owner = true
 anchors_preset = 2
@@ -104,13 +120,29 @@ theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 26
 
+[node name="Meter" type="ProgressBar" parent="Hud"]
+unique_name_in_owner = true
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -240.0
+offset_top = -40.0
+offset_right = 240.0
+offset_bottom = -16.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+show_percentage = false
+
 [node name="Controls" type="HBoxContainer" parent="Hud"]
 anchors_preset = 3
 anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -420.0
+offset_left = -640.0
 offset_top = -96.0
 offset_right = -36.0
 offset_bottom = -36.0
@@ -118,6 +150,19 @@ grow_horizontal = 0
 grow_vertical = 0
 theme_override_constants/separation = 16
 alignment = 2
+
+[node name="Pause" type="Button" parent="Hud/Controls"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(200, 0)
+layout_mode = 2
+text = "REPLAY_PAUSE"
+
+[node name="Orders" type="Button" parent="Hud/Controls"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(200, 0)
+layout_mode = 2
+text = "ORDERS"
 
 [node name="Speed" type="Button" parent="Hud/Controls"]
 unique_name_in_owner = true
@@ -130,6 +175,16 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(180, 0)
 layout_mode = 2
 text = "SKIP"
+
+[node name="Back" type="Button" parent="Hud/Controls"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(180, 0)
+layout_mode = 2
+text = "REPLAY_BACK"
+
+[node name="OrdersMenu" parent="Hud" instance=ExtResource("6")]
+unique_name_in_owner = true
 
 [node name="Result" parent="Hud" instance=ExtResource("5")]
 unique_name_in_owner = true

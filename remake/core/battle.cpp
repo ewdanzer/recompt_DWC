@@ -1,6 +1,9 @@
 #include "battle.hpp"
 
 #include <algorithm>
+#include <cstdio>
+
+#include "orders.hpp"
 
 namespace remake::core {
 
@@ -109,6 +112,8 @@ std::optional<Battle> Battle::start(const BattleSetup& setup, const BattleData& 
     b.field_ = setup.field;
     b.adjust_ = setup.adjust;
     b.rng_state_ = setup.seed;
+    b.meter_ = kMeterStart;
+    b.order_rng_ = setup.seed ^ kOrderSeedSalt;
     for (uint32_t side = 0; side < 2; side++) {
         const auto& list = setup.sides[side];
         if (list.empty() || list.size() > 3) {
@@ -223,8 +228,30 @@ void Battle::choose(size_t i) {
     const auto attack = [&](const Move* m) {
         f.plan = Plan::Attack;
         f.move = m;
-        f.target = nearest_foe(i);
+        f.target = f.focus >= 0 ? f.focus : nearest_foe(i);  // step() settles the taunt against the focus
     };
+    // the orders, before the strategy (invented: docs/desenho-remake-ordens.md, "As ordens")
+    if (f.retreat_ticks) {  // to the farthest distance until the retreat is over, no strike nor SP
+        f.plan = Plan::Walk;
+        f.keep_at = Pace::keep_at[2];
+        f.walk_left = f.retreat_ticks;
+        return;
+    }
+    if (f.strong && !walks_only(f.s.buff2)) {
+        // the strongest attack special the whole TP pays, outside the strategy and its budget; a tie goes to slot 1
+        const Move* best = nullptr;
+        for (const auto& list : f.specials)
+            for (const Move* m : list)
+                if (int64_t(m->tp_cost) <= f.tp && (!best || m->power > best->power)) best = m;
+        if (!best) {
+            f.strong = false;  // no special fits any more: the order lapses
+        } else if (f.cooldown) {
+            f.wait = f.cooldown;  // stands until the cooldown is out, then chooses the special
+            return;
+        } else {
+            return attack(best);  // strike() clears the mark when the special begins
+        }
+    }
     if (!walks_only(f.s.buff2) && f.cooldown == 0) {  // a move or an SP only once the cooldown is out
         const uint32_t r = draw();
         if (r < row.weights[2]) {
@@ -284,14 +311,136 @@ void Battle::choose(size_t i) {
 }
 
 std::vector<BattleEvent> Battle::tick() {
-    std::vector<BattleEvent> out;
-    if (over_) return out;
+    if (over_) return {};
+    // rever: the orders given before this tick, as they were (the meter and the orders' generator are where they were)
+    while (next_scheduled_ < scheduled_.size() && scheduled_[next_scheduled_].tick <= ticks_) {
+        const Order& o = scheduled_[next_scheduled_++];
+        const OrderAnswer a = o.tick == ticks_ ? order(o.kind, o.fighter, o.target) : OrderAnswer{false, false, "late", 0};
+        if (!a.accepted)
+            std::fprintf(stderr, "rever: order %s(%u, %d) at %u dropped: %s\n", order_name(o.kind), o.fighter, o.target,
+                         o.tick, a.refusal.c_str());
+    }
+    // the orders given since the last tick come first (docs/plano-remake-ordens.md)
+    std::vector<BattleEvent> out = std::move(pending_);
+    pending_.clear();
     ticks_++;
     for (Fighter& f : fighters_) f.x0 = f.x, f.y0 = f.y;
     for (size_t i = 0; i < fighters_.size() && !over_; i++)
         if (!fighters_[i].down) step(i, out);
     if (!over_ && ticks_ >= kBattleTicks) finish_time_up(out);
+    if (over_) return out;
+    fill_meter(out);
+    // the orders' lengths, at the tick's end: each holds for its whole count of ticks (invented: docs/desenho-remake-ordens.md, "As ordens";
+    // docs/notes/ordens.md, "Decisões")
+    for (Fighter& f : fighters_) {
+        if (f.focus_ticks && --f.focus_ticks == 0) f.focus = -1;
+        if (f.retreat_ticks) f.retreat_ticks--;
+    }
     return out;
+}
+
+void Battle::fill_meter(const std::vector<BattleEvent>& events) {
+    // invented: docs/desenho-remake-ordens.md, "O medidor": the time, and the strikes taken and landed (a status's
+    // damage has no actor and is no strike)
+    uint32_t gain = ticks_ % kMeterTicksPerPoint == 0 ? 1 : 0;
+    for (const BattleEvent& e : events) {
+        if ((e.kind != BattleEventKind::Hit && e.kind != BattleEventKind::NoDamage) || e.actor < 0 || e.target < 0)
+            continue;
+        if (fighters_[size_t(e.target)].side == 0) gain += kMeterHitTaken;
+        if (fighters_[size_t(e.actor)].side == 0) gain += kMeterHitLanded;
+    }
+    meter_ = std::min(kMeterMax, meter_ + gain);
+}
+
+const char* order_name(OrderKind k) {
+    switch (k) {
+        case OrderKind::Focus: return "focus";
+        case OrderKind::Strong: return "strong";
+        case OrderKind::Retreat: return "retreat";
+        case OrderKind::Cheer: return "cheer";
+    }
+    return "";
+}
+
+std::optional<OrderKind> order_kind(std::string_view name) {
+    for (const OrderKind k : {OrderKind::Focus, OrderKind::Strong, OrderKind::Retreat, OrderKind::Cheer})
+        if (name == order_name(k)) return k;
+    return std::nullopt;
+}
+
+uint32_t Battle::cost(OrderKind k) { return kOrderCost[size_t(k)]; }
+
+void Battle::schedule(std::vector<Order> orders) {
+    scheduled_ = std::move(orders);
+    next_scheduled_ = 0;
+}
+
+std::string Battle::refusal(OrderKind kind, uint32_t fighter, int32_t target) const {
+    if (over_) return "over";
+    if (fighter >= fighters_.size() || fighters_[fighter].side != 0 || fighters_[fighter].down) return "fighter";
+    const Fighter& f = fighters_[fighter];
+    if (kind == OrderKind::Focus) {
+        if (target < 0 || size_t(target) >= fighters_.size() || fighters_[size_t(target)].side != 1 ||
+            fighters_[size_t(target)].down)
+            return "target";
+    } else if (kind != OrderKind::Cheer && (f.strong || f.retreat_ticks > 0)) {
+        // one Strong or Retreat at a time a fighter; Cheer is never pending and never waits (invented: docs/desenho-remake-ordens.md, the
+        // table's "Recusada quando: —" and "Animar sempre funciona")
+        return "pending";
+    }
+    if (kind == OrderKind::Strong) {  // an attack special whose cost the whole TP pays (invented: <=, not the choice's <)
+        bool any = false;
+        for (const auto& list : f.specials)
+            for (const Move* m : list) any = any || int64_t(m->tp_cost) <= f.tp;
+        if (!any) return "no_special";
+    }
+    if (meter_ < cost(kind)) return "meter";
+    return "";
+}
+
+bool Battle::obeys(const Fighter& f, OrderKind kind) {
+    // invented: docs/desenho-remake-ordens.md, "A obediência pela natureza": one draw of the orders' own generator for
+    // every fighter an order goes to; rage blocks Focus and Retreat, fear Focus and Strong, then the nature's chance
+    const uint32_t r = Rng{order_rng_}.below(100);
+    if (f.s.buff2 == kRage && (kind == OrderKind::Focus || kind == OrderKind::Retreat)) return false;
+    if (f.s.buff2 == kFear && (kind == OrderKind::Focus || kind == OrderKind::Strong)) return false;
+    return r >= kIgnoreChance[std::min<size_t>(f.nature, kIgnoreChance.size() - 1)][size_t(kind)];
+}
+
+OrderAnswer Battle::order(OrderKind kind, uint32_t fighter, int32_t target) {
+    OrderAnswer a;
+    a.cost = cost(kind);
+    a.refusal = refusal(kind, fighter, target);
+    if (!a.refusal.empty()) return a;
+    a.accepted = true;
+    if (kind != OrderKind::Focus) target = -1;
+    std::vector<size_t> to;
+    for (size_t k = 0; k < fighters_.size(); k++)
+        if (kind == OrderKind::Focus ? fighters_[k].side == 0 && !fighters_[k].down : k == fighter) to.push_back(k);
+    for (const size_t k : to) {
+        Fighter& f = fighters_[k];
+        const bool obeyed = obeys(f, kind);
+        a.recipients.push_back({uint32_t(k), obeyed});
+        pending_.push_back({BattleEventKind::Order, ticks_, int32_t(k), target, order_name(kind), obeyed ? 1 : 0, false});
+        if (!obeyed) continue;
+        a.obeyed = true;
+        // the marks; the effect comes in the next tick, through the choice (invented: docs/desenho-remake-ordens.md)
+        if (kind == OrderKind::Focus) {
+            f.focus = target;
+            f.focus_ticks = kFocusTicks;
+            continue;
+        }
+        if (kind == OrderKind::Strong) f.strong = true;
+        if (kind == OrderKind::Retreat) f.retreat_ticks = kRetreatTicks;
+        if (kind == OrderKind::Cheer) f.s.buff2 = 0, f.status_ticks = 0, f.skip_next = false;
+        // a walk or an approach is cut, a strike already begun or a hold is not: choose as soon as it is free
+        // (invented: docs/desenho-remake-ordens.md, "As ordens": "Andar é interrompido")
+        if (f.plan == Plan::Walk || f.plan == Plan::Attack) f.plan = Plan::None;
+        f.decide = true;
+    }
+    meter_ -= a.obeyed ? a.cost : a.cost / 2;
+    orders_.push_back({ticks_, kind, fighter, target});
+    return a;
 }
 
 std::vector<BattleEvent> Battle::run_to_end() {
@@ -362,7 +511,9 @@ void Battle::step(size_t i, std::vector<BattleEvent>& out) {
         case Plan::Attack: {
             const int32_t foe = nearest_foe(i);
             const bool taunted = foe >= 0 && fighters_[size_t(foe)].provoke_ticks > 0;
-            if (f.target < 0 || fighters_[size_t(f.target)].down || (taunted && f.target != foe)) f.target = foe;
+            // a Focus order holds; a taunt beats it (invented: docs/notes/ordens.md, "Decisões")
+            if (f.focus >= 0 && !taunted) f.target = f.focus;
+            else if (f.target < 0 || fighters_[size_t(f.target)].down || (taunted && f.target != foe)) f.target = foe;
             if (f.target < 0) {
                 f.plan = Plan::None;
                 return;
@@ -391,7 +542,9 @@ void Battle::step(size_t i, std::vector<BattleEvent>& out) {
             f.walk_left--;
             const Fighter& t = fighters_[size_t(foe)];
             const int64_t d = isqrt(dist2(f.x, f.y, t.x, t.y));
-            if (d < f.keep_at - speed || d > f.keep_at + speed) move_toward(t.x, t.y, speed, d < f.keep_at);
+            // a Retreat only steps away: farther than its line already, it stands (invented: docs/desenho-remake-ordens.md, "As ordens")
+            const bool closer = d > f.keep_at + speed && f.retreat_ticks == 0;
+            if (d < f.keep_at - speed || closer) move_toward(t.x, t.y, speed, d < f.keep_at);
             return;
         }
         case Plan::None: return;
@@ -407,6 +560,7 @@ void Battle::strike(size_t i) {
     f.impact_in = special ? Pace::special_impact_ticks : Pace::impact_ticks;
     f.cooldown = cooldown_of(f, special);
     f.plan = Plan::None;
+    f.strong = false;  // a Strong order is spent when its special begins (invented: docs/notes/ordens.md, "Decisões")
 }
 
 bool Battle::impact(size_t i, std::vector<BattleEvent>& out) {
@@ -562,6 +716,10 @@ bool Battle::fall_check(size_t v, std::vector<BattleEvent>& out) {
     }
     f.down = true;
     f.plan = Plan::None;
+    // the fallen's orders end, and a Focus on it lapses: back to the nearest foe (invented: docs/desenho-remake-ordens.md, "As ordens")
+    f.focus = -1, f.focus_ticks = 0, f.retreat_ticks = 0, f.strong = false;
+    for (Fighter& o : fighters_)
+        if (o.focus == int32_t(v)) o.focus = -1, o.focus_ticks = 0;
     f.anim_ticks = 0, f.hurt_ticks = 0, f.impact_in = 0;
     f.s.buff2 = 0, f.status_ticks = 0, f.provoke_ticks = 0;
     out.push_back({BattleEventKind::Fell, ticks_, -1, int32_t(v), "", 0, false});
@@ -613,6 +771,9 @@ std::vector<FighterView> Battle::view() const {
         w.status = f.s.buff2;
         w.buff = f.s.buff;
         w.strategy = f.strategy;
+        w.order = f.retreat_ticks ? int8_t(OrderKind::Retreat) : f.strong ? int8_t(OrderKind::Strong) : int8_t(-1);
+        w.focus = f.focus_ticks ? f.focus : -1;
+        w.order_ticks = f.retreat_ticks ? f.retreat_ticks : f.focus_ticks;
         w.anim = f.down ? Anim::Down
                  : f.won ? Anim::Win
                  : f.anim_ticks ? f.anim

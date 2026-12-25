@@ -52,6 +52,7 @@ func _ready() -> void:
 	$Hud/StatusButton.pressed.connect(open_status)
 	$Hud/FightButton.pressed.connect(open_match)
 	match_menu.battle_started.connect(_on_battle_started)
+	match_menu.replay_started.connect(_on_replay_started)
 	director.time_changed.connect(sky.apply)
 	sky.apply(720)
 	var at := args.find("--minute")
@@ -133,6 +134,22 @@ func _on_battle_started(battle: BattleCore, offer: Dictionary) -> void:
 	get_tree().root.add_child(battle_scene)
 	battle_scene.start(core, battle, offer)
 	battle_scene.finished.connect(_on_battle_finished)
+	visible = false
+	$Hud.visible = false
+
+
+## "Replay the last battle" from the match menu: the battle's scene with the replay (docs/desenho-remake-ordens.md,
+## "Rever"); the farm's clock waits meanwhile and goes back to how it was.
+func _on_replay_started(battle: BattleCore) -> void:
+	_extract_missing(battle.snapshot().get("fighters", []))
+	var was_paused := core.paused
+	core.paused = true
+	battle_scene = preload("res://scenes/battle.tscn").instantiate()
+	get_tree().root.add_child(battle_scene)
+	battle_scene.start_replay(core, battle)
+	battle_scene.finished.connect(func(_result: Dictionary) -> void:
+		core.paused = was_paused
+		_on_battle_finished(_result))
 	visible = false
 	$Hud.visible = false
 

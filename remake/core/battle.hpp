@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "battle_data.hpp"
@@ -46,10 +47,32 @@ struct FighterView {
     bool down = false;
     uint32_t status = 0, buff = 0;
     Strategy strategy = Strategy::Normal;
+    int8_t order = -1;         // the OrderKind running (Strong pending, Retreat walking); -1 none
+    int32_t focus = -1;        // the foe the Focus order points it at, while it holds
+    uint32_t order_ticks = 0;  // what is left of the Focus or the Retreat
 };
-enum class BattleEventKind : uint8_t { Hit, NoDamage, Support, Status, Fell, TimeUp, End };
+// The player's orders (docs/desenho-remake-ordens.md): invented, the original has none.
+enum class OrderKind : uint8_t { Focus, Strong, Retreat, Cheer };
+const char* order_name(OrderKind);  // focus, strong, retreat, cheer
+std::optional<OrderKind> order_kind(std::string_view);
+// An accepted order: given when the battle's ticks() was `tick`; target: Focus's foe, else -1.
+struct Order {
+    uint32_t tick = 0;
+    OrderKind kind = OrderKind::Focus;
+    uint32_t fighter = 0;
+    int32_t target = -1;
+    bool operator==(const Order&) const = default;
+};
+struct OrderAnswer {
+    bool accepted = false, obeyed = false;  // obeyed: by at least one of the fighters it went to
+    std::string refusal;                    // over, fighter, target, pending, no_special, meter; empty if accepted
+    uint32_t cost = 0;                      // the order's price (an ignored one takes half)
+    std::vector<std::pair<uint32_t, bool>> recipients;  // each fighter it went to and whether it obeyed, in order
+};
+enum class BattleEventKind : uint8_t { Hit, NoDamage, Support, Status, Fell, TimeUp, End, Order };
 // actor and target are fighter indices (view() order); a status's damage has actor -1. Status: amount is the status.
-// End: amount is the winning side.
+// End: amount is the winning side. Order: actor the fighter it went to, target Focus's foe (or -1), move the order's
+// name, amount 1 obeyed and 0 ignored; it comes first in the tick after the order was given.
 struct BattleEvent {
     BattleEventKind kind;
     uint32_t tick = 0;
@@ -86,7 +109,21 @@ public:
     BattleResult result() const;            // meaningful once over()
     void set_strategy(uint32_t fighter, Strategy);  // takes effect at the fighter's next choice
 
+    // The orders: given between ticks to a standing fighter of side 0 (Focus goes to every standing one, at `target`).
+    // Refused, nothing changes; accepted, each fighter it goes to obeys or ignores it by its nature and status, the
+    // meter pays the cost (half if all ignore it) and the effect comes in the next tick.
+    OrderAnswer order(OrderKind, uint32_t fighter, int32_t target = -1);
+    std::string refusal(OrderKind, uint32_t fighter, int32_t target = -1) const;  // order()'s, without giving it
+    uint32_t meter() const { return meter_; }
+    static uint32_t cost(OrderKind);
+    const std::vector<Order>& orders() const { return orders_; }  // the accepted ones, as given
+    // Rever: the same setup with schedule(orders()) gives the same battle. Each order is given by order() at the start
+    // of the tick() in which ticks() equals its tick, before the rest; one refused or out of order is reported on
+    // stderr and dropped (a replay that went wrong).
+    void schedule(std::vector<Order>);
+
 private:
+    friend struct BattleTestAccess;  // the tests' (test_orders.cpp)
     struct SpChoice {
         uint32_t category = 0;  // ov019:0x0211B848's: 1 heal, 2 heal all, 3 refresh, 4 refresh all, 5 buff an ally,
         const Move* move = nullptr;  // 6 own buff, all buff and provoke
@@ -112,6 +149,10 @@ private:
         Anim anim = Anim::Idle;
         bool moved = false, down = false, won = false, skip_next = false;
         bool decide = false;  // an action or a hold just ended: choose now, whatever the wait
+        // the orders (invented: docs/desenho-remake-ordens.md)
+        int32_t focus = -1;
+        uint32_t focus_ticks = 0, retreat_ticks = 0;
+        bool strong = false;
         Plan plan = Plan::None;
         const Move* move = nullptr;
         int32_t target = -1, keep_at = 0;
@@ -131,6 +172,8 @@ private:
     bool standing(size_t i) const { return !fighters_[i].down; }
     uint32_t draw();
     uint32_t action_wait(const Fighter&) const;
+    bool obeys(const Fighter&, OrderKind);
+    void fill_meter(const std::vector<BattleEvent>& events);
     uint32_t cooldown_of(const Fighter&, bool special) const;
 
     const BattleData* data_ = nullptr;
@@ -140,6 +183,12 @@ private:
     uint64_t rng_state_ = 0;
     uint32_t ticks_ = 0;
     bool over_ = false, player_won_ = false, time_up_ = false;
+    uint32_t meter_ = 0;
+    uint64_t order_rng_ = 0;
+    std::vector<Order> orders_;
+    std::vector<BattleEvent> pending_;  // the orders' events, for the next tick
+    std::vector<Order> scheduled_;      // rever's orders, from next_scheduled_ on
+    size_t next_scheduled_ = 0;
 };
 
 }  // namespace remake::core

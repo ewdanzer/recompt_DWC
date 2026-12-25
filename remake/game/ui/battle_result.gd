@@ -2,9 +2,11 @@ class_name BattleResult
 extends Control
 ## The end of a battle (docs/plano-remake-batalha.md, task 18): victory or defeat; for each Digimon of the team what
 ## the battle changed on its record (battles, wins, renown, stress); the fee, the prize, the title won and the new rank.
-## Continue (A or B) goes back to the farm.
+## Continue (A or B) goes back to the farm. b2: Replay (docs/desenho-remake-ordens.md, "Rever") plays the battle
+## again, its orders with it, and comes back to this screen.
 
 signal continued
+signal replay_requested
 
 @onready var _title: Label = %Title
 @onready var _note: Label = %Note
@@ -12,6 +14,7 @@ signal continued
 @onready var _money: Label = %Money
 @onready var _honors: Label = %Honors
 @onready var _continue: Button = %Continue
+@onready var _replay: Button = %Replay
 
 const STATS := [["battles", "RESULT_BATTLES"], ["wins", "RESULT_WINS"], ["renown", "RESULT_RENOWN"],
 		["stress", "RESULT_STRESS"]]
@@ -22,11 +25,15 @@ func _ready() -> void:
 	_continue.pressed.connect(func() -> void:
 		visible = false
 		continued.emit())
+	_replay.pressed.connect(func() -> void: replay_requested.emit())  # the scene hides this screen once it replays
+	_replay.focus_neighbor_right = _replay.get_path_to(_continue)
+	_continue.focus_neighbor_left = _continue.get_path_to(_replay)
 
 
 ## Shows FarmCore.finish_battle's `result`. `before`: each fighting Digimon's record before the battle (its index ->
-## the snapshot's entry); `names`: index -> the name shown; `offer`: the offer fought (its name for a title).
-func show_result(result: Dictionary, before: Dictionary, names: Dictionary, offer: Dictionary) -> void:
+## the snapshot's entry); `names`: index -> the name shown; `offer`: the offer fought (its name for a title);
+## `replay`: Replay is offered.
+func show_result(result: Dictionary, before: Dictionary, names: Dictionary, offer: Dictionary, replay := false) -> void:
 	var won: bool = result.get("won", false)
 	_title.text = tr("RESULT_VICTORY") if won else tr("RESULT_DEFEAT")
 	_note.text = tr("RESULT_TIME_UP") if result.get("time_up", false) else ""
@@ -58,6 +65,8 @@ func show_result(result: Dictionary, before: Dictionary, names: Dictionary, offe
 	_honors.text = " · ".join(honors)
 	_honors.visible = not honors.is_empty()
 	_continue.text = tr("CONTINUE")
+	_replay.text = tr("REPLAY")
+	_replay.visible = replay
 	visible = true
 	_continue.grab_focus()
 
@@ -69,7 +78,7 @@ func shown() -> Dictionary:
 		if not child.is_queued_for_deletion():
 			lines.append(child.text)
 	return {"visible": visible, "title": _title.text, "note": _note.text, "lines": lines, "money": _money.text,
-		"honors": _honors.text}
+		"honors": _honors.text, "replay": _replay.visible}
 
 
 func _input(event: InputEvent) -> void:

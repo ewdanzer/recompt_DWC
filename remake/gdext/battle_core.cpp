@@ -47,6 +47,7 @@ godot::String kind_name(core::BattleEventKind k) {
         case core::BattleEventKind::Fell: return "fell";
         case core::BattleEventKind::TimeUp: return "time_up";
         case core::BattleEventKind::End: return "end";
+        case core::BattleEventKind::Order: return "order";
     }
     return "unknown";
 }
@@ -68,6 +69,11 @@ double arena(int32_t fx) {
     return double(fx) / 4096.0;  // fx32: one arena unit is 4096
 }
 
+std::optional<core::OrderKind> kind_of(const godot::String& kind) {
+    const godot::CharString s = kind.utf8();
+    return core::order_kind(std::string_view(s.get_data(), size_t(s.length())));
+}
+
 }  // namespace
 
 bool BattleCore::setup(std::shared_ptr<const core::BattleData> data, const core::Rules& rules,
@@ -87,7 +93,55 @@ bool BattleCore::setup(std::shared_ptr<const core::BattleData> data, const core:
     labels_ = std::move(labels);
     pending_ = 0.0;
     told_over_ = false;
+    replay_ = false;
     return true;
+}
+
+void BattleCore::make_replay(std::vector<core::Order> orders) {
+    if (!battle_) return;
+    battle_->schedule(std::move(orders));
+    replay_ = true;
+}
+
+godot::String BattleCore::order_refusal(const godot::String& kind, int fighter, int target) const {
+    const std::optional<core::OrderKind> k = kind_of(kind);
+    if (!k) return "kind";  // not one of the four orders (the empty name too)
+    if (replay_) return "replay";
+    if (!battle_) return "over";
+    if (fighter < 0) return "fighter";
+    return str(battle_->refusal(*k, uint32_t(fighter), target));
+}
+
+godot::Dictionary BattleCore::order(const godot::String& kind, int fighter, int target) {
+    godot::Dictionary out;
+    const std::optional<core::OrderKind> k = kind_of(kind);
+    out["accepted"] = false;
+    out["obeyed"] = false;
+    out["cost"] = k ? int(core::Battle::cost(*k)) : 0;
+    out["recipients"] = godot::Array();
+    out["refusal"] = order_refusal(kind, fighter, target);
+    if (!k || out["refusal"] != godot::String()) return out;
+    const core::OrderAnswer a = battle_->order(*k, uint32_t(fighter), target);
+    out["accepted"] = a.accepted;
+    out["obeyed"] = a.obeyed;
+    out["refusal"] = str(a.refusal);
+    godot::Array recipients;
+    for (const auto& [to, obeyed] : a.recipients) {
+        godot::Dictionary r;
+        r["fighter"] = int(to);
+        r["obeyed"] = obeyed;
+        recipients.push_back(r);
+    }
+    out["recipients"] = recipients;
+    return out;
+}
+
+godot::Dictionary BattleCore::costs() const {
+    godot::Dictionary out;
+    for (const core::OrderKind k :
+         {core::OrderKind::Focus, core::OrderKind::Strong, core::OrderKind::Retreat, core::OrderKind::Cheer})
+        out[godot::String(core::order_name(k))] = int(core::Battle::cost(k));
+    return out;
 }
 
 void BattleCore::set_speed(int speed) {
@@ -131,6 +185,10 @@ void BattleCore::emit(const std::vector<core::BattleEvent>& events) {
         d["element"] = element_name(m ? m->element : core::Element::None);
         d["amount"] = e.amount;
         d["critical"] = e.critical;
+        if (e.kind == core::BattleEventKind::Order) {
+            d["order"] = str(e.move);
+            d["obeyed"] = e.amount != 0;
+        }
         emit_signal("battle_event", d);
     }
 }
@@ -141,6 +199,7 @@ godot::Dictionary BattleCore::snapshot() const {
     out["ticks"] = battle_->ticks();
     out["seconds_left"] = battle_->seconds_left();
     out["over"] = battle_->over();
+    out["meter"] = battle_->meter();
     godot::Array fighters;
     const std::vector<core::FighterView> view = battle_->view();
     for (size_t i = 0; i < view.size(); i++) {
@@ -162,6 +221,9 @@ godot::Dictionary BattleCore::snapshot() const {
         f["status"] = v.status;
         f["buff"] = v.buff;
         f["strategy"] = strategy_name(v.strategy);
+        f["order"] = v.order < 0 ? godot::String() : godot::String(core::order_name(core::OrderKind(v.order)));
+        f["focus"] = v.focus;
+        f["order_ticks"] = v.order_ticks;
         fighters.push_back(f);
     }
     out["fighters"] = fighters;
@@ -209,6 +271,11 @@ void BattleCore::_bind_methods() {
     ClassDB::bind_method(D_METHOD("is_over"), &BattleCore::is_over);
     ClassDB::bind_method(D_METHOD("snapshot"), &BattleCore::snapshot);
     ClassDB::bind_method(D_METHOD("result"), &BattleCore::result);
+    ClassDB::bind_method(D_METHOD("order", "kind", "fighter", "target"), &BattleCore::order);
+    ClassDB::bind_method(D_METHOD("order_refusal", "kind", "fighter", "target"), &BattleCore::order_refusal);
+    ClassDB::bind_method(D_METHOD("meter"), &BattleCore::meter);
+    ClassDB::bind_method(D_METHOD("costs"), &BattleCore::costs);
+    ClassDB::bind_method(D_METHOD("is_replay"), &BattleCore::is_replay);
     ADD_PROPERTY(PropertyInfo(Variant::INT, "speed"), "set_speed", "get_speed");
     ADD_SIGNAL(godot::MethodInfo("battle_event", PropertyInfo(Variant::DICTIONARY, "event")));
     ADD_SIGNAL(godot::MethodInfo("battle_over", PropertyInfo(Variant::DICTIONARY, "result")));
