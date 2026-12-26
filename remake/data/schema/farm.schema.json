@@ -5,7 +5,7 @@
   "description": "The core's farm (remake/core/farm.hpp): new_game.json, and the farm member of a save. Care parameters are not here: they come from the species table on load.",
   "type": "object",
   "required": ["clock", "money", "stock", "digimon", "waste", "facilities", "rank", "classification", "rng", "guide",
-               "titles_won", "items", "kit"],
+               "titles_won", "items", "kit", "mail"],
   "additionalProperties": false,
   "properties": {
     "clock": {
@@ -33,6 +33,34 @@
         "protein": {"$ref": "#/$defs/count"},
         "bandages": {"$ref": "#/$defs/count"},
         "medicine": {"$ref": "#/$defs/count"}
+      }
+    },
+    "mail": {
+      "description": "the letters (docs/desenho-remake-cartas.md): the box, the first-time ones read, the tips' count, and the days (day of the year + 32 * year) of the last daily letter and title notice",
+      "type": "object",
+      "required": ["letters", "told", "tip"],
+      "additionalProperties": false,
+      "properties": {
+        "letters": {
+          "type": "array", "maxItems": 4,
+          "items": {
+            "type": "object", "required": ["record", "minutes", "read"], "additionalProperties": false,
+            "properties": {
+              "record": {"type": "integer", "minimum": 0, "maximum": 999},
+              "minutes": {"type": "integer", "minimum": 0, "maximum": 1440},
+              "read": {"$ref": "#/$defs/flag"},
+              "digimon": {"description": "an offer's: the one asked for", "$ref": "#/$defs/number"},
+              "price": {"$ref": "#/$defs/number"},
+              "challenge": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+              "field": {"type": "integer", "minimum": 0, "maximum": 31},
+              "species": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"}
+            }
+          }
+        },
+        "told": {"type": "array", "maxItems": 1000, "items": {"type": "integer", "minimum": 0, "maximum": 999}},
+        "tip": {"type": "integer", "minimum": 0, "maximum": 255},
+        "day": {"type": "integer", "minimum": 0, "maximum": 127},
+        "title_day": {"type": "integer", "minimum": 0, "maximum": 127}
       }
     },
     "items": {

@@ -278,6 +278,33 @@ std::optional<BattleData> BattleData::load(std::string_view battle, std::string_
         }
     }
 
+    if (const json::Value* challenges = t->find("challenges")) {
+        const auto& list = challenges->items();
+        for (size_t i = 0; i < list.size(); i++) {
+            const json::Value& e = list[i];
+            Challenge c;
+            c.id = e.find("id")->as_string();
+            c.name = e.find("name")->as_string();
+            if (const auto* r = e.find("rule")) c.rule = r->as_string();
+            c.index = u32(e, "index");
+            c.prize = u32(e, "prize");
+            c.kind = u32(e, "kind");
+            if (d.title_at_.count(c.id) || d.event_at_.count(c.id) || d.challenges_.count(c.id)) {
+                error = "titles: duplicate id " + c.id;
+                return std::nullopt;
+            }
+            const auto& members = e.find("team")->items();
+            for (size_t m = 0; m < members.size(); m++) {
+                auto member = member_from(members[m], species,
+                                          "titles: challenges[" + std::to_string(i) + "].team[" + std::to_string(m) + "]",
+                                          error);
+                if (!member) return std::nullopt;
+                c.team.push_back(std::move(*member));
+            }
+            d.challenges_.emplace(c.id, std::move(c));
+        }
+    }
+
     const json::Value* free = t->find("free_battle");
     d.free_kind_ = u32(*free, "kind");
     d.free_field_ = u32(*free, "field");
@@ -359,6 +386,11 @@ const Title* BattleData::title(std::string_view id) const {
 const EventData* BattleData::event(std::string_view id) const {
     const auto it = event_at_.find(id);
     return it != event_at_.end() ? &events_[it->second] : nullptr;
+}
+
+const Challenge* BattleData::challenge(std::string_view id) const {
+    const auto it = challenges_.find(id);
+    return it != challenges_.end() ? &it->second : nullptr;
 }
 
 const FreeModel* BattleData::free_model(std::string_view id) const {

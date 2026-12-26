@@ -29,6 +29,7 @@ inline constexpr uint32_t kAllTitlesRank = 9;   // at rank 8 with every title of
 // The event offered today (the championship in the fourth year, the qualifiers in the others), or nullptr off autumn
 // day 5 or without it in the data.
 const EventData* todays_event(const Farm&, const BattleData&);
+uint32_t event_class(const EventData&);  // the classification its entry asks
 
 // An event under way (docs/desenho-remake-campeonato.md, "A corrida do evento"): the same team and strategies every
 // round, the minutes away from the base kept until the end. Not saved: the save keeps the farm of before the event.

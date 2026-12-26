@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "remake/schema/letters",
+  "title": "A letters layer",
+  "description": "The original's letters (docs/rom-facts.md, Cartas): the base layer comes from the player's ROM. Which ones the remake leaves out is letter_rules.",
+  "type": "object",
+  "required": ["layer", "format", "senders", "letters", "prices", "challenge_stages"],
+  "additionalProperties": false,
+  "properties": {
+    "layer": {"enum": ["base", "remake"]},
+    "format": {"const": 1},
+    "extractor": {"description": "remake-extract's format, in the base layer", "type": "integer", "minimum": 1},
+    "senders": {"description": "the sender n is the n-th, from 1", "type": "array", "maxItems": 64, "items": {"type": "string"}},
+    "letters": {"type": "array", "minItems": 1, "maxItems": 1000, "items": {"$ref": "#/$defs/letter"}},
+    "prices": {
+      "description": "the species' base price (species entry +0x80)",
+      "type": "array",
+      "items": {
+        "type": "object", "required": ["species", "price"], "additionalProperties": false,
+        "properties": {
+          "species": {"$ref": "#/$defs/id"},
+          "price": {"type": "integer", "minimum": 0, "maximum": 10000000}
+        }
+      }
+    },
+    "challenge_stages": {
+      "description": "by rank, the stage one of the farm's Digimon must have for a challenge to come",
+      "type": "array", "minItems": 10, "maxItems": 10, "items": {"type": "integer", "minimum": 0, "maximum": 6}
+    }
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+    "letter": {
+      "type": "object",
+      "required": ["record", "sender", "text", "minutes", "forced"],
+      "additionalProperties": false,
+      "properties": {
+        "record": {"type": "integer", "minimum": 0, "maximum": 999},
+        "sender": {"description": "0: none", "type": "integer", "minimum": 0, "maximum": 64},
+        "text": {"description": "[4] is the amount, [5] the Digimon's name", "type": "string"},
+        "minutes": {"description": "how long it waits", "type": "integer", "minimum": 0, "maximum": 1440},
+        "forced": {"description": "it opens by itself", "type": "boolean"},
+        "attachment": {
+          "type": "object", "required": ["kind", "value"], "additionalProperties": false,
+          "properties": {
+            "kind": {"enum": ["buy", "battle", "digimon", "item", "money", "food"]},
+            "value": {"type": "integer", "minimum": -1, "maximum": 10000000},
+            "challenge": {"description": "titles.json's challenge, with kind battle", "$ref": "#/$defs/id"}
+          }
+        }
+      }
+    }
+  }
+}

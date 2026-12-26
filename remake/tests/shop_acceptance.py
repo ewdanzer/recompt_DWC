@@ -58,7 +58,7 @@ def one_pass(godot, project, work):
           f"{where}: a wild one down by the shots alone, and scanned ({c})")
     check(h.get("finished") is True, f"{where}: back on the farm")
     saved = h.get("saved", {})
-    check(saved.get("version") == 5 and saved.get("money") == left and saved.get("food") == 52
+    check(saved.get("version") == 6 and saved.get("money") == left and saved.get("food") == 52
           and saved.get("kit") == ["shot_a", "stunshot_b", "normal_meat"]
           and saved.get("items") == {k: v for k, v in {"memory_card_32": 1, "shot_a": 20, "normal_meat": 10,
                                                        "stunshot_b": 10 - uses}.items() if v},

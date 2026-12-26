@@ -103,6 +103,20 @@ inline std::string events_layer() {
            event("event_championship", 1, "Championship", 30000, 2, championship);
 }
 
+// The letters' battles: the first challenger's ten (101 to 110: a Tokomon, prize 100 a step), the others' one each
+// rank and the last (151: an Andromon, prize 40000).
+inline std::string challenges_layer() {
+    std::string s;
+    for (int n = 101; n <= 151; n++) {
+        const std::string k = std::to_string(n);
+        s += std::string(n > 101 ? ", " : "") + "{\"id\": \"challenge_" + k + "\", \"index\": " + k +
+             ", \"name\": \"Challenge " + k + "\", \"rule\": \"Invented\", \"prize\": " +
+             (n == 151 ? "40000" : std::to_string(100 * (n - 100))) + ", \"kind\": 2, \"team\": [" +
+             battle_member(n == 151 ? "andromon" : "tokomon", n % 10) + "]}";
+    }
+    return s;
+}
+
 // Three titles (spring day 3, the Rookie cup of spring day 5, summer day 1); the two events; six free models in three
 // bands; ranks rise at 2 then 3 titles of group 0, then 1 of group 1.
 inline std::string titles_layer() {
@@ -133,6 +147,7 @@ inline std::string titles_layer() {
                                model(14, "monzaemon", 300, 3) + ", " + model(15, "andromon", 400, 3);
     return R"({"layer": "base", "format": 1, "extractor": 4, "titles": [)" + titles + R"(],
     "events": [)" + events_layer() + R"(],
+    "challenges": [)" + challenges_layer() + R"(],
     "free_battle": {"kind": 2, "field": 2, "rotation": "draw", "models": [)" + models + R"(],
         "bands": [{"seasons": [["free_10"], [], [], []], "general": ["free_11"]},
                   {"seasons": [["free_12"], ["free_12"], [], []], "general": ["free_13"]},

@@ -98,7 +98,8 @@ func test_farm_runs_on_the_core_without_the_game() -> bool:
 	var moved := int(director.last_snapshot.get("minutes", 0)) - before
 	ok = ok and (moved == 9 or moved == 10)
 	ok = ok and bridge.last_error() == "" and bridge.snapshot().is_empty()
-	ok = ok and not (farm.get_node("Hud/Status") as Label).visible
+	var status: Label = farm.get_node("Hud/Status")  # nothing but the first letter's line, with the ROM's letters
+	ok = ok and (not status.visible or status.text == director.tr("NOTICE_LETTER_FROM") % core.mail()[0]["sender"])
 	if RomCache.can_extract():
 		ok = ok and director.current_species == "m007_botamon" and (farm.get_node("Digimon") as Node3D).visible
 	if not ok:
@@ -124,6 +125,29 @@ func test_day_started_shows_the_day() -> bool:
 	ok = ok and day.visible and day.text == "Dia 2"
 	if not ok:
 		print("day banner: visible %s, text '%s', farm %s" % [day.visible, day.text, core.snapshot()])
+	farm.free()
+	return ok
+
+
+## A letter comes in the same step as an egg's hatching (the day's start): both lines are read, one letter's at a time.
+func test_a_letter_keeps_the_other_notice() -> bool:
+	TranslationServer.set_locale("pt")
+	var farm: Node = load("res://scenes/farm.tscn").instantiate()
+	farm.source = "offline"
+	(Engine.get_main_loop() as SceneTree).root.add_child(farm)
+	await (Engine.get_main_loop() as SceneTree).process_frame
+	var core: FarmCore = farm.get_node("FarmCore")
+	var label: Label = farm.get_node("Hud/Status")
+	core.hatched.emit(0, "koromon")
+	var hatched := label.text
+	core.letter.emit("Ann")
+	var ok := not hatched.is_empty() and label.text == hatched + "\nCarta de Ann"
+	core.letter.emit("Ben")
+	ok = ok and label.text == hatched + "\nCarta de Ben"
+	core.hatched.emit(0, "koromon")
+	ok = ok and label.text == hatched
+	if not ok:
+		print("letter notice: '%s'" % label.text)
 	farm.free()
 	return ok
 

@@ -816,6 +816,8 @@ O foco começa no botão Fechar.
          docs/plano-remake-loja.md;
        - c3b, os itens de chão (fios, iscas, chamarizes, luzes, minas e armadilhas de captura; feito: docs/notes/loja.md). O
          plano é docs/plano-remake-itens-chao.md;
-   - cartas e desafios: as cartas que chegam à base (rivais, desafiantes de outros países, dicas, presentes) e o
-     desafio do "President" depois do campeonato;
+   - cartas e desafios (feito: docs/notes/cartas.md). O que entrou: a caixa de cartas com prazo; as dicas, a carta da
+     estação, os avisos de título e as da primeira vez; as ofertas de compra de um Digimon; os desafios dos cinco
+     rivais; o President depois do campeonato e a cada estação; e o save v6. O desenho é
+     docs/desenho-remake-cartas.md e o plano, docs/plano-remake-cartas.md;
    - Windows, e a web se o M0 aprovar.

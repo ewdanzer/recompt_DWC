@@ -88,9 +88,16 @@ struct EventEntry {
     std::string name, rule;
     std::vector<std::vector<EventTeamEntry>> rounds;  // the teams a round's opponent is drawn from
 };
+// A letter's battle: records 101 to 151 of the same table (docs/rom-facts.md, "Cartas (`ov018`)").
+struct ChallengeEntry {
+    uint32_t index = 0, prize = 0;
+    std::string name, rule;
+    std::vector<Member> team;
+};
 struct TitleTables {
     std::vector<TitleEntry> titles;
     std::vector<EventEntry> events;
+    std::vector<ChallengeEntry> challenges;
     std::vector<FreeModel> models;
     std::vector<Band> bands;
     std::vector<std::pair<uint32_t, uint32_t>> rank_steps;  // (group, titles)

@@ -151,10 +151,28 @@ bool v4_to_v5(json::Value& save, std::string& error) {
     return true;
 }
 
+// v5 -> v6 (invented: docs/desenho-remake-cartas.md, "Save"): the new game's letters.
+bool v5_to_v6(json::Value& save, std::string& error) {
+    const json::Value* old_farm = save.find("farm");
+    if (!old_farm || old_farm->type() != json::Value::Type::Object) {
+        error = "no farm";
+        return false;
+    }
+    const auto fresh = json::parse(data_file("remake/new_game.json"));
+    if (!fresh) {
+        error = "new_game.json does not parse";
+        return false;
+    }
+    json::Value farm = *old_farm;
+    farm.set("mail", *fresh->find("mail"));
+    save.set("farm", farm);
+    return true;
+}
+
 }  // namespace
 
 const Migrations& migrations() {
-    static const Migrations chain = {{1, v1_to_v2}, {2, v2_to_v3}, {3, v3_to_v4}, {4, v4_to_v5}};
+    static const Migrations chain = {{1, v1_to_v2}, {2, v2_to_v3}, {3, v3_to_v4}, {4, v4_to_v5}, {5, v5_to_v6}};
     return chain;
 }
 

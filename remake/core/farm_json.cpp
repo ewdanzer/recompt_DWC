@@ -156,6 +156,30 @@ json::Value farm_to_json(const Farm& f) {
     json::Value kit = json::Value::array();
     for (const std::string& id : f.kit) kit.push(id);
     out.set("kit", kit);
+    json::Value letters = json::Value::array();
+    for (const Letter& l : f.mail.letters) {
+        json::Value e = json::Value::object();
+        e.set("record", int64_t(l.record));
+        e.set("minutes", int64_t(l.minutes));
+        e.set("read", l.read);
+        if (l.digimon >= 0) e.set("digimon", int64_t(l.digimon));
+        if (l.price) e.set("price", int64_t(l.price));
+        if (!l.challenge.empty()) {
+            e.set("challenge", l.challenge);
+            e.set("field", int64_t(l.field));
+        }
+        if (!l.species.empty()) e.set("species", l.species);
+        letters.push(e);
+    }
+    json::Value told = json::Value::array();
+    for (const uint32_t r : f.mail.told) told.push(int64_t(r));
+    json::Value mail = json::Value::object();
+    mail.set("letters", letters);
+    mail.set("told", told);
+    mail.set("tip", int64_t(f.mail.tip));
+    if (f.mail.day) mail.set("day", int64_t(*f.mail.day));
+    if (f.mail.title_day) mail.set("title_day", int64_t(*f.mail.title_day));
+    out.set("mail", mail);
     return out;
 }
 
@@ -246,6 +270,24 @@ std::optional<Farm> farm_from_json(const json::Value& v, const SpeciesTable& tab
         if (const uint32_t count = u(e, "count")) f.items[e.find("id")->as_string()] = count;
     for (const json::Value& id : v.find("kit")->items())  // an id repeated in the file is dropped
         if (std::find(f.kit.begin(), f.kit.end(), id.as_string()) == f.kit.end()) f.kit.push_back(id.as_string());
+    const json::Value& mail = *v.find("mail");
+    for (const json::Value& e : mail.find("letters")->items()) {
+        Letter l;
+        l.record = u(e, "record");
+        l.minutes = u(e, "minutes");
+        l.read = b(e, "read");
+        if (const json::Value* i = e.find("digimon")) l.digimon = int32_t(i->as_int());
+        if (const json::Value* p = e.find("price")) l.price = uint32_t(p->as_int());
+        if (const json::Value* c = e.find("challenge")) l.challenge = c->as_string();
+        if (const json::Value* c = e.find("field")) l.field = uint32_t(c->as_int());
+        if (const json::Value* s = e.find("species")) l.species = table.resolve(s->as_string());
+        if (l.digimon >= 0 && size_t(l.digimon) >= f.digimon.size()) continue;  // an offer for nobody
+        f.mail.letters.push_back(std::move(l));
+    }
+    for (const json::Value& r : mail.find("told")->items()) f.mail.told.push_back(uint32_t(r.as_int()));
+    f.mail.tip = u(mail, "tip");
+    if (const json::Value* day = mail.find("day")) f.mail.day = uint32_t(day->as_int());
+    if (const json::Value* day = mail.find("title_day")) f.mail.title_day = uint32_t(day->as_int());
     return f;
 }
 

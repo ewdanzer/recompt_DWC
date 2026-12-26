@@ -26,7 +26,9 @@ struct Resolved {
     const Title* title = nullptr;
     const EventData* event = nullptr;
     std::vector<std::string> models;
-    bool known() const { return title || event || !models.empty(); }
+    const Challenge* challenge = nullptr;
+    const Letter* letter = nullptr;  // the challenge's
+    bool known() const { return title || event || challenge || !models.empty(); }
 };
 
 Resolved resolve(const Farm& f, const BattleData& data, std::string_view offer) {
@@ -45,12 +47,25 @@ Resolved resolve(const Farm& f, const BattleData& data, std::string_view offer) 
     r.title = data.title(offer);
     if (r.title && r.title->index >= kYearTitles) r.title = nullptr;  // the tutorial's battle (kYearTitles)
     if (!r.title) r.event = data.event(offer);
+    if (r.title || r.event) return r;
+    for (const Letter& l : f.mail.letters)
+        if (l.challenge == offer && !offer.empty()) r.letter = &l;
+    if (r.letter) r.challenge = data.challenge(offer);
     return r;
 }
 
-bool today(const Farm& f, const Title& t) {
+}  // namespace
+
+bool title_today(const Farm& f, const Title& t) {
     return t.season == season(f.clock) && t.day == day_of_season(f.clock) + 1 && f.rank / 2 >= t.group;
 }
+
+bool won_this_year(const Farm& f, const Title& t) {
+    return std::any_of(f.titles_won.begin(), f.titles_won.end(),
+                       [&](const TitleWin& w) { return w.id == t.id && w.year == f.clock.year; });
+}
+
+namespace {
 
 Offer offer_of(const Farm& f, const BattleData& data, const std::string& id, const Resolved& r) {
     Offer o;
@@ -80,9 +95,17 @@ Offer offer_of(const Farm& f, const BattleData& data, const std::string& id, con
         o.min_stage = std::max(kFirstBattleStage, t.min_stage);
         o.max_stage = t.max_stage;
         o.field = t.field;
-        o.won_this_year = std::any_of(f.titles_won.begin(), f.titles_won.end(), [&](const TitleWin& w) {
-            return w.id == t.id && w.year == f.clock.year;
-        });
+        o.won_this_year = won_this_year(f, t);
+        return o;
+    }
+    if (r.challenge) {
+        // arm9:0x0208BB74: a free battle's kind, one round, the attachment's prize; up to three of stage 2 or more
+        o.challenge = true;
+        o.name = r.challenge->name;
+        o.prize = r.challenge->prize;
+        o.opponents = uint32_t(r.challenge->team.size());
+        o.min_stage = kFirstBattleStage;
+        o.field = r.letter->field;
         return o;
     }
     for (const std::string& m : r.models) {
@@ -143,7 +166,7 @@ std::vector<Offer> offers(const Farm& f, const BattleData& data) {
     std::vector<Offer> out;
     if (!data.loaded()) return out;
     for (const Title& t : data.titles())
-        if (t.index < kYearTitles && today(f, t)) out.push_back(offer_of(f, data, t.id, Resolved{&t, nullptr, {}}));
+        if (t.index < kYearTitles && title_today(f, t)) out.push_back(offer_of(f, data, t.id, Resolved{&t, nullptr, {}}));
     if (const EventData* e = todays_event(f, data)) out.push_back(offer_of(f, data, e->id, Resolved{nullptr, e, {}}));
     const FreeList list = free_list(f, data);
     for (size_t k = 0; k < list.singles.size() + list.triples.size(); k++) {
@@ -153,6 +176,12 @@ std::vector<Offer> offers(const Farm& f, const BattleData& data) {
     return out;
 }
 
+std::optional<Offer> challenge_offer(const Farm& f, const BattleData& data, std::string_view id) {
+    const Resolved r = resolve(f, data, id);
+    if (!r.challenge) return std::nullopt;
+    return offer_of(f, data, std::string(id), r);
+}
+
 EntryRefusal can_enter(const Farm& f, const BattleData& data, std::string_view offer,
                        const std::vector<uint32_t>& team) {
     if (!data.loaded()) return EntryRefusal::NoData;
@@ -160,7 +189,7 @@ EntryRefusal can_enter(const Farm& f, const BattleData& data, std::string_view o
     if (!r.known()) return EntryRefusal::NoSuchOffer;
     const Offer o = offer_of(f, data, std::string(offer), r);
     if (r.title) {
-        if (!today(f, *r.title)) return EntryRefusal::NotToday;
+        if (!title_today(f, *r.title)) return EntryRefusal::NotToday;
         // ov010:0x02119E14: from 07:00 to before 15:10; the free battle at any hour of the played day
         const uint32_t minute = minute_of_day(f.clock);
         if (minute < r.title->start_minute || minute >= r.title->end_minute) return EntryRefusal::Closed;
@@ -170,7 +199,7 @@ EntryRefusal can_enter(const Farm& f, const BattleData& data, std::string_view o
         if (todays_event(f, data) != r.event) return EntryRefusal::NotToday;
         const uint32_t minute = minute_of_day(f.clock);
         if (minute < kEventStart || minute >= kEventEnd) return EntryRefusal::Closed;
-        if (f.classification < (r.event->index == 1 ? kChampionshipClass : kQualifiersClass))
+        if (f.classification < event_class(*r.event))
             return EntryRefusal::NotQualified;
     }
     if (team.empty()) return EntryRefusal::NoTeam;
@@ -215,6 +244,10 @@ std::optional<BattleSetup> prepare(const Farm& f, const BattleData& data, std::s
         add_opponents(s, r.title->team);
         s.field = r.title->field;
         s.kind = r.title->kind;
+    } else if (r.challenge) {
+        add_opponents(s, r.challenge->team);
+        s.field = r.letter->field;
+        s.kind = r.challenge->kind;
     } else {
         std::vector<TeamMember> members;
         for (const std::string& id : r.models)
@@ -372,7 +405,7 @@ CommandResult finish(Farm& f, const BattleData& data, const GrowthData& growth, 
     for (const FighterEnd& p : result.player) fighters.push_back(p.digimon);
     injury_at_home(f, fighters);
     if (result.player_won) {
-        f.money += r.title ? r.title->prize : data.free_prize(r.models);
+        f.money += r.title ? r.title->prize : r.challenge ? r.challenge->prize : data.free_prize(r.models);
         if (r.title) {
             f.titles_won.push_back({r.title->id, f.clock.year});
             Event won{EventKind::TitleWon, -1, f.clock.minutes};
@@ -396,6 +429,7 @@ CommandResult finish(Farm& f, const BattleData& data, const GrowthData& growth, 
             }
         }
     }
+    if (r.challenge) std::erase_if(f.mail.letters, [&](const Letter& l) { return l.challenge == offer; });
     if (after_rewards) {
         after_rewards->clear();
         for (const Combatant& c : setup.sides[0])

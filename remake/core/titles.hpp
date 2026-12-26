@@ -31,6 +31,7 @@ struct Offer {
     std::string id;
     bool title = false;
     bool event = false;
+    bool challenge = false;  // a letter's (mail.hpp): "challenge_<n>"
     uint32_t rounds = 1;
     std::string name;
     uint32_t fee = 0, prize = 0, team_size = 3, opponents = 3, min_stage = 0, max_stage = 7, field = 0;
@@ -44,6 +45,10 @@ FreeList free_list(const Farm&, const BattleData&);
 // Today's titles open to the rank (rank / 2 ≥ group, arm9:0x02088998), in table order, then today's event
 // (todays_event), then the free teams; a title past kYearTitles is not one of them.
 std::vector<Offer> offers(const Farm&, const BattleData&);
+// The battle of a letter in the box; nullopt when no letter there brings it. It is not one of offers().
+std::optional<Offer> challenge_offer(const Farm&, const BattleData&, std::string_view id);
+bool title_today(const Farm&, const Title&);    // its day, and open to the rank
+bool won_this_year(const Farm&, const Title&);
 // Checked in this order: data not loaded (NoData), offer, today, the time window, an event's classification
 // (NotQualified), empty, over team_size, repeated index, then per Digimon (no such, egg, injured/sick/near death,
 // resting, stage, species without battle data), then money.
@@ -102,6 +107,7 @@ std::vector<Event> come_home(Farm&, const GrowthData&, uint32_t ticks);
 // entry can no longer be made. `after_rewards`, when given, gets the player's fighters' records (one per
 // setup.sides[0], in order) as the battle left them, before its minutes run: a deadline there may evolve them or turn
 // them back into eggs.
+// A letter's battle takes its letter with it, won or lost.
 CommandResult finish(Farm&, const BattleData&, const GrowthData&, std::string_view offer, const BattleSetup&,
                      const BattleResult&, std::vector<Digimon>* after_rewards = nullptr);
 // The rewards of ov019:0x02115C90 for each Digimon of the player in the result: apply_side with side 0's ends.

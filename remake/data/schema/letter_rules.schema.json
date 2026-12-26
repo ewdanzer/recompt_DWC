@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "remake/schema/letter_rules",
+  "title": "The remake's letters",
+  "description": "The records of the original's letters the remake leaves out: tips on what it does not have, and gifts with no use in it (docs/desenho-remake-cartas.md, O que fica de fora).",
+  "type": "object",
+  "required": ["format", "left_out"],
+  "additionalProperties": false,
+  "properties": {
+    "format": {"const": 1},
+    "left_out": {"type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 999}}
+  }
+}

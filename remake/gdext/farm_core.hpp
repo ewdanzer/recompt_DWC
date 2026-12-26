@@ -23,6 +23,7 @@
 #include "growth_data.hpp"
 #include "hunt_core.hpp"
 #include "hunt_data.hpp"
+#include "mail.hpp"
 #include "save.hpp"
 #include "shop.hpp"
 #include "species.hpp"
@@ -201,6 +202,21 @@ public:
     // go on.
     godot::Dictionary finish_hunt(HuntCore* hunt, const godot::PackedInt32Array& keep);
 
+    // The letters (docs/desenho-remake-cartas.md; core: mail.hpp). The base layer's letters (remake-extract's
+    // data/letters.json) with the remake's compiled-in list of the ones left out. Missing or refused, none comes.
+    void set_letters_json(const godot::String& path);
+    // The box, oldest first: [{"index", "record", "sender", "text" (its amount filled in; "[5]" stands for "name"), "read", "minutes"
+    // (left), "forced" (it waits for ever), "kind" ("", "money", "buy", "battle"), "amount" (bits: the gift, the price
+    // or the prize), "digimon" (the one asked for, or -1), "name" (the Digimon's in the letter), "offer" (offers()'s
+    // row of a battle, else {})}].
+    godot::Array mail();
+    int mail_due() const;         // the letter that opens by itself, or -1
+    void read_letter(int index);  // shown to the player
+    // Takes the money or sells the Digimon: "" (and saved) or "no_data", "busy", "no_such_letter", "nothing",
+    // "last_digimon", "battle" (it is accepted by fighting: begin_battle with its offer).
+    godot::String accept_letter(int index);
+    godot::String drop_letter(int index);  // refused, or done with: "" (and saved), "busy", "no_such_letter"
+
     void _process(double delta) override;
 
 protected:
@@ -211,6 +227,9 @@ private:
     // trained). `before` is each Digimon's species before the events, for evolved's "from".
     void emit_events(const std::vector<core::Event>& events, std::vector<std::string> before = {});
     std::vector<std::string> species_now() const;
+    godot::Dictionary offer_row(const core::Offer&);  // offers()'s
+    void mail_home(std::vector<core::Event>&);        // core::back_home, with the letters' data
+    const core::BattleData& battle_or_none() const;
     godot::Dictionary finish_practice(BattleCore* battle, godot::Dictionary out);  // finish_battle's practice end
     void reload_growth();  // over the current table, from the growth texts
     void reload_battle();  // over the current table, from the battle texts
@@ -237,6 +256,7 @@ private:
     std::shared_ptr<const core::HuntData> hunt_data_;  // shared with the hunt under way
     std::optional<std::string> shop_text_;
     std::shared_ptr<const core::ShopData> shop_data_;  // shared with the hunt under way
+    std::optional<core::MailData> mail_data_;
     godot::Dictionary kit_row(const core::ItemDef&) const;
     uint64_t hunt_token_ = 0;  // the hunt under way (0: none)
     uint64_t next_hunt_token_ = 1;

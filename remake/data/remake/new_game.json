@@ -5,6 +5,7 @@
   "items": [{"id": "shot_a", "count": 20}, {"id": "memory_card_32", "count": 1},
     {"id": "normal_meat", "count": 10}],
   "kit": ["shot_a"],
+  "mail": {"letters": [], "told": [], "tip": 0},
   "digimon": [
     {
       "species": "botamon",

@@ -132,6 +132,14 @@ static func events() -> Array:
 			"field": 2, "kind": 0, "team_size": 3, "rounds": championship}]
 
 
+## Two of the letters' battles: a rival's first (101) and the last one (151).
+static func challenges() -> Array:
+	return [{"id": "challenge_101", "index": 101, "name": "Ann's Three", "rule": "Invented rule", "prize": 300,
+			"kind": 2, "team": [_member("koromon"), _member("tokomon", 1)]},
+		{"id": "challenge_151", "index": 151, "name": "Last Battle", "rule": "Invented rule", "prize": 40000, "kind": 2,
+			"team": [_member("andromon", 7)]}]
+
+
 ## Four titles (the Spring Cup on spring day 1, the Rookie Cup of spring day 5, the Summer Cup of summer day 1, the
 ## Bloom Cup of spring day 8: the third of group 0, so a farm can reach rank 2 in its first spring); six free models in
 ## three bands; ranks rise at 2 then 3 titles of group 0, then 1 of group 1. The two events (events()).
@@ -150,6 +158,7 @@ static func titles_layer() -> String:
 		models.append({"id": "free_%d" % p[0], "index": p[0], "name": "Team %d" % p[0], "prize": p[2],
 			"stars": p[3], "member": _member(p[1], p[3])})
 	return JSON.stringify({"layer": "base", "format": 1, "extractor": 4, "titles": titles, "events": events(),
+		"challenges": challenges(),
 		"free_battle": {"kind": 2, "field": 2, "rotation": "draw", "models": models,
 			"bands": [{"seasons": [["free_10"], [], [], []], "general": ["free_11"]},
 				{"seasons": [["free_12"], ["free_12"], [], []], "general": ["free_13"]},

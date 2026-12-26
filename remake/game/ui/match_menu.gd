@@ -49,6 +49,8 @@ const MARKS := {1: "▲", -1: "▼"}
 
 var _core: FarmCore
 var _page := "offers"
+var _challenge := false  ## opened on a letter's battle alone (open_challenge)
+var _was_paused := false
 var _list: Array = []  ## FarmCore.offers() when the menu opened
 var _offer: Dictionary = {}  ## the offer on the team page
 var _team: Array[int] = []  ## the Digimon in the team, in farm order
@@ -82,16 +84,36 @@ func _ready() -> void:
 ## Opens the list of today's battles of `core`'s farm.
 func open(core: FarmCore) -> void:
 	_core = core
+	_challenge = false
 	_list = core.offers()
-	var digimon: Array = core.snapshot().get("digimon", [])
+	_read_farm()
+	visible = true
+	_show_offers()
+
+
+## The team page of a letter's battle (docs/desenho-remake-cartas.md): `offer` as in FarmCore.mail. The farm's clock
+## waits, for the letter's time runs; going back closes the menu and keeps the letter.
+func open_challenge(core: FarmCore, offer: Dictionary) -> void:
+	_core = core
+	_challenge = true
+	_was_paused = core.paused
+	core.paused = true
+	_list = [offer]
+	_read_farm()
+	visible = true
+	_fight.text = tr("FIGHT")
+	_back.text = tr("BACK")
+	choose(String(offer["id"]))
+
+
+func _read_farm() -> void:
+	var digimon: Array = _core.snapshot().get("digimon", [])
 	_names.clear()
 	for d: Dictionary in digimon:
 		_names.append(GrowthText.display_name(String(d.get("name", d.get("species", "")))))
 	_strategy.clear()
 	for i in digimon.size():
 		_strategy[i] = "normal"
-	visible = true
-	_show_offers()
 
 
 ## The texts on the menu: what the player reads.
@@ -243,7 +265,9 @@ func fight() -> void:
 
 ## B: from the team back to the list, from the list out.
 func back() -> void:
-	if _page == "team" or _page == "practice":
+	if _challenge:
+		close()
+	elif _page == "team" or _page == "practice":
 		var id := String(_offer.get("id", ""))
 		_show_offers()
 		for child in _offers.get_children():
@@ -257,6 +281,8 @@ func close() -> void:
 	if not visible:
 		return
 	visible = false
+	if _challenge:
+		_core.paused = _was_paused
 	closed.emit()
 
 

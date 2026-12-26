@@ -25,6 +25,7 @@ const DEMO_SNAPSHOT := {"minute_of_day": 530, "minutes": 530, "scene": 3, "year"
 ## "silhouette:<species ID>"; "" with no Digimon.
 var current_species := ""
 var last_snapshot := {}  ## the latest snapshot applied
+var _letter_line := ""  ## the last letter's line on the status label
 var minute_of_day := 0  ## the minute the light shows (force_minute or the game's)
 var force_minute := -1:  ## >= 0: the light shows this minute instead of the game's
 	set(value):
@@ -82,9 +83,11 @@ func connect_core(core: FarmCore, save_dir := "") -> Dictionary:
 		core.set_battle_json(RomCache.layer_path("battle.json"), RomCache.layer_path("titles.json"))
 		core.set_hunt_json(RomCache.layer_path("hunt.json"))
 		core.set_shop_json(RomCache.layer_path("shop.json"))
+		core.set_letters_json(RomCache.layer_path("letters.json"))
 	var wiring := {core.snapshot_updated: apply_snapshot, core.event: _on_core_event,
 		core.save_failed: _on_save_failed, core.evolved: _on_evolved, core.blocked: _on_blocked,
-		core.lost: _on_lost, core.hatched: _on_hatched, core.extended: _on_extended}
+		core.lost: _on_lost, core.hatched: _on_hatched, core.extended: _on_extended,
+		core.letter: _on_letter}
 	for sig: Signal in wiring:
 		if not sig.is_connected(wiring[sig]):
 			sig.connect(wiring[sig])
@@ -135,6 +138,14 @@ func _on_hatched(_digimon: int, species: String) -> void:
 
 func _on_extended(digimon: int) -> void:
 	show_notice(tr("NOTICE_EXTENDED") % _name_before(digimon))
+
+
+## A letter often comes in the step of a hatching or an evolution: its line goes under theirs, over another letter's.
+func _on_letter(sender: String) -> void:
+	var line := tr("NOTICE_LETTER") if sender.is_empty() else tr("NOTICE_LETTER_FROM") % sender
+	var others := status_label.text.trim_suffix(_letter_line).strip_edges() if status_label else ""
+	_letter_line = line
+	show_notice(line if others.is_empty() else others + "\n" + line)
 
 
 ## A line on the HUD for `seconds` (the load's warning); a later status line is left alone.

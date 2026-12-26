@@ -15,6 +15,22 @@
       "description": "the qualifiers and the championship (docs/desenho-remake-campeonato.md); without it, no event",
       "type": "array", "items": {"$ref": "#/$defs/event"}
     },
+    "challenges": {
+      "description": "the letters' battles (docs/desenho-remake-cartas.md); without it, no challenge",
+      "type": "array",
+      "items": {
+        "type": "object", "required": ["id", "index", "name", "prize", "kind", "team"], "additionalProperties": false,
+        "properties": {
+          "id": {"$ref": "#/$defs/id"},
+          "index": {"type": "integer", "minimum": 0, "maximum": 65535},
+          "name": {"type": "string"},
+          "rule": {"description": "its description's text", "type": "string"},
+          "prize": {"$ref": "#/$defs/money"},
+          "kind": {"$ref": "#/$defs/kind"},
+          "team": {"type": "array", "minItems": 1, "maxItems": 3, "items": {"$ref": "#/$defs/member"}}
+        }
+      }
+    },
     "free_battle": {
       "type": "object", "required": ["kind", "field", "rotation", "models", "bands"], "additionalProperties": false,
       "properties": {

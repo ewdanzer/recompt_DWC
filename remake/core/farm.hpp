@@ -17,9 +17,10 @@ namespace remake::core {
 // The battle's (docs/plano-remake-batalha.md, tasks 12 and 13): Fought (outcome 1 won, 0 lost; one per Digimon of the
 // player), TitleWon (id: the title), RankUp (outcome: the new rank), Rested and Woke (the infirmary). The events'
 // (docs/desenho-remake-campeonato.md): Qualified (outcome: the new classification). The hunt's
-// (docs/desenho-remake-caca.md): Caught (digimon: the new one's index; species).
+// (docs/desenho-remake-caca.md): Caught (digimon: the new one's index; species). The letters'
+// (docs/desenho-remake-cartas.md): Letter (outcome: the record that arrived).
 enum class EventKind { DayStarted, Hungry, Soiled, Ate, Cleaned, Trained, Evolved, Blocked, Extended, Lost, Hatched,
-                       Fought, TitleWon, RankUp, Rested, Woke, Qualified, Caught };
+                       Fought, TitleWon, RankUp, Rested, Woke, Qualified, Caught, Letter };
 
 inline constexpr uint32_t kNightCounters = 540;    // what the night adds to the stage clock and the waste counter
 inline constexpr uint32_t kHungerAfterMeal = 360;  // the next drop, in stage-clock units after the last point eaten
@@ -84,6 +85,26 @@ struct TitleWin {
     bool operator==(const TitleWin&) const = default;
 };
 
+// A letter in the box (docs/desenho-remake-cartas.md; mail.hpp). The original's entry is 0x1C bytes at state + 0xFB0.
+struct Letter {
+    uint32_t record = 0, minutes = 0;  // which one (docs/rom-facts.md, "Cartas"); how long it still waits
+    bool read = false;
+    int32_t digimon = -1;  // an offer's: the one asked for
+    uint32_t price = 0;    // an offer's
+    std::string challenge{};  // a challenge's battle (titles.json)
+    uint32_t field = 0;       // and its field
+    std::string species{};    // who found something, for the text
+    bool operator==(const Letter&) const = default;
+};
+struct Mail {
+    std::vector<Letter> letters;
+    std::vector<uint32_t> told;  // the first-time letters read: they do not come again
+    uint32_t tip = 0;            // how many tips have come or been left out (tamer +0xAF8)
+    // day_of_year + 32 * year of the last daily letter and of the last title notice
+    std::optional<uint32_t> day, title_day;
+    bool operator==(const Mail&) const = default;
+};
+
 class Farm {
 public:
     Clock clock;
@@ -103,6 +124,7 @@ public:
     // What the shop sold (docs/desenho-remake-loja.md, "Núcleo"): item id -> count, never 0; the food is in stock.
     std::map<std::string, uint32_t> items;
     std::vector<std::string> kit;  // the items carried on a hunt, at most kKitSlots (shop.hpp), each once
+    Mail mail;
 
     // One portion of food (4 points) put down for this Digimon, as the original's food tool: the stock loses 1 at
     // once and the Digimon eats it within step.

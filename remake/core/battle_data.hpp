@@ -88,6 +88,12 @@ struct EventData {
     uint32_t index = 0, prize = 0, field = 0, kind = 0, team_size = 3;
     std::vector<std::vector<EventTeam>> rounds;  // by round, the teams its opponent is drawn from
 };
+// A letter's battle (docs/desenho-remake-cartas.md): one team, its prize; index is the original's 101 to 151.
+struct Challenge {
+    std::string id, name, rule;
+    uint32_t index = 0, prize = 0, kind = 0;
+    std::vector<TeamMember> team;
+};
 struct FreeModel {
     std::string id, name;
     uint32_t index = 0, prize = 0, stars = 1;
@@ -112,7 +118,7 @@ public:
     // Both texts ("" and "" = no ROM yet: loaded() is false and nothing can be fought) over `species`. Checked: the
     // species' moves, the support moves, the team species (known, with battle data) and the bands' models resolve;
     // every by_type row has `fields` columns and every species type has a row; support[i].index is i; ids are
-    // unique (titles and events together); a title's stages and minutes are in order; a rank step's group never goes
+    // unique (titles, events and challenges together); a title's stages and minutes are in order; a rank step's group never goes
     // down; an event's team species are known and have battle data. nullopt and `error`
     // with the layer and the path ("titles: titles[4].team[0].species: unknown species ghostmon").
     static std::optional<BattleData> load(std::string_view battle, std::string_view titles,
@@ -127,6 +133,7 @@ public:
     const Title* title(std::string_view id) const;
     const std::vector<EventData>& events() const { return events_; }  // empty without "events" in the layer
     const EventData* event(std::string_view id) const;
+    const Challenge* challenge(std::string_view id) const;  // nullptr without "challenges" in the layer
     const std::vector<FreeModel>& free_models() const { return models_; }
     const FreeModel* free_model(std::string_view id) const;
     const std::vector<FreeBand>& free_bands() const { return bands_; }
@@ -156,6 +163,7 @@ private:
     std::map<std::string, size_t, std::less<>> title_at_;
     std::vector<EventData> events_;
     std::map<std::string, size_t, std::less<>> event_at_;
+    std::map<std::string, Challenge, std::less<>> challenges_;
     std::vector<FreeModel> models_;
     std::map<std::string, size_t, std::less<>> model_at_;
     std::vector<FreeBand> bands_;

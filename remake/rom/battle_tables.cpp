@@ -6,6 +6,7 @@
 #include "arm9_image.hpp"
 #include "game_text.hpp"
 #include "json.hpp"
+#include "letter_tables.hpp"
 #include "species.hpp"
 
 namespace remake::rom {
@@ -333,6 +334,21 @@ TitleTables read_titles(const ntr::Rom& rom, const std::vector<SpeciesEntry>& sp
         }
         out.events.push_back(std::move(e));
     }
+    for (const Attachment& a : read_attachments(rom)) {  // each letter's battle, with the prize its attachment gives
+        if (a.kind != Attachment::Battle) continue;
+        const uint32_t o = kOpponents + kOpponentSize * uint32_t(a.value);
+        ChallengeEntry c;
+        c.index = uint32_t(a.value);
+        c.prize = uint32_t(a.value2);
+        c.name = one_line(text.at(image.u32(o + 0x0C)));
+        c.rule = one_line(text.at(image.u32(o + 0x10)));
+        for (uint32_t k = 0; k < 3; k++) {
+            const uint32_t model = image.u32(o + 4 * k);
+            if (image.u8(kModelTable + kModelSize * model) == kEmptyModelSpecies) continue;
+            c.team.push_back(member_of(image, model, species));
+        }
+        out.challenges.push_back(std::move(c));
+    }
     for (uint32_t k = 0; k < kFreeCount; k++) {
         const uint32_t model = kFreeFirst + k, m = kModelTable + kModelSize * model;
         FreeModel f;
@@ -490,6 +506,21 @@ std::string titles_layer_json(const TitleTables& t, const std::vector<SpeciesEnt
         events.push(o);
     }
     v.set("events", events);
+    json::Value challenges = json::Value::array();
+    for (const auto& e : t.challenges) {
+        json::Value o = json::Value::object();
+        o.set("id", "challenge_" + std::to_string(e.index));
+        o.set("index", int64_t(e.index));
+        o.set("name", e.name);
+        o.set("rule", e.rule);
+        o.set("prize", int64_t(e.prize));
+        o.set("kind", int64_t(2));  // arm9:0x0208BB74: a free battle's
+        json::Value team = json::Value::array();
+        for (const auto& m : e.team) team.push(member_json(m, ids));
+        o.set("team", team);
+        challenges.push(o);
+    }
+    v.set("challenges", challenges);
     json::Value free = json::Value::object();
     free.set("kind", int64_t(2));
     free.set("field", int64_t(kFreeField));

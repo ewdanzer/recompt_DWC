@@ -75,6 +75,7 @@ add_library(remake_core STATIC
   core/hunt_data.cpp
   core/hunt.cpp
   core/shop.cpp
+  core/mail.cpp
   core/training.cpp
   core/evolution.cpp
   core/guide.cpp
@@ -130,6 +131,9 @@ if(YDIE_BUILD_TESTS)
   add_executable(test_shop core/tests/test_shop.cpp)
   target_link_libraries(test_shop PRIVATE remake_core)
   add_test(NAME remake_core_shop COMMAND test_shop)
+  add_executable(test_mail core/tests/test_mail.cpp)
+  target_link_libraries(test_mail PRIVATE remake_core)
+  add_test(NAME remake_core_mail COMMAND test_mail)
   add_executable(test_hunt core/tests/test_hunt.cpp)
   target_link_libraries(test_hunt PRIVATE remake_core)
   add_test(NAME remake_core_hunt COMMAND test_hunt)
@@ -317,6 +321,7 @@ if(TARGET ydie_rom)
     rom/battle_tables.cpp
     rom/hunt_tables.cpp
     rom/shop_tables.cpp
+    rom/letter_tables.cpp
     rom/nitro_sprite.cpp
     rom/png.cpp
     rom/upscale.cpp
@@ -364,6 +369,9 @@ if(TARGET ydie_rom)
     add_executable(test_shop_layer rom/tests/test_shop_layer.cpp)
     target_link_libraries(test_shop_layer PRIVATE remake_rom)
     add_test(NAME remake_shop_layer COMMAND test_shop_layer "${YDIE_ROM}")
+    add_executable(test_letter_layer rom/tests/test_letter_layer.cpp)
+    target_link_libraries(test_letter_layer PRIVATE remake_rom)
+    add_test(NAME remake_letter_layer COMMAND test_letter_layer "${YDIE_ROM}")
   endif()
 endif()
 
@@ -436,6 +444,15 @@ if(YDIE_BUILD_TESTS AND DWC_GODOT)
   if(TARGET remake-extract)
     set_tests_properties(remake_shop_shots PROPERTIES ENVIRONMENT "${DWC_REMAKE_ENV}")
   endif()
+  # The letters' pictures on the ROM's layers (docs/plano-remake-cartas.md, task 6).
+  add_test(NAME remake_mail_shots
+           COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/shots.py" mail "${DWC_GODOT}"
+                   "${DWC_REMAKE_PROJECT}" "${PROJECT_SOURCE_DIR}/build/mail/shots")
+  set_tests_properties(remake_mail_shots PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 300
+                       SKIP_RETURN_CODE 77 LABELS display)
+  if(TARGET remake-extract)
+    set_tests_properties(remake_mail_shots PROPERTIES ENVIRONMENT "${DWC_REMAKE_ENV}")
+  endif()
   # The vertical slice end to end, with the recompiled game behind the bridge.
   add_test(NAME remake_slice_acceptance
            COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/slice_acceptance.py" "${DWC_GODOT}"
@@ -489,6 +506,12 @@ if(YDIE_BUILD_TESTS AND DWC_GODOT)
            COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/shop_acceptance.py" "${DWC_GODOT}"
                    "${DWC_REMAKE_PROJECT}" "${CMAKE_BINARY_DIR}/remake/shop-acceptance")
   set_tests_properties(remake_shop_acceptance PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 900
+                       RUN_SERIAL ON SKIP_RETURN_CODE 77 LABELS display)
+  # The letters end to end, twice, with the controller (docs/plano-remake-cartas.md, task 6).
+  add_test(NAME remake_mail_acceptance
+           COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/mail_acceptance.py" "${DWC_GODOT}"
+                   "${DWC_REMAKE_PROJECT}" "${CMAKE_BINARY_DIR}/remake/mail-acceptance")
+  set_tests_properties(remake_mail_acceptance PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 900
                        RUN_SERIAL ON SKIP_RETURN_CODE 77 LABELS display)
   # Frame times on this machine's GPU (60 fps budget); run alone (RUN_SERIAL), it measures the machine.
   add_test(NAME remake_perf

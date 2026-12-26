@@ -409,6 +409,34 @@ void test_free_battle() {
     CHECK(f.digimon[0].renown == 1);
 }
 
+void test_challenge() {
+    // a letter's battle (docs/plano-remake-cartas.md, task 3): only with the letter in the box
+    const BattleData d = data();
+    const GrowthData g = growth();
+    EntryRefusal why;
+    Farm f = farm();
+    CHECK(!challenge_offer(f, d, "challenge_103") && can_enter(f, d, "challenge_103", {0}) == EntryRefusal::NoSuchOffer);
+    f.mail.letters = {Letter{3, 300}, Letter{125, 300}};
+    f.mail.letters[1].challenge = "challenge_103";
+    f.mail.letters[1].field = 2;
+    const auto o = challenge_offer(f, d, "challenge_103");
+    CHECK(o && o->challenge && !o->title && o->prize == 300 && o->fee == 0 && o->field == 2 && o->team_size == 3 &&
+          o->opponents == 1 && o->name == "Challenge 103");
+    CHECK(!challenge_offer(f, d, "title_0") && !challenge_offer(f, d, "free:0") && !challenge_offer(f, d, ""));
+    for (const Offer& other : offers(f, d)) CHECK(!other.challenge);
+    const BattleSetup s = *prepare(f, d, "challenge_103", {0}, {}, why);
+    CHECK(s.field == 2 && s.kind == 2 && s.sides[1].size() == 1 && s.sides[1][0].species == "tokomon");
+    // lost: nothing is paid and the letter goes too
+    Farm lost = f;
+    CHECK(finish(lost, d, g, "challenge_103", s, result(false)).refusal == Refusal::None);
+    CHECK(lost.money == f.money && lost.mail.letters.size() == 1 && lost.mail.letters[0].record == 3);
+    const uint32_t money = f.money;
+    CHECK(finish(f, d, g, "challenge_103", s, result(true)).refusal == Refusal::None);
+    CHECK(f.money == money + 300 && f.digimon[0].renown == 1 && f.titles_won.empty() && f.mail.letters.size() == 1);
+    // once
+    CHECK(finish(f, d, g, "challenge_103", s, result(true)).refusal == Refusal::NotEntered && f.money == money + 300);
+}
+
 void test_injury() {
     // stress 100: the draw mod 100 is always below it, so the fighter comes home injured (care mistakes +1)
     const BattleData d = data();
@@ -550,6 +578,7 @@ int main() {
     test_a_battle_starts_with_full_hp();
     test_finish_title();
     test_free_battle();
+    test_challenge();
     test_injury();
     test_night_and_deadline();
     test_battle_stage_clock();

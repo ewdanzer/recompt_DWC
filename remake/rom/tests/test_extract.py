@@ -34,17 +34,17 @@ def main():
     a, b = runs
     sprite = a / "sprites" / "m007_botamon"
     layers = [a / "data" / f"{n}.json" for n in ("species", "evolutions", "facilities", "rules", "battle", "titles",
-                                                         "hunt", "shop")]
+                                                         "hunt", "shop", "letters")]
     files = layers + [sprite / "sheet.png", sprite / "sheet_hd.png", sprite / "anim.json"]
     check(all(f.is_file() for f in files),
-          "data/{species,evolutions,facilities,rules,battle,titles,hunt,shop}.json, sheet.png, sheet_hd.png and anim.json exist")
+          "data/{species,evolutions,facilities,rules,battle,titles,hunt,shop,letters}.json, sheet.png, sheet_hd.png and anim.json exist")
     check(not (a / "species.json").exists(), "no species.json of the old format at the top")
     if not all(f.is_file() for f in files):
         return 1
 
     layer = json.loads((a / "data" / "species.json").read_text())
     head = {k: layer.get(k) for k in ("layer", "format", "extractor")}
-    check(head == {"layer": "base", "format": 1, "extractor": 7}, f"a base layer of format 1, extractor 7 ({head})")
+    check(head == {"layer": "base", "format": 1, "extractor": 8}, f"a base layer of format 1, extractor 8 ({head})")
     species = layer.get("species", [])
     check(len(species) == 228, f"data/species.json lists the 228 entries ({len(species)})")
     botamon = {"id": "botamon", "index": 14, "name": "BOTAMON", "sprite_base": "m007_botamon", "stage": 1,
@@ -54,9 +54,9 @@ def main():
     check(len(species) > 14 and species[14] == botamon, f"entry 14 is Botamon ({species[14] if species else None})")
 
     heads = {n: {k: json.loads(f.read_text()).get(k) for k in ("layer", "extractor")}
-             for n, f in zip(("evolutions", "facilities", "rules", "battle", "titles", "hunt", "shop"), layers[1:])}
-    check(all(h == {"layer": "base", "extractor": 7} for h in heads.values()),
-          f"evolutions, facilities, rules, battle, titles, hunt and shop are base layers of extractor 7 ({heads})")
+             for n, f in zip(("evolutions", "facilities", "rules", "battle", "titles", "hunt", "shop", "letters"), layers[1:])}
+    check(all(h == {"layer": "base", "extractor": 8} for h in heads.values()),
+          f"evolutions, facilities, rules, battle, titles, hunt, shop and letters are base layers of extractor 8 ({heads})")
     evolutions = json.loads(layers[1].read_text()).get("evolutions", [])
     from_botamon = [(e["to"], e["priority"], e["default"]) for e in evolutions if e["from"] == "botamon"]
     check(len(evolutions) == 477 and from_botamon == [("tokomon", 30, False), ("pagumon", 20, False), ("koromon", 10, True)],

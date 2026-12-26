@@ -14,6 +14,10 @@ const EventData* todays_event(const Farm& f, const BattleData& data) {
     return nullptr;
 }
 
+uint32_t event_class(const EventData& e) {
+    return e.index == 1 ? kChampionshipClass : kQualifiersClass;
+}
+
 uint32_t round_recovery(uint32_t max) {
     return 3 * (max / 10);
 }

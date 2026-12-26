@@ -70,7 +70,7 @@ static func shop_layer() -> String:
 			unlock = {"kind": "title", "value": 3, "title": "title_3"}
 		records.append({"index": k, "group": 1, "sub": 0, "number": k, "name": "Item %d" % k, "price": 10 + k,
 			"start": 0, "max": 99 if k < 50 else 1, "unlock": unlock})
-	return JSON.stringify({"layer": "base", "format": 1, "extractor": 7, "records": records})
+	return JSON.stringify({"layer": "base", "format": 1, "extractor": 8, "records": records})
 
 
 ## Writes hunt.json and shop.json into `dir` (made if missing) and returns hunt.json's path.

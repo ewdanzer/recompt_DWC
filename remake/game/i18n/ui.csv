@@ -438,3 +438,30 @@ NATURE_4,Diligent,Zeloso
 NATURE_5,Cool,Frio
 NATURE_6,Bold,Ousado
 NATURE_7,Coward,Covarde
+MAIL_BUTTON,Letters,Cartas
+MAIL_BUTTON_N,Letters (%d),Cartas (%d)
+MAIL_TITLE,Letters,Cartas
+MAIL_NONE,No letters now.,Nenhuma carta agora.
+MAIL_NEW,new,nova
+MAIL_NOTICE,Notice,Aviso
+MAIL_LEFT,%d h %02d min left,Restam %d h %02d min
+MAIL_WAITS,Waits for your answer,Espera a sua resposta
+MAIL_OK,OK,Certo
+MAIL_TAKE,Take it,Receber
+MAIL_SELL,Sell for %d bits,Vender por %d bits
+MAIL_REFUSE,Refuse,Recusar
+MAIL_CHOOSE_TEAM,Choose the team,Escolher o time
+MAIL_BRINGS_MONEY,With the letter: %d bits,Vem com a carta: %d bits
+MAIL_BRINGS_BUY,"Wanted: %s (Digimon %d of the farm). Once sold, it does not come back.","Quer comprar: %s (Digimon %d da fazenda). Vendido, não volta."
+MAIL_TAKEN,You got %d bits,Você recebeu %d bits
+MAIL_SOLD,%s sold for %d bits,%s vendido por %d bits
+MAIL_GONE,This letter is no longer valid,Esta carta não vale mais
+MAIL_LAST_DIGIMON,It is your only Digimon,É o seu único Digimon
+HINT_MAIL,"▲▼ letter · A answer · B close. Plain letters already read go away on closing.","▲▼ carta · A responder · B fechar. As comuns já lidas somem ao fechar."
+NOTICE_LETTER,A letter has arrived,Chegou uma carta
+NOTICE_LETTER_FROM,A letter from %s,Carta de %s
+LETTER_82,"A Digimon is hungry. Open its sheet and give it food; the shop sells more.","Um Digimon está com fome. Abra a ficha e dê comida; a loja vende mais."
+LETTER_83,"A Digimon is stressed. Training, falling and losing battles add to it, and the more stressed it is, the easier it comes home hurt.","Um Digimon está estressado. Treinar, cair e perder lutas aumentam o estresse, e quanto maior ele é, mais fácil voltar ferido."
+LETTER_85,"A Digimon got hurt. It does not train or fight until it rests in the farm's infirmary.","Um Digimon se feriu. Ele não treina nem luta até descansar na enfermaria da fazenda."
+LETTER_86,"A Digimon is in a very bad way. Feed it and let it rest in the farm's infirmary.","Um Digimon está muito mal. Dê comida e deixe que descanse na enfermaria da fazenda."
+LETTER_92,"There is no room for that Digivolution. A higher rank gives more capacity, and so does having fewer Digimon.","Falta espaço para essa digievolução. Um rank maior dá mais capacidade, e ter menos Digimon também."

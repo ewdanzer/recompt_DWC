@@ -494,6 +494,45 @@ inicial, compra mínima, máximo, nome, descrição, preço, preço da melhoria)
 (`ov008:0x02114968`), a compra (`arm9:0x0208BD80`) e as contagens (`arm9:0x02066AF8`) estão em
 `docs/desenho-remake-loja.md`, "O que o original faz".
 
+### Cartas (`ov018`)
+
+Lido no código (decompilação e desmontagem); nada aqui foi sondado no port.
+
+- **Textos**: `ui/txt/mail_text_txt.dat`, 281 entradas. 1 a 12: os remetentes. `[4]` vira o valor em bits, `[5]` o nome
+  do Digimon. `\n` são dois caracteres.
+- **Registros**: `arm9:0x020F1B94`, `0x18` bytes: `+0` remetente (0: nenhum), `+4` texto, `+8` forçada (abre sozinha
+  quando o prazo acaba), `+0xC` minutos de vida (360; 0 nas forçadas), `+0x10` anexo (−1: nenhum). São 200.
+- **Anexos**: `arm9:0x020F2E6C`, `0x1C` bytes, 86: `+0` tipo, `+0xC` texto da legenda, `+0x10` e `+0x14` valores. Tipos:
+  0 quer comprar um Digimon; 1 luta (título, prêmio); 2 Digimon; 3 item (registro, quantidade); 4 dinheiro; 5 comida.
+- **Fila**: `estado + 0xFAC` conta e `+0xFB0` guarda até **4** cartas; a quinta se perde (`arm9:0x0208B73C`).
+  `arm9:0x0208B964` desconta os minutos: ao acabar, a fechada some e a forçada se abre. `ov018:0x0212DD34` manda o
+  registro n; `ov018:0x0212DE18` só o manda se o mesmo texto não estiver na fila.
+- **Todo dia** (`ov018:0x021165B0`): no aniversário do dono do DS, 197 + sorteio mod 3; no primeiro dia da estação,
+  66 + estação + 4 × ano (`ov018:0x0212DDE8`, até 81); nos outros, 1 em 25 dá uma conversa, 175 + sorteio mod 21
+  (`ov018:0x0212DE60`; a partir de 185, um Digimon sorteado achou algo); senão, a dica seguinte, 3 a 65 em ordem
+  (`ov018:0x0212DDA8`, contador no tamer `+0xAF8`).
+- **Dia de título** (`ov018:0x02125450`): registro 2, uma vez, das 7:00 até antes das 15:00, quando um título do dia
+  está aberto e não vencido, ou no quinto dia do outono com o evento aberto. Vive até as 15:00.
+- **Primeira vez** (`ov018:0x0212DB38` e outros): 82 fome, 83 estresse, 84 doença, 85 ferimento, 86 à beira da morte,
+  87 evoluiu, 88 perdido, 89 virou ovo, 92 capacidade. Cada uma tem uma marca (`estado + 0xE4` em diante), gravada ao
+  **abrir** a carta (`arm9:0x0208CAA4`). 90 e 91: o ingresso livre e o controle de um Digimon.
+- **Ofertas** (`ov018:0x0212D580`): às 10:00, 15:00 e 20:00, com a fila vazia. r = sorteio mod 100. r < 5: o primeiro
+  Digimon do estágio sorteio mod 7, registros 94 a 98, preço base + base/10 × (0 a 3) − 2 × base/10. r < 10: o primeiro
+  com nenhuma luta, mais de 2 erros de cuidado e saciedade 0, registro 100, preço base. Depois de um título ou evento
+  vencido com 5 Digimon ou mais, `ov019:0x02115C90` pode marcar um lutador (`estado + 0xD4`, pelos rivais que ele tinha
+  como alvo); em casa, 1 em 2 dá os registros 101 a 105, com 3 × base e fator 0 a 4. O preço base é a palavra
+  `+0x80` do registro da espécie. Aceitar tira o Digimon (`arm9:0x0208BA54`).
+- **Desafios** (`ov018:0x0212D96C`): em cada hora cheia das 13 às 18, com a fila vazia, um de 5 desafiantes; sorteio mod
+  100 múltiplo de 20 (5 %); exige um Digimon no estágio `+0x1C` da linha do rank (`arm9:0x020E3230`, `0x24` bytes, 10
+  linhas). Registro 123 + 10 × desafiante + rank; a luta é o registro 101 + 10 × desafiante + rank da tabela de times
+  (`arm9:0x020EEE64`), com nome em 803 e descrição em 955.
+- **President**: a primeira vitória no campeonato manda o registro 173 (forçado) na volta à base: a luta 151. Depois,
+  o 174 vem às 12:00 do primeiro dia de cada estação. O jogo lê uma marca que o pararia (`estado + 0x128`), mas só o
+  carregador de save a grava.
+- **A luta de uma carta** (`arm9:0x0208BB74`): tipo 2 (fama 1, sem título), uma rodada, prêmio do anexo. O campo é
+  sorteado entre 7 dos 11 (não 6, 8, 9 e 10) e pode ser trocado; o da 151 é sempre o 6 (`ov010:0x0211A94C`).
+- Os registros 109 a 116 (Digimon de presente) só saem do tipo de luta 4. Dos 106 a 108 e 117 a 122 não achei quem mande.
+
 ### Estado da fazenda para o remake
 
 O que a fatia vertical do remake lê (`remake/oracle/farm_snapshot.cpp`, `read_farm`): cena (`0x0210CEB0`), minutos do
