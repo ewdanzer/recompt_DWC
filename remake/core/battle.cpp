@@ -165,6 +165,7 @@ std::optional<Battle> Battle::start(const BattleSetup& setup, const BattleData& 
             f.y = Pace::mid_y + (slot == 1 ? Pace::flank_y : slot == 2 ? -Pace::flank_y : 0);
             f.wait = Pace::opening;
             b.fighters_.push_back(std::move(f));
+            if (c.status) b.set_status(b.fighters_.size() - 1, c.status, b.pending_);
         }
     }
     return b;

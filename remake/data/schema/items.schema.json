@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "remake/schema/items",
+  "title": "The remake's shop items",
+  "description": "What each item the remake sells does (invented: docs/desenho-remake-loja.md): its record in the shop layer (shop.schema.json) gives the name, the price and how it opens. In the shop's order.",
+  "type": "object",
+  "required": [
+    "format",
+    "items"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": 1
+    },
+    "items": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/item"
+      }
+    }
+  },
+  "$defs": {
+    "item": {
+      "type": "object",
+      "required": [
+        "id",
+        "record",
+        "shelf"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "record": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "shelf": {
+          "enum": [
+            "care",
+            "shots",
+            "bombs",
+            "cards",
+            "analyzers",
+            "radars"
+          ]
+        },
+        "hits": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "power": {
+          "description": "HP a hit takes",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9999
+        },
+        "status": {
+          "enum": [
+            "sleep",
+            "stun",
+            "blind"
+          ]
+        },
+        "capacity": {
+          "description": "G of a memory card",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 999
+        },
+        "reveals": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "stage",
+              "family",
+              "attribute",
+              "hp",
+              "nature",
+              "size",
+              "stats"
+            ]
+          }
+        },
+        "stages": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6
+          }
+        },
+        "attributes": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "free",
+              "vaccine",
+              "virus",
+              "data"
+            ]
+          }
+        },
+        "families": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "beast",
+              "machine",
+              "insect_plant",
+              "bird",
+              "dragon",
+              "aquatic",
+              "holy",
+              "dark"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

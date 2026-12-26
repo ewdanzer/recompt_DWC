@@ -17,6 +17,12 @@ constexpr uint32_t kEntrySize = 0x84;
 constexpr uint32_t kMoveTable = 0x020D13C4, kMoveSize = 0x68, kMoveCount = 596;  // docs/rom-facts.md, "Golpes"
 constexpr uint32_t kFirstSpeciesMove = 31;  // records 1..30 are the SP
 
+// The attribute of species +0x10, which docs/rom-facts.md ("Registro da espécie") names; nullptr for 0, none.
+const char* attribute_id(uint32_t value) {
+    static const char* const kIds[] = {nullptr, "vaccine", "virus", "data", "free"};
+    return value < 5 ? kIds[value] : nullptr;
+}
+
 }  // namespace
 
 std::vector<SpeciesEntry> read_species(const ntr::Rom& rom) {
@@ -32,6 +38,8 @@ std::vector<SpeciesEntry> read_species(const ntr::Rom& rom) {
         e.name = image.name(name);
         e.sprite_base = image.name(sprite);
         e.stage = image.u32(entry + 0x0C);
+        e.attribute = image.u32(entry + 0x10);
+        e.families = image.u32(entry + 0x18);
         e.max_satiety = image.u8(entry + 0x1C);
         e.size = image.u8(entry + 0x1D);
         e.deadline = image.u16(entry + 0x28);
@@ -71,6 +79,11 @@ std::string base_layer_json(const std::vector<SpeciesEntry>& species) {
         s.set("name", e.name);
         s.set("sprite_base", e.sprite_base);
         s.set("stage", int64_t(e.stage));
+        if (const char* const attribute = attribute_id(e.attribute)) s.set("attribute", attribute);
+        json::Value families = json::Value::array();
+        for (size_t k = 0; k < remake::core::kFamilyIds.size(); k++)
+            if (e.families >> k & 1) families.push(std::string(remake::core::kFamilyIds[k]));
+        if (!families.items().empty()) s.set("families", families);
         s.set("care", care);
         s.set("deadline", int64_t(e.deadline));
         s.set("size", int64_t(e.size));

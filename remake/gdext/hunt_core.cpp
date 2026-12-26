@@ -15,7 +15,12 @@ godot::String str(std::string_view s) {
     return godot::String::utf8(s.data(), int64_t(s.size()));
 }
 
-godot::String action_name(core::HuntAction a) {
+// The fights' BattleCore tokens, apart from FarmCore's (which count up from 1): a hunt's fight is never the farm's battle.
+uint64_t next_fight_token = uint64_t(1) << 48;
+
+}  // namespace
+
+godot::String HuntCore::refusal_name(core::HuntAction a) {
     switch (a) {
         case core::HuntAction::None: return "";
         case core::HuntAction::Over: return "over";
@@ -28,19 +33,17 @@ godot::String action_name(core::HuntAction a) {
         case core::HuntAction::PartnerDown: return "partner_down";
         case core::HuntAction::NotDown: return "not_down";
         case core::HuntAction::CardFull: return "card_full";
+        case core::HuntAction::FuseLit: return "fuse_lit";
+        case core::HuntAction::NoItem: return "no_item";
     }
     return "unknown";
 }
 
-// The fights' BattleCore tokens, apart from FarmCore's (which count up from 1): a hunt's fight is never the farm's battle.
-uint64_t next_fight_token = uint64_t(1) << 48;
-
-}  // namespace
-
 void HuntCore::setup(core::HuntSession session, std::shared_ptr<const core::HuntData> data,
                      std::shared_ptr<const core::SpeciesTable> species,
                      std::shared_ptr<const core::BattleData> battle_data, core::Rules rules, core::Farm farm,
-                     uint64_t token, double minutes_per_second, uint32_t capacity, uint64_t capacity_used) {
+                     uint64_t token, double minutes_per_second, uint32_t capacity, uint64_t capacity_used,
+                     std::shared_ptr<const core::ShopData> shop) {
     session_ = std::move(session);
     data_ = std::move(data);
     species_ = std::move(species);
@@ -51,6 +54,7 @@ void HuntCore::setup(core::HuntSession session, std::shared_ptr<const core::Hunt
     minutes_per_second_ = minutes_per_second;
     capacity_ = capacity;
     capacity_used_ = capacity_used;
+    shop_ = std::move(shop);
 }
 
 godot::Dictionary HuntCore::snapshot() const {
@@ -66,7 +70,8 @@ godot::Dictionary HuntCore::snapshot() const {
     out["capacity"] = capacity_;
     out["capacity_used"] = capacity_used_;
     out["card_slots"] = core::kCardSlots;
-    out["card_capacity"] = core::kCardCapacity;
+    out["card_capacity"] = s.card_capacity;
+    out["bomb"] = str(s.bomb);
     out["card_used"] = s.card_used(*species_);
     godot::Array card, wild;
     for (uint32_t i : s.card) card.push_back(i);
@@ -87,6 +92,7 @@ godot::Dictionary HuntCore::snapshot() const {
         w["too_strong"] = d.stage > s.max_stage;
         w["down"] = d.hp == 0;
         w["can_fight"] = core::can_fight(d, *species_);
+        w["status"] = str(core::kWildStatusIds[size_t(s.wild[i].status)]);
         wild.push_back(w);
     }
     out["card"] = card;
@@ -124,15 +130,15 @@ void HuntCore::tick(int minutes) {
 godot::String HuntCore::fight_refusal(int wild) const {
     if (!session_) return "over";
     if (fight_token_) return "busy";
-    if (wild < 0) return action_name(core::HuntAction::NoSuchWild);
-    return action_name(session_->fight_refusal(uint32_t(wild), farm_, *species_));
+    if (wild < 0) return refusal_name(core::HuntAction::NoSuchWild);
+    return refusal_name(session_->fight_refusal(uint32_t(wild), farm_, *species_));
 }
 
 godot::String HuntCore::scan_refusal(int wild) const {
     if (!session_) return "over";
     if (fight_token_) return "busy";
-    if (wild < 0) return action_name(core::HuntAction::NoSuchWild);
-    return action_name(session_->scan_refusal(uint32_t(wild), *species_));
+    if (wild < 0) return refusal_name(core::HuntAction::NoSuchWild);
+    return refusal_name(session_->scan_refusal(uint32_t(wild), *species_));
 }
 
 godot::Dictionary HuntCore::action(int wild) const {
@@ -152,7 +158,7 @@ BattleCore* HuntCore::fight(int wild) {
     core::HuntAction why = core::HuntAction::None;
     std::optional<core::BattleSetup> setup = session_->fight(uint32_t(wild), farm_, *battle_data_, why);
     if (!setup) {
-        last_refusal_ = action_name(why);
+        last_refusal_ = refusal_name(why);
         return nullptr;
     }
     std::vector<BattleCore::Label> labels;
@@ -209,7 +215,81 @@ godot::Dictionary HuntCore::finish_fight(BattleCore* battle) {
 godot::String HuntCore::scan(int wild) {
     const godot::String refusal = scan_refusal(wild);
     if (!refusal.is_empty()) return refusal;
-    return action_name(session_->scan(uint32_t(wild), *species_));
+    return refusal_name(session_->scan(uint32_t(wild), *species_));
+}
+
+godot::Array HuntCore::hits_of(const std::vector<core::ItemHit>& hits) {
+    godot::Array out;
+    for (const core::ItemHit& h : hits) {
+        godot::Dictionary one;
+        one["wild"] = h.wild;
+        one["hp"] = h.hp;
+        one["down"] = h.down;
+        one["status"] = str(core::kWildStatusIds[size_t(h.status)]);
+        out.push_back(one);
+    }
+    return out;
+}
+
+godot::Array HuntCore::explode(const godot::PackedInt32Array& near) {
+    if (!session_ || !shop_) return {};
+    std::vector<uint32_t> list;
+    for (int64_t k = 0; k < near.size(); k++)
+        if (near[k] >= 0) list.push_back(uint32_t(near[k]));
+    return hits_of(session_->explode(*shop_, list));
+}
+
+void HuntCore::clear_status(int wild) {
+    if (session_ && wild >= 0) session_->clear_status(uint32_t(wild));
+}
+
+godot::Dictionary HuntCore::wild_info(int wild) const {
+    godot::Dictionary out;
+    if (!session_ || !shop_ || wild < 0 || size_t(wild) >= session_->wild.size()) return out;
+    const core::Digimon& d = session_->wild[size_t(wild)].record;
+    const core::Species* sp = species_->find(d.species);
+    const uint32_t shown = core::reveals(farm_, *shop_);  // no upgrade is bought in a hunt
+    const auto has = [&](std::string_view id) {
+        const auto at = std::find(core::kRevealIds.begin(), core::kRevealIds.end(), id);
+        return (shown >> (at - core::kRevealIds.begin()) & 1) != 0;
+    };
+    if (has("stage")) out["stage"] = d.stage;
+    if (has("family")) {
+        godot::Array families;
+        for (size_t k = 0; sp && k < core::kFamilyIds.size(); k++)
+            if (sp->families >> k & 1) families.push_back(str(core::kFamilyIds[k]));
+        out["families"] = families;
+    }
+    if (has("attribute"))
+        out["attribute"] =
+            sp && sp->attribute ? str(core::kAttributeIds[size_t(*sp->attribute)]) : godot::String();
+    if (has("hp")) {
+        out["hp"] = d.hp;
+        out["max_hp"] = d.max_hp;
+    }
+    if (has("nature")) out["nature"] = d.nature;
+    if (has("size")) out["size"] = sp ? sp->size : 0u;
+    if (has("stats")) {
+        out["attack"] = d.attack;
+        out["defense"] = d.defense;
+        out["wisdom"] = d.wisdom;
+        out["speed"] = d.speed;
+    }
+    return out;
+}
+
+godot::Dictionary HuntCore::radar() const {
+    godot::Dictionary out;
+    godot::Array list;
+    const bool on = session_ && shop_ && core::has_radar(farm_, *shop_);
+    if (on)
+        for (size_t i = 0; i < session_->wild.size(); i++) {
+            const core::Species* sp = species_->find(session_->wild[i].record.species);
+            if (sp && !session_->wild[i].caught && core::on_radar(farm_, *shop_, *sp)) list.push_back(int64_t(i));
+        }
+    out["on"] = on;
+    out["wild"] = list;
+    return out;
 }
 
 void HuntCore::_bind_methods() {
@@ -222,6 +302,10 @@ void HuntCore::_bind_methods() {
     ClassDB::bind_method(D_METHOD("finish_fight", "battle"), &HuntCore::finish_fight);
     ClassDB::bind_method(D_METHOD("scan", "wild"), &HuntCore::scan);
     ClassDB::bind_method(D_METHOD("action", "wild"), &HuntCore::action);
+    ClassDB::bind_method(D_METHOD("explode", "near"), &HuntCore::explode);
+    ClassDB::bind_method(D_METHOD("clear_status", "wild"), &HuntCore::clear_status);
+    ClassDB::bind_method(D_METHOD("wild_info", "wild"), &HuntCore::wild_info);
+    ClassDB::bind_method(D_METHOD("radar"), &HuntCore::radar);
     ClassDB::bind_method(D_METHOD("last_refusal"), &HuntCore::last_refusal);
     ClassDB::bind_method(D_METHOD("is_over"), &HuntCore::is_over);
 }

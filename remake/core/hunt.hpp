@@ -14,6 +14,7 @@
 #include "battle.hpp"
 #include "battle_data.hpp"
 #include "rng.hpp"
+#include "shop.hpp"
 
 namespace remake::core {
 
@@ -61,20 +62,30 @@ std::vector<std::string> draw_wild(const WildList&, const SpeciesTable&, Rng&);
 // row, the AP at their range's low end as a hatching, HP and TP full, a drawn nature; the farm's counters at zero.
 Digimon wild_record(const Species&, const GrowthData&, Rng&);
 
-// The hunt's memory card: 5 slots and 32 G, the smallest card of the original (texts 440-442; invented starter:
-// docs/desenho-remake-caca.md, "O cartão").
+// The hunt's memory card: 5 slots, and 32 G at least, the smallest card of the original (texts 440-442); the farm's
+// largest gives the hunt its own (shop.hpp card_capacity: docs/desenho-remake-loja.md, "O cartão").
 inline constexpr uint32_t kCardSlots = 5, kCardCapacity = 32;
 
 struct Wild {
     Digimon record;
     bool caught = false;
+    WildStatus status = WildStatus::None;  // the scene ends it when its time passes (clear_status)
     bool operator==(const Wild&) const = default;
 };
 
 // What a fight takes of the hunt's clock (invented: docs/desenho-remake-caca.md, "Revisão de 2026-12-25").
 inline constexpr uint32_t kFightMinutes = 10;
 
-enum class HuntAction { None, Over, NoSuchWild, Caught, TooStrong, Down, NoFight, NoPartner, PartnerDown, NotDown, CardFull };
+enum class HuntAction { None, Over, NoSuchWild, Caught, TooStrong, Down, NoFight, NoPartner, PartnerDown, NotDown, CardFull,
+                        FuseLit, NoItem };
+
+// What an item did to a wild Digimon: its HP and status after it.
+struct ItemHit {
+    uint32_t wild = 0, hp = 0;
+    bool down = false;
+    WildStatus status = WildStatus::None;
+    bool operator==(const ItemHit&) const = default;
+};
 
 // One hunt under way (docs/desenho-remake-caca.md, "Caminhos considerados", 1, and "Revisão de 2026-12-25"): the gate's
 // wild Digimon, the hunt's clock, the card and the partner; the scene tells it what happened. Its own generator (rng)
@@ -91,24 +102,36 @@ public:
     uint32_t partner_tp = 0;     // its TP, from fight to fight (the farm's record does not change)
     bool partner_down = false;   // it fell in a fight and fights no more in this hunt
     uint64_t rng = 0;
+    uint32_t card_capacity = kCardCapacity;  // G
+    std::string bomb;  // the bomb thrown and not gone off yet: no fight, scan or item until then
 
     bool over() const { return minutes_left == 0; }
     uint32_t card_used(const SpeciesTable&) const;  // G
     // The hunt's minutes; at 0 the hunt is over.
     void tick(uint32_t minutes);
-    // The fight with `wild`, 1 against 1: refused (nullopt and `why`) Over, NoSuchWild, Caught, TooStrong, Down, NoFight
+    // The fight with `wild`, 1 against 1: refused (nullopt and `why`) Over, FuseLit, NoSuchWild, Caught, TooStrong, Down, NoFight
     // (a species without battle data), NoPartner (the partner is not on `farm` or cannot fight), PartnerDown. Side 0 is
     // the partner as player_side makes it (the HP full), with partner_tp; side 1 the wild one with the HP it has; the free
     // battles' field and kind; the seed one next() of the session's generator. The clock does not move until end_fight.
+    // Its status goes into the fight (asleep or stunned: 3, it loses its first action; blind: 2, fear) and ends here.
     std::optional<BattleSetup> fight(uint32_t wild, const Farm&, const BattleData&, HuntAction& why);
     HuntAction fight_refusal(uint32_t wild, const Farm&, const SpeciesTable&) const;  // fight()'s, without fighting
     // The fight's end: the wild one keeps `wild_hp` (0: down), the partner's TP comes from the result and a fallen
     // partner is down; then kFightMinutes pass. Nothing for an index out of the list.
     void end_fight(uint32_t wild, const BattleResult&, uint32_t wild_hp);
-    // `wild` to the card: refused Over, NoSuchWild, Caught, TooStrong, NotDown (standing and able to fight: a Baby is
-    // scanned standing), CardFull (5 slots, or past 32 G with the species' size).
+    // `wild` to the card: refused Over, FuseLit, NoSuchWild, Caught, TooStrong, NotDown (standing and able to fight: a Baby is
+    // scanned standing), CardFull (5 slots, or past card_capacity with the species' size).
     HuntAction scan(uint32_t wild, const SpeciesTable&);
     HuntAction scan_refusal(uint32_t wild, const SpeciesTable&) const;  // scan()'s, without scanning
+    // An aimed item of the kit (docs/desenho-remake-loja.md, "Tiros e bombas"): one is spent from `farm`; a shot hits
+    // `wild` at once (`hits`), a bomb stays lit (`bomb`) until explode. Refused, nothing spent: Over, FuseLit, NoItem
+    // (none left, or not a kit item), NoSuchWild, Caught, TooStrong, Down. The reach is the scene's.
+    HuntAction use_item(Farm&, const ShopData&, std::string_view id, int32_t wild, std::vector<ItemHit>& hits);
+    HuntAction use_refusal(const Farm&, const ShopData&, std::string_view id, int32_t wild) const;
+    // The lit bomb goes off on those of `near` that it can hurt (standing, not caught, not too strong), each once;
+    // nothing without a lit one or once the hunt is over, which puts it out.
+    std::vector<ItemHit> explode(const ShopData&, const std::vector<uint32_t>& near);
+    void clear_status(uint32_t wild);
     bool operator==(const HuntSession&) const = default;
 };
 
@@ -116,7 +139,7 @@ public:
 // the partner (the first that can fight for -1) with its TP, and the wild Digimon of the gate's list for the night and
 // the season now, with their records. nullopt and `why` when refused; the farm does not change then.
 std::optional<HuntSession> begin_hunt(Farm&, const HuntData&, const GrowthData&, std::string_view gate,
-                                      int32_t partner, HuntRefusal& why);
+                                      int32_t partner, HuntRefusal& why, uint32_t card_capacity = kCardCapacity);
 
 // A caught Digimon arriving at the farm (docs/desenho-remake-caca.md, "O resto da ficha de quem chega"), as a hatching
 // makes a record: the wild one's species, stage, stats, AP and nature, its species' care, HP and TP full, satiety full,

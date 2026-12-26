@@ -104,6 +104,29 @@ Combatant wild_combatant(const Digimon& d) {
     return c;
 }
 
+// The battle's status of one that sleeps, is stunned or blind in the hunt (invented: docs/desenho-remake-loja.md, "Na
+// luta"): 3 loses the next action, 2 is fear (docs/rom-facts.md, "Estados").
+uint32_t battle_status(WildStatus s) {
+    switch (s) {
+        case WildStatus::Sleep:
+        case WildStatus::Stun: return 3;
+        case WildStatus::Blind: return 2;
+        case WildStatus::None: break;
+    }
+    return 0;
+}
+
+// An item's hits on one wild Digimon (invented: docs/desenho-remake-loja.md, "Tiros e bombas"): each takes its power in
+// HP, not below 0; a status replaces the one before, a hit without one wakes a sleeper, and one down has none.
+ItemHit hit_with(const ItemDef& d, Wild& w, uint32_t index) {
+    Digimon& r = w.record;
+    r.hp -= std::min(r.hp, d.hits * d.power);
+    if (d.status != WildStatus::None) w.status = d.status;
+    else if (w.status == WildStatus::Sleep) w.status = WildStatus::None;
+    if (r.hp == 0) w.status = WildStatus::None;
+    return ItemHit{index, r.hp, r.hp == 0, w.status};
+}
+
 }  // namespace
 
 HuntRefusal can_hunt(const Farm& f, const HuntData* h, const SpeciesTable& species, std::string_view gate,
@@ -203,6 +226,7 @@ void HuntSession::tick(uint32_t minutes) {
 HuntAction HuntSession::fight_refusal(uint32_t i, const Farm& f, const SpeciesTable& species) const {
     // invented: docs/desenho-remake-caca.md, "Revisão de 2026-12-25" ("Lutar")
     if (over()) return HuntAction::Over;
+    if (!bomb.empty()) return HuntAction::FuseLit;
     if (i >= wild.size()) return HuntAction::NoSuchWild;
     if (wild[i].caught) return HuntAction::Caught;
     if (wild[i].record.stage > max_stage) return HuntAction::TooStrong;
@@ -222,6 +246,8 @@ std::optional<BattleSetup> HuntSession::fight(uint32_t i, const Farm& f, const B
     s.sides[0] = player_side(f, {uint32_t(partner)}, {Strategy::Normal});
     s.sides[0][0].tp = std::min(partner_tp, s.sides[0][0].max_tp);
     s.sides[1].push_back(wild_combatant(wild[i].record));
+    s.sides[1][0].status = battle_status(wild[i].status);
+    wild[i].status = WildStatus::None;
     s.field = data.free_field();
     s.kind = data.free_kind();
     return s;
@@ -241,13 +267,14 @@ void HuntSession::end_fight(uint32_t i, const BattleResult& r, uint32_t wild_hp)
 HuntAction HuntSession::scan_refusal(uint32_t i, const SpeciesTable& species) const {
     // invented: docs/desenho-remake-caca.md, "Revisão de 2026-12-25" ("Escanear")
     if (over()) return HuntAction::Over;
+    if (!bomb.empty()) return HuntAction::FuseLit;
     if (i >= wild.size()) return HuntAction::NoSuchWild;
     if (wild[i].caught) return HuntAction::Caught;
     if (wild[i].record.stage > max_stage) return HuntAction::TooStrong;
     if (wild[i].record.hp > 0 && can_fight(wild[i].record, species)) return HuntAction::NotDown;
     const Species* s = species.find(wild[i].record.species);
     // text 626: "There is not enough space on the Hunt memory card."
-    if (card.size() >= kCardSlots || card_used(species) + (s ? s->size : 0) > kCardCapacity) return HuntAction::CardFull;
+    if (card.size() >= kCardSlots || card_used(species) + (s ? s->size : 0) > card_capacity) return HuntAction::CardFull;
     return HuntAction::None;
 }
 
@@ -259,8 +286,53 @@ HuntAction HuntSession::scan(uint32_t i, const SpeciesTable& species) {
     return HuntAction::None;
 }
 
+HuntAction HuntSession::use_refusal(const Farm& f, const ShopData& data, std::string_view id, int32_t i) const {
+    // invented: docs/desenho-remake-loja.md, "Tiros e bombas" ("Recusas")
+    if (over()) return HuntAction::Over;
+    if (!bomb.empty()) return HuntAction::FuseLit;
+    const ItemDef* d = data.find(id);
+    if (!d || !d->in_kit() || held(f, id) == 0) return HuntAction::NoItem;
+    if (i < 0 || size_t(i) >= wild.size()) return HuntAction::NoSuchWild;
+    const Wild& w = wild[size_t(i)];
+    if (w.caught) return HuntAction::Caught;
+    if (w.record.stage > max_stage) return HuntAction::TooStrong;
+    if (w.record.hp == 0) return HuntAction::Down;
+    return HuntAction::None;
+}
+
+HuntAction HuntSession::use_item(Farm& f, const ShopData& data, std::string_view id, int32_t i,
+                                 std::vector<ItemHit>& hits) {
+    const HuntAction why = use_refusal(f, data, id, i);
+    if (why != HuntAction::None) return why;
+    spend(f, id);
+    const ItemDef& d = *data.find(id);
+    if (d.shelf == Shelf::Bombs) bomb = d.id;
+    else hits.push_back(hit_with(d, wild[size_t(i)], uint32_t(i)));
+    return why;
+}
+
+std::vector<ItemHit> HuntSession::explode(const ShopData& data, const std::vector<uint32_t>& near) {
+    std::vector<ItemHit> hits;
+    const ItemDef* d = data.find(bomb);
+    bomb.clear();
+    if (!d || over()) return hits;
+    for (size_t k = 0; k < near.size(); k++) {
+        const uint32_t i = near[k];
+        if (i >= wild.size() || std::find(near.begin(), near.begin() + std::ptrdiff_t(k), i) != near.begin() + std::ptrdiff_t(k))
+            continue;
+        Wild& w = wild[i];
+        if (w.caught || w.record.hp == 0 || w.record.stage > max_stage) continue;
+        hits.push_back(hit_with(*d, w, i));
+    }
+    return hits;
+}
+
+void HuntSession::clear_status(uint32_t i) {
+    if (i < wild.size()) wild[i].status = WildStatus::None;
+}
+
 std::optional<HuntSession> begin_hunt(Farm& f, const HuntData& data, const GrowthData& growth, std::string_view gate,
-                                      int32_t partner, HuntRefusal& why) {
+                                      int32_t partner, HuntRefusal& why, uint32_t card_capacity) {
     why = can_hunt(f, &data, growth.species(), gate, partner);
     if (why != HuntRefusal::None) return std::nullopt;
     const Gate& g = *data.gate(gate);
@@ -268,6 +340,7 @@ std::optional<HuntSession> begin_hunt(Farm& f, const HuntData& data, const Growt
     f.money -= g.fee;
     HuntSession s;
     s.gate = g.id;
+    s.card_capacity = card_capacity;
     s.partner = partner_of(f, growth.species(), partner);
     s.partner_tp = f.digimon[size_t(s.partner)].tp;
     s.rng = Rng{f.rng}.next();  // invented: docs/plano-remake-caca.md, "O gerador"

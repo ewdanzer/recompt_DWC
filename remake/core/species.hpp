@@ -20,16 +20,20 @@ struct CareParams {
     bool operator==(const CareParams&) const = default;
 };
 
+enum class Attribute : uint8_t { Free, Vaccine, Virus, Data };  // species entry +0x10
+inline constexpr std::array<std::string_view, 4> kAttributeIds = {"free", "vaccine", "virus", "data"};
+// The families, by the bit of species entry +0x18 (texts 444 to 451; docs/rom-facts.md, "Registro da espécie").
+inline constexpr std::array<std::string_view, 8> kFamilyIds = {"beast",  "machine", "insect_plant", "bird",
+                                                               "dragon", "aquatic", "holy",         "dark"};
+
 // What the battle reads of a species (docs/rom-facts.md, "Golpes" and "Luta"); the base layer has it for the species
 // with moves.
-enum class Attribute : uint8_t { Free, Vaccine, Virus, Data };
 struct SpeciesBattle {
     uint32_t type = 0;                    // the row of the field table
     uint32_t crit_level = 0;              // 0..3, the crit table's entry
     // the model's scale in thousandths (species +0x2C, a float): the fighter walks at scale × 1.875 pixels a frame
     // (docs/rom-facts.md, "Ritmo da luta"); invented 1.0 for a battle without it (a species the ROM lacks)
     uint32_t scale = 1000;
-    std::optional<Attribute> attribute;   // not found in the ROM: a remake layer may set it
     std::vector<std::string> moves;       // move ids, the normal one first
     std::array<std::array<uint32_t, 2>, 3> sp_pairs{};  // the SP an evolution may draw from
     bool operator==(const SpeciesBattle&) const = default;
@@ -45,6 +49,8 @@ struct Species {
     uint32_t size = 0;      // what it takes of the farm's capacity
     // the stat table row each range starts at: hp tp attack defense wisdom speed heat cold thunder light darkness
     std::array<uint32_t, 11> stat_levels{};
+    std::optional<Attribute> attribute;  // shown by the hunt's analyzers and radars; no rule of the battle reads it
+    uint32_t families = 0;               // bits, in kFamilyIds' order
     std::optional<SpeciesBattle> battle;
 };
 

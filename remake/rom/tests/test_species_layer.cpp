@@ -41,6 +41,12 @@ int main(int argc, char** argv) {
     CHECK(b && b->index == 14u && b->stage == 1 && b->care.max_satiety == 6 && b->sprite_base == "m007_botamon");
     const auto* k = table->find("koromon");
     CHECK(k && k->stage == 2 && k->care.max_satiety == 8);
+    // +0x10 and +0x18 (docs/rom-facts.md, "Registro da espécie")
+    using remake::core::Attribute;
+    const auto* a = table->find("agumon");
+    CHECK(a && a->attribute == Attribute::Vaccine && a->families == 1u << 4);
+    const auto* d = table->find("devimon");
+    CHECK(d && d->attribute == Attribute::Virus && (d->families & 1u << 7));
     if (failures) std::fprintf(stderr, "%d check(s) failed\n", failures);
     else std::printf("species layer: %zu species, all checks passed\n", table->all().size());
     return failures ? 1 : 0;

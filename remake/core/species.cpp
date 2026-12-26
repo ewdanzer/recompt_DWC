@@ -38,20 +38,16 @@ struct Entry {
     std::optional<std::string> name, sprite_base;
     std::optional<uint32_t> stage, max_satiety, deadline, size;
     std::optional<std::array<uint32_t, 11>> stat_levels;
+    std::optional<Attribute> attribute;
+    std::optional<uint32_t> families;
     std::optional<SpeciesBattle> battle;
 };
-
-constexpr std::array<std::string_view, 4> kAttributes = {"free", "vaccine", "virus", "data"};
 
 SpeciesBattle battle_from(const json::Value& b) {
     SpeciesBattle out;
     out.type = uint32_t(b.find("type")->as_int());
     out.crit_level = uint32_t(b.find("crit_level")->as_int());
     if (const auto* s = b.find("scale")) out.scale = uint32_t(s->as_int());
-    if (const auto* a = b.find("attribute")) {
-        for (size_t k = 0; k < kAttributes.size(); k++)
-            if (a->as_string() == kAttributes[k]) out.attribute = Attribute(k);
-    }
     for (const auto& m : b.find("moves")->items()) out.moves.push_back(m.as_string());
     const auto& pairs = b.find("sp_pairs")->items();
     for (size_t p = 0; p < 3 && p < pairs.size(); p++)
@@ -67,6 +63,16 @@ Entry entry_from(const json::Value& e) {
     if (const auto* v = e.find("name")) out.name = v->as_string();
     if (const auto* v = e.find("sprite_base")) out.sprite_base = v->as_string();
     if (const auto* v = e.find("stage")) out.stage = uint32_t(v->as_int());
+    if (const auto* a = e.find("attribute")) {
+        for (size_t k = 0; k < kAttributeIds.size(); k++)
+            if (a->as_string() == kAttributeIds[k]) out.attribute = Attribute(k);
+    }
+    if (const auto* list = e.find("families")) {
+        out.families = 0;
+        for (const auto& f : list->items())
+            for (size_t k = 0; k < kFamilyIds.size(); k++)
+                if (f.as_string() == kFamilyIds[k]) *out.families |= 1u << k;
+    }
     if (const auto* care = e.find("care"))
         if (const auto* v = care->find("max_satiety")) out.max_satiety = uint32_t(v->as_int());
     if (const auto* v = e.find("deadline")) out.deadline = uint32_t(v->as_int());
@@ -89,6 +95,8 @@ void merge(Entry& into, const Entry& over) {
     if (over.deadline) into.deadline = over.deadline;
     if (over.size) into.size = over.size;
     if (over.stat_levels) into.stat_levels = over.stat_levels;
+    if (over.attribute) into.attribute = over.attribute;
+    if (over.families) into.families = over.families;
     if (over.battle) into.battle = over.battle;  // whole: a remake layer's battle replaces the base layer's
 }
 
@@ -148,6 +156,8 @@ std::optional<SpeciesTable> SpeciesTable::load(std::string_view base, std::strin
         s.deadline = *e.deadline;
         s.size = *e.size;
         s.stat_levels = *e.stat_levels;
+        s.attribute = e.attribute;
+        s.families = e.families.value_or(0);
         s.battle = e.battle;
         t.by_id_[s.id] = t.species_.size();
         t.species_.push_back(std::move(s));

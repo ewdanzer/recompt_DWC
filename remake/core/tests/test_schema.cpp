@@ -257,15 +257,15 @@ void test_species_battle() {
     CHECK(s.has_value());
     if (!s) return;
     const auto with = [](const char* attribute) {
-        return std::string(R"({"layer": "base", "format": 1, "species": [{"id": "agumon", "battle": {"type": 2,
-            "attribute": ")") + attribute + R"(", "crit_level": 1, "moves": ["move_400", "move_401"],
+        return std::string(R"({"layer": "base", "format": 1, "species": [{"id": "agumon", "attribute": ")") + attribute +
+               R"(", "families": ["dragon"], "battle": {"type": 2, "crit_level": 1, "moves": ["move_400", "move_401"],
             "sp_pairs": [[10, 2], [12, 0], [0, 0]]}}]})";
     };
     const auto ok = s->validate(j(with("vaccine")));
     if (!ok.empty()) std::fprintf(stderr, "%s\n", describe(ok).c_str());
     CHECK(ok.empty());
     const auto neutral = s->validate(j(with("neutral")));
-    CHECK(neutral.size() == 1 && neutral[0].path == "species[0].battle.attribute" && neutral[0].rule == "enum");
+    CHECK(neutral.size() == 1 && neutral[0].path == "species[0].attribute" && neutral[0].rule == "enum");
     const auto scale = s->validate(j(R"({"layer": "base", "format": 1, "species": [{"id": "a", "battle": {"type": 0,
         "crit_level": 0, "scale": 4001, "moves": [], "sp_pairs": [[10, 2], [0, 0], [0, 0]]}}]})"));
     CHECK(scale.size() == 1 && scale[0].path == "species[0].battle.scale" && scale[0].rule == "maximum 4000");

@@ -6,8 +6,11 @@ extends Node3D
 ## HuntCore wandering on it, the aim (the nearest one in front, L/R or a click for another) and A: at a wild one
 ## standing, the fight (HuntCore.fight on the battle's scene, over the field hidden meanwhile; the hunt's clock waits for
 ## it); at one down, or a Baby (which does not fight), the scan: a ring of light rises over it for a second and it goes to
-## the card. The HUD: the target's name, HP and why A cannot act, the partner, the hunt's clock and the card. B or Start
+## the card. The HUD: the target's name, HP, what the farm's analyzers show and why A cannot act, the partner, the hunt's clock and the card. B or Start
 ## open the menu ("End the hunt?"); the end (the time up, or the menu's Yes) opens HuntEnd, whose Back sends finished.
+## The kit's items (docs/desenho-remake-loja.md, "Tiros e bombas"): X uses the chosen one on the target, Y passes to the
+## next with any left. The core takes the HP and keeps the state; the scene keeps the reach, the second between uses, the
+## bomb's fuse and how long a state lasts.
 ## The environment rides on the camera, as in the battle, so the scene can open over the farm.
 
 ## The end screen's result (task 13), for the farm.
@@ -25,13 +28,29 @@ const FLEE_SPEED := 3.0
 const FLEE_NATURES := [2, 7]  ## hasty and coward (docs/rom-facts.md, "Natureza": text 452 + n)
 const FLEE_FROM_M := 4.0
 const MESSAGE_SECONDS := 2.0
+## The items' numbers (invented: docs/desenho-remake-loja.md, "Tiros e bombas"; the paralysis lasts as the battle's
+## states, 600 frames: ov019:0x02137A0C).
+const ITEM_REACH_M := 10.0
+const ITEM_WAIT := 1.0  ## seconds between uses
+const HOLD_SECONDS := 2.0  ## a hit holds a wild one this long
+const FUSE_SECONDS := 1.0
+const BLAST_M := 3.0
+const STATUS_SECONDS := {"sleep": 60.0, "stun": 10.0, "blind": 10.0}
+const SHOT_SECONDS := 0.2  ## a shot's flight; those of one use leave within SHOTS_WITHIN
+const SHOTS_WITHIN := 0.7
+const FLASH_SECONDS := 0.12
+const BLAST_SECONDS := 0.35  ## the explosion's light
 const CAMERA_OFFSET := Vector3(0, 8.03007, 11.4682)  ## the farm's camera
 ## HuntCore.action's refusals shown under the target; the others (busy, over, caught) show nothing.
 const REFUSALS := {"too_strong": "HUNT_TOO_STRONG", "partner_down": "HUNT_PARTNER_REST", "card_full": "HUNT_CARD_FULL",
-		"no_partner": "HUNT_NO_PARTNER", "no_data": "GATE_NONE"}
+		"no_partner": "HUNT_NO_PARTNER", "no_data": "GATE_NONE", "fuse_lit": "HUNT_FUSE"}
+## FarmCore.can_use_item's; "over" and "busy" show nothing.
+const ITEM_REFUSALS := {"no_item": "HUNT_ITEM_OUT", "no_such_wild": "HUNT_ITEM_NO_TARGET", "fuse_lit": "HUNT_FUSE",
+		"too_strong": "HUNT_TOO_STRONG", "down": "HUNT_DOWN", "caught": "HUNT_ITEM_NO_TARGET"}
+const STATUS_TINTS := {"sleep": Color(0.55, 0.65, 1.0), "stun": Color(1.0, 0.95, 0.4), "blind": Color(0.75, 0.75, 0.75)}
 const AIM_COLORS := {"fight": Color(1, 1, 1), "scan": Color(0.45, 0.9, 1.0), "": Color(1, 0.3, 0.25)}
 
-## For the tests and the acceptance: {"move": Vector2, "act": bool, "next_target": bool}, read in place of the
+## For the tests and the acceptance: {"move": Vector2, "act": bool, "next_target": bool, "use": bool, "next_item": bool}, read in place of the
 ## controller and the keyboard; empty reads them.
 var input_override := {}
 ## Whether the wild Digimon walk by themselves (the tests stop them to place them).
@@ -54,6 +73,10 @@ var wander := true
 @onready var _partner_name: Label = %PartnerName
 @onready var _partner_state: Label = %PartnerState
 @onready var _hint: Label = %Hint
+@onready var _info: Label = %Info
+@onready var _kit_box: VBoxContainer = %Kit
+@onready var _kit_slots: HBoxContainer = %KitSlots
+@onready var _radar: HuntRadar = %Radar
 @onready var _menu: PanelContainer = %Menu
 @onready var _yes: Button = %Yes
 @onready var _no: Button = %No
@@ -66,7 +89,7 @@ var _field: Node3D
 var _art: ArtPacks
 var _rng := RandomNumberGenerator.new()
 ## One per wild Digimon of the hunt's snapshot, in its order: {sprite, stage, nature, speed, goal, pause, flee, away,
-## caught, down, moving}
+## caught, down, moving, hold (seconds it stays put after a hit), status and status_left (seconds), flash}
 var _wild: Array[Dictionary] = []
 var _partner: DigimonSprite
 var _facing := Vector2(1, 0)
@@ -74,6 +97,17 @@ var _target := -1
 var _manual := false  ## the target was chosen (L/R, a click): kept while it stays in sight
 var _act_was := false
 var _next_was := false
+var _use_was := false
+var _item_was := false
+var _kit: Array = []  ## FarmCore.kit(), read again after each use
+var _kit_slot := 0
+var _item_wait := 0.0  ## seconds until the next use
+var _fuse := 0.0  ## of the lit bomb; 0 without one
+var _bomb_at := Vector2.ZERO
+var _bomb_status := ""
+var _bomb_from := Vector3.ZERO
+var _shots: Array[Dictionary] = []  ## in flight: {node, wild, from, wait, t}
+var _blast_left := 0.0
 var _fight: BattleScene  ## the fight on screen, while there is one
 var _fight_wild := -1
 var _scan_wild := -1
@@ -83,6 +117,8 @@ var _message_left := 0.0
 var _ended := ""  ## "time" or "left" once the hunt is over
 var _aim: MeshInstance3D
 var _scan_mark: MeshInstance3D
+var _bomb: MeshInstance3D
+var _blast: MeshInstance3D
 
 
 func _ready() -> void:
@@ -93,6 +129,8 @@ func _ready() -> void:
 	_end_screen.finished.connect(func(result: Dictionary) -> void: finished.emit(result))
 	_aim = _ring_mesh(Color(1, 1, 1, 0.9))
 	_scan_mark = _ring_mesh(Color(0.45, 0.9, 1.0, 0.95))
+	_bomb = _ball_mesh(0.22, Color(0.2, 0.2, 0.24))
+	_blast = _ball_mesh(1.0, Color(1.0, 0.75, 0.35, 0.5))
 
 
 ## Shows `a_hunt` (FarmCore.begin_hunt) at `gate` (a row of FarmCore.gates): the field, the tamer at its middle, the wild
@@ -131,7 +169,8 @@ func start(core: FarmCore, a_hunt: HuntCore, gate: Dictionary) -> void:
 		var stage := int(w["stage"])
 		_wild.append({"sprite": sprite, "stage": stage, "nature": int(w.get("nature", 0)), "speed": 0.4 + 0.2 * stage,
 			"goal": _random_point(), "pause": _rng.randf_range(0.0, 2.0), "flee": 0.0, "away": Vector2.ZERO,
-			"caught": bool(w.get("caught", false)), "down": bool(w.get("down", false)), "moving": 0.0})
+			"caught": bool(w.get("caught", false)), "down": bool(w.get("down", false)), "moving": 0.0,
+			"hold": 0.0, "status": String(w.get("status", "")), "status_left": 0.0, "flash": 0.0})
 	var partner: Dictionary = snap.get("partner", {})
 	_partner = DigimonSprite.new()
 	var partner_art := _art_for(String(partner.get("species", "")), String(partner.get("sprite_base", "")))
@@ -144,6 +183,15 @@ func start(core: FarmCore, a_hunt: HuntCore, gate: Dictionary) -> void:
 		var slot := ColorRect.new()
 		slot.custom_minimum_size = Vector2(30, 30)
 		_slots.add_child(slot)
+	_kit = _core.kit()
+	_kit_slot = maxi(0, _next_slot(-1))
+	for i in _kit.size():
+		var item := Label.new()
+		item.theme_type_variation = &"Chip"
+		item.add_theme_color_override("font_outline_color", Color.BLACK)
+		item.add_theme_constant_override("outline_size", 6)
+		_kit_slots.add_child(item)
+	_kit_box.visible = not _kit.is_empty()
 	set_tamer(Vector2.ZERO, Vector2(1, 0))
 	_update_hud()
 
@@ -191,7 +239,11 @@ func shown() -> Dictionary:
 		"partner_at": Vector2(_partner.position.x, _partner.position.z) if _partner else Vector2.ZERO,
 		"fight_open": _fight != null, "scanning": _scan_frames > 0, "clock": _clock_text(),
 		"card": (snap.get("card", []) as Array).size(), "menu_visible": _menu.visible, "menu_text": tr("HUNT_END_ASK"),
-		"end": _ended, "end_text": _end_screen.shown()["title"] if _end_screen.visible else "", "hint": _hint.text}
+		"end": _ended, "end_text": _end_screen.shown()["title"] if _end_screen.visible else "", "hint": _hint.text,
+		"kit": _kit.map(func(k: Dictionary) -> Dictionary: return {"id": k["id"], "held": k["held"]}),
+		"kit_slot": _kit_slot, "fuse": _fuse > 0.0,
+		"statuses": _wild.map(func(w: Dictionary) -> String: return w["status"]), "info": _info_lines(),
+		"radar": _radar_points()}
 
 
 func _process(delta: float) -> void:
@@ -217,6 +269,13 @@ func _physics_process(delta: float) -> void:
 	var next_now := bool(input.get("next_target", false))
 	var next_pressed := next_now and not _next_was
 	_next_was = next_now
+	var use_now := bool(input.get("use", false))
+	var use_pressed := use_now and not _use_was
+	_use_was = use_now
+	var item_now := bool(input.get("next_item", false))
+	var item_pressed := item_now and not _item_was
+	_item_was = item_now
+	_item_wait = maxf(0.0, _item_wait - delta)
 	if _scan_frames > 0:
 		_scan_frames -= 1
 		if _scan_frames == 0:
@@ -226,8 +285,16 @@ func _physics_process(delta: float) -> void:
 		_aim_at(next_pressed)
 		if pressed:
 			_act()
+		if item_pressed:
+			next_item()
+		if use_pressed and _fight == null and _scan_frames == 0:
+			use_item()
+	if _fight != null:  # A opened it: the field waits
+		return
+	_burn_fuse(delta)
 	_walk_partner(delta)
 	_walk_wild(delta)
+	_show_items(delta)
 	_place_marks()
 
 
@@ -255,7 +322,8 @@ func _read_input() -> Dictionary:
 	if not input_override.is_empty():
 		return input_override
 	return {"move": Input.get_vector("hunt_left", "hunt_right", "hunt_up", "hunt_down"),
-		"act": Input.is_action_pressed("hunt_act"), "next_target": Input.is_action_pressed("hunt_target")}
+		"act": Input.is_action_pressed("hunt_act"), "next_target": Input.is_action_pressed("hunt_target"),
+		"use": Input.is_action_pressed("hunt_use"), "next_item": Input.is_action_pressed("hunt_kit")}
 
 
 func _open_menu() -> void:
@@ -272,9 +340,10 @@ func _end(reason: String) -> void:
 		_scan_frames = 0
 		_scanned()
 	_menu.visible = false
+	_put_out()
 	_aim.visible = false
 	_scan_mark.visible = false
-	for part: Control in [$Hud/Top, _target_box, _partner_box, _hint]:
+	for part: Control in [$Hud/Top, _target_box, _partner_box, _hint, _kit_box, _radar]:
 		part.visible = false
 	_end_screen.open(_core, hunt, reason)
 
@@ -363,6 +432,9 @@ func _open_fight() -> void:
 		_say(tr(REFUSALS[refusal]) if REFUSALS.has(refusal) else refusal)
 		return
 	_fight_wild = _target
+	_wild[_target]["hold"] = 0.0
+	_set_status(_target, "")  # it went into the fight with it (HuntSession::fight)
+	_clear_shots()
 	_fight = preload("res://scenes/battle.tscn").instantiate()
 	add_child(_fight)
 	_fight.start_hunt_fight(hunt, battle, _wild_name(_target))
@@ -380,6 +452,8 @@ func _on_fight_finished(result: Dictionary) -> void:
 	_fight_wild = -1
 	_show_field(true)
 	_act_was = true  # the A that pressed Continue
+	_use_was = true
+	_item_was = true
 	if i < 0 or i >= _wild.size() or bool(result.get("over", false)):  # the time is up: _process ends the hunt
 		return
 	var name := _wild_name(i)
@@ -396,6 +470,7 @@ func _on_fight_finished(result: Dictionary) -> void:
 func _show_field(on: bool) -> void:
 	for node: Node3D in [_world, _wild_root, _tamer, _partner]:
 		node.visible = on
+	_blast.visible = false
 	_hud.visible = on
 	if not on:
 		_aim.visible = false
@@ -431,7 +506,200 @@ func _scanned() -> void:
 func _show_down(i: int) -> void:
 	var sprite: DigimonSprite = _wild[i]["sprite"]
 	sprite.play_pose("down")
-	sprite.modulate = Color(0.7, 0.7, 0.75)
+	_tint(i)
+
+
+## A wild one's colour: a hit's flash, else darker when down, else its state's.
+func _tint(i: int) -> void:
+	var w: Dictionary = _wild[i]
+	var color := Color(1, 1, 1)
+	if float(w["flash"]) > 0.0:
+		color = Color(1.0, 0.35, 0.3)  # a sprite's modulate only darkens
+	elif w["down"]:
+		color = Color(0.7, 0.7, 0.75)
+	elif STATUS_TINTS.has(w["status"]):
+		color = STATUS_TINTS[w["status"]]
+	(w["sprite"] as DigimonSprite).modulate = color
+
+
+## Y: the kit's next item with any left.
+func next_item() -> void:
+	var slot := _next_slot(_kit_slot)
+	if slot >= 0:
+		_kit_slot = slot
+	elif not _kit.is_empty():
+		_say(tr("HUNT_ITEM_OUT"))
+
+
+## The first slot after `from`, going round (`from` itself last), whose item is not used up; -1 when all are.
+func _next_slot(from: int) -> int:
+	for k in _kit.size():
+		var slot := posmod(from + 1 + k, _kit.size())
+		if int(_kit[slot]["held"]) > 0:
+			return slot
+	return -1
+
+
+## X: the chosen item on the target (FarmCore.use_item, which spends it), within ITEM_REACH_M and ITEM_WAIT after the
+## last; else why not.
+func use_item() -> void:
+	if _kit.is_empty() or _item_wait > 0.0:
+		return
+	var id := String(_kit[_kit_slot]["id"])
+	var refusal := _core.can_use_item(hunt, id, _target)
+	if not refusal.is_empty():
+		_say(tr(ITEM_REFUSALS[refusal]) if ITEM_REFUSALS.has(refusal) else "")
+		return
+	if _place(_target).distance_to(Vector2(_tamer.position.x, _tamer.position.z)) > ITEM_REACH_M:
+		_say(tr("HUNT_ITEM_FAR"))
+		return
+	var used := _core.use_item(hunt, id, _target)
+	_kit = _core.kit()
+	_item_wait = ITEM_WAIT
+	var hand := _tamer.position + Vector3(0, 1.1, 0)
+	if not String(used["bomb"]).is_empty():
+		_fuse = FUSE_SECONDS
+		_bomb_status = String(used["status"])
+		_bomb_at = _place(_target)
+		_bomb_from = hand
+		return
+	var times := maxi(1, int(used["times"]))
+	for k in times:
+		_shots.append({"node": _ball_mesh(0.1, Color(1, 0.95, 0.6)), "wild": _target, "from": hand,
+			"wait": SHOTS_WITHIN * k / times, "t": 0.0})
+	_take_hits(used["hits"], String(used["status"]))
+
+
+## What the core's hits changed: each one hit stands still for HOLD_SECONDS and stops running, with its state from now;
+## one down lies there to be scanned.
+func _take_hits(hits: Array, dealt: String) -> void:
+	for hit: Dictionary in hits:
+		var i := int(hit["wild"])
+		var w: Dictionary = _wild[i]
+		w["hold"] = HOLD_SECONDS
+		w["flee"] = 0.0
+		# a hit with a state starts it again; one without keeps what the core says is left of it
+		if not dealt.is_empty() or String(hit["status"]) != w["status"]:
+			_set_status(i, String(hit["status"]))
+		if bool(hit["down"]):
+			w["down"] = true
+			_show_down(i)
+			_say(tr("HUNT_SCAN_NOW") % _wild_name(i))
+
+
+func _set_status(i: int, status: String) -> void:
+	if i < 0 or i >= _wild.size():
+		return
+	_wild[i]["status"] = status
+	_wild[i]["status_left"] = float(STATUS_SECONDS.get(status, 0.0))
+	_tint(i)
+
+
+## The lit bomb: thrown to its place, it goes off when the fuse ends, on those within BLAST_M.
+func _burn_fuse(delta: float) -> void:
+	if _fuse <= 0.0:
+		return
+	_fuse -= delta
+	var done := clampf(1.0 - _fuse / FUSE_SECONDS, 0.0, 1.0)
+	var flown := minf(1.0, done / 0.5)  # in the air for the first half
+	_bomb.visible = true
+	_bomb.position = _bomb_from.lerp(Vector3(_bomb_at.x, 0.22, _bomb_at.y), flown) \
+		+ Vector3(0, 1.6 * sin(PI * flown), 0)
+	(_bomb.material_override as StandardMaterial3D).albedo_color = \
+		Color(1, 0.35, 0.2) if int(done * 16.0) % 2 == 1 else Color(0.2, 0.2, 0.24)
+	if _fuse > 0.0:
+		return
+	_fuse = 0.0
+	_bomb.visible = false
+	_blast_left = BLAST_SECONDS
+	_blast.position = Vector3(_bomb_at.x, 0.2, _bomb_at.y)
+	var near := PackedInt32Array()
+	for i in _wild.size():
+		if not _wild[i]["caught"] and _place(i).distance_to(_bomb_at) <= BLAST_M:
+			near.append(i)
+	var hits := hunt.explode(near)
+	_take_hits(hits, _bomb_status)
+	for hit: Dictionary in hits:
+		_wild[int(hit["wild"])]["flash"] = FLASH_SECONDS
+
+
+## The hunt's end puts the bomb out (the item stays spent).
+func _put_out() -> void:
+	_fuse = 0.0
+	_bomb.visible = false
+	_blast_left = 0.0
+	_blast.visible = false
+	_clear_shots()
+
+
+func _clear_shots() -> void:
+	for shot in _shots:
+		(shot["node"] as Node).queue_free()
+	_shots.clear()
+
+
+## The shots in flight, the flash where each lands, and the explosion's light.
+func _show_items(delta: float) -> void:
+	for shot: Dictionary in _shots.duplicate():
+		var node: MeshInstance3D = shot["node"]
+		if float(shot["wait"]) > 0.0:
+			shot["wait"] = float(shot["wait"]) - delta
+			continue
+		shot["t"] = float(shot["t"]) + delta / SHOT_SECONDS
+		var i := int(shot["wild"])
+		node.visible = true
+		node.position = (shot["from"] as Vector3).lerp((_wild[i]["sprite"] as Node3D).position + Vector3(0, 0.6, 0),
+			minf(1.0, shot["t"]))
+		if float(shot["t"]) >= 1.0:
+			_wild[i]["flash"] = FLASH_SECONDS
+			node.queue_free()
+			_shots.erase(shot)
+	for i in _wild.size():
+		if float(_wild[i]["flash"]) > 0.0:
+			_tint(i)
+			_wild[i]["flash"] = float(_wild[i]["flash"]) - delta
+			if float(_wild[i]["flash"]) <= 0.0:
+				_tint(i)
+	_blast.visible = _blast_left > 0.0
+	if _blast.visible:
+		_blast.scale = Vector3.ONE * BLAST_M * (1.0 - 0.7 * _blast_left / BLAST_SECONDS)
+		_blast_left -= delta
+
+
+## The target's lines the farm's analyzers reveal (HuntCore.wild_info), "—" for what is not known of the species.
+func _info_lines() -> Array[String]:
+	var out: Array[String] = []
+	var info := hunt.wild_info(_target) if hunt != null and _target >= 0 else {}
+	if info.has("stage"):
+		out.append(tr("INFO_STAGE") % tr("STAGE_%d" % int(info["stage"])))
+	if info.has("families"):
+		var names: Array = info["families"].map(func(f: String) -> String: return GrowthText.category(f))
+		out.append(tr("INFO_FAMILY") % ("—" if names.is_empty() else ", ".join(names)))
+	if info.has("attribute"):
+		var id := String(info["attribute"])
+		var name := tr("ATTRIBUTE_FREE") if id == "free" else GrowthText.category(id)
+		out.append(tr("INFO_ATTRIBUTE") % ("—" if id.is_empty() else name))
+	if info.has("hp"):
+		out.append(tr("INFO_HP") % [int(info["hp"]), int(info["max_hp"])])
+	if info.has("nature"):
+		out.append(tr("INFO_NATURE") % tr("NATURE_%d" % int(info["nature"])))
+	if info.has("size"):
+		out.append(tr("INFO_SIZE") % int(info["size"]))
+	if info.has("attack"):
+		out.append(tr("INFO_STATS") % [int(info["attack"]), int(info["defense"]), int(info["wisdom"]), int(info["speed"])])
+	return out
+
+
+## The radar's dots (HuntCore.radar), or null without a radar.
+func _radar_points() -> Variant:
+	var radar := hunt.radar() if hunt != null else {}
+	if not bool(radar.get("on", false)):
+		return null
+	var out := []
+	for i: int in radar["wild"]:
+		out.append({"wild": i, "at": _place(i), "stage": _wild[i]["stage"], "down": _wild[i]["down"],
+			"target": i == _target})
+	return out
 
 
 func _wild_name(i: int) -> String:
@@ -463,8 +731,16 @@ func _walk_wild(delta: float) -> void:
 		w["moving"] = 0.0
 		if w["caught"] or w["down"] or i == _scan_wild:
 			continue
+		if not String(w["status"]).is_empty():
+			w["status_left"] = float(w["status_left"]) - delta
+			if float(w["status_left"]) <= 0.0:
+				hunt.clear_status(i)
+				_set_status(i, "")
+		if float(w["hold"]) > 0.0 or w["status"] == "sleep" or w["status"] == "stun":
+			w["hold"] = float(w["hold"]) - delta
+			continue
 		var at := Vector2(sprite.position.x, sprite.position.z)
-		if wander and float(w["flee"]) <= 0.0 and FLEE_NATURES.has(int(w["nature"])) and at.distance_to(tamer) < FLEE_FROM_M:
+		if wander and w["status"] != "blind" and float(w["flee"]) <= 0.0 and FLEE_NATURES.has(int(w["nature"])) and at.distance_to(tamer) < FLEE_FROM_M:
 			_scare(i, SCARED_SECONDS)
 		if float(w["flee"]) > 0.0:
 			w["flee"] = float(w["flee"]) - delta
@@ -571,6 +847,26 @@ func _ring_mesh(color: Color) -> MeshInstance3D:
 	return node
 
 
+func _ball_mesh(radius: float, color: Color) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	var ball := SphereMesh.new()
+	ball.radius = radius
+	ball.height = radius * 2.0
+	node.mesh = ball
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = color
+	if color.a < 1.0:
+		# in the opaque pass: the tilt-shift draws over the transparent one (its screen texture is from before it)
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_HASH
+	node.material_override = material
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if color.a >= 1.0 \
+		else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.visible = false
+	add_child(node)
+	return node
+
+
 func _clock_text() -> String:
 	if hunt == null:
 		return ""
@@ -596,10 +892,23 @@ func _update_hud() -> void:
 	if _target_box.visible:
 		var w: Dictionary = wild[_target]
 		var name := GrowthText.display_name(String(w.get("name", "")))
-		_target_name.text = name + (" · " + tr("HUNT_DOWN") if bool(w.get("down", false)) else "")
+		_target_name.text = name + (" · " + tr("HUNT_DOWN") if bool(w.get("down", false)) else "") \
+			+ (" · " + tr("HUNT_STATUS_" + String(w["status"]).to_upper()) if not String(w.get("status", "")).is_empty() else "")
 		_target_hp.max_value = maxi(1, int(w.get("max_hp", 1)))
 		_target_hp.value = int(w.get("hp", 0))
 		_action_label.text = act[1]
+		_action_label.visible = not String(act[1]).is_empty()
+		_info.text = "\n".join(_info_lines())
+		_info.visible = not _info.text.is_empty()
+	for i in _kit.size():
+		var item: Label = _kit_slots.get_child(i)
+		item.text = "%s%s × %d" % ["▶ " if i == _kit_slot else "", String(_kit[i]["name"]), int(_kit[i]["held"])]
+		item.add_theme_color_override("font_color", Color(1, 0.85, 0.35) if i == _kit_slot else Color(1, 0.97, 0.86))
+		item.modulate.a = 1.0 if int(_kit[i]["held"]) > 0 else 0.45
+	var points: Variant = _radar_points()
+	_radar.visible = points != null
+	if points != null:
+		_radar.show_points(FieldBuilder.SIZE, Vector2(_tamer.position.x, _tamer.position.z), points)
 	var partner: Dictionary = snap.get("partner", {})
 	_partner_name.text = GrowthText.display_name(String(partner.get("name", "")))
 	_partner_state.text = tr("HUNT_PARTNER_REST") if bool(partner.get("down", false)) \
@@ -608,6 +917,8 @@ func _update_hud() -> void:
 		_hint.text = _message
 	elif _scan_frames > 0:
 		_hint.text = tr("HINT_HUNT_SCANNING")
+	elif _fuse > 0.0:
+		_hint.text = tr("HUNT_FUSE")
 	elif act[0] == "fight":
 		_hint.text = tr("HINT_HUNT_FIGHT")
 	elif act[0] == "scan":

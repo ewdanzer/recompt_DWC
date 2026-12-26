@@ -5,7 +5,7 @@
   "description": "The core's farm (remake/core/farm.hpp): new_game.json, and the farm member of a save. Care parameters are not here: they come from the species table on load.",
   "type": "object",
   "required": ["clock", "money", "stock", "digimon", "waste", "facilities", "rank", "classification", "rng", "guide",
-               "titles_won"],
+               "titles_won", "items", "kit"],
   "additionalProperties": false,
   "properties": {
     "clock": {
@@ -35,6 +35,17 @@
         "medicine": {"$ref": "#/$defs/count"}
       }
     },
+    "items": {
+      "description": "what the shop sold (items.json's ids), but the food, which is in stock",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "count"],
+        "additionalProperties": false,
+        "properties": {"id": {"$ref": "#/$defs/id"}, "count": {"$ref": "#/$defs/count"}}
+      }
+    },
+    "kit": {"description": "the items carried on a hunt", "type": "array", "maxItems": 5, "items": {"$ref": "#/$defs/id"}},
     "digimon": {"type": "array", "items": {"$ref": "#/$defs/digimon"}},
     "waste": {
       "type": "array",

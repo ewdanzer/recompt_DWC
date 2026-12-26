@@ -13,6 +13,8 @@
 #include "hunt_fixture.hpp"
 #include "calendar.hpp"
 #include "evolution.hpp"
+#include "shop.hpp"
+#include "shop_fixture.hpp"
 #include "species.hpp"
 #include "titles.hpp"
 
@@ -585,6 +587,131 @@ void session_deterministic() {
     CHECK(sa == sb && a == b);
 }
 
+ShopData shop() {
+    std::string error;
+    auto d = ShopData::load(shop_base_layer(), error);
+    if (!d) std::fprintf(stderr, "shop: %s\n", error.c_str());
+    return *d;
+}
+
+// A hunt with a Tokomon, a Koromon, a Numemon and a Monzaemon (too strong), and a farm with 9 of every aimed item.
+struct ItemHunt {
+    World w;
+    ShopData d = shop();
+    Farm f = hunt_farm();
+    HuntSession s;
+    std::vector<ItemHit> hits;
+    ItemHunt() {
+        HuntRefusal hr;
+        s = *begin_hunt(f, w.h, w.g, "gate_0", -1, hr);
+        s.wild = {wild_of(w, "tokomon"), wild_of(w, "koromon"), wild_of(w, "numemon"), wild_of(w, "monzaemon")};
+        for (Wild& x : s.wild) x.record.hp = x.record.max_hp = 300;
+        for (const ItemDef& i : d.items())
+            if (i.in_kit()) f.items[i.id] = 9;
+    }
+    HuntAction use(const char* id, int32_t wild) {
+        hits.clear();
+        return s.use_item(f, d, id, wild, hits);
+    }
+    uint32_t hp(uint32_t i) const { return s.wild[i].record.hp; }
+};
+
+void shots_take_hp_and_one_item() {
+    ItemHunt h;
+    const uint32_t minutes = h.s.minutes_left;
+    CHECK(h.use("shot_a", 0) == HuntAction::None && h.hp(0) == 290 && h.f.items.at("shot_a") == 8);
+    CHECK(h.hits.size() == 1 && h.hits[0].wild == 0 && h.hits[0].hp == 290 && !h.hits[0].down);
+    CHECK(h.use("rapid_shot_b", 0) == HuntAction::None && h.hp(0) == 230 && h.s.minutes_left == minutes);
+    h.s.wild[0].record.hp = 5;
+    CHECK(h.s.scan(0, h.w.t) == HuntAction::NotDown);
+    CHECK(h.use("sleep_shot_a", 0) == HuntAction::None && h.hp(0) == 0 && h.hits[0].down);
+    CHECK(h.s.wild[0].status == WildStatus::None);  // one down has no state
+    CHECK(h.s.scan(0, h.w.t) == HuntAction::None);
+}
+
+void item_statuses() {
+    ItemHunt h;
+    CHECK(h.use("sleep_shot_a", 0) == HuntAction::None && h.s.wild[0].status == WildStatus::Sleep);
+    CHECK(h.hits[0].status == WildStatus::Sleep);
+    CHECK(h.use("shot_a", 0) == HuntAction::None && h.s.wild[0].status == WildStatus::None);  // woken
+    CHECK(h.use("stun_shot_a", 0) == HuntAction::None && h.use("shot_a", 0) == HuntAction::None);
+    CHECK(h.s.wild[0].status == WildStatus::Stun);  // a plain hit does not end it
+    CHECK(h.use("sleep_shot_a", 0) == HuntAction::None && h.s.wild[0].status == WildStatus::Sleep);
+    h.s.clear_status(0);
+    h.s.clear_status(99);
+    CHECK(h.s.wild[0].status == WildStatus::None);
+}
+
+void item_refusals() {
+    ItemHunt h;
+    h.s.wild[1].caught = true;
+    h.s.wild[2].record.hp = 0;
+    h.f.items["memory_card_32"] = 1;
+    const Farm before = h.f;
+    const HuntSession was = h.s;
+    CHECK(h.use("ghost", 9) == HuntAction::NoItem && h.use("memory_card_32", 0) == HuntAction::NoItem &&
+          h.use("food", 0) == HuntAction::NoItem);
+    CHECK(h.use("shot_a", -1) == HuntAction::NoSuchWild && h.use("shot_a", 4) == HuntAction::NoSuchWild);
+    CHECK(h.use("shot_a", 1) == HuntAction::Caught && h.use("shot_a", 3) == HuntAction::TooStrong &&
+          h.use("shot_a", 2) == HuntAction::Down);
+    h.s.wild[3].record.hp = 0;
+    CHECK(h.use("shot_a", 3) == HuntAction::TooStrong);  // before Down
+    h.s = was;
+    CHECK(h.f == before && h.hits.empty());
+    h.f.items.erase("shot_a");
+    CHECK(h.use("shot_a", 0) == HuntAction::NoItem);
+    CHECK(h.use("normal_bomb", 0) == HuntAction::None && h.use("shot_a", 0) == HuntAction::FuseLit);
+    h.s.minutes_left = 0;
+    CHECK(h.use("shot_b", 0) == HuntAction::Over);
+}
+
+void bombs_wait_for_the_blast() {
+    ItemHunt h;
+    CHECK(h.s.explode(h.d, {0}).empty() && h.hp(0) == 300);  // none lit
+    CHECK(h.use("stun_bomb", 0) == HuntAction::None && h.hits.empty() && h.hp(0) == 300 &&
+          h.f.items.at("stun_bomb") == 8 && h.s.bomb == "stun_bomb");
+    HuntAction why = HuntAction::None;
+    CHECK(!h.s.fight(0, h.f, h.w.b, why) && why == HuntAction::FuseLit);
+    h.s.wild[2].record.hp = 0;
+    CHECK(h.s.scan(2, h.w.t) == HuntAction::FuseLit);
+    h.s.wild.push_back(h.s.wild[0]);
+    h.s.wild[4].caught = true;
+    const auto hits = h.s.explode(h.d, {0, 1, 1, 2, 3, 4, 77});
+    CHECK(hits.size() == 2 && h.hp(0) == 260 && h.hp(1) == 260 && h.hp(3) == 300 && h.hp(4) == 300);
+    CHECK(h.s.wild[0].status == WildStatus::Stun && h.s.bomb.empty());
+    CHECK(h.use("flash_bomb", 0) == HuntAction::None && h.s.explode(h.d, {}).empty() && h.s.bomb.empty());
+    CHECK(h.use("normal_bomb", 0) == HuntAction::None);
+    h.s.minutes_left = 0;
+    CHECK(h.s.explode(h.d, {0}).empty() && h.hp(0) == 260);  // the hunt's end puts it out
+}
+
+void status_into_the_fight() {
+    ItemHunt h;
+    HuntAction why = HuntAction::None;
+    const auto status_of = [&](WildStatus st) {
+        h.s.wild[0].status = st;
+        const auto setup = h.s.fight(0, h.f, h.w.b, why);
+        CHECK(setup && h.s.wild[0].status == WildStatus::None && setup->sides[0][0].status == 0);
+        return setup ? setup->sides[1][0].status : 99;
+    };
+    CHECK(status_of(WildStatus::Sleep) == 3 && status_of(WildStatus::Stun) == 3 && status_of(WildStatus::Blind) == 2 &&
+          status_of(WildStatus::None) == 0);
+}
+
+void a_larger_card() {
+    ItemHunt h;
+    Farm f = hunt_farm();
+    HuntRefusal hr;
+    CHECK(begin_hunt(f, h.w.h, h.w.g, "gate_0", -1, hr)->card_capacity == 32);
+    auto s = *begin_hunt(f, h.w.h, h.w.g, "gate_0", -1, hr, 64);
+    s.wild.assign(4, wild_of(h.w, "tokomon"));  // 12 G each
+    for (uint32_t i = 0; i < 4; i++) {
+        s.wild[i].record.hp = 0;
+        CHECK(s.scan(i, h.w.t) == HuntAction::None);
+    }
+    CHECK(s.card_used(h.w.t) == 48);
+}
+
 // hunt_farm's farm (one Koromon), for the hunt's end.
 Farm home_farm(const World&, uint32_t minutes) { return hunt_farm(minutes); }
 
@@ -703,6 +830,12 @@ int main() {
     scan_refusals();
     card_limits();
     session_deterministic();
+    shots_take_hp_and_one_item();
+    item_statuses();
+    item_refusals();
+    bombs_wait_for_the_blast();
+    status_into_the_fight();
+    a_larger_card();
     finish_passes_minutes_and_adds();
     finish_at_22();
     finish_refuses();

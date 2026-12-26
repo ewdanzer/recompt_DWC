@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/hunt_scene.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/post_fx.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://ui/hunt_end.tscn" id="3"]
+[ext_resource type="Script" path="res://ui/hunt_radar.gd" id="4"]
 
 [sub_resource type="CapsuleMesh" id="body"]
 radius = 0.28
@@ -88,55 +89,103 @@ theme_override_colors/font_color = Color(1, 0.97, 0.86, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 6
 
-[node name="Target" type="VBoxContainer" parent="Hud"]
-unique_name_in_owner = true
+[node name="Left" type="VBoxContainer" parent="Hud"]
 offset_left = 36.0
-offset_top = 110.0
+offset_top = 104.0
 offset_right = 520.0
-offset_bottom = 260.0
-theme_override_constants/separation = 6
+offset_bottom = 360.0
+theme_override_constants/separation = 18
 
-[node name="TargetName" type="Label" parent="Hud/Target"]
+[node name="Partner" type="VBoxContainer" parent="Hud/Left"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="PartnerName" type="Label" parent="Hud/Left/Partner"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.97, 0.86, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 6
 
-[node name="TargetHp" type="ProgressBar" parent="Hud/Target"]
+[node name="PartnerState" type="Label" parent="Hud/Left/Partner"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.97, 0.86, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+
+[node name="Target" type="VBoxContainer" parent="Hud/Left"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="TargetName" type="Label" parent="Hud/Left/Target"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.97, 0.86, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+
+[node name="TargetHp" type="ProgressBar" parent="Hud/Left/Target"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(360, 18)
 layout_mode = 2
 show_percentage = false
 
-[node name="ActionRefusal" type="Label" parent="Hud/Target"]
+[node name="Info" type="Label" parent="Hud/Left/Target"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.97, 0.86, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 22
+
+[node name="ActionRefusal" type="Label" parent="Hud/Left/Target"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.97, 0.86, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 6
 
-[node name="Partner" type="VBoxContainer" parent="Hud"]
+[node name="Kit" type="VBoxContainer" parent="Hud"]
 unique_name_in_owner = true
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
 offset_left = 36.0
-offset_top = 280.0
-offset_right = 520.0
-offset_bottom = 360.0
-theme_override_constants/separation = 4
+offset_top = -176.0
+offset_right = 900.0
+offset_bottom = -84.0
+grow_vertical = 0
+theme_override_constants/separation = 6
 
-[node name="PartnerName" type="Label" parent="Hud/Partner"]
-unique_name_in_owner = true
+[node name="KitHint" type="Label" parent="Hud/Kit"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.97, 0.86, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 20
+text = "HINT_HUNT_ITEM"
 
-[node name="PartnerState" type="Label" parent="Hud/Partner"]
+[node name="KitSlots" type="HBoxContainer" parent="Hud/Kit"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.97, 0.86, 1)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_constants/outline_size = 6
+theme_override_constants/separation = 10
+
+[node name="Radar" type="Control" parent="Hud"]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -336.0
+offset_top = 104.0
+offset_right = -36.0
+offset_bottom = 304.0
+grow_horizontal = 0
+mouse_filter = 2
+script = ExtResource("4")
 
 [node name="Hint" type="Label" parent="Hud"]
 unique_name_in_owner = true

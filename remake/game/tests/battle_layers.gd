@@ -8,8 +8,16 @@ const Growth := preload("res://tests/growth_layers.gd")
 const BATTLE_SPECIES := ["koromon", "tokomon", "pagumon", "numemon", "monzaemon", "andromon"]
 
 
+## Invented attributes and families; Andromon has none, as a species only the remake has.
+const KIND := {"koromon": ["free", ["dragon"]], "tokomon": ["vaccine", ["beast", "holy"]],
+	"pagumon": ["virus", ["dark"]], "numemon": ["virus", ["aquatic"]], "monzaemon": ["vaccine", ["machine"]]}
+
+
 static func _with_battle(species: Dictionary) -> Dictionary:
 	var stage: int = species["stage"]
+	if KIND.has(species["id"]):
+		species["attribute"] = KIND[species["id"]][0]
+		species["families"] = KIND[species["id"]][1]
 	if stage < 2:
 		return species
 	var id: String = species["id"]

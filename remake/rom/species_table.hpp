@@ -27,6 +27,9 @@ struct SpeciesEntry {
     uint32_t index = 0;
     std::string name, sprite_base;  // "BOTAMON", "m007_botamon"
     uint32_t stage = 0;             // 0 Digitama ... 6 Mega
+    // +0x10: 0 none, 1 vaccine, 2 virus, 3 data, 4 free; +0x18: a bit a family (docs/rom-facts.md, "Registro da
+    // espécie")
+    uint32_t attribute = 0, families = 0;
     uint32_t max_satiety = 0;       // +0x1C (docs/rom-facts.md, "Registro da espécie")
     uint32_t size = 0;              // +0x1D: what it takes of the farm's capacity
     uint32_t deadline = 0;          // +0x28 (u16 as the game reads it): the stage clock's limit
@@ -39,9 +42,10 @@ struct SpeciesEntry {
 std::vector<SpeciesEntry> read_species(const ntr::Rom& rom);
 
 // remake-extract's format of the base layer: 2 since data/species.json (1 was species.json with index, name, sprite
-// base and stage); 4 with the battle (battle.json, titles.json, the species' battle); 6 with the hunt (hunt.json).
+// base and stage); 4 with the battle (battle.json, titles.json, the species' battle); 6 with the hunt (hunt.json); 7 with
+// the shop (shop.json) and the species' attribute and families.
 // RomCache extracts again when the cache has another.
-inline constexpr int kBaseLayerExtractor = 6;
+inline constexpr int kBaseLayerExtractor = 7;
 
 // The base layer (remake/data/schema/species.schema.json): {"layer": "base", "format": 1, "extractor": 2,
 // "species": [{id, index, name, sprite_base, stage, care: {max_satiety}, ..., battle}]}, IDs from

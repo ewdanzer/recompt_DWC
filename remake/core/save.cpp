@@ -133,10 +133,28 @@ bool v3_to_v4(json::Value& save, std::string& error) {
     return true;
 }
 
+// v4 -> v5 (invented: docs/desenho-remake-loja.md, "Save"): the new game's items and kit.
+bool v4_to_v5(json::Value& save, std::string& error) {
+    const json::Value* old_farm = save.find("farm");
+    if (!old_farm || old_farm->type() != json::Value::Type::Object) {
+        error = "no farm";
+        return false;
+    }
+    const auto fresh = json::parse(data_file("remake/new_game.json"));
+    if (!fresh) {
+        error = "new_game.json does not parse";
+        return false;
+    }
+    json::Value farm = *old_farm;
+    for (const char* key : {"items", "kit"}) farm.set(key, *fresh->find(key));
+    save.set("farm", farm);
+    return true;
+}
+
 }  // namespace
 
 const Migrations& migrations() {
-    static const Migrations chain = {{1, v1_to_v2}, {2, v2_to_v3}, {3, v3_to_v4}};
+    static const Migrations chain = {{1, v1_to_v2}, {2, v2_to_v3}, {3, v3_to_v4}, {4, v4_to_v5}};
     return chain;
 }
 

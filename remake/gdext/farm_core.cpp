@@ -1455,7 +1455,8 @@ HuntCore* FarmCore::begin_hunt(const godot::String& gate, int partner) {
     if (!last_error_.is_empty()) return nullptr;
     core::HuntRefusal why = core::HuntRefusal::None;
     std::optional<core::HuntSession> session =
-        core::begin_hunt(farm_, *hunt_data_, *growth_, utf8(gate), partner, why);
+        core::begin_hunt(farm_, *hunt_data_, *growth_, utf8(gate), partner, why,
+                         shop_data_ ? core::card_capacity(farm_, *shop_data_) : core::kCardCapacity);
     if (!session) {
         last_error_ = hunt_refusal_name(why);
         return nullptr;
@@ -1463,12 +1464,150 @@ HuntCore* FarmCore::begin_hunt(const godot::String& gate, int partner) {
     HuntCore* hunt = memnew(HuntCore);
     hunt->setup(std::move(*session), hunt_data_, std::make_shared<const core::SpeciesTable>(growth_->species()),
                 battle_data_, growth_->rules(), farm_, next_hunt_token_, minutes_per_second_,
-                core::capacity_of(farm_, *growth_), core::capacity_taken(farm_, *growth_));
+                core::capacity_of(farm_, *growth_), core::capacity_taken(farm_, *growth_),
+                shop_data_);
     hunt_token_ = next_hunt_token_++;
     paused_ = true;
     save();  // the fee paid stays paid (docs/desenho-remake-caca.md, "O save não muda de versão")
     emit_signal("snapshot_updated", snapshot());
     return hunt;
+}
+
+namespace {
+
+godot::String buy_refusal_name(core::BuyRefusal r) {
+    switch (r) {
+        case core::BuyRefusal::None: return "";
+        case core::BuyRefusal::NoSuchItem: return "no_such_item";
+        case core::BuyRefusal::NotOnSale: return "not_on_sale";
+        case core::BuyRefusal::BadQuantity: return "bad_quantity";
+        case core::BuyRefusal::Full: return "full";
+        case core::BuyRefusal::NoMoney: return "no_money";
+    }
+    return "unknown";
+}
+
+godot::String kit_refusal_name(core::KitRefusal r) {
+    switch (r) {
+        case core::KitRefusal::None: return "";
+        case core::KitRefusal::TooMany: return "too_many";
+        case core::KitRefusal::Repeated: return "repeated";
+        case core::KitRefusal::NoSuchItem: return "no_such_item";
+        case core::KitRefusal::NotHeld: return "not_held";
+    }
+    return "unknown";
+}
+
+}  // namespace
+
+void FarmCore::set_shop_json(const godot::String& path) {
+    shop_text_ = read_text(path);
+    shop_data_.reset();
+    if (!shop_text_) return;
+    std::string error;
+    std::optional<core::ShopData> data = core::ShopData::load(*shop_text_, error);
+    if (!data) {
+        last_error_ = str(error);
+        return;
+    }
+    shop_data_ = std::make_shared<const core::ShopData>(std::move(*data));
+}
+
+godot::Array FarmCore::shop() const {
+    godot::Array out;
+    if (!shop_data_) return out;
+    for (const core::ItemDef& d : shop_data_->items()) {
+        godot::Dictionary one;
+        one["id"] = str(d.id);
+        one["name"] = str(d.name);
+        one["shelf"] = str(core::kShelfIds[size_t(d.shelf)]);
+        one["price"] = d.price;
+        one["held"] = core::held(farm_, d.id);
+        one["max"] = d.max;
+        one["most"] = core::most_to_buy(farm_, d);
+        one["on_sale"] = core::on_sale(farm_, d);
+        one["unlock"] = unlock_name(d.unlock);
+        one["value"] = d.value;
+        const core::Title* title = battle_data_ && !d.title.empty() ? battle_data_->title(d.title) : nullptr;
+        one["title_name"] = title ? str(title->name) : str(d.title);
+        out.push_back(one);
+    }
+    return out;
+}
+
+godot::String FarmCore::buy(const godot::String& id, int quantity) {
+    if (!shop_data_ || !started_) return "no_data";
+    if (busy()) return "busy";
+    const core::BuyRefusal r = core::buy(farm_, *shop_data_, utf8(id), quantity > 0 ? uint32_t(quantity) : 0u);
+    if (r != core::BuyRefusal::None) return buy_refusal_name(r);
+    save();
+    emit_signal("snapshot_updated", snapshot());
+    return "";
+}
+
+godot::Dictionary FarmCore::kit_row(const core::ItemDef& d) const {
+    godot::Dictionary one;
+    one["id"] = str(d.id);
+    one["name"] = str(d.name);
+    one["held"] = core::held(farm_, d.id);
+    one["in_kit"] = std::find(farm_.kit.begin(), farm_.kit.end(), d.id) != farm_.kit.end();
+    return one;
+}
+
+godot::Array FarmCore::kit() const {
+    godot::Array out;
+    if (!shop_data_) return out;
+    for (const std::string& id : farm_.kit)
+        if (const core::ItemDef* d = shop_data_->find(id)) out.push_back(kit_row(*d));
+    return out;
+}
+
+godot::Array FarmCore::kit_choices() const {
+    godot::Array out;
+    if (!shop_data_) return out;
+    for (const core::ItemDef& d : shop_data_->items()) {
+        if (!d.in_kit()) continue;
+        const godot::Dictionary row = kit_row(d);
+        if (core::held(farm_, d.id) || bool(row["in_kit"])) out.push_back(row);
+    }
+    return out;
+}
+
+godot::String FarmCore::set_kit(const godot::PackedStringArray& ids) {
+    if (!shop_data_ || !started_) return "no_data";
+    if (busy()) return "busy";
+    std::vector<std::string> list;
+    for (int64_t k = 0; k < ids.size(); k++) list.push_back(utf8(ids[k]));
+    const core::KitRefusal r = core::set_kit(farm_, *shop_data_, list);
+    if (r == core::KitRefusal::None) save();
+    return kit_refusal_name(r);
+}
+
+godot::String FarmCore::can_use_item(HuntCore* hunt, const godot::String& id, int wild) const {
+    if (!hunt || !hunt_token_ || hunt->token() != hunt_token_ || !hunt->session()) return "no_hunt";
+    if (!shop_data_) return "no_data";
+    if (hunt->fighting()) return "busy";
+    return HuntCore::refusal_name(hunt->session()->use_refusal(farm_, *shop_data_, utf8(id), wild));
+}
+
+godot::Dictionary FarmCore::use_item(HuntCore* hunt, const godot::String& id, int wild) {
+    godot::Dictionary out;
+    const godot::String refusal = can_use_item(hunt, id, wild);
+    out["refusal"] = refusal;
+    out["bomb"] = "";
+    out["status"] = "";
+    out["times"] = 0;
+    out["hits"] = godot::Array();
+    if (!refusal.is_empty()) return out;
+    std::vector<core::ItemHit> hits;
+    const std::string item = utf8(id);
+    hunt->session()->use_item(farm_, *shop_data_, item, wild, hits);
+    out["bomb"] = str(hunt->session()->bomb);
+    out["status"] = str(core::kWildStatusIds[size_t(shop_data_->find(item)->status)]);
+    out["times"] = shop_data_->find(item)->hits;
+    out["hits"] = HuntCore::hits_of(hits);
+    save();
+    return out;
 }
 
 godot::Dictionary FarmCore::finish_hunt(HuntCore* hunt, const godot::PackedInt32Array& keep) {
@@ -1567,6 +1706,15 @@ void FarmCore::_bind_methods() {
     ClassDB::bind_method(D_METHOD("can_hunt", "gate", "partner"), &FarmCore::can_hunt, DEFVAL(-1));
     ClassDB::bind_method(D_METHOD("begin_hunt", "gate", "partner"), &FarmCore::begin_hunt, DEFVAL(-1));
     ClassDB::bind_method(D_METHOD("finish_hunt", "hunt", "keep"), &FarmCore::finish_hunt);
+    ClassDB::bind_method(D_METHOD("set_shop_json", "path"), &FarmCore::set_shop_json);
+    ClassDB::bind_method(D_METHOD("shop"), &FarmCore::shop);
+    ClassDB::bind_method(D_METHOD("money"), &FarmCore::money);
+    ClassDB::bind_method(D_METHOD("buy", "id", "quantity"), &FarmCore::buy);
+    ClassDB::bind_method(D_METHOD("kit"), &FarmCore::kit);
+    ClassDB::bind_method(D_METHOD("kit_choices"), &FarmCore::kit_choices);
+    ClassDB::bind_method(D_METHOD("set_kit", "ids"), &FarmCore::set_kit);
+    ClassDB::bind_method(D_METHOD("can_use_item", "hunt", "id", "wild"), &FarmCore::can_use_item);
+    ClassDB::bind_method(D_METHOD("use_item", "hunt", "id", "wild"), &FarmCore::use_item);
     ADD_PROPERTY(PropertyInfo(Variant::STRING, "species_json"), "set_species_json", "get_species_json");
     ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "minutes_per_second"), "set_minutes_per_second", "get_minutes_per_second");
     ADD_PROPERTY(PropertyInfo(Variant::BOOL, "paused"), "set_paused", "get_paused");

@@ -313,3 +313,99 @@ HINT_PRACTICE_TEAM,"A: Blue, Red or out · you lead Blue","A: Azul, Vermelho ou 
 HINT_PRACTICE_FIELD,"A: next field · ▲ favored, ▼ hindered","A: próximo campo · ▲ favorece, ▼ atrapalha"
 RESULT_BLUE_WINS,Blue wins!,Azul venceu!
 RESULT_RED_WINS,Red wins!,Vermelho venceu!
+SHOP_BUTTON,Shop,Loja
+SHOP_TITLE,Shop,Loja
+SHOP_NONE,No goods yet (the ROM is needed),Ainda sem produtos (falta a ROM)
+SHOP_TAB_CARE,Care,Cuidado
+SHOP_TAB_HUNT,Hunt,Caça
+SHOP_TAB_UPGRADES,Upgrades,Melhorias
+SHOP_CARE,Food,Comida
+SHOP_SHOTS,Shots,Tiros
+SHOP_BOMBS,Bombs,Bombas
+SHOP_CARDS,Memory cards,Cartões de memória
+SHOP_ANALYZERS,Analyzers,Analisadores
+SHOP_RADARS,Radars,Radares
+SHOP_MONEY,%d bits,%d bits
+SHOP_PRICE,%d bits,%d bits
+SHOP_OWNED,Owned,Você tem
+SHOP_TOTAL,%d × %d = %d bits,%d × %d = %d bits
+SHOP_HELD,You have %d of %d,Você tem %d de %d
+SHOP_FULL,You can't carry any more of this item,Você não pode carregar mais deste item
+SHOP_ALREADY,You already have this,Você já tem este item
+SHOP_BOUGHT,Bought: %d × %s,Comprado: %d × %s
+SHOP_BUY,Buy,Comprar
+HINT_SHOP,A: buy. Left/right: quantity. L/R: tabs. B: close.,A: comprar. Esquerda/direita: quantidade. L/R: abas. B: fechar.
+KIT_BUTTON,Kit %d/%d,Kit %d/%d
+KIT_TITLE,Hunt kit,Kit da caça
+KIT_NONE,No items: buy shots and bombs in the shop,Sem itens: compre tiros e bombas na loja
+KIT_FULL,The kit has %d slots,O kit tem %d espaços
+HINT_KIT,A: put in or take out of the kit. B: back.,A: pôr no kit ou tirar. B: voltar.
+HINT_GATE_KIT,A: choose the items to carry.,A: escolher os itens que vão junto.
+ITEM_FOOD,Feeds a Digimon on the farm.,Alimenta um Digimon na fazenda.
+ITEM_SHOT_A,One hit of 10 HP.,Um acerto de 10 de HP.
+ITEM_SHOT_B,One hit of 20 HP.,Um acerto de 20 de HP.
+ITEM_RAPID_SHOT_A,Three hits of 10 HP.,Três acertos de 10 de HP.
+ITEM_RAPID_SHOT_B,Three hits of 20 HP.,Três acertos de 20 de HP.
+ITEM_SLEEP_SHOT_A,One hit of 10 HP that puts it to sleep.,Um acerto de 10 de HP que faz dormir.
+ITEM_SLEEP_SHOT_B,One hit of 20 HP that puts it to sleep.,Um acerto de 20 de HP que faz dormir.
+ITEM_STUN_SHOT_A,One hit of 10 HP that paralyzes.,Um acerto de 10 de HP que paralisa.
+ITEM_STUN_SHOT_B,One hit of 20 HP that paralyzes.,Um acerto de 20 de HP que paralisa.
+ITEM_SHOT_BURST_A,Six hits of 10 HP.,Seis acertos de 10 de HP.
+ITEM_SHOT_BURST_B,Six hits of 20 HP.,Seis acertos de 20 de HP.
+ITEM_STUNSHOT_A,Six hits of 10 HP that paralyze.,Seis acertos de 10 de HP que paralisam.
+ITEM_STUNSHOT_B,Six hits of 20 HP that paralyze.,Seis acertos de 20 de HP que paralisam.
+ITEM_NORMAL_BOMB,Goes off after 1 s: 40 HP to those within 3 m.,Explode depois de 1 s: 40 de HP em quem está a até 3 m.
+ITEM_SLEEP_BOMB,Goes off after 1 s: 40 HP to those within 3 m and puts them to sleep.,Explode depois de 1 s: 40 de HP em quem está a até 3 m e faz dormir.
+ITEM_STUN_BOMB,Goes off after 1 s: 40 HP to those within 3 m and paralyzes them.,Explode depois de 1 s: 40 de HP em quem está a até 3 m e paralisa.
+ITEM_FLASH_BOMB,Goes off after 1 s: 40 HP to those within 3 m and blinds them.,Explode depois de 1 s: 40 de HP em quem está a até 3 m e cega.
+ITEM_MEMORY_CARD_32,The hunt's card holds 32 G. The largest one is used.,O cartão da caça guarda 32 G. Vale o maior que você tem.
+ITEM_MEMORY_CARD_64,The hunt's card holds 64 G. The largest one is used.,O cartão da caça guarda 64 G. Vale o maior que você tem.
+ITEM_MEMORY_CARD_96,The hunt's card holds 96 G. The largest one is used.,O cartão da caça guarda 96 G. Vale o maior que você tem.
+ITEM_GEN_ANALYZER,Shows the target's stage in the hunt.,Mostra o estágio do alvo na caça.
+ITEM_FAMILY_ANALYZER,Shows the target's family in the hunt.,Mostra a família do alvo na caça.
+ITEM_ATTRIBUTE_ANALYZER,Shows the target's attribute in the hunt.,Mostra o atributo do alvo na caça.
+ITEM_HP_ANALYZER,Shows the target's HP in numbers in the hunt.,Mostra o HP em números do alvo na caça.
+ITEM_NATURE_ANALYZER,Shows the target's nature in the hunt.,Mostra a natureza do alvo na caça.
+ITEM_MEMORY_ANALYZER,Shows the target's size on the card in the hunt.,Mostra o tamanho no cartão do alvo na caça.
+ITEM_DIGIANALYZER_A,Shows the target's stage and family in the hunt.,Mostra o estágio e a família do alvo na caça.
+ITEM_DIGIANALYZER_B,"Shows the target's stage, family and attribute in the hunt.","Mostra o estágio, a família e o atributo do alvo na caça."
+ITEM_DIGIANALYZER_O,"Shows the target's data: stage, family, attribute, HP, nature, size and stats in the hunt.","Mostra tudo do alvo na caça: estágio, família, atributo, HP, natureza, tamanho e forças."
+ITEM_GEN_RADAR_A,Shows Baby Digimon on the hunt's radar.,Mostra os Baby no radar da caça.
+ITEM_GEN_RADAR_B,Shows Rookies on the hunt's radar.,Mostra os Rookie no radar da caça.
+ITEM_GEN_RADAR_G,Shows Champions on the hunt's radar.,Mostra os Champion no radar da caça.
+ITEM_GEN_RADAR_O,Shows Ultimates on the hunt's radar.,Mostra os Ultimate no radar da caça.
+ITEM_DATA_SEARCH,Shows Data and Free Digimon on the hunt's radar.,Mostra os Digimon de Dados e os livres no radar da caça.
+ITEM_VACCINE_SEARCH,Shows Vaccine Digimon on the hunt's radar.,Mostra os Digimon de Vacina no radar da caça.
+ITEM_VIRUS_SEARCH,Shows Virus Digimon on the hunt's radar.,Mostra os Digimon de Vírus no radar da caça.
+ITEM_DRAGON_RADAR,Shows Dragon Digimon on the hunt's radar.,Mostra os Dragões no radar da caça.
+ITEM_ANIMAL_RADAR,Shows Beast Digimon on the hunt's radar.,Mostra as Feras no radar da caça.
+ITEM_SKY_RADAR,Shows Bird Digimon on the hunt's radar.,Mostra as Aves no radar da caça.
+ITEM_AQUA_RADAR,Shows Aquatic Digimon on the hunt's radar.,Mostra os Aquáticos no radar da caça.
+ITEM_SAINT_RADAR,Shows Holy Digimon on the hunt's radar.,Mostra os Sagrados no radar da caça.
+ITEM_DARK_RADAR,Shows Dark Digimon on the hunt's radar.,Mostra os das Trevas no radar da caça.
+ITEM_NATURE_RADAR,Shows Insect and Plant Digimon on the hunt's radar.,Mostra os Insetos e as Plantas no radar da caça.
+ITEM_METAL_RADAR,Shows Machine Digimon on the hunt's radar.,Mostra as Máquinas no radar da caça.
+HUNT_ITEM_FAR,Too far to throw,Longe demais para o item
+HUNT_ITEM_OUT,Out of this item,Acabou este item
+HUNT_ITEM_NO_TARGET,No target for the item,Sem alvo para o item
+HUNT_FUSE,The bomb is about to go off,A bomba vai explodir
+HUNT_STATUS_SLEEP,Asleep,Dormindo
+HUNT_STATUS_STUN,Paralyzed,Paralisado
+HUNT_STATUS_BLIND,Blind,Cego
+HINT_HUNT_ITEM,X: use the item. Y: next.,X: usar o item. Y: próximo.
+INFO_STAGE,Stage: %s,Estágio: %s
+INFO_FAMILY,Family: %s,Família: %s
+INFO_ATTRIBUTE,Attribute: %s,Atributo: %s
+INFO_HP,HP: %d/%d,HP: %d/%d
+INFO_NATURE,Nature: %s,Natureza: %s
+INFO_SIZE,Size: %d G,Tamanho: %d G
+INFO_STATS,Atk %d · Def %d · Wis %d · Spd %d,Atq %d · Def %d · Sab %d · Vel %d
+ATTRIBUTE_FREE,Free,Livre
+NATURE_0,Docile,Dócil
+NATURE_1,Selfish,Egoísta
+NATURE_2,Hasty,Apressado
+NATURE_3,Lazy,Preguiçoso
+NATURE_4,Diligent,Zeloso
+NATURE_5,Cool,Frio
+NATURE_6,Bold,Ousado
+NATURE_7,Coward,Covarde

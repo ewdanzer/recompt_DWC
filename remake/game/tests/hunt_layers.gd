@@ -10,6 +10,21 @@ const STRONG := {'"attack": 10': '"attack": 999', '"defense": 11': '"defense": 9
 const WEAK := {'"attack": 10': '"attack": 1', '"defense": 11': '"defense": 1', '"speed": 11': '"speed": 1',
 	'"wisdom": 11': '"wisdom": 1', '"max_hp": 320': '"max_hp": 10', '"hp": 320': '"hp": 10'}
 
+## The new game's items and kit as a save writes them.
+const ITEMS := """"items": [
+      {
+        "id": "memory_card_32",
+        "count": 1
+      },
+      {
+        "id": "shot_a",
+        "count": 20
+      }
+    ],
+    "kit": [
+      "shot_a"
+    ]"""
+
 
 static func _list(count: int, entries: Array) -> Dictionary:
 	return {"count": count,
@@ -38,20 +53,43 @@ static func hunt_layer() -> String:
 			[plant, plant, plant, plant], [plant, plant, plant, plant])]})
 
 
-## Writes hunt.json into `dir` (made if missing) and returns its path.
+## A shop layer in shop.schema.json's format, as remake/core/tests/shop_fixture.hpp: record k is "Item k", price 10 + k,
+## 99 at most up to 49 and 1 from there, always on sale; but 17 (shot_b) opens at rank 2 and 24 (shot_burst_a) with the
+## Bloom Cup (title_3).
+static func shop_layer() -> String:
+	var records := []
+	for k in 82:
+		var unlock := {"kind": "always", "value": 0}
+		if k == 17:
+			unlock = {"kind": "rank", "value": 2}
+		elif k == 24:
+			unlock = {"kind": "title", "value": 3, "title": "title_3"}
+		records.append({"index": k, "group": 1, "sub": 0, "number": k, "name": "Item %d" % k, "price": 10 + k,
+			"start": 0, "max": 99 if k < 50 else 1, "unlock": unlock})
+	return JSON.stringify({"layer": "base", "format": 1, "extractor": 7, "records": records})
+
+
+## Writes hunt.json and shop.json into `dir` (made if missing) and returns hunt.json's path.
 static func write(dir: String) -> String:
 	DirAccess.make_dir_recursive_absolute(dir)
-	var path := dir.path_join("hunt.json")
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	f.store_string(hunt_layer())
-	f.close()
-	return path
+	for file: Array in [["hunt.json", hunt_layer()], ["shop.json", shop_layer()]]:
+		var f := FileAccess.open(dir.path_join(file[0]), FileAccess.WRITE)
+		f.store_string(file[1])
+		f.close()
+	return dir.path_join("hunt.json")
+
+
+## The edits of farm.json that give the farm `items` (id -> count) and the kit.
+static func with_items(items: Dictionary, kit := ["shot_a"]) -> Dictionary:
+	var list := items.keys().map(func(id: String) -> Dictionary: return {"id": id, "count": items[id]})
+	return {ITEMS: '"items": ' + JSON.stringify(list) + ',\n    "kit": ' + JSON.stringify(kit)}
 
 
 ## battle_layers.gd's core_as with the hunt layer too (in the same layers folder).
 static func core_as(dir: String, species: String, stage: int, edits := {}) -> FarmCore:
 	var c := Battle.core_as(dir, species, stage, edits)
 	c.set_hunt_json(write(dir.path_join("layers")))
+	c.set_shop_json(dir.path_join("layers/shop.json"))
 	return c
 
 
@@ -63,6 +101,7 @@ static func core_on(dir: String) -> FarmCore:
 		"rules": layers.path_join("rules.json"), "battle": layers.path_join("battle.json"),
 		"titles": layers.path_join("titles.json")})
 	c.set_hunt_json(layers.path_join("hunt.json"))
+	c.set_shop_json(layers.path_join("shop.json"))
 	return c
 
 

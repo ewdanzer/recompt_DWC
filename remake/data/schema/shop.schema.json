@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "remake/schema/shop",
+  "title": "A shop layer",
+  "description": "The original's shop table (docs/desenho-remake-loja.md, A tabela da loja): the base layer comes from the player's ROM. What each item does in the remake is items.json.",
+  "type": "object",
+  "required": ["layer", "format", "records"],
+  "additionalProperties": false,
+  "properties": {
+    "layer": {"enum": ["base", "remake"]},
+    "format": {"const": 1},
+    "extractor": {"description": "remake-extract's format, in the base layer", "type": "integer", "minimum": 1},
+    "records": {"type": "array", "minItems": 1, "maxItems": 256, "items": {"$ref": "#/$defs/record"}}
+  },
+  "$defs": {
+    "small": {"type": "integer", "minimum": 0, "maximum": 255},
+    "record": {
+      "type": "object",
+      "required": ["index", "group", "sub", "number", "name", "price", "start", "max", "unlock"],
+      "additionalProperties": false,
+      "properties": {
+        "index": {"$ref": "#/$defs/small"},
+        "group": {"description": "0 care, 1 hunt equipment, 2 upgrades, 3 facilities", "type": "integer", "minimum": 0, "maximum": 3},
+        "sub": {"$ref": "#/$defs/small"},
+        "number": {"$ref": "#/$defs/small"},
+        "name": {"type": "string"},
+        "price": {"type": "integer", "minimum": 0, "maximum": 10000000},
+        "start": {"description": "how much of it a new game has", "$ref": "#/$defs/small"},
+        "max": {"description": "the most the farm holds", "type": "integer", "minimum": 1, "maximum": 255},
+        "unlock": {
+          "description": "ov008:0x02114968: always on sale, a rank at least value, the title of index value won, a password",
+          "type": "object", "required": ["kind", "value"], "additionalProperties": false,
+          "properties": {
+            "kind": {"enum": ["always", "rank", "title", "password"]},
+            "value": {"type": "integer", "minimum": 0},
+            "title": {"description": "the title's id, with kind title", "type": "string", "pattern": "^[a-z][a-z0-9_]*$"}
+          }
+        }
+      }
+    }
+  }
+}

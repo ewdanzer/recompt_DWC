@@ -808,8 +808,13 @@ O foco começa no botão Fechar.
        você comanda o Azul; a recompensa do tipo 5 do original para os dois times, sem dinheiro nem fama; e o
        resultado "Azul venceu!" ou "Vermelho venceu!". O desenho é docs/desenho-remake-treino.md e o plano,
        docs/plano-remake-treino.md;
-     - c3, a loja (`ov017`) e os itens da caça (tiros, fios, armadilhas, bombas, radares, analisadores e cartões
-       maiores);
+     - c3, a loja (`ov017`) e os itens da caça, em duas partes:
+       - c3a (feito: docs/notes/loja.md). O que entrou: a loja com três abas (comida; tiros, bombas e cartões;
+         analisadores e radares), com o preço, o máximo e o destravamento do original; o kit de 5 itens; os tiros e as
+         bombas, que derrubam um selvagem sem luta ou o põem para dormir, paralisado ou cego; os cartões de 64 e 96 G;
+         as linhas dos analisadores; e o mapa do radar. O desenho é docs/desenho-remake-loja.md e o plano,
+         docs/plano-remake-loja.md;
+       - c3b, os itens de chão (fios, iscas, chamarizes, luzes, minas e armadilhas de captura): por fazer;
    - cartas e desafios: as cartas que chegam à base (rivais, desafiantes de outros países, dicas, presentes) e o
      desafio do "President" depois do campeonato;
    - Windows, e a web se o M0 aprovar.

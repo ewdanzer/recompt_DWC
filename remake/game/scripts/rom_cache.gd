@@ -6,10 +6,10 @@ extends RefCounted
 ## The cache's folder; tests point it at a folder of their own.
 static var cache_dir := "user://rom_cache"
 ## remake-extract's format of the base layer (data/*.json, "extractor"): a cache with another is extracted again.
-const LAYER_FORMAT := 6
+const LAYER_FORMAT := 7
 ## The base layer's files, all from the same extraction.
 const LAYER_FILES: Array[String] = ["species.json", "evolutions.json", "facilities.json", "rules.json", "battle.json",
-		"titles.json", "hunt.json"]
+		"titles.json", "hunt.json", "shop.json"]
 
 static var last_error := ""
 

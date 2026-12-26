@@ -1,6 +1,7 @@
 // The farm: the calendar, the Digimon and their care, minute by minute (docs/plano-remake-cuidado.md).
 #pragma once
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -99,6 +100,9 @@ public:
     std::optional<uint32_t> early_check_day;  // day_of_year + 32 * year of the last early evolution check
     Guide guide;
     std::vector<TitleWin> titles_won;  // in the order they were won
+    // What the shop sold (docs/desenho-remake-loja.md, "Núcleo"): item id -> count, never 0; the food is in stock.
+    std::map<std::string, uint32_t> items;
+    std::vector<std::string> kit;  // the items carried on a hunt, at most kKitSlots (shop.hpp), each once
 
     // One portion of food (4 points) put down for this Digimon, as the original's food tool: the stock loses 1 at
     // once and the Digimon eats it within step.

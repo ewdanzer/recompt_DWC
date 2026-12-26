@@ -6,7 +6,7 @@ extends Node3D
 ## --no-glow, --no-fireflies, --report-lamps (prints "lamp <name> <x> <y>" and "lamp_base <name> <x> <y>": each lamp
 ## and the ground under it on screen, in pixels),
 ## --open-status (the Digimon's sheet open), --open-training and --open-guide (the sheet with that panel over it),
-## --open-match (the day's battles), --open-hunt (the hunt's gates),
+## --open-match (the day's battles), --open-hunt (the hunt's gates), --open-shop,
 ## --report-ui (prints "ui status_panel <x> <y> <w> <h>", in pixels),
 ## --render-1080p (the content rendered at exactly 1920x1080, see render_at_1080p) and --save-dir DIR (load and save
 ## the farm there; without it, and without the title screen's, the farm starts new and does not save).
@@ -24,6 +24,7 @@ const POST_SPACING := 2.0
 @onready var status_menu: StatusMenu = $Hud/StatusMenu
 @onready var match_menu: MatchMenu = $Hud/MatchMenu
 @onready var gate_menu: GateMenu = $Hud/GateMenu
+@onready var shop_menu: ShopMenu = $Hud/ShopMenu
 
 ## Where the farm comes from: "core" (the remake's rules, the default), "oracle" (the recompiled game: --oracle) or
 ## "offline" (the core standing still, for pictures: --offline). Empty: from the command line.
@@ -55,6 +56,7 @@ func _ready() -> void:
 	$Hud/StatusButton.pressed.connect(open_status)
 	$Hud/FightButton.pressed.connect(open_match)
 	$Hud/HuntButton.pressed.connect(open_hunt)
+	$Hud/ShopButton.pressed.connect(open_shop)
 	match_menu.battle_started.connect(_on_battle_started)
 	match_menu.replay_started.connect(_on_replay_started)
 	gate_menu.hunt_started.connect(_on_hunt_started)
@@ -88,10 +90,13 @@ func _ready() -> void:
 		open_match()
 	if "--open-hunt" in args:
 		open_hunt()
+	if "--open-shop" in args:
+		open_shop()
 	if "--report-ui" in args:
 		_report_ui.call_deferred()
 	$Hud/FightButton.visible = source != "oracle"
 	$Hud/HuntButton.visible = source != "oracle"
+	$Hud/ShopButton.visible = source != "oracle"
 
 
 ## Renders the window's content at exactly 1920x1080, whatever size the window got (the screen may be too small for
@@ -106,7 +111,7 @@ static func render_at_1080p(window: Window) -> void:
 func open_status(index := -1) -> void:
 	var list: Array = director.last_snapshot.get("digimon", [])
 	var i := maxi(index, 0)
-	if i >= list.size() or status_menu.visible or match_menu.visible or gate_menu.visible or hunt_scene != null:
+	if i >= list.size() or _menu_open():
 		return
 	status_menu.digimon_index = i
 	status_menu.digimon_count = list.size()
@@ -115,8 +120,7 @@ func open_status(index := -1) -> void:
 
 ## Opens the day's battles (the remake's rules only: the recompiled game has its own menus).
 func open_match() -> void:
-	if source == "oracle" or match_menu.visible or status_menu.visible or gate_menu.visible or battle_scene != null \
-			or hunt_scene != null:
+	if source == "oracle" or _menu_open():
 		return
 	var rivals := []
 	for o: Dictionary in core.offers():
@@ -127,10 +131,22 @@ func open_match() -> void:
 
 ## Opens the hunt's gates (the remake's rules only).
 func open_hunt() -> void:
-	if source == "oracle" or gate_menu.visible or match_menu.visible or status_menu.visible or battle_scene != null \
-			or hunt_scene != null:
+	if source == "oracle" or _menu_open():
 		return
 	gate_menu.open(core)
+
+
+## Opens the shop (the remake's rules only); the farm's clock waits meanwhile.
+func open_shop() -> void:
+	if source == "oracle" or _menu_open():
+		return
+	shop_menu.open(core)
+
+
+## A menu over the farm, or a battle or a hunt in its place: one at a time.
+func _menu_open() -> bool:
+	return status_menu.visible or match_menu.visible or gate_menu.visible or shop_menu.visible \
+			or battle_scene != null or hunt_scene != null
 
 
 ## The sprite sets of `entries` ({species, sprite_base}) that no art pack draws and the cache lacks, extracted now when
@@ -226,6 +242,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("open_hunt"):
 		open_hunt()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("open_shop"):
+		open_shop()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var hit := director.sprite_at(event.position)

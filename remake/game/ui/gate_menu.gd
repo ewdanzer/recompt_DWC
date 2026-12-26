@@ -5,7 +5,8 @@ extends Control
 ## name, terrain, day or night there now, description, fee and the hunt's time from now. Enter calls
 ## FarmCore.begin_hunt and hands the hunt on (hunt_started); it is disabled, with the reason, while the farm would refuse
 ## it (FarmCore.can_hunt). The Partner button, left of Enter, names the Digimon that goes along (FarmCore.partners) and
-## passes to the next on A or a click (docs/desenho-remake-caca.md, "Revisão de 2026-12-25"). Controller, keyboard and
+## passes to the next on A or a click (docs/desenho-remake-caca.md, "Revisão de 2026-12-25"); the Kit button,
+## left of it, opens the page of the items to carry (docs/desenho-remake-loja.md, "O kit"). Controller, keyboard and
 ## mouse: up and down walk the list (a gate is chosen as it takes the focus or the mouse), A (ui_accept) or a click
 ## enters it, B (ui_cancel) closes.
 
@@ -30,6 +31,13 @@ const REFUSALS := {"no_data": "GATE_NONE", "no_such_gate": "GATE_NONE", "too_lat
 @onready var _enter: Button = %Enter
 @onready var _partner_button: Button = %Partner
 @onready var _back: Button = %Back
+@onready var _kit_button: Button = %Kit
+@onready var _kit_page: Control = %KitPage
+@onready var _kit_panel: PanelContainer = %KitPanel
+@onready var _kit_title: Label = %KitTitle
+@onready var _kit_items: VBoxContainer = %KitItems
+@onready var _kit_hint: Label = %KitHint
+@onready var _kit_back: Button = %KitBack
 
 var _core: FarmCore
 var _list: Array = []  ## FarmCore.gates() when the menu opened
@@ -37,6 +45,9 @@ var _selected: Dictionary = {}  ## the gate on the right
 var _buttons: Array[Button] = []
 var _partners: Array = []  ## FarmCore.partners() when the menu opened
 var _partner := 0  ## the one along, in _partners
+var _kit_buttons: Array[Button] = []
+
+const KIT_SLOTS := 5  ## shop.hpp kKitSlots
 
 
 func _ready() -> void:
@@ -48,6 +59,11 @@ func _ready() -> void:
 	_partner_button.pressed.connect(next_partner)
 	_partner_button.focus_entered.connect(func() -> void: _hint.text = tr("HINT_GATE_PARTNER"))
 	_partner_button.focus_neighbor_right = _partner_button.get_path_to(_enter)
+	_partner_button.focus_neighbor_left = _partner_button.get_path_to(_kit_button)
+	_kit_button.focus_neighbor_right = _kit_button.get_path_to(_partner_button)
+	_kit_button.pressed.connect(open_kit)
+	_kit_button.focus_entered.connect(func() -> void: _hint.text = tr("HINT_GATE_KIT"))
+	_kit_back.pressed.connect(close_kit)
 	_enter.focus_neighbor_left = _enter.get_path_to(_partner_button)
 	_enter.focus_neighbor_right = _enter.get_path_to(_back)
 	_back.focus_neighbor_left = _back.get_path_to(_enter)
@@ -60,6 +76,8 @@ func open(core: FarmCore) -> void:
 	_partners = core.partners()
 	_partner = 0
 	_show_partner()
+	_kit_page.visible = false
+	_show_kit_button()
 	visible = true
 	_build()
 
@@ -72,7 +90,9 @@ func shown() -> Dictionary:
 	return {"visible": visible, "rows": rows, "selected": String(_selected.get("id", "")),
 		"description": _description.text, "enter_disabled": _enter.disabled, "refusal": _refusal.text,
 		"partner": String(_partners[_partner]["name"]) if _partner < _partners.size() else "",
-		"partner_index": _partner_index(), "partners": _partners.size(), "partner_text": _partner_button.text}
+		"partner_index": _partner_index(), "partners": _partners.size(), "partner_text": _partner_button.text,
+		"kit_visible": _kit_page.visible, "kit_text": _kit_button.text, "kit": _kit_ids(),
+		"kit_rows": _core.kit_choices() if _core != null else [], "kit_hint": _kit_hint.text}
 
 
 ## The Partner button: the next Digimon that can fight goes along (back to the first after the last).
@@ -83,6 +103,58 @@ func next_partner() -> void:
 	_show_partner()
 	if not _selected.is_empty():
 		_set_refusal(_core.can_hunt(String(_selected["id"]), _partner_index()), _selected)
+
+
+## The Kit button: the page with the items the farm has and those already in the kit, over the gates.
+func open_kit() -> void:
+	_kit_page.visible = true
+	for child in _kit_items.get_children():
+		_kit_items.remove_child(child)
+		child.queue_free()
+	_kit_buttons.clear()
+	for item: Dictionary in _core.kit_choices():
+		var button := Button.new()
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.set_meta("id", String(item["id"]))
+		button.pressed.connect(toggle_item.bind(String(item["id"])))
+		button.mouse_entered.connect(button.grab_focus)
+		_kit_items.add_child(button)
+		_kit_buttons.append(button)
+	var ring: Array[Button] = _kit_buttons.duplicate()
+	ring.append(_kit_back)
+	for i in ring.size():
+		ring[i].focus_neighbor_top = ring[i].get_path_to(ring[i - 1])
+		ring[i].focus_neighbor_bottom = ring[i].get_path_to(ring[(i + 1) % ring.size()])
+		for side in ["left", "right"]:  # stays on the page
+			ring[i].set("focus_neighbor_" + side, ring[i].get_path_to(ring[i]))
+	_show_kit()
+	_kit_hint.text = tr("KIT_NONE") if _kit_buttons.is_empty() else tr("HINT_KIT")
+	ring[0].grab_focus()
+	_fit_kit.call_deferred()
+
+
+## Puts item `id` at the kit's end, or takes it out (FarmCore.set_kit, which saves). A sixth stays out, with the reason.
+func toggle_item(id: String) -> void:
+	var ids := _kit_ids()
+	if ids.has(id):
+		ids.erase(id)
+	elif ids.size() >= KIT_SLOTS:
+		_kit_hint.text = tr("KIT_FULL") % KIT_SLOTS
+		return
+	else:
+		ids.append(id)
+	_core.set_kit(PackedStringArray(ids))
+	_show_kit()
+	_kit_hint.text = tr("HINT_KIT")
+
+
+## Back to the gates.
+func close_kit() -> void:
+	if not _kit_page.visible:
+		return
+	_kit_page.visible = false
+	_show_kit_button()
+	_kit_button.grab_focus()
 
 
 ## Chooses gate `id` (its details on the right, Enter as the farm would answer) and focuses its row.
@@ -117,7 +189,10 @@ func close() -> void:
 
 func _input(event: InputEvent) -> void:
 	if visible and event.is_action_pressed("ui_cancel"):
-		close()
+		if _kit_page.visible:
+			close_kit()
+		else:
+			close()
 		get_viewport().set_input_as_handled()
 
 
@@ -148,7 +223,7 @@ func _build() -> void:
 	for i in ring.size():
 		ring[i].focus_neighbor_top = ring[i].get_path_to(ring[i - 1])
 		ring[i].focus_neighbor_bottom = ring[i].get_path_to(ring[(i + 1) % ring.size()])
-	for button: Button in [_enter, _back]:
+	for button: Button in [_enter, _back, _kit_button]:
 		button.focus_neighbor_top = button.get_path_to(_buttons[-1] if not _buttons.is_empty() else _partner_button)
 		button.focus_neighbor_bottom = button.get_path_to(_buttons[0] if not _buttons.is_empty() else _partner_button)
 	_fit_panel.call_deferred()
@@ -198,6 +273,34 @@ func _reason(g: Dictionary) -> String:
 		"password":
 			return tr("GATE_NEEDS_PASSWORD")
 	return ""
+
+
+func _kit_ids() -> Array:
+	return _core.kit().map(func(i: Dictionary) -> String: return i["id"]) if _core != null else []
+
+
+func _show_kit_button() -> void:
+	_kit_button.text = tr("KIT_BUTTON") % [_kit_ids().size(), KIT_SLOTS]
+
+
+## The page's rows: the slot of each item in the kit, its name and how many the farm has.
+func _show_kit() -> void:
+	var ids := _kit_ids()
+	_kit_title.text = "%s · %d/%d" % [tr("KIT_TITLE"), ids.size(), KIT_SLOTS]
+	var items := _core.kit_choices()
+	for button in _kit_buttons:
+		for item: Dictionary in items:
+			if item["id"] != button.get_meta("id"):
+				continue
+			var slot := ids.find(item["id"])
+			button.text = "%s  %s × %d" % ["%d." % (slot + 1) if slot >= 0 else "–", String(item["name"]),
+				int(item["held"])]
+			button.modulate.a = 1.0 if int(item["held"]) > 0 else 0.55
+
+
+func _fit_kit() -> void:
+	_kit_panel.reset_size()
+	_kit_panel.position = ((size - _kit_panel.size) / 2.0).round()
 
 
 ## The farm's index of the one along, -1 when none can fight.

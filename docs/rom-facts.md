@@ -449,6 +449,8 @@ Botamon e Poyomon (estágio 1), Koromon e Pyokomon (estágio 2) e Gabumon (está
 
 | Campo | Estágio 1 / 2 / 3 | O que é | Como se vê |
 |---|---|---|---|
+| u32 `+0x10` | — | **atributo**: 0 nenhum, 1 vacina, 2 vírus, 3 dados, 4 livre (o nome é o texto 468 + n). Puxa a natureza ("Natureza") | inferido: bate com 17 Rookies conhecidos |
+| u32 `+0x18` | — | **famílias**, em bits: o bit k é o texto 444 + k (Beast, Machine, I.Plant, Bird, Dragon, Aquatic, Holy, Dark) | inferido: bate com 25 espécies conhecidas |
 | byte `+0x1C` | 6 / 8 / 10 | **saciedade máxima**: o Digimon come até ela. O jogo lê o registro na hora (com 4 escrito, uma porção a partir de 2 para em 4) | `care_probe.py --check --only species_max_satiety` |
 | byte `+0x1E` | 12 / 12 / 14 | copiado para a ficha `+0x10` ao nascer; uso não visto | `arm9:0x020618E8` |
 | u16 `+0x20`, `+0x22` | 360–420 / 600–660 / 960–1020 | **faixa da vida**: ao nascer, a ficha `+0x180` recebe `+0x20` mais um sorteio abaixo de `+0x22 − +0x20` (374 no Botamon da fatia). **Não é a fome**: com `+0x20` em 200, a primeira queda depois de uma refeição continua 720 minutos depois | `--only species_life` |
@@ -484,6 +486,13 @@ Os nomes de 1, 2 e 3 são leitura; os de 8, 9, 15 e da queda saem do HP do alvo 
 remake/tools/battle_probe.py anims --out build/battle/anims.json`: Toyagumon contra Tunomon, na luta livre 1 contra 1.
 O sprite de cada lutador é achado ligando os bancos de animação na RAM ao NANR da sua espécie (tabela de espécies,
 `+0x04`).
+
+### Loja (`ov017`)
+
+A tabela é `arm9:0x020E1670`: 118 registros de `0x38` bytes (grupo, tipo, número, ícone, destravamento, quantidade
+inicial, compra mínima, máximo, nome, descrição, preço, preço da melhoria). Os campos, as regras de venda
+(`ov008:0x02114968`), a compra (`arm9:0x0208BD80`) e as contagens (`arm9:0x02066AF8`) estão em
+`docs/desenho-remake-loja.md`, "O que o original faz".
 
 ### Estado da fazenda para o remake
 

@@ -34,6 +34,13 @@
           "minimum": 0,
           "maximum": 6
         },
+        "attribute": {"description": "species entry +0x10; absent: none", "enum": ["free", "vaccine", "virus", "data"]},
+        "families": {
+          "description": "species entry +0x18, its bits in this order; absent: none",
+          "type": "array",
+          "maxItems": 8,
+          "items": {"enum": ["beast", "machine", "insect_plant", "bird", "dragon", "aquatic", "holy", "dark"]}
+        },
         "care": {
           "description": "Care parameters confirmed in the original (docs/rom-facts.md, Registro da espécie)",
           "type": "object",
@@ -66,7 +73,6 @@
           "additionalProperties": false,
           "properties": {
             "type": {"description": "species entry +0x44: the row of the field table", "type": "integer", "minimum": 0, "maximum": 31},
-            "attribute": {"enum": ["free", "vaccine", "virus", "data"]},
             "crit_level": {"description": "species entry +0x3B", "type": "integer", "minimum": 0, "maximum": 3},
             "scale": {"description": "species entry +0x2C, a float, in thousandths: the model's scale, which sets the walk (docs/rom-facts.md, Ritmo da luta); 1000 when absent",
                       "type": "integer", "minimum": 0, "maximum": 4000},

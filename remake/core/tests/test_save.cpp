@@ -78,7 +78,8 @@ const std::string kFarmFields = R"("clock": {"minutes": 1200, "year": 0, "days":
     "facilities": [{"id": "mini_ice", "level": 0}, {"id": "empty_lot", "level": 1}], "rank": 0,
     "rng": "00000000000004d2", "early_check_day": 0, "guide": {"seen": ["botamon", "numemon"], "paths": []})";
 const std::string kV2Rookie = "{" + kFarmFields + ", \"digimon\": [{" + kRookieFields + ", \"fatigue\": 37}]}";
-const std::string kV3Rookie = "{" + kFarmFields + ", \"titles_won\": [], \"classification\": 0, \"digimon\": [{" +
+const std::string kV3Rookie = "{" + kFarmFields + ", \"titles_won\": [], \"classification\": 0, \"items\": [{\"id\": \"shot_a\", \"count\": 20}, "
+                              "{\"id\": \"memory_card_32\", \"count\": 1}], \"kit\": [\"shot_a\"], \"digimon\": [{" +
                               kRookieFields +
                               ", \"stress\": 37, \"sp\": [0, 0], \"nature\": 3, \"resting\": false}]}";
 
@@ -302,7 +303,39 @@ void test_v3_to_v4() {
         v.set("farm", farm);
     });
     CHECK(read_save(past, botamon_table()).status == SaveStatus::Invalid);
-    CHECK(kSaveVersion == 4);
+}
+
+// v4 -> v5 (docs/desenho-remake-loja.md, "Save"): the new game's items and kit.
+void test_v4_to_v5() {
+    const std::string v4 = sealed(good_main(), [](json::Value& v) {
+        v.set("version", int64_t(4));
+        json::Value farm = *v.find("farm");
+        farm.erase("items");
+        farm.erase("kit");
+        v.set("farm", farm);
+    });
+    const LoadPlan p = plan_load(std::string_view(v4), std::nullopt, botamon_table());
+    CHECK(p.outcome == LoadOutcome::Migrated && p.copy_before_migration == 4);
+    CHECK(p.farm.items == (std::map<std::string, uint32_t>{{"shot_a", 20}, {"memory_card_32", 1}}));
+    CHECK(p.farm.kit == std::vector<std::string>{"shot_a"});
+    CHECK(kSaveVersion == 5);
+}
+
+void test_items_and_kit() {
+    Farm f = slice_farm();
+    f.items = {{"normal_bomb", 3}, {"digianalyzer_o", 1}};
+    f.kit = {"normal_bomb", "shot_a"};  // one used up stays
+    const SaveRead r = read_save(write_save(f, 1, kMainAt), botamon_table());
+    CHECK(r.status == SaveStatus::Ok && r.farm && *r.farm == f);
+    const std::string twice = sealed(good_main(), [](json::Value& v) {
+        json::Value farm = *v.find("farm");
+        json::Value kit = json::Value::array();
+        for (const char* id : {"shot_a", "normal_bomb", "shot_a"}) kit.push(std::string(id));
+        farm.set("kit", kit);
+        v.set("farm", farm);
+    });
+    const SaveRead t = read_save(twice, botamon_table());
+    CHECK(t.farm && t.farm->kit == (std::vector<std::string>{"shot_a", "normal_bomb"}));
 }
 
 void test_v3_fields() {
@@ -377,6 +410,8 @@ int main() {
     test_v1_to_v2();
     test_v2_to_v3();
     test_v3_to_v4();
+    test_v4_to_v5();
+    test_items_and_kit();
     test_v3_fields();
     test_broken_main();
     test_both_broken_and_none();

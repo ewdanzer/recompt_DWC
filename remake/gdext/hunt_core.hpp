@@ -11,7 +11,9 @@
 #include <vector>
 
 #include <godot_cpp/classes/node.hpp>
+#include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
+#include <godot_cpp/variant/packed_int32_array.hpp>
 
 #include "battle_core.hpp"
 #include "battle_data.hpp"
@@ -19,6 +21,7 @@
 #include "growth_data.hpp"
 #include "hunt.hpp"
 #include "hunt_data.hpp"
+#include "shop.hpp"
 #include "species.hpp"
 
 namespace remake {
@@ -30,7 +33,7 @@ public:
     // {"gate", "night", "season", "minutes_left", "minutes_total", "over", "capacity", "capacity_used" (the farm's,
     // as the hunt began), "card_slots", "card_capacity", "card_used", "card": [wild index], "wild": [{"index",
     // "species", "name", "sprite_base", "stage", "size", "hp", "max_hp", "nature", "caught", "too_strong", "down",
-    // "can_fight"}], "partner": {"index", "species", "name", "sprite_base", "tp", "max_tp", "down"}, "fighting"};
+    // "can_fight", "status" ("", "sleep", "stun", "blind")}], "bomb" (the lit one's id, "" none), "partner": {"index", "species", "name", "sprite_base", "tp", "max_tp", "down"}, "fighting"};
     // {} unset.
     godot::Dictionary snapshot() const;
     // The hunt's clock on the frame's delta, at the farm's speed (minutes_per_second when it began), keeping the
@@ -47,6 +50,18 @@ public:
     godot::String scan(int wild);  // the refusal, "" when scanned; "busy" with a fight open
     // What A would do at `wild` now, without doing it: {"fight": refusal, "scan": refusal}, "" where it would.
     godot::Dictionary action(int wild) const;
+    // The lit bomb goes off on `near` (HuntSession::explode): [{"wild", "hp", "down", "status"}]. FarmCore::use_item
+    // throws it.
+    godot::Array explode(const godot::PackedInt32Array& near);
+    void clear_status(int wild);
+    // What the farm's analyzers show of `wild`, only the keys they reveal: "stage", "families" ([id], empty when not
+    // known), "attribute" ("" when not known), "hp" and "max_hp", "nature", "size", "attack", "defense", "wisdom" and
+    // "speed". {} with no analyzer or no such wild.
+    godot::Dictionary wild_info(int wild) const;
+    // {"on" (the farm has a radar), "wild": [index of each one a radar covers and that is not scanned]}.
+    godot::Dictionary radar() const;
+    static godot::Array hits_of(const std::vector<core::ItemHit>& hits);
+    static godot::String refusal_name(core::HuntAction);
     godot::String last_refusal() const { return last_refusal_; }
     bool is_over() const { return session_ && session_->over(); }
 
@@ -54,9 +69,11 @@ public:
     void setup(core::HuntSession session, std::shared_ptr<const core::HuntData> data,
                std::shared_ptr<const core::SpeciesTable> species, std::shared_ptr<const core::BattleData> battle_data,
                core::Rules rules, core::Farm farm, uint64_t token, double minutes_per_second, uint32_t capacity,
-               uint64_t capacity_used);
+               uint64_t capacity_used, std::shared_ptr<const core::ShopData> shop);
     uint64_t token() const { return token_; }
     const core::HuntSession* session() const { return session_ ? &*session_ : nullptr; }
+    core::HuntSession* session() { return session_ ? &*session_ : nullptr; }
+    bool fighting() const { return fight_token_ != 0; }
 
 protected:
     static void _bind_methods();
@@ -69,6 +86,7 @@ private:
     std::shared_ptr<const core::HuntData> data_;
     std::shared_ptr<const core::SpeciesTable> species_;
     std::shared_ptr<const core::BattleData> battle_data_;
+    std::shared_ptr<const core::ShopData> shop_;  // null without a shop layer
     core::Rules rules_;
     core::Farm farm_;
     uint64_t token_ = 0;

@@ -1,5 +1,7 @@
 #include "farm_json.hpp"
 
+#include <algorithm>
+
 #include "data_files.hpp"
 #include "schema.hpp"
 
@@ -143,6 +145,17 @@ json::Value farm_to_json(const Farm& f) {
         titles.push(e);
     }
     out.set("titles_won", titles);
+    json::Value items = json::Value::array();
+    for (const auto& [id, count] : f.items) {
+        json::Value e = json::Value::object();
+        e.set("id", id);
+        e.set("count", int64_t(count));
+        items.push(e);
+    }
+    out.set("items", items);
+    json::Value kit = json::Value::array();
+    for (const std::string& id : f.kit) kit.push(id);
+    out.set("kit", kit);
     return out;
 }
 
@@ -229,6 +242,10 @@ std::optional<Farm> farm_from_json(const json::Value& v, const SpeciesTable& tab
                                    table.resolve(e.find("to")->as_string()));
     for (const json::Value& e : v.find("titles_won")->items())
         f.titles_won.push_back(TitleWin{e.find("id")->as_string(), u(e, "year")});
+    for (const json::Value& e : v.find("items")->items())
+        if (const uint32_t count = u(e, "count")) f.items[e.find("id")->as_string()] = count;
+    for (const json::Value& id : v.find("kit")->items())  // an id repeated in the file is dropped
+        if (std::find(f.kit.begin(), f.kit.end(), id.as_string()) == f.kit.end()) f.kit.push_back(id.as_string());
     return f;
 }
 

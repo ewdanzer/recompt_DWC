@@ -445,6 +445,20 @@ void test_refusals() {
     CHECK(b && b->seconds_left() == 120 && b->view().size() == 2 && b->view()[0].x < b->view()[1].x);
 }
 
+// A fighter that comes in with a status (docs/desenho-remake-loja.md, "Na luta"): the first tick tells it.
+void test_starting_status() {
+    const BattleData d = data();
+    const BattleSetup plain = one_on_one(fighter("koromon"), fighter("tokomon"), 5);
+    BattleSetup asleep = plain;
+    asleep.sides[1][0].status = 3;
+    auto a = begin(plain, d), b = begin(asleep, d);
+    CHECK(b->view()[1].status == 3 && b->view()[0].status == 0 && a->view()[1].status == 0);
+    CHECK(count(a->tick(), Kind::Status) == 0);
+    const auto first = b->tick();
+    CHECK(count(first, Kind::Status) == 1 && first[0].kind == Kind::Status && first[0].target == 1 &&
+          first[0].amount == 3);
+}
+
 }  // namespace
 
 int main() {
@@ -463,6 +477,7 @@ int main() {
     test_larger_models_walk_faster();
     test_swing_hits_every_foe_in_reach();
     test_refusals();
+    test_starting_status();
     if (failures) std::fprintf(stderr, "%d check(s) failed\n", failures);
     return failures ? 1 : 0;
 }

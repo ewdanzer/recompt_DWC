@@ -306,3 +306,256 @@ func test_scared_one_leaves_the_corner() -> bool:
 		print("hunt corner: %s from %s" % [sprite.position, corner])
 	_done(parts)
 	return ok
+
+
+func _check(ok: bool, what: Variant) -> bool:
+	if not ok:
+		push_error("hunt items: %s" % [what])
+	return ok
+
+
+## A hunt with `items` and `kit` over the new game's; wild 0 alone `metres` in front of the tamer and aimed at.
+func _armed(name: String, items: Dictionary, kit: Array, metres := 3.0, more := {}) -> Array:
+	TranslationServer.set_locale("pt")
+	var edits := Layers.with_items(items, kit)
+	edits.merge(more)
+	var parts: Array = await _scene("items_" + name, "gate_0", 0, false, edits)
+	_alone_in_front(parts[2], 0, metres)
+	_run(parts[2], {}, 1)
+	return parts
+
+
+func _hp(parts: Array, i := 0) -> int:
+	return parts[1].snapshot()["wild"][i]["hp"]
+
+
+## X (or Y, with "next_item") pressed for a frame and let go.
+func _tap(scene: HuntScene, what: String) -> void:
+	_run(scene, {what: true}, 1)
+	_run(scene, {what: false}, 1)
+
+
+func test_shot_takes_hp() -> bool:
+	var parts: Array = await _armed("shot", {"shot_a": 20}, ["shot_a"])
+	var scene: HuntScene = parts[2]
+	var hp := _hp(parts)
+	var ok := _check(scene.shown()["kit"] == [{"id": "shot_a", "held": 20}] and scene.shown()["kit_slot"] == 0, "kit")
+	_tap(scene, "use")
+	_tap(scene, "use")  # within the second: nothing
+	ok = _check(_hp(parts) == hp - 10 and scene.shown()["kit"][0]["held"] == 19, scene.shown()) and ok
+	_run(scene, {}, 60)
+	_tap(scene, "use")
+	ok = _check(_hp(parts) == hp - 20, "after 1 s") and ok
+	_run(scene, {}, 60)
+	scene.wild_sprites()[0].position.x = 11.0
+	_tap(scene, "use")
+	scene._process(0.0)
+	ok = _check(_hp(parts) == hp - 20 and scene.shown()["kit"][0]["held"] == 18 and
+		scene.shown()["hint"] == "Longe demais para o item", scene.shown()) and ok
+	scene.wild_sprites()[0].position.x = -11.0  # no target
+	_run(scene, {}, 1)
+	_tap(scene, "use")
+	scene._process(0.0)
+	ok = _check(scene.shown()["kit"][0]["held"] == 18 and scene.shown()["hint"] == "Sem alvo para o item",
+		scene.shown()) and ok
+	_done(parts)
+	return ok
+
+
+func test_hit_one_stops() -> bool:
+	var parts: Array = await _armed("stop", {"shot_a": 9, "sleep_shot_a": 9, "stun_shot_a": 9}, ["shot_a",
+		"sleep_shot_a", "stun_shot_a"])
+	var scene: HuntScene = parts[2]
+	var sprite: Node3D = scene.wild_sprites()[0]
+	scene._wild[0]["nature"] = 7  # a coward: it runs from the tamer
+	scene.wander = true
+	_tap(scene, "use")
+	var at := sprite.position
+	_run(scene, {}, 110)
+	var ok := _check(sprite.position == at, "held for 2 s")
+	_run(scene, {}, 60)
+	ok = _check(sprite.position != at, "runs again") and ok
+	sprite.position = Vector3(3, 0, 0)
+	_tap(scene, "next_item")
+	_tap(scene, "use")
+	at = sprite.position
+	ok = _check(scene.shown()["statuses"][0] == "sleep" and scene.shown()["kit_slot"] == 1, scene.shown()) and ok
+	_run(scene, {}, 59 * 60)
+	ok = _check(sprite.position == at and scene.shown()["statuses"][0] == "sleep", "asleep") and ok
+	_run(scene, {}, 90)
+	ok = _check(scene.shown()["statuses"][0] == "" and parts[1].snapshot()["wild"][0]["status"] == "", "awake") and ok
+	_run(scene, {}, 60)
+	ok = _check(sprite.position != at, "walks") and ok
+	_done(parts)
+	return ok
+
+
+func test_blind_one_walks_but_does_not_run() -> bool:
+	var parts: Array = await _armed("blind", {"flash_bomb": 1}, ["flash_bomb"])
+	var scene: HuntScene = parts[2]
+	_tap(scene, "use")
+	_run(scene, {}, 60)
+	var ok := _check(scene.shown()["statuses"][0] == "blind", scene.shown())
+	scene._wild[0]["nature"] = 7
+	scene._wild[0]["pause"] = 0.0
+	scene._wild[0]["goal"] = Vector2(20, 0)
+	scene.wander = true
+	var x: float = scene.wild_sprites()[0].position.x
+	_run(scene, {}, 180)  # 2 s held, then on its way
+	ok = _check(scene.wild_sprites()[0].position.x > x and scene._wild[0]["flee"] <= 0.0, "walks") and ok
+	_done(parts)
+	return ok
+
+
+## An item that brings down one that runs leaves it lying there, and A scans it (Review Focus 5).
+func test_downed_by_items() -> bool:
+	var parts: Array = await _armed("down", {"stunshot_b": 20}, ["stunshot_b"])
+	var scene: HuntScene = parts[2]
+	scene._scare(0, 30.0)
+	for k in 20:
+		if parts[1].snapshot()["wild"][0]["down"]:
+			break
+		scene.wild_sprites()[0].position = Vector3(3, 0, 0)
+		_tap(scene, "use")
+		_run(scene, {}, 60)
+	var at := scene.wild_sprites()[0].position
+	_run(scene, {}, 60)
+	var s := scene.shown()
+	var ok := _check(parts[1].snapshot()["wild"][0]["down"] and scene.wild_sprites()[0].position == at and
+		s["action"] == "scan" and s["statuses"][0] == "", s)
+	_tap(scene, "use")
+	scene._process(0.0)
+	_run(scene, {"act": true}, 1)
+	ok = _check(parts[1].snapshot()["card"] == [0] and scene.shown()["scanning"], scene.shown()) and ok
+	_done(parts)
+	return ok
+
+
+func test_bomb_in_the_field() -> bool:
+	var parts: Array = await _armed("bomb", {"normal_bomb": 3}, ["normal_bomb"])
+	var scene: HuntScene = parts[2]
+	var nodes := scene.wild_sprites()
+	nodes[1].position = Vector3(5.5, 0, 0)  # 2.5 m from the first
+	nodes[2].position = Vector3(3, 0, 3.5)
+	var was := [_hp(parts, 0), _hp(parts, 1), _hp(parts, 2)]
+	_tap(scene, "use")
+	var ok := _check(scene.shown()["fuse"] and _hp(parts) == was[0] and scene.shown()["action_refusal"] ==
+		"A bomba vai explodir", scene.shown())
+	_run(scene, {"act": true}, 1)
+	ok = _check(scene.fight_scene() == null, "A waits") and ok
+	scene._open_menu()
+	_run(scene, {}, 200)
+	ok = _check(scene.shown()["fuse"] and _hp(parts) == was[0], "the menu stops the fuse") and ok
+	scene.answer_menu(false)
+	_run(scene, {}, 60)
+	ok = _check(not scene.shown()["fuse"] and [_hp(parts, 0), _hp(parts, 1), _hp(parts, 2)] ==
+		[was[0] - 40, was[1] - 40, was[2]], scene.shown()) and ok
+	# the time runs out with one lit (Review Focus 4)
+	_run(scene, {}, 60)
+	_tap(scene, "use")
+	parts[1].tick(parts[1].snapshot()["minutes_left"])
+	scene._process(STEP)
+	_run(scene, {}, 120)
+	ok = _check(scene.shown()["end"] == "time" and not scene.shown()["fuse"] and _hp(parts) == was[0] - 40,
+		scene.shown()) and ok
+	_done(parts)
+	return ok
+
+
+func test_kit_slots() -> bool:
+	var parts: Array = await _armed("slots", {"shot_a": 1, "stun_shot_a": 1}, ["rapid_shot_a", "shot_a", "sleep_shot_a",
+		"stun_shot_a"])
+	var scene: HuntScene = parts[2]
+	var ok := _check(scene.shown()["kit"].size() == 4 and scene.shown()["kit_slot"] == 1, scene.shown())
+	_tap(scene, "next_item")
+	ok = _check(scene.shown()["kit_slot"] == 3, "past the empty ones") and ok
+	_tap(scene, "use")
+	_run(scene, {}, 60)
+	_tap(scene, "next_item")
+	_tap(scene, "use")
+	_run(scene, {}, 60)
+	for what in ["use", "next_item"]:
+		scene._say("")
+		_tap(scene, what)
+		scene._process(0.0)
+		ok = _check(scene.shown()["hint"] == "Acabou este item", [what, scene.shown()]) and ok
+	_done(parts)
+	parts = await _armed("no_kit", {"shot_a": 1}, [])
+	ok = _check(parts[2].shown()["kit"] == [] and not (parts[2].get_node("%Kit") as Control).visible, "hidden") and ok
+	_tap(parts[2], "use")
+	_tap(parts[2], "next_item")
+	_done(parts)
+	return ok
+
+
+## Asleep in the field, it goes into the fight so, and is awake after it.
+func test_status_ends_with_the_fight() -> bool:
+	var parts: Array = await _armed("fight", {"sleep_shot_a": 1}, ["sleep_shot_a"], 3.0, Layers.WEAK)
+	var scene: HuntScene = parts[2]
+	_tap(scene, "use")
+	_run(scene, {"act": true}, 1)
+	var ok := _check(scene.fight_scene() != null and scene.shown()["statuses"][0] == "", scene.shown())
+	await _fight_through_open(scene)
+	scene.input_override = {"act": false}
+	var at := scene.wild_sprites()[0].position
+	_run(scene, {}, 30)
+	ok = _check(scene.wild_sprites()[0].position != at, "it runs off") and ok
+	_done(parts)
+	return ok
+
+
+func test_analyzers() -> bool:
+	var parts: Array = await _armed("no_info", {"shot_a": 1}, ["shot_a"])
+	var ok := _check(parts[2].shown()["info"] == [] and parts[2].shown()["radar"] == null, parts[2].shown())
+	_done(parts)
+	parts = await _armed("info", {"digianalyzer_o": 1}, [])
+	var w: Dictionary = parts[1].snapshot()["wild"][0]
+	var info: Array = parts[2].shown()["info"]
+	var families := {"koromon": "Dragão", "tokomon": "Fera, Sagrado", "pagumon": "Trevas"}
+	var attributes := {"koromon": "Livre", "tokomon": "Vacina", "pagumon": "Vírus"}
+	ok = _check(info.size() == 7 and info[0] == "Estágio: Baby II" and info[1] == "Família: " + families[w["species"]] and
+		info[2] == "Atributo: " + attributes[w["species"]] and info[3] == "HP: %d/%d" % [w["hp"], w["max_hp"]] and
+		info[4] == "Natureza: " + tr("NATURE_%d" % w["nature"]) and info[5] == "Tamanho: %d G" % w["size"] and
+		info[6].begins_with("Atq "), info) and ok
+	_done(parts)
+	# Andromon, as a species only the remake has: no family or attribute known
+	var edits := Layers.with_items({"digianalyzer_b": 1}, [])
+	parts = await _scene("no_kind", "gate_2", 0, true, edits)
+	var list: Array = parts[1].snapshot()["wild"]
+	for i in list.size():
+		if list[i]["species"] == "andromon":
+			_alone_in_front(parts[2], i, 3.0)
+			_run(parts[2], {}, 1)
+			ok = _check(parts[2].shown()["info"] == ["Estágio: Ultimate", "Família: —", "Atributo: —"],
+				parts[2].shown()["info"]) and ok
+			break
+	_done(parts)
+	return ok
+
+
+func test_radar() -> bool:
+	var parts: Array = await _scene("radar", "gate_1", 2, false, Layers.with_items({"gen_radar_b": 1, "stunshot_b": 40},
+		["stunshot_b"]))  # the Rookies': Numemon, not Monzaemon
+	var scene: HuntScene = parts[2]
+	var list: Array = parts[1].snapshot()["wild"]
+	var rookies := range(list.size()).filter(func(i: int) -> bool: return list[i]["stage"] == 3)
+	var points: Array = scene.shown()["radar"]
+	var ok := _check(points.map(func(p: Dictionary) -> int: return p["wild"]) == rookies, [points, rookies])
+	ok = _check((scene.get_node("%Radar") as Control).visible, "on screen") and ok
+	if rookies.is_empty():
+		return _check(false, "no Rookie in the fixture's draw")
+	var i: int = rookies[0]
+	_alone_in_front(scene, i, 3.0)
+	for k in 40:
+		if parts[1].snapshot()["wild"][i]["down"]:
+			break
+		_tap(scene, "use")
+		_run(scene, {}, 60)
+	var mine: Array = scene.shown()["radar"].filter(func(p: Dictionary) -> bool: return p["wild"] == i)
+	ok = _check(mine.size() == 1 and mine[0]["down"] and mine[0]["target"] and mine[0]["at"] == Vector2(3, 0) and
+		mine[0]["stage"] == 3, mine) and ok
+	_run(scene, {"act": true}, 1)
+	_run(scene, {}, 60)
+	ok = _check(scene.shown()["radar"].size() == rookies.size() - 1, scene.shown()["radar"]) and ok
+	_done(parts)
+	return ok

@@ -81,6 +81,7 @@ func connect_core(core: FarmCore, save_dir := "") -> Dictionary:
 				RomCache.layer_path("rules.json"))
 		core.set_battle_json(RomCache.layer_path("battle.json"), RomCache.layer_path("titles.json"))
 		core.set_hunt_json(RomCache.layer_path("hunt.json"))
+		core.set_shop_json(RomCache.layer_path("shop.json"))
 	var wiring := {core.snapshot_updated: apply_snapshot, core.event: _on_core_event,
 		core.save_failed: _on_save_failed, core.evolved: _on_evolved, core.blocked: _on_blocked,
 		core.lost: _on_lost, core.hatched: _on_hatched, core.extended: _on_extended}

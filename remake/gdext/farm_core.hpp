@@ -24,6 +24,7 @@
 #include "hunt_core.hpp"
 #include "hunt_data.hpp"
 #include "save.hpp"
+#include "shop.hpp"
 #include "species.hpp"
 
 namespace remake {
@@ -164,6 +165,30 @@ public:
     // in the hunt, which is not saved: docs/desenho-remake-caca.md). null and last_error (can_hunt's refusal) when it
     // cannot.
     HuntCore* begin_hunt(const godot::String& gate, int partner = -1);
+
+    // The shop and the kit (docs/desenho-remake-loja.md; core: shop.hpp). The base layer's shop file (remake-extract's
+    // data/shop.json) with the remake's compiled-in items.json. Missing or refused, shop() is empty, buy and set_kit
+    // answer "no_data" and a hunt has no items.
+    void set_shop_json(const godot::String& path);
+    // In the shop's order: [{"id", "name", "shelf" ("care", "shots", "bombs", "cards", "analyzers", "radars"), "price",
+    // "held", "max", "most" (that can be bought now), "on_sale", "unlock", "value", "title_name"}] (gates()'s last
+    // three).
+    godot::Array shop() const;
+    int64_t money() const { return int64_t(farm_.money); }
+    // The refusal: "no_data", "busy" (a battle, an event or a hunt under way), "no_such_item", "not_on_sale",
+    // "bad_quantity", "full", "no_money"; "" when bought, and then the farm is saved.
+    godot::String buy(const godot::String& id, int quantity);
+    godot::Array kit() const;          // [{"id", "name", "held", "in_kit"}] in the kit's order
+    godot::Array kit_choices() const;  // the same of every kit item the farm has or carries, in the shop's order
+    // The refusal: "no_data", "busy", "too_many", "repeated", "no_such_item", "not_held"; "" when set (and saved).
+    godot::String set_kit(const godot::PackedStringArray& ids);
+    // One of the kit's items used on `wild` (HuntSession::use_item), spent from the farm, which is saved: closing the
+    // game does not give it back. {"refusal" ("no_hunt" for a hunt that is not the one under way, "no_data", "busy"
+    // with a fight open, else the core's), "bomb" (the id when one was thrown), "status" (the item's), "times" (its
+    // hits on each one), "hits": [{"wild",
+    // "hp", "down", "status"}]}.
+    godot::Dictionary use_item(HuntCore* hunt, const godot::String& id, int wild);
+    godot::String can_use_item(HuntCore* hunt, const godot::String& id, int wild) const;  // its refusal, without using
     // The hunt's end on the farm (hunt.hpp finish_hunt), the card's positions in `keep` joining the farm: {"refusal"
     // ("" or "no_hunt", "bad_keep", "over_capacity"; the hunt goes on after the last two), "events": [{"kind",
     // "digimon", "id", "species"}], "arrived": [the new Digimon's indexes]}. Emits the events, saves and lets the farm
@@ -204,6 +229,9 @@ private:
     uint64_t next_battle_token_ = 1;
     std::optional<std::string> hunt_text_;
     std::shared_ptr<const core::HuntData> hunt_data_;  // shared with the hunt under way
+    std::optional<std::string> shop_text_;
+    std::shared_ptr<const core::ShopData> shop_data_;  // shared with the hunt under way
+    godot::Dictionary kit_row(const core::ItemDef&) const;
     uint64_t hunt_token_ = 0;  // the hunt under way (0: none)
     uint64_t next_hunt_token_ = 1;
     struct LastBattle {

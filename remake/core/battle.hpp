@@ -29,6 +29,8 @@ struct Combatant {
     std::array<uint32_t, 2> sp{};
     Strategy strategy = Strategy::Normal;
     uint32_t nature = 0;  // the record's +0x18: its rage threshold (nature_rage)
+    // the status it comes in with, 0 none (a wild one put to sleep in the hunt: docs/desenho-remake-loja.md, "Na luta")
+    uint32_t status = 0;
 };
 // start() takes the nine levels from the values (battle_levels); they are never stored.
 struct BattleSetup {
@@ -187,7 +189,7 @@ private:
     uint32_t meter_ = 0;
     uint64_t order_rng_ = 0;
     std::vector<Order> orders_;
-    std::vector<BattleEvent> pending_;  // the orders' events, for the next tick
+    std::vector<BattleEvent> pending_;  // the orders' events (and the starting statuses'), for the next tick
     std::vector<Order> scheduled_;      // rever's orders, from next_scheduled_ on
     size_t next_scheduled_ = 0;
 };

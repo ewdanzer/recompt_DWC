@@ -80,7 +80,7 @@ void test_tables_and_moves() {
     const Species* koromon = d.species().find("koromon");
     CHECK(koromon && koromon->battle && koromon->battle->type == 0 && koromon->battle->crit_level == 1 &&
           koromon->battle->moves == std::vector<std::string>({"koromon_normal", "koromon_special"}) &&
-          koromon->battle->sp_pairs[2][0] == 3 && !koromon->battle->attribute);
+          koromon->battle->sp_pairs[2][0] == 3);
     CHECK(d.species().find("botamon") && !d.species().find("botamon")->battle);
 }
 

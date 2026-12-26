@@ -74,6 +74,7 @@ add_library(remake_core STATIC
   core/events.cpp
   core/hunt_data.cpp
   core/hunt.cpp
+  core/shop.cpp
   core/training.cpp
   core/evolution.cpp
   core/guide.cpp
@@ -126,6 +127,9 @@ if(YDIE_BUILD_TESTS)
   add_executable(test_events core/tests/test_events.cpp)
   target_link_libraries(test_events PRIVATE remake_core)
   add_test(NAME remake_core_events COMMAND test_events)
+  add_executable(test_shop core/tests/test_shop.cpp)
+  target_link_libraries(test_shop PRIVATE remake_core)
+  add_test(NAME remake_core_shop COMMAND test_shop)
   add_executable(test_hunt core/tests/test_hunt.cpp)
   target_link_libraries(test_hunt PRIVATE remake_core)
   add_test(NAME remake_core_hunt COMMAND test_hunt)
@@ -165,6 +169,8 @@ if(YDIE_BUILD_TESTS)
   target_link_libraries(growth_oracle PRIVATE remake_core remake_oracle)
   add_executable(battle_oracle core/tests/battle_oracle.cpp)
   target_link_libraries(battle_oracle PRIVATE remake_core)
+  add_executable(shop_oracle core/tests/shop_oracle.cpp)
+  target_link_libraries(shop_oracle PRIVATE remake_core)
   add_executable(battle_stats core/tests/battle_stats.cpp)
   target_link_libraries(battle_stats PRIVATE remake_core)
   # A report for docs/notes/batalha.md, not a test (docs/plano-remake-batalha.md, task 19).
@@ -250,6 +256,14 @@ if(YDIE_BUILD_TESTS)
                      $<TARGET_FILE:battle_oracle> "${CMAKE_BINARY_DIR}/remake/extract-test/a")
     set_tests_properties(remake_battle_rewards PROPERTIES FIXTURES_REQUIRED "remake_slice_save;remake_base_layer"
                          TIMEOUT 900 LABELS long SKIP_RETURN_CODE 77)
+    # The original's shop on the port against the core on the same ROM's layer (docs/plano-remake-loja.md, task 9).
+    add_test(NAME remake_shop_facts
+             COMMAND ${DWC_PYTHON3} -I "${CMAKE_CURRENT_SOURCE_DIR}/tools/shop_probe.py"
+                     --native $<TARGET_FILE:dwc-native> --rom "${YDIE_ROM}" --save "${DWC_SLICE_SAVE}"
+                     --oracle $<TARGET_FILE:shop_oracle>
+                     --layer "${CMAKE_BINARY_DIR}/remake/extract-test/a/data/shop.json")
+    set_tests_properties(remake_shop_facts PROPERTIES FIXTURES_REQUIRED "remake_slice_save;remake_base_layer"
+                         TIMEOUT 300 SKIP_RETURN_CODE 77)
     # The qualifiers' round 0 on the port and the screen between the rounds: the recovery, the renown, the round and
     # the teams drawn (docs/plano-remake-campeonato.md, task 9).
     add_test(NAME remake_battle_event
@@ -302,6 +316,7 @@ if(TARGET ydie_rom)
     rom/growth_tables.cpp
     rom/battle_tables.cpp
     rom/hunt_tables.cpp
+    rom/shop_tables.cpp
     rom/nitro_sprite.cpp
     rom/png.cpp
     rom/upscale.cpp
@@ -346,6 +361,9 @@ if(TARGET ydie_rom)
     add_executable(test_hunt_layer rom/tests/test_hunt_layer.cpp)
     target_link_libraries(test_hunt_layer PRIVATE remake_rom)
     add_test(NAME remake_hunt_layer COMMAND test_hunt_layer "${YDIE_ROM}")
+    add_executable(test_shop_layer rom/tests/test_shop_layer.cpp)
+    target_link_libraries(test_shop_layer PRIVATE remake_rom)
+    add_test(NAME remake_shop_layer COMMAND test_shop_layer "${YDIE_ROM}")
   endif()
 endif()
 
@@ -410,6 +428,14 @@ if(YDIE_BUILD_TESTS AND DWC_GODOT)
   if(TARGET remake-extract)
     set_tests_properties(remake_practice_shots PROPERTIES ENVIRONMENT "${DWC_REMAKE_ENV}")
   endif()
+  add_test(NAME remake_shop_shots
+           COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/shots.py" shop "${DWC_GODOT}"
+                   "${DWC_REMAKE_PROJECT}" "${PROJECT_SOURCE_DIR}/build/shop/shots")
+  set_tests_properties(remake_shop_shots PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 300
+                       SKIP_RETURN_CODE 77 LABELS display)
+  if(TARGET remake-extract)
+    set_tests_properties(remake_shop_shots PROPERTIES ENVIRONMENT "${DWC_REMAKE_ENV}")
+  endif()
   # The vertical slice end to end, with the recompiled game behind the bridge.
   add_test(NAME remake_slice_acceptance
            COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/slice_acceptance.py" "${DWC_GODOT}"
@@ -458,6 +484,11 @@ if(YDIE_BUILD_TESTS AND DWC_GODOT)
            COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/practice_acceptance.py" "${DWC_GODOT}"
                    "${DWC_REMAKE_PROJECT}" "${CMAKE_BINARY_DIR}/remake/practice-acceptance")
   set_tests_properties(remake_practice_acceptance PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 900
+                       RUN_SERIAL ON SKIP_RETURN_CODE 77 LABELS display)
+  add_test(NAME remake_shop_acceptance
+           COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/shop_acceptance.py" "${DWC_GODOT}"
+                   "${DWC_REMAKE_PROJECT}" "${CMAKE_BINARY_DIR}/remake/shop-acceptance")
+  set_tests_properties(remake_shop_acceptance PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 900
                        RUN_SERIAL ON SKIP_RETURN_CODE 77 LABELS display)
   # Frame times on this machine's GPU (60 fps budget); run alone (RUN_SERIAL), it measures the machine.
   add_test(NAME remake_perf

@@ -205,3 +205,79 @@ func test_sick_is_no_partner() -> bool:
 	menu.free()
 	core.free()
 	return ok
+
+
+func _kit_core(name: String, items: Dictionary, kit: Array) -> FarmCore:
+	TranslationServer.set_locale("pt")
+	var edits := Layers.with_items(items, kit)
+	edits['"minutes": 520'] = '"minutes": 540'
+	return Layers.core_as(Files._fresh("gates_kit_" + name), "koromon", 2, edits)
+
+
+func test_kit_page() -> bool:
+	var core := _kit_core("page", {"shot_a": 3, "stun_shot_a": 1, "normal_bomb": 2, "sleep_bomb": 1, "stun_bomb": 1,
+		"flash_bomb": 1, "memory_card_32": 1}, ["shot_a", "rapid_shot_a"])
+	var menu := await _menu(core)
+	var ok: bool = menu.shown()["kit_text"] == "Kit 2/5" and not menu.shown()["kit_visible"]
+	menu.open_kit()
+	var rows: Array = menu.shown()["kit_rows"]
+	# what the farm has, and what the kit holds even with none left; never the card
+	ok = ok and rows.map(func(r: Dictionary) -> String: return r["id"]) == ["shot_a", "rapid_shot_a", "stun_shot_a",
+		"normal_bomb", "sleep_bomb", "stun_bomb", "flash_bomb"]
+	ok = ok and rows[1]["held"] == 0 and rows[1]["in_kit"] and not rows[2]["in_kit"]
+	menu.toggle_item("rapid_shot_a")
+	for id in ["flash_bomb", "normal_bomb", "sleep_bomb", "stun_bomb"]:
+		menu.toggle_item(id)
+	var full := ["shot_a", "flash_bomb", "normal_bomb", "sleep_bomb", "stun_bomb"]
+	ok = ok and menu.shown()["kit"] == full
+	menu.toggle_item("stun_shot_a")  # the sixth
+	ok = ok and menu.shown()["kit"] == full and menu.shown()["kit_hint"] == "O kit tem 5 espaços"
+	menu.close_kit()
+	ok = ok and menu.visible and menu.shown()["kit_text"] == "Kit 5/5"
+	menu.open_kit()
+	ok = ok and menu.shown()["kit"] == full
+	if not ok:
+		print("gate kit: %s" % [menu.shown()])
+	menu.free()
+	core.free()
+	return ok
+
+
+func test_kit_by_controller() -> bool:
+	var core := _kit_core("pad", {"shot_a": 3, "normal_bomb": 2}, ["shot_a"])
+	var menu := await _menu(core)
+	for button in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_A]:  # Partner, Kit
+		_press(menu, button)
+		await _tree().process_frame
+	var ok: bool = menu.shown()["kit_visible"]
+	for button in [JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_A]:
+		_press(menu, button)
+		await _tree().process_frame
+	ok = ok and menu.shown()["kit"] == ["shot_a", "normal_bomb"]
+	_press(menu, JOY_BUTTON_A)
+	await _tree().process_frame
+	ok = ok and menu.shown()["kit"] == ["shot_a"]
+	_press(menu, JOY_BUTTON_B)
+	await _tree().process_frame
+	ok = ok and menu.visible and not menu.shown()["kit_visible"]
+	_press(menu, JOY_BUTTON_B)
+	await _tree().process_frame
+	ok = ok and not menu.visible
+	if not ok:
+		print("gate kit pad: %s" % [menu.shown()])
+	menu.free()
+	core.free()
+	return ok
+
+
+func test_kit_without_items() -> bool:
+	var core := _kit_core("none", {"memory_card_32": 1}, [])
+	var menu := await _menu(core)
+	menu.open_kit()
+	var ok: bool = menu.shown()["kit_rows"] == [] and menu.shown()["kit_hint"].begins_with("Sem itens")
+	menu.close()
+	menu.open(core)  # the page does not stay open
+	ok = ok and not menu.shown()["kit_visible"]
+	menu.free()
+	core.free()
+	return ok

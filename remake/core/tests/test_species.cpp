@@ -92,12 +92,12 @@ void test_layers_join() {
 void test_battle() {
     std::string error;
     const std::string base = std::string(kBase).replace(std::string(kBase).find("\"deadline\": 5760"), 0,
-        "\"battle\": {\"type\": 4, \"attribute\": \"vaccine\", \"crit_level\": 2, \"scale\": 850, \"moves\": "
+        "\"battle\": {\"type\": 4, \"crit_level\": 2, \"scale\": 850, \"moves\": "
         "[\"move_40\", \"move_41\"], \"sp_pairs\": [[1, 2], [3, 4], [5, 6]]}, ");
     const auto t = load(base, kNoRemake, kNoAliases, error);
     if (!t) std::fprintf(stderr, "%s\n", error.c_str());
     const Species* k = t ? t->find("koromon") : nullptr;
-    CHECK(k && k->battle && k->battle->type == 4 && k->battle->attribute == Attribute::Vaccine &&
+    CHECK(k && k->battle && k->battle->type == 4 &&
           k->battle->crit_level == 2 && k->battle->moves == std::vector<std::string>({"move_40", "move_41"}) &&
           k->battle->sp_pairs[1][1] == 4 && k->battle->scale == 850);
     CHECK(t && t->find("botamon") && !t->find("botamon")->battle);
@@ -105,9 +105,26 @@ void test_battle() {
         {"type": 1, "crit_level": 0, "moves": ["move_42"], "sp_pairs": [[0, 0], [0, 0], [0, 0]]}}]})",
                            kNoAliases, error);
     const Species* o = over ? over->find("koromon") : nullptr;
-    CHECK(o && o->battle && o->battle->type == 1 && !o->battle->attribute &&
+    CHECK(o && o->battle && o->battle->type == 1 &&
           o->battle->moves == std::vector<std::string>({"move_42"}));
     CHECK(o && o->battle && o->battle->scale == 1000);  // a battle without the model's scale: 1.0
+}
+
+// The attribute and the families are the species' own, with or without a battle (docs/plano-remake-loja.md, task 1).
+void test_attribute_and_families() {
+    std::string error;
+    const std::string plain(kBase);
+    const size_t at = plain.find("\"deadline\": 5760");
+    const auto t = load(std::string(plain).insert(at, "\"attribute\": \"vaccine\", \"families\": [\"dragon\", \"holy\"], "),
+                        kNoRemake, kNoAliases, error);
+    if (!t) std::fprintf(stderr, "%s\n", error.c_str());
+    const Species* k = t ? t->find("koromon") : nullptr;
+    CHECK(k && k->attribute == Attribute::Vaccine && k->families == (1u << 4 | 1u << 6) && !k->battle);
+    const Species* b = t ? t->find("botamon") : nullptr;
+    CHECK(b && !b->attribute && b->families == 0);
+    CHECK(fails_with(std::string(plain).insert(at, "\"battle\": {\"type\": 4, \"attribute\": \"vaccine\", "
+                     "\"crit_level\": 2, \"moves\": [], \"sp_pairs\": [[1, 2], [3, 4], [5, 6]]}, ").c_str(),
+                     kNoRemake, kNoAliases, {"attribute"}));
 }
 
 void test_new_fields_are_required() {
@@ -166,6 +183,7 @@ int main() {
     test_ids();
     test_layers_join();
     test_battle();
+    test_attribute_and_families();
     test_new_fields_are_required();
     test_bad_layers();
     test_aliases();
