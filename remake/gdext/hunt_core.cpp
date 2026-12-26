@@ -35,6 +35,11 @@ godot::String HuntCore::refusal_name(core::HuntAction a) {
         case core::HuntAction::CardFull: return "card_full";
         case core::HuntAction::FuseLit: return "fuse_lit";
         case core::HuntAction::NoItem: return "no_item";
+        case core::HuntAction::NotNight: return "not_night";
+        case core::HuntAction::NoOne: return "no_one";
+        case core::HuntAction::Crowded: return "crowded";
+        case core::HuntAction::Touched: return "touched";
+        case core::HuntAction::TooBig: return "too_big";
     }
     return "unknown";
 }
@@ -218,14 +223,54 @@ godot::String HuntCore::scan(int wild) {
     return refusal_name(session_->scan(uint32_t(wild), *species_));
 }
 
+godot::Dictionary HuntCore::hit_row(const core::ItemHit& h) {
+    godot::Dictionary one;
+    one["wild"] = h.wild;
+    one["hp"] = h.hp;
+    one["down"] = h.down;
+    one["status"] = str(core::kWildStatusIds[size_t(h.status)]);
+    return one;
+}
+
 godot::Array HuntCore::hits_of(const std::vector<core::ItemHit>& hits) {
     godot::Array out;
-    for (const core::ItemHit& h : hits) {
+    for (const core::ItemHit& h : hits) out.push_back(hit_row(h));
+    return out;
+}
+
+godot::Dictionary HuntCore::touch(int item, int wild) {
+    godot::Dictionary out;
+    core::ItemHit hit;
+    core::HuntAction why = core::HuntAction::NoItem;
+    if (wild < 0) why = core::HuntAction::NoSuchWild;
+    else if (session_ && shop_ && item >= 0 && !fight_token_)
+        why = session_->touch(*shop_, *species_, uint32_t(item), uint32_t(wild), hit);
+    const bool done = why == core::HuntAction::None;
+    out["refusal"] = fight_token_ ? godot::String("busy") : refusal_name(why);
+    out["caught"] = done && session_->wild[size_t(wild)].caught;
+    out["hit"] = done ? hit_row(hit) : godot::Dictionary();
+    return out;
+}
+
+godot::Dictionary HuntCore::poison(int wild) {
+    if (!session_ || wild < 0 || fight_token_) return {};
+    const auto hit = session_->poison(uint32_t(wild));
+    return hit ? hit_row(*hit) : godot::Dictionary();
+}
+
+godot::Array HuntCore::lurable() const {
+    godot::Array out;
+    const core::Gate* g = session_ && data_ && session_->night ? data_->gate(session_->gate) : nullptr;
+    if (!g) return out;
+    std::vector<std::string> seen;
+    for (const core::WildEntry& e : g->lists[1][session_->season].entries) {
+        const core::Species* sp = species_->find(e.species);
+        if (!sp || std::find(seen.begin(), seen.end(), e.species) != seen.end()) continue;
+        seen.push_back(e.species);
         godot::Dictionary one;
-        one["wild"] = h.wild;
-        one["hp"] = h.hp;
-        one["down"] = h.down;
-        one["status"] = str(core::kWildStatusIds[size_t(h.status)]);
+        one["species"] = str(sp->id);
+        one["name"] = str(sp->name);
+        one["sprite_base"] = str(sp->sprite_base);
         out.push_back(one);
     }
     return out;
@@ -304,6 +349,9 @@ void HuntCore::_bind_methods() {
     ClassDB::bind_method(D_METHOD("action", "wild"), &HuntCore::action);
     ClassDB::bind_method(D_METHOD("explode", "near"), &HuntCore::explode);
     ClassDB::bind_method(D_METHOD("clear_status", "wild"), &HuntCore::clear_status);
+    ClassDB::bind_method(D_METHOD("touch", "item", "wild"), &HuntCore::touch);
+    ClassDB::bind_method(D_METHOD("poison", "wild"), &HuntCore::poison);
+    ClassDB::bind_method(D_METHOD("lurable"), &HuntCore::lurable);
     ClassDB::bind_method(D_METHOD("wild_info", "wild"), &HuntCore::wild_info);
     ClassDB::bind_method(D_METHOD("radar"), &HuntCore::radar);
     ClassDB::bind_method(D_METHOD("last_refusal"), &HuntCore::last_refusal);

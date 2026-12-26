@@ -264,7 +264,8 @@ armadilhas de captura ficam até serem pisadas ou a caça acabar.
 | DigiCatch | o primeiro selvagem de pé, até o estágio Rookie, que pisa nela vai direto para o cartão, se o scan o aceitaria |
 | DigiPrison | o mesmo, para qualquer estágio ("eficaz contra muitos Digimon", texto 436, resumido) |
 
-A c3b refina esses números no plano dela, depois que a c3a estiver pronta.
+As regras de borda (recusas, quem é atraído, o fio contornado, o limite das luzes) foram fechadas em
+docs/plano-remake-itens-chao.md, "Regras fechadas aqui".
 
 ## Como fica
 

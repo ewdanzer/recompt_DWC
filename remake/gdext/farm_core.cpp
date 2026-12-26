@@ -1550,6 +1550,8 @@ godot::Dictionary FarmCore::kit_row(const core::ItemDef& d) const {
     one["id"] = str(d.id);
     one["name"] = str(d.name);
     one["held"] = core::held(farm_, d.id);
+    one["ground"] = str(core::kGroundIds[size_t(d.ground)]);
+    one["length"] = d.length;
     one["in_kit"] = std::find(farm_.kit.begin(), farm_.kit.end(), d.id) != farm_.kit.end();
     return one;
 }
@@ -1606,6 +1608,37 @@ godot::Dictionary FarmCore::use_item(HuntCore* hunt, const godot::String& id, in
     out["status"] = str(core::kWildStatusIds[size_t(shop_data_->find(item)->status)]);
     out["times"] = shop_data_->find(item)->hits;
     out["hits"] = HuntCore::hits_of(hits);
+    save();
+    return out;
+}
+
+godot::String FarmCore::can_place_item(HuntCore* hunt, const godot::String& id) const {
+    if (!hunt || !hunt_token_ || hunt->token() != hunt_token_ || !hunt->session()) return "no_hunt";
+    if (!shop_data_ || !hunt_data_ || !growth_) return "no_data";
+    if (hunt->fighting()) return "busy";
+    return HuntCore::refusal_name(hunt->session()->place_refusal(farm_, *shop_data_, *hunt_data_, utf8(id)));
+}
+
+godot::Dictionary FarmCore::place_item(HuntCore* hunt, const godot::String& id) {
+    godot::Dictionary out;
+    const godot::String refusal = can_place_item(hunt, id);
+    const std::string item = utf8(id);
+    const core::ItemDef* d = refusal.is_empty() ? shop_data_->find(item) : nullptr;
+    godot::Array added;
+    out["refusal"] = refusal;
+    out["index"] = -1;
+    out["ground"] = d ? str(core::kGroundIds[size_t(d->ground)]) : godot::String();
+    out["length"] = d ? d->length : 0u;
+    out["reach"] = d ? d->reach : 0u;
+    out["seconds"] = d ? d->seconds : 0u;
+    out["hold"] = d ? d->hold : 0u;
+    out["status"] = d ? str(core::kWildStatusIds[size_t(d->status)]) : godot::String();
+    out["added"] = added;
+    if (!d) return out;
+    std::vector<uint32_t> more;
+    hunt->session()->place(farm_, *shop_data_, *hunt_data_, *growth_, item, more);
+    out["index"] = int64_t(hunt->session()->ground.size()) - 1;
+    for (uint32_t i : more) added.push_back(i);
     save();
     return out;
 }
@@ -1715,6 +1748,8 @@ void FarmCore::_bind_methods() {
     ClassDB::bind_method(D_METHOD("set_kit", "ids"), &FarmCore::set_kit);
     ClassDB::bind_method(D_METHOD("can_use_item", "hunt", "id", "wild"), &FarmCore::can_use_item);
     ClassDB::bind_method(D_METHOD("use_item", "hunt", "id", "wild"), &FarmCore::use_item);
+    ClassDB::bind_method(D_METHOD("can_place_item", "hunt", "id"), &FarmCore::can_place_item);
+    ClassDB::bind_method(D_METHOD("place_item", "hunt", "id"), &FarmCore::place_item);
     ADD_PROPERTY(PropertyInfo(Variant::STRING, "species_json"), "set_species_json", "get_species_json");
     ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "minutes_per_second"), "set_minutes_per_second", "get_minutes_per_second");
     ADD_PROPERTY(PropertyInfo(Variant::BOOL, "paused"), "set_paused", "get_paused");

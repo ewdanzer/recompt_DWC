@@ -9,7 +9,7 @@ extends Control
 
 signal closed
 
-const TABS := {"care": ["care"], "hunt": ["shots", "bombs", "cards"], "upgrades": ["analyzers", "radars"]}
+const TABS := {"care": ["care"], "hunt": ["shots", "bombs", "wires", "baits", "mines", "traps", "cards"], "upgrades": ["analyzers", "radars"]}
 const RUN_AFTER := 0.4  ## seconds a direction is held before the quantity runs
 const RUN_EVERY := 0.05
 const REFUSALS := {"no_data": "SHOP_NONE", "busy": "HUNT_BUSY", "no_such_item": "SHOP_NONE", "full": "SHOP_FULL",

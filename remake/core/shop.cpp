@@ -82,6 +82,13 @@ std::optional<ShopData> ShopData::load(std::string_view base, std::string_view i
         d.hits = number(e, "hits");
         d.power = number(e, "power");
         if (const json::Value* s = e.find("status")) d.status = WildStatus(place_of(kWildStatusIds, s->as_string()));
+        if (const json::Value* g = e.find("ground")) d.ground = Ground(place_of(kGroundIds, g->as_string()));
+        d.length = number(e, "length");
+        d.reach = number(e, "reach");
+        d.seconds = number(e, "seconds");
+        d.hold = number(e, "hold");
+        d.adds = number(e, "adds");
+        d.max_stage = number(e, "max_stage");
         d.capacity = number(e, "capacity");
         d.reveals = bits_of(e.find("reveals"), kRevealIds);
         if (const json::Value* stages = e.find("stages"))

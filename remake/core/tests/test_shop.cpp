@@ -34,7 +34,7 @@ Farm farm(uint32_t money = 1000) {
 
 void test_load() {
     const ShopData d = shop();
-    CHECK(d.items().size() == 44 && d.items()[0].id == "food");
+    CHECK(d.items().size() == 62 && d.items()[0].id == "food");
     const ItemDef* s = d.find("sleep_shot_b");
     CHECK(s && s->name == "Item 21" && s->price == 31 && s->max == 99 && s->shelf == Shelf::Shots && s->hits == 1 &&
           s->power == 20 && s->status == WildStatus::Sleep && s->in_kit());
@@ -44,6 +44,11 @@ void test_load() {
     CHECK(r && r->attributes == (1u << uint32_t(Attribute::Data) | 1u << uint32_t(Attribute::Free)));
     CHECK(d.find("gen_radar_a")->stages == (1u << 1 | 1u << 2) && d.find("dragon_radar")->families == 1u << 4);
     CHECK(d.find("memory_card_64")->capacity == 64 && d.find("shot_burst_a")->title == "title_0");
+    const ItemDef* m = d.find("poison_meat");
+    CHECK(m && m->shelf == Shelf::Baits && m->ground == Ground::Meat && m->reach == 6 && m->seconds == 60 && m->hold == 5 &&
+          m->status == WildStatus::Poison && m->in_kit());
+    CHECK(d.find("normal_wire_b")->length == 4 && d.find("blue_light")->adds == 2 &&
+          d.find("digicatch")->max_stage == 3 && d.find("huge_mine")->power == 70 && s->ground == Ground::None);
     CHECK(d.find("ghost") == nullptr);
     std::string error;
     CHECK(!ShopData::load("", error) && error == "base shop: empty");

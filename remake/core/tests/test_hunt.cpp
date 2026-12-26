@@ -712,6 +712,135 @@ void a_larger_card() {
     CHECK(s.card_used(h.w.t) == 48);
 }
 
+// The ground items (docs/plano-remake-itens-chao.md, task 1).
+struct GroundHunt : ItemHunt {
+    ItemHit hit;
+    std::vector<uint32_t> added;
+    HuntAction place(const char* id) {
+        added.clear();
+        return s.place(f, d, w.h, w.g, id, added);
+    }
+    // One of `id` put down: its place in the session's list.
+    uint32_t put(const char* id) {
+        CHECK(place(id) == HuntAction::None);
+        return uint32_t(s.ground.size() - 1);
+    }
+    HuntAction touch(uint32_t item, uint32_t wild) {
+        hit = ItemHit{};
+        return s.touch(d, w.t, item, wild, hit);
+    }
+};
+
+void place_spends_or_refuses() {
+    GroundHunt h;
+    CHECK(h.place("normal_mine") == HuntAction::None && h.f.items.at("normal_mine") == 8 && h.s.ground.size() == 1 &&
+          h.s.ground[0].id == "normal_mine" && h.added.empty());
+    CHECK(h.use("normal_mine", 0) == HuntAction::NoItem);  // not an aimed item
+    const Farm before = h.f;
+    const HuntSession was = h.s;
+    CHECK(h.place("shot_a") == HuntAction::NoItem && h.place("ghost") == HuntAction::NoItem &&
+          h.place("memory_card_32") == HuntAction::NoItem);
+    CHECK(h.place("yellow_light") == HuntAction::NotNight);
+    CHECK(h.f == before && h.s == was);
+    h.f.items.erase("decoy");
+    CHECK(h.place("decoy") == HuntAction::NoItem);
+    h.s.bomb = "normal_bomb";
+    CHECK(h.place("normal_mine") == HuntAction::FuseLit);
+    h.s.minutes_left = 0;
+    CHECK(h.place("normal_mine") == HuntAction::Over);
+}
+
+void wires_act_once_on_each() {
+    GroundHunt h;
+    const uint32_t spark = h.put("spark_wire_b"), magnet = h.put("magnet_wire_a"), plain = h.put("normal_wire_a");
+    CHECK(h.touch(spark, 0) == HuntAction::None && h.hp(0) == 280 && h.hit.wild == 0 && h.hit.hp == 280);
+    CHECK(h.touch(spark, 0) == HuntAction::Touched && h.hp(0) == 280);
+    CHECK(h.touch(spark, 1) == HuntAction::None && h.hp(1) == 280);
+    CHECK(h.touch(magnet, 0) == HuntAction::None && h.touch(magnet, 0) == HuntAction::Touched && h.hp(0) == 280);
+    h.s.wild[0].status = WildStatus::Blind;
+    CHECK(h.touch(plain, 0) == HuntAction::None && h.s.wild[0].status == WildStatus::Blind);
+    CHECK(h.touch(spark, 3) == HuntAction::TooStrong && h.hp(3) == 300);
+}
+
+void mines_and_meat_go_once() {
+    GroundHunt h;
+    const uint32_t mine = h.put("huge_mine");
+    CHECK(h.touch(mine, 3) == HuntAction::TooStrong && !h.s.ground[mine].spent);
+    h.s.wild[0].record.hp = 60;
+    CHECK(h.touch(mine, 0) == HuntAction::None && h.hp(0) == 0 && h.hit.down);
+    CHECK(h.touch(mine, 1) == HuntAction::NoItem && h.hp(1) == 300);
+    const uint32_t meat = h.put("normal_meat");
+    CHECK(h.touch(meat, 0) == HuntAction::Down);
+    CHECK(h.touch(meat, 1) == HuntAction::None && h.hp(1) == 300 && h.hit.hp == 300 && !h.hit.down);
+    CHECK(h.touch(meat, 2) == HuntAction::NoItem);
+    CHECK(h.touch(h.put("paralysis_meat"), 1) == HuntAction::None && h.hit.status == WildStatus::Stun);
+    const uint32_t decoy = h.put("decoy");
+    CHECK(h.touch(decoy, 1) == HuntAction::NoItem && h.touch(99, 1) == HuntAction::NoItem);
+    CHECK(h.touch(h.put("normal_mine"), 77) == HuntAction::NoSuchWild);
+    const uint32_t last = h.put("normal_mine");
+    h.s.minutes_left = 0;
+    CHECK(h.touch(last, 1) == HuntAction::Over && h.hp(1) == 300);
+}
+
+void poison_bites_and_can_bring_down() {
+    GroundHunt h;
+    CHECK(!h.s.poison(0) && !h.s.poison(99));  // not poisoned
+    CHECK(h.touch(h.put("poison_meat"), 0) == HuntAction::None && h.hit.status == WildStatus::Poison);
+    auto bite = h.s.poison(0);
+    CHECK(bite && bite->hp == 291 && h.hp(0) == 291 && bite->status == WildStatus::Poison);  // 3% of 300
+    h.s.wild[0].record.hp = 4;
+    bite = h.s.poison(0);
+    CHECK(bite && bite->down && h.hp(0) == 0 && h.s.wild[0].status == WildStatus::None && !h.s.poison(0));
+    h.s.wild[1].status = WildStatus::Poison;
+    h.s.wild[1].record.hp = h.s.wild[1].record.max_hp = 20;  // 3% of 20 is none: one at least
+    CHECK(h.s.poison(1)->hp == 19);
+    HuntAction why = HuntAction::None;
+    const auto setup = h.s.fight(1, h.f, h.w.b, why);
+    CHECK(setup && setup->sides[1][0].status == 7 && h.s.wild[1].status == WildStatus::None);
+    h.s.wild[2].status = WildStatus::Poison;
+    h.s.minutes_left = 0;
+    CHECK(!h.s.poison(2));
+}
+
+void traps_catch_what_the_scan_would() {
+    GroundHunt h;
+    h.s.max_stage = 6;  // the Monzaemon (above Rookie) is within the rank here
+    const uint32_t small = h.put("digicatch"), big = h.put("digiprison");
+    CHECK(h.touch(small, 3) == HuntAction::TooBig && !h.s.wild[3].caught && !h.s.ground[small].spent);
+    CHECK(h.touch(small, 0) == HuntAction::None && h.s.wild[0].caught && h.s.card == std::vector<uint32_t>{0} &&
+          h.s.ground[small].spent && h.hp(0) == 300);
+    CHECK(h.touch(big, 0) == HuntAction::Caught && !h.s.ground[big].spent);
+    h.s.card_capacity = h.s.card_used(h.w.t);
+    CHECK(h.touch(big, 3) == HuntAction::CardFull && !h.s.wild[3].caught && !h.s.ground[big].spent);
+    h.s.card_capacity = 96;
+    h.s.max_stage = 3;
+    CHECK(h.touch(big, 3) == HuntAction::TooStrong && !h.s.ground[big].spent);
+    h.s.max_stage = 6;
+    CHECK(h.touch(big, 3) == HuntAction::None && h.s.wild[3].caught);
+}
+
+void lights_bring_wild_ones_at_night() {
+    GroundHunt a, b;
+    for (GroundHunt* h : {&a, &b}) {
+        h->s.night = true;
+        CHECK(h->place("blue_light") == HuntAction::None && h->added == (std::vector<uint32_t>{4, 5}) &&
+              h->s.wild.size() == 6);
+    }
+    CHECK(a.s == b.s);  // drawn from the session's own generator
+    for (uint32_t i : a.added) {
+        const Digimon& d = a.s.wild[i].record;
+        CHECK((d.species == "pagumon" || d.species == "numemon") && d.hp == d.max_hp && d.hp > 0);
+    }
+    CHECK(a.place("yellow_light") == HuntAction::None && a.added.size() == 1);
+    while (a.s.wild.size() < kMostWild) a.s.wild.push_back(a.s.wild[0]);
+    const Farm before = a.f;
+    CHECK(a.place("yellow_light") == HuntAction::Crowded && a.f == before);
+    a.s.wild[0].caught = true;  // one gone makes room for one
+    CHECK(a.place("blue_light") == HuntAction::Crowded && a.place("yellow_light") == HuntAction::None);
+    b.s.season = 3;  // the fixture's winter night is empty
+    CHECK(b.place("yellow_light") == HuntAction::NoOne);
+}
+
 // hunt_farm's farm (one Koromon), for the hunt's end.
 Farm home_farm(const World&, uint32_t minutes) { return hunt_farm(minutes); }
 
@@ -836,6 +965,12 @@ int main() {
     bombs_wait_for_the_blast();
     status_into_the_fight();
     a_larger_card();
+    place_spends_or_refuses();
+    wires_act_once_on_each();
+    mines_and_meat_go_once();
+    poison_bites_and_can_bring_down();
+    traps_catch_what_the_scan_would();
+    lights_bring_wild_ones_at_night();
     finish_passes_minutes_and_adds();
     finish_at_22();
     finish_refuses();

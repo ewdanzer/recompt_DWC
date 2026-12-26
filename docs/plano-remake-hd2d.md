@@ -814,7 +814,8 @@ O foco começa no botão Fechar.
          bombas, que derrubam um selvagem sem luta ou o põem para dormir, paralisado ou cego; os cartões de 64 e 96 G;
          as linhas dos analisadores; e o mapa do radar. O desenho é docs/desenho-remake-loja.md e o plano,
          docs/plano-remake-loja.md;
-       - c3b, os itens de chão (fios, iscas, chamarizes, luzes, minas e armadilhas de captura): por fazer;
+       - c3b, os itens de chão (fios, iscas, chamarizes, luzes, minas e armadilhas de captura; feito: docs/notes/loja.md). O
+         plano é docs/plano-remake-itens-chao.md;
    - cartas e desafios: as cartas que chegam à base (rivais, desafiantes de outros países, dicas, presentes) e o
      desafio do "President" depois do campeonato;
    - Windows, e a web se o M0 aprovar.

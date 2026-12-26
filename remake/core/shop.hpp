@@ -17,12 +17,17 @@
 
 namespace remake::core {
 
-enum class Shelf : uint8_t { Care, Shots, Bombs, Cards, Analyzers, Radars };
-inline constexpr std::array<std::string_view, 6> kShelfIds = {"care", "shots", "bombs", "cards", "analyzers", "radars"};
+enum class Shelf : uint8_t { Care, Shots, Bombs, Cards, Analyzers, Radars, Wires, Baits, Mines, Traps };
+inline constexpr std::array<std::string_view, 10> kShelfIds = {"care",      "shots",  "bombs", "cards", "analyzers",
+                                                               "radars", "wires", "baits", "mines", "traps"};
 
 // A wild Digimon's state in the hunt (invented: docs/desenho-remake-loja.md, "Os estados no campo").
-enum class WildStatus : uint8_t { None, Sleep, Stun, Blind };
-inline constexpr std::array<std::string_view, 4> kWildStatusIds = {"", "sleep", "stun", "blind"};
+enum class WildStatus : uint8_t { None, Sleep, Stun, Blind, Poison };
+inline constexpr std::array<std::string_view, 5> kWildStatusIds = {"", "sleep", "stun", "blind", "poison"};
+
+// What a ground item is in the field (invented: docs/desenho-remake-loja.md, "Os itens de chão (c3b)").
+enum class Ground : uint8_t { None, Wire, Meat, Decoy, Light, Mine, Catch };
+inline constexpr std::array<std::string_view, 7> kGroundIds = {"", "wire", "meat", "decoy", "light", "mine", "catch"};
 
 // What an analyzer shows of the target: a bit each, in this order.
 inline constexpr std::array<std::string_view, 7> kRevealIds = {"stage", "family", "attribute", "hp",
@@ -36,11 +41,15 @@ struct ItemDef {
     uint32_t value = 0, price = 0, start = 0, max = 0;
     uint32_t hits = 0, power = 0;  // shots and bombs: HP a hit takes
     WildStatus status = WildStatus::None;
+    Ground ground = Ground::None;  // put on the ground instead of aimed; its places and times are the scene's
+    uint32_t length = 0, reach = 0, seconds = 0, hold = 0;  // metres of wire, metres it draws from, how long it lasts
+                                                            // (0: until stepped on) and keeps the one that touches it
+    uint32_t adds = 0, max_stage = 0;                       // lights: wild ones brought; catch traps: highest stage
     uint32_t capacity = 0;                             // cards: G
     uint32_t reveals = 0;                              // analyzers: kRevealIds' bits
     uint32_t stages = 0, attributes = 0, families = 0;  // radars: bits of the stage, of Attribute and of kFamilyIds
     // Carried on a hunt and used up there.
-    bool in_kit() const { return shelf == Shelf::Shots || shelf == Shelf::Bombs; }
+    bool in_kit() const { return shelf == Shelf::Shots || shelf == Shelf::Bombs || ground != Ground::None; }
 };
 
 class ShopData {

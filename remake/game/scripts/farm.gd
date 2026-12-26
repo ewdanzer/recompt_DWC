@@ -200,6 +200,8 @@ func _on_replay_started(battle: BattleCore) -> void:
 ## the cache lacks are extracted first: the hunt is loading.
 func _on_hunt_started(hunt: HuntCore, gate: Dictionary) -> void:
 	_extract_missing(hunt.snapshot().get("wild", []))
+	if core.kit().any(func(k: Dictionary) -> bool: return k["ground"] == "light"):
+		_extract_missing(hunt.lurable())  # those a light in the kit can bring
 	hunt_scene = preload("res://scenes/hunt.tscn").instantiate()
 	get_tree().root.add_child(hunt_scene)
 	hunt_scene.start(core, hunt, gate)

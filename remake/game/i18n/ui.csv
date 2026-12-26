@@ -322,6 +322,10 @@ SHOP_TAB_UPGRADES,Upgrades,Melhorias
 SHOP_CARE,Food,Comida
 SHOP_SHOTS,Shots,Tiros
 SHOP_BOMBS,Bombs,Bombas
+SHOP_WIRES,Wires,Fios
+SHOP_BAITS,Baits,Iscas
+SHOP_MINES,Mines,Minas
+SHOP_TRAPS,Traps,Armadilhas
 SHOP_CARDS,Memory cards,Cartões de memória
 SHOP_ANALYZERS,Analyzers,Analisadores
 SHOP_RADARS,Radars,Radares
@@ -337,7 +341,7 @@ SHOP_BUY,Buy,Comprar
 HINT_SHOP,A: buy. Left/right: quantity. L/R: tabs. B: close.,A: comprar. Esquerda/direita: quantidade. L/R: abas. B: fechar.
 KIT_BUTTON,Kit %d/%d,Kit %d/%d
 KIT_TITLE,Hunt kit,Kit da caça
-KIT_NONE,No items: buy shots and bombs in the shop,Sem itens: compre tiros e bombas na loja
+KIT_NONE,No items: buy some in the shop's Hunt tab,Sem itens: compre na aba Caça da loja
 KIT_FULL,The kit has %d slots,O kit tem %d espaços
 HINT_KIT,A: put in or take out of the kit. B: back.,A: pôr no kit ou tirar. B: voltar.
 HINT_GATE_KIT,A: choose the items to carry.,A: escolher os itens que vão junto.
@@ -358,6 +362,24 @@ ITEM_NORMAL_BOMB,Goes off after 1 s: 40 HP to those within 3 m.,Explode depois d
 ITEM_SLEEP_BOMB,Goes off after 1 s: 40 HP to those within 3 m and puts them to sleep.,Explode depois de 1 s: 40 de HP em quem está a até 3 m e faz dormir.
 ITEM_STUN_BOMB,Goes off after 1 s: 40 HP to those within 3 m and paralyzes them.,Explode depois de 1 s: 40 de HP em quem está a até 3 m e paralisa.
 ITEM_FLASH_BOMB,Goes off after 1 s: 40 HP to those within 3 m and blinds them.,Explode depois de 1 s: 40 de HP em quem está a até 3 m e cega.
+ITEM_NORMAL_WIRE_A,Wild ones do not pass a 2 m wire. Lasts 60 s.,Os selvagens não passam por um fio de 2 m. Dura 60 s.
+ITEM_NORMAL_WIRE_B,Wild ones do not pass a 4 m wire. Lasts 60 s.,Os selvagens não passam por um fio de 4 m. Dura 60 s.
+ITEM_MAGNET_WIRE_A,A 2 m wire that holds each one that touches it for 10 s. Lasts 60 s.,Um fio de 2 m que segura por 10 s quem encosta. Dura 60 s.
+ITEM_MAGNET_WIRE_B,A 4 m wire that holds each one that touches it for 10 s. Lasts 60 s.,Um fio de 4 m que segura por 10 s quem encosta. Dura 60 s.
+ITEM_SPARK_WIRE_A,A 2 m wire that takes 10 HP of each one that touches it. Lasts 60 s.,Um fio de 2 m que tira 10 de HP de quem encosta. Dura 60 s.
+ITEM_SPARK_WIRE_B,A 4 m wire that takes 20 HP of each one that touches it. Lasts 60 s.,Um fio de 4 m que tira 20 de HP de quem encosta. Dura 60 s.
+ITEM_NORMAL_MEAT,Draws wild ones within 6 m. The first to arrive stops to eat.,Atrai selvagens a até 6 m. O primeiro que chega para e come.
+ITEM_LARGE_MEAT,Draws wild ones within 12 m. The first to arrive stops to eat.,Atrai selvagens a até 12 m. O primeiro que chega para e come.
+ITEM_POISON_MEAT,Draws wild ones within 6 m and poisons the one that eats it.,Atrai selvagens a até 6 m e envenena quem come.
+ITEM_PARALYSIS_MEAT,Draws wild ones within 6 m and paralyzes the one that eats it.,Atrai selvagens a até 6 m e paralisa quem come.
+ITEM_DECOY,A toy that walks for 20 s. Wild ones within 6 m follow it.,Um boneco que anda por 20 s. Selvagens a até 6 m o seguem.
+ITEM_DECOY_EV,A toy that walks for 40 s. Wild ones within 12 m follow it.,Um boneco que anda por 40 s. Selvagens a até 12 m o seguem.
+ITEM_YELLOW_LIGHT,Only at night: brings one more wild Digimon.,Só à noite: chama mais um selvagem.
+ITEM_BLUE_LIGHT,Only at night: brings two more wild Digimon.,Só à noite: chama mais dois selvagens.
+ITEM_NORMAL_MINE,Takes 50 HP of the first one that steps on it.,Tira 50 de HP do primeiro que pisar.
+ITEM_HUGE_MINE,Takes 70 HP of the first one that steps on it.,Tira 70 de HP do primeiro que pisar.
+ITEM_DIGICATCH,The first one up to Rookie that steps on it goes straight to the card.,O primeiro até Rookie que pisar vai direto para o cartão.
+ITEM_DIGIPRISON,The first one of any stage that steps on it goes straight to the card.,O primeiro de qualquer estágio que pisar vai direto para o cartão.
 ITEM_MEMORY_CARD_32,The hunt's card holds 32 G. The largest one is used.,O cartão da caça guarda 32 G. Vale o maior que você tem.
 ITEM_MEMORY_CARD_64,The hunt's card holds 64 G. The largest one is used.,O cartão da caça guarda 64 G. Vale o maior que você tem.
 ITEM_MEMORY_CARD_96,The hunt's card holds 96 G. The largest one is used.,O cartão da caça guarda 96 G. Vale o maior que você tem.
@@ -388,10 +410,17 @@ ITEM_METAL_RADAR,Shows Machine Digimon on the hunt's radar.,Mostra as Máquinas 
 HUNT_ITEM_FAR,Too far to throw,Longe demais para o item
 HUNT_ITEM_OUT,Out of this item,Acabou este item
 HUNT_ITEM_NO_TARGET,No target for the item,Sem alvo para o item
+HUNT_ITEM_NOT_NIGHT,This light only works at night,Esta luz só funciona à noite
+HUNT_ITEM_NO_ONE,No Digimon would come here now,Nenhum Digimon viria aqui agora
+HUNT_ITEM_CROWDED,There are already too many Digimon here,Já há Digimon demais aqui
+HUNT_ITEM_NO_ROOM,No room for the item here,Sem espaço aqui para o item
+HUNT_LIGHT_CALLED,The light called wild Digimon: %d,A luz chamou selvagens: %d
+HUNT_TRAP_TOO_BIG,Too big for this trap,Grande demais para esta armadilha
 HUNT_FUSE,The bomb is about to go off,A bomba vai explodir
 HUNT_STATUS_SLEEP,Asleep,Dormindo
 HUNT_STATUS_STUN,Paralyzed,Paralisado
 HUNT_STATUS_BLIND,Blind,Cego
+HUNT_STATUS_POISON,Poisoned,Envenenado
 HINT_HUNT_ITEM,X: use the item. Y: next.,X: usar o item. Y: próximo.
 INFO_STAGE,Stage: %s,Estágio: %s
 INFO_FAMILY,Family: %s,Família: %s

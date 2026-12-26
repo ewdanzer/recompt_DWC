@@ -357,7 +357,8 @@ def hunt(godot, project, work):
                   f"the {panel} ({x:.0f}, {y:.0f}, {pw:.0f}x{ph:.0f}) is inside the picture")
 
 
-SHOP_SHOTS = ["shop_care", "shop_hunt", "shop_upgrades", "kit", "hunt_bomb", "hunt_items", "hunt_radar"]
+SHOP_SHOTS = ["shop_care", "shop_hunt", "shop_upgrades", "kit", "hunt_bomb", "hunt_items", "hunt_radar",
+              "hunt_ground", "hunt_light"]
 
 
 def shop(godot, project, work):

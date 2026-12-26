@@ -47,7 +47,11 @@
             "bombs",
             "cards",
             "analyzers",
-            "radars"
+            "radars",
+            "wires",
+            "baits",
+            "mines",
+            "traps"
           ]
         },
         "hits": {
@@ -65,8 +69,56 @@
           "enum": [
             "sleep",
             "stun",
-            "blind"
+            "blind",
+            "poison"
           ]
+        },
+        "ground": {
+          "description": "What it is once put on the ground",
+          "enum": [
+            "wire",
+            "meat",
+            "decoy",
+            "light",
+            "mine",
+            "catch"
+          ]
+        },
+        "length": {
+          "description": "Metres of a wire",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "reach": {
+          "description": "Metres from which it draws wild Digimon",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 48
+        },
+        "seconds": {
+          "description": "How long it lasts on the ground; without it, until it is stepped on",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 600
+        },
+        "hold": {
+          "description": "Seconds it keeps in place the one that touches it",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60
+        },
+        "adds": {
+          "description": "Wild Digimon a light brings",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "max_stage": {
+          "description": "The highest stage a catch trap takes",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6
         },
         "capacity": {
           "description": "G of a memory card",

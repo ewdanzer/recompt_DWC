@@ -16,7 +16,7 @@ func _tree() -> SceneTree:
 ## STRONG or WEAK), a hunt begun at `gate` and its scene.
 func _scene(name: String, gate := "gate_0", rank := 0, bloom := false, more := {}) -> Array:
 	var edits := {'"minutes": 520': '"minutes": 540', '"rank": 0': '"rank": %d' % rank}
-	edits.merge(more)
+	edits.merge(more, true)
 	if bloom:
 		edits['"titles_won": []'] = '"titles_won": [{"id": "title_3", "year": 0}]'
 	var core := Layers.core_as(Files._fresh("hunt_scene_" + name), "koromon", 2, edits)
@@ -557,5 +557,373 @@ func test_radar() -> bool:
 	_run(scene, {"act": true}, 1)
 	_run(scene, {}, 60)
 	ok = _check(scene.shown()["radar"].size() == rookies.size() - 1, scene.shown()["radar"]) and ok
+	_done(parts)
+	return ok
+
+
+## The ground items (docs/plano-remake-itens-chao.md, task 3): the kit's `id`, 5 of it, wild 0 alone `metres` ahead.
+func _with(id: String, metres := 4.0, more := {}) -> Array:
+	return await _armed("ground_" + id, {id: 5}, [id], metres, more)
+
+
+func _wild_x(parts: Array, i := 0) -> float:
+	return parts[2].wild_sprites()[i].position.x
+
+
+## Walks wild 0 to `goal` as its wandering does, for at most `limit` frames.
+func _send(scene: HuntScene, goal: Vector2, limit: int, until := Callable()) -> int:
+	scene.wander = true
+	scene._wild[0].merge({"goal": goal, "pause": 0.0, "flee": 0.0, "nature": 0}, true)
+	for i in range(1, scene._wild.size()):
+		scene._wild[i].merge({"pause": 1000.0, "nature": 0}, true)
+	var frames := _run(scene, {"move": Vector2.ZERO}, limit, until)
+	scene.wander = false
+	return frames
+
+
+func test_ground_item_put_down() -> bool:
+	var parts: Array = await _with("normal_mine", 4.0)
+	var scene: HuntScene = parts[2]
+	scene.wild_sprites()[0].position.x = -11.0  # no target needed
+	_run(scene, {}, 1)
+	_tap(scene, "use")
+	var ground: Array = scene.shown()["ground"]
+	var ok := _check(ground.size() == 1 and ground[0]["ground"] == "mine" and ground[0]["at"].is_equal_approx(Vector2(1.5, 0))
+		and scene.shown()["kit"][0]["held"] == 4, scene.shown())
+	_run(scene, {}, 60)
+	_tap(scene, "use")  # on the first one
+	scene._process(0.0)
+	ok = _check(scene.shown()["kit"][0]["held"] == 4 and scene.shown()["hint"] == "Sem espaço aqui para o item",
+		scene.shown()) and ok
+	scene.set_tamer(Vector2(23, 0), Vector2(1, 0))  # past the field's edge
+	_tap(scene, "use")
+	ok = _check(scene.shown()["ground"].size() == 1, "edge") and ok
+	scene.set_tamer(Vector2(0, 5), Vector2(1, 0))
+	scene.wild_sprites()[0].position = Vector3(2.0, 0, 5)
+	_tap(scene, "use")
+	ok = _check(scene.shown()["ground"].size() == 1 and scene.shown()["kit"][0]["held"] == 4, "on a wild one") and ok
+	scene.wild_sprites()[0].position = Vector3(4.0, 0, 5)
+	_tap(scene, "use")
+	ok = _check(scene.shown()["ground"].size() == 2, "a refusal does not start the wait") and ok
+	_done(parts)
+	return ok
+
+
+func test_wire_is_walked_round() -> bool:
+	var parts: Array = await _with("normal_wire_b", 3.0)
+	var scene: HuntScene = parts[2]
+	_tap(scene, "use")
+	var crossed := [false]
+	var there := func() -> bool:
+		var at: Vector3 = scene.wild_sprites()[0].position
+		if absf(at.x - 1.5) < 0.2 and absf(at.z) < 2.0:
+			crossed[0] = true
+		return Vector2(at.x, at.z).distance_to(Vector2(0.5, 0)) < 0.1
+	var frames := _send(scene, Vector2(0.5, 0), 1500, there)
+	var ok := _check(frames < 1500 and not crossed[0], [frames, crossed, scene.wild_sprites()[0].position])
+	ok = _check(_hp(parts) == parts[1].snapshot()["wild"][0]["max_hp"], "it does no harm") and ok
+	_run(scene, {}, 3700)
+	ok = _check(scene.shown()["ground"].is_empty(), "60 s") and ok
+	_done(parts)
+	return ok
+
+
+func test_scared_one_goes_round_the_wire() -> bool:
+	var parts: Array = await _with("normal_wire_a", 3.0)
+	var scene: HuntScene = parts[2]
+	_tap(scene, "use")
+	scene.set_tamer(Vector2(6, 0), Vector2(-1, 0))
+	scene._scare(0, 6.0)
+	_run(scene, {}, 360)
+	var ok := _check(_wild_x(parts) < 0.0, scene.wild_sprites()[0].position)
+	_done(parts)
+	return ok
+
+
+func test_magnet_and_spark_wires() -> bool:
+	var parts: Array = await _with("magnet_wire_a", 2.5)
+	var scene: HuntScene = parts[2]
+	_tap(scene, "use")
+	_send(scene, Vector2(-3, 0), 120)
+	var held := _wild_x(parts)
+	_send(scene, Vector2(-3, 0), 400)
+	var ok := _check(held > 1.5 and is_equal_approx(_wild_x(parts), held), "held %s" % held)
+	_send(scene, Vector2(-3, 0), 900)
+	ok = _check(_wild_x(parts) < 1.0, "10 s later it goes on, once held") and ok
+	_done(parts)
+	parts = await _with("spark_wire_a", 2.5)
+	scene = parts[2]
+	var hp := _hp(parts)
+	_tap(scene, "use")
+	_send(scene, Vector2(-3, 0), 1200)
+	ok = _check(_hp(parts) == hp - 10 and _wild_x(parts) < 1.0, "10 HP once: %d" % (hp - _hp(parts))) and ok
+	_done(parts)
+	return ok
+
+
+func test_meat_draws_and_poisons() -> bool:
+	var parts: Array = await _with("poison_meat", 5.0)
+	var scene: HuntScene = parts[2]
+	var hp := _hp(parts)
+	var most: int = parts[1].snapshot()["wild"][0]["max_hp"]
+	_tap(scene, "use")
+	var frames := _run(scene, {}, 900, func() -> bool: return scene.shown()["statuses"][0] == "poison")
+	var ok := _check(frames < 900 and absf(_wild_x(parts) - 1.5) <= 0.51, [frames, _wild_x(parts)])
+	var at := _wild_x(parts)
+	_run(scene, {}, 200)
+	ok = _check(_hp(parts) == hp - maxi(1, most * 3 / 100) and _wild_x(parts) == at, "3 s in: eating") and ok
+	_run(scene, {}, 480)
+	ok = _check(_hp(parts) == hp - 3 * maxi(1, most * 3 / 100) and scene.shown()["statuses"][0] == "" and
+		parts[1].snapshot()["wild"][0]["status"] == "" and scene.shown()["ground"].is_empty(), "10 s in") and ok
+	_done(parts)
+	return ok
+
+
+func test_bait_leaves_some_alone() -> bool:
+	var parts: Array = await _with("normal_meat", 8.0)
+	var scene: HuntScene = parts[2]
+	_tap(scene, "use")
+	_run(scene, {}, 120)
+	var ok := _check(_wild_x(parts) == 8.0, "past 6 m")
+	scene.wild_sprites()[0].position.x = 5.0
+	scene._set_status(0, "blind")
+	_run(scene, {}, 120)
+	ok = _check(_wild_x(parts) == 5.0, "blind") and ok
+	scene._set_status(0, "")
+	scene._wild[0]["strong"] = true
+	_run(scene, {}, 120)
+	ok = _check(_wild_x(parts) == 5.0, "too strong") and ok
+	scene._wild[0]["strong"] = false
+	_run(scene, {}, 120)
+	ok = _check(_wild_x(parts) < 5.0, "drawn") and ok
+	_done(parts)
+	return ok
+
+
+func test_decoy_is_followed() -> bool:
+	var parts: Array = await _with("decoy", 4.0)
+	var scene: HuntScene = parts[2]
+	_tap(scene, "use")
+	_run(scene, {}, 600)
+	var toy: Vector2 = scene.shown()["ground"][0]["at"]
+	var wild := Vector2(_wild_x(parts), scene.wild_sprites()[0].position.z)
+	var ok := _check(toy.distance_to(Vector2(1.5, 0)) > 3.0 and wild.distance_to(toy) < 4.0, [toy, wild])
+	_run(scene, {}, 660)
+	ok = _check(scene.shown()["ground"].is_empty(), "20 s") and ok
+	_done(parts)
+	return ok
+
+
+func test_mine_goes_off_once() -> bool:
+	var parts: Array = await _with("huge_mine", 3.0)
+	var scene: HuntScene = parts[2]
+	var hp := _hp(parts)
+	_tap(scene, "use")
+	_send(scene, Vector2(-3, 0), 300, func() -> bool: return _hp(parts) < hp)
+	var at := _wild_x(parts)
+	var ok := _check(_hp(parts) == maxi(0, hp - 70) and at > 1.5 and at < 2.3 and scene.shown()["ground"].is_empty(), [hp, _hp(parts), at])
+	_send(scene, Vector2(-3, 0), 60)
+	ok = _check(_wild_x(parts) == at, "it stops there") and ok
+	_done(parts)
+	return ok
+
+
+func test_trap_takes_it_to_the_card() -> bool:
+	var parts: Array = await _with("digicatch", 3.0)
+	var scene: HuntScene = parts[2]
+	_tap(scene, "use")
+	var ok := _check(scene.shown()["target"] == 0, "aimed at")
+	_send(scene, Vector2(-3, 0), 300)
+	ok = _check(scene.shown()["card"] == 1 and parts[1].snapshot()["card"] == [0] and scene.shown()["target"] != 0 and
+		not scene.wild_sprites()[0].visible and scene.shown()["ground"].is_empty(), scene.shown()) and ok
+	_run(scene, {"act": true}, 1)
+	ok = _check(scene.fight_scene() == null, "gone") and ok
+	_done(parts)
+	return ok
+
+
+func test_trap_with_a_full_card() -> bool:
+	var parts: Array = await _with("digiprison", 3.0)
+	var scene: HuntScene = parts[2]
+	var filled := 0
+	var wild: Array = parts[1].snapshot()["wild"]
+	for item in 4:  # the card's 32 G at 12 G each: two fit
+		parts[0].place_item(parts[1], "digiprison")
+		if item + 1 < wild.size() and parts[1].touch(item, item + 1)["caught"]:
+			filled += 1
+			scene._wild[item + 1]["caught"] = true
+	_tap(scene, "use")
+	_send(scene, Vector2(1.5, 0), 200)
+	scene._process(0.0)
+	var ok := _check(filled == 2 and scene.shown()["card"] == 2 and scene.wild_sprites()[0].visible and
+		scene.shown()["ground"].size() == 1 and scene.shown()["hint"] == "O cartão está cheio", [filled, scene.shown()])
+	_done(parts)
+	return ok
+
+
+func test_light_brings_wild_ones() -> bool:
+	var parts: Array = await _with("blue_light", 4.0)
+	var scene: HuntScene = parts[2]
+	_tap(scene, "use")
+	scene._process(0.0)
+	var ok := _check(scene.shown()["ground"].is_empty() and scene.shown()["hint"] == "Esta luz só funciona à noite",
+		scene.shown())
+	_done(parts)
+	parts = await _with("blue_light", 4.0, {'"minutes": 520': '"minutes": 900'})
+	scene = parts[2]
+	var count: int = scene.shown()["wild_count"]
+	_tap(scene, "use")
+	ok = _check(scene.shown()["wild_count"] == count + 2 and scene.wild_sprites().size() == count + 2, scene.shown()) and ok
+	var new: DigimonSprite = scene.wild_sprites()[count]
+	ok = _check(maxf(absf(new.position.x) - 22.9, absf(new.position.z) - 14.9) >= 0.0, new.position) and ok
+	_run(scene, {}, 1500)
+	ok = _check(Vector2(new.position.x, new.position.z).distance_to(Vector2(1.5, 0)) < 2.0, new.position) and ok
+	# it is as any other: aimed at and fought
+	scene.wild_sprites()[0].position = Vector3(-20, 0, 0)
+	scene.set_tamer(Vector2(new.position.x - 2.0, new.position.z), Vector2(1, 0))
+	_run(scene, {}, 1)
+	ok = _check(scene.shown()["target"] >= count and not String(scene.shown()["action"]).is_empty(), scene.shown()) and ok
+	_done(parts)
+	return ok
+
+
+func test_ground_waits_for_the_menu_and_the_fight() -> bool:
+	var parts: Array = await _with("normal_meat", 8.5)
+	var scene: HuntScene = parts[2]
+	_tap(scene, "use")
+	scene._open_menu()
+	_run(scene, {}, 3700)
+	var ok := _check(scene.shown()["ground"].size() == 1, "the menu")
+	scene.answer_menu(false)
+	scene.wild_sprites()[0].position.x = 3.5
+	_run(scene, {}, 1)
+	_run(scene, {"act": true}, 1)
+	ok = _check(scene.fight_scene() != null and not scene._ground.visible, "the fight") and ok
+	_run(scene, {}, 3700)
+	ok = _check(scene.shown()["ground"].size() == 1, "in the fight") and ok
+	await _fight_through_open(scene)
+	ok = _check(scene._ground.visible and scene.shown()["ground"].size() == 1, "after it") and ok
+	parts[1].tick(parts[1].snapshot()["minutes_left"])
+	scene._process(STEP)
+	ok = _check(scene.shown()["end"] == "time" and scene.shown()["ground"].is_empty(), "the end clears it") and ok
+	_done(parts)
+	return ok
+
+
+## The ground item `id` laid at `at` facing `facing`, wherever the tamer is.
+func _lay(parts: Array, id: String, at: Vector2, facing: Vector2) -> Dictionary:
+	return parts[2]._ground.add(id, parts[0].place_item(parts[1], id), at, facing, Vector2(1, 0))
+
+
+## Whether wild 0, sent from `start`, reaches `goal` in 25 s with the 4 m wires `lay` ([at, facing] each) in the way.
+func _reaches(name: String, lay: Array, start: Vector2, goal: Vector2) -> bool:
+	var parts: Array = await _with("normal_wire_b", 4.0)
+	var scene: HuntScene = parts[2]
+	scene.set_tamer(Vector2(-20, 12), Vector2(1, 0))
+	for wire: Array in lay:
+		_lay(parts, "normal_wire_b", wire[0], wire[1])
+	scene.wild_sprites()[0].position = Vector3(start.x, 0, start.y)
+	scene._wild[0]["speed"] = 1.5
+	var frames := _send(scene, goal, 1500, func() -> bool: return scene._place(0).distance_to(goal) < 0.1)
+	var ok := _check(frames < 1500, "%s: %s of %s" % [name, scene._place(0), goal])
+	_done(parts)
+	return ok
+
+
+## The final review's cases: each froze or went round for ever until the wire was gone.
+func test_no_wire_traps_a_wild_one() -> bool:
+	var along := Vector2(1, 0)  # facing it, a wire lies along z
+	var across := Vector2(0, 1)
+	var ok := await _reaches("tip at the edge", [[Vector2(0, 12.8), along]], Vector2(-3, 15), Vector2(3, 15))
+	ok = await _reaches("over a tip near the edge", [[Vector2(0, 12.5), along]], Vector2(0, 15), Vector2(0, 5)) and ok
+	ok = await _reaches("along the edge", [[Vector2(0, 15), across]], Vector2(-4, 15), Vector2(4, 15)) and ok
+	ok = await _reaches("in line with it", [[Vector2(0, 0), across]], Vector2(-4, 0.3), Vector2(3.5, 0)) and ok
+	ok = await _reaches("two wires", [[Vector2(0, 0), along], [Vector2(1.5, 1.5), along]], Vector2(-3, 0.5),
+		Vector2(4, 0.5)) and ok
+	return ok
+
+
+func test_scared_one_on_the_edge_passes_a_wire() -> bool:
+	var parts: Array = await _with("normal_wire_b", 4.0)
+	var scene: HuntScene = parts[2]
+	_lay(parts, "normal_wire_b", Vector2(0, 12.8), Vector2(1, 0))
+	scene.set_tamer(Vector2(-6, 15), Vector2(1, 0))
+	scene.wild_sprites()[0].position = Vector3(-2, 0, 15)
+	scene._scare(0, 8.0)
+	_run(scene, {}, 480)
+	var ok := _check(scene._place(0).x > 1.0, scene._place(0))
+	_done(parts)
+	return ok
+
+
+func test_meat_does_not_restart_the_poison() -> bool:
+	var parts: Array = await _armed("poisoned", {"normal_meat": 1, "poison_meat": 1}, ["normal_meat"])
+	var scene: HuntScene = parts[2]
+	var poison: Dictionary = parts[1].touch(parts[0].place_item(parts[1], "poison_meat")["index"], 0)
+	scene._set_status(0, "poison")
+	scene._wild[0]["status_left"] = 4.0
+	_tap(scene, "use")
+	_run(scene, {}, 120)
+	var ok := _check(poison["hit"]["status"] == "poison" and scene.shown()["ground"].size() == 1 and scene._ground.items[0]["eaten"]
+		and scene._wild[0]["status_left"] < 4.0, scene._wild[0])
+	_done(parts)
+	return ok
+
+
+func test_the_scanned_and_the_eating_step_on_nothing() -> bool:
+	var parts: Array = await _with("normal_mine", 3.0)
+	var scene: HuntScene = parts[2]
+	var hp := _hp(parts)
+	_lay(parts, "normal_mine", Vector2(3, 0), Vector2(1, 0))
+	scene._wild[0]["hold"] = 1.0  # as one that eats
+	_run(scene, {}, 30)
+	var ok := _check(_hp(parts) == hp and scene.shown()["ground"].size() == 1, "eating")
+	scene._wild[0]["hold"] = 0.0
+	scene._scan_wild = 0
+	_run(scene, {}, 30)
+	ok = _check(_hp(parts) == hp and scene.shown()["ground"].size() == 1, "being scanned") and ok
+	scene._scan_wild = -1
+	_run(scene, {}, 30)
+	ok = _check(_hp(parts) == hp - 50 and scene.shown()["ground"].is_empty(), "then once") and ok
+	_done(parts)
+	return ok
+
+
+## Those a light brought: even too strong ones come to it, and a shot, a bomb and the scan reach them.
+func test_the_called_are_as_any_other() -> bool:
+	var edits := Layers.with_items({"yellow_light": 2, "stunshot_b": 60, "normal_bomb": 2, "gen_radar_a": 1, "gen_radar_b": 1},
+		["yellow_light", "stunshot_b", "normal_bomb"])
+	edits['"minutes": 520'] = '"minutes": 900'
+	var parts: Array = await _scene("called", "gate_0", 0, false, edits)
+	var scene: HuntScene = parts[2]
+	_alone_in_front(scene, 0, -12.0)
+	_run(scene, {}, 1)
+	_tap(scene, "use")
+	var i: int = scene.wild_sprites().size() - 1
+	scene._wild[i]["strong"] = true
+	_run(scene, {}, 1500)
+	var ok := _check(scene._place(i).distance_to(Vector2(1.5, 0)) < 2.0, scene._place(i))
+	scene._wild[i]["strong"] = false
+	scene.wild_sprites()[i].position = Vector3(3, 0, 0)
+	_run(scene, {}, 1)
+	ok = _check(scene.shown()["target"] == i and scene.shown()["radar"].any(func(p: Dictionary) -> bool:
+		return p["wild"] == i), "aim and radar") and ok
+	var hp := _hp(parts, i)
+	scene._kit_slot = 2
+	_tap(scene, "use")
+	_run(scene, {}, 70)
+	ok = _check(_hp(parts, i) == hp - 40, "the bomb") and ok
+	scene._kit_slot = 1
+	for k in 50:
+		if scene._wild[i]["down"]:
+			break
+		_tap(scene, "use")
+		_run(scene, {}, 60)
+	_run(scene, {"act": true}, 1)
+	_run(scene, {}, 70)
+	ok = _check(parts[1].snapshot()["card"] == [i] and not scene.wild_sprites()[i].visible, "the shots and the scan") and ok
+	parts[1].tick(parts[1].snapshot()["minutes_left"])
+	scene._process(STEP)
+	ok = _check((scene.get_node("Hud/HuntEnd") as HuntEnd).shown()["rows"].size() == 1, "the end") and ok
 	_done(parts)
 	return ok

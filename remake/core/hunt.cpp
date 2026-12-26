@@ -111,6 +111,7 @@ uint32_t battle_status(WildStatus s) {
         case WildStatus::Sleep:
         case WildStatus::Stun: return 3;
         case WildStatus::Blind: return 2;
+        case WildStatus::Poison: return 7;  // 3% of the max HP every 180 ticks (battle.cpp)
         case WildStatus::None: break;
     }
     return 0;
@@ -272,10 +273,13 @@ HuntAction HuntSession::scan_refusal(uint32_t i, const SpeciesTable& species) co
     if (wild[i].caught) return HuntAction::Caught;
     if (wild[i].record.stage > max_stage) return HuntAction::TooStrong;
     if (wild[i].record.hp > 0 && can_fight(wild[i].record, species)) return HuntAction::NotDown;
+    return card_full(i, species) ? HuntAction::CardFull : HuntAction::None;
+}
+
+bool HuntSession::card_full(uint32_t i, const SpeciesTable& species) const {
     const Species* s = species.find(wild[i].record.species);
     // text 626: "There is not enough space on the Hunt memory card."
-    if (card.size() >= kCardSlots || card_used(species) + (s ? s->size : 0) > card_capacity) return HuntAction::CardFull;
-    return HuntAction::None;
+    return card.size() >= kCardSlots || card_used(species) + (s ? s->size : 0) > card_capacity;
 }
 
 HuntAction HuntSession::scan(uint32_t i, const SpeciesTable& species) {
@@ -291,7 +295,7 @@ HuntAction HuntSession::use_refusal(const Farm& f, const ShopData& data, std::st
     if (over()) return HuntAction::Over;
     if (!bomb.empty()) return HuntAction::FuseLit;
     const ItemDef* d = data.find(id);
-    if (!d || !d->in_kit() || held(f, id) == 0) return HuntAction::NoItem;
+    if (!d || !d->in_kit() || d->ground != Ground::None || held(f, id) == 0) return HuntAction::NoItem;
     if (i < 0 || size_t(i) >= wild.size()) return HuntAction::NoSuchWild;
     const Wild& w = wild[size_t(i)];
     if (w.caught) return HuntAction::Caught;
@@ -329,6 +333,82 @@ std::vector<ItemHit> HuntSession::explode(const ShopData& data, const std::vecto
 
 void HuntSession::clear_status(uint32_t i) {
     if (i < wild.size()) wild[i].status = WildStatus::None;
+}
+
+HuntAction HuntSession::place_refusal(const Farm& f, const ShopData& data, const HuntData& gates,
+                                      std::string_view id) const {
+    // invented: docs/plano-remake-itens-chao.md, "Regras fechadas aqui" ("Pôr")
+    if (over()) return HuntAction::Over;
+    if (!bomb.empty()) return HuntAction::FuseLit;
+    const ItemDef* d = data.find(id);
+    if (!d || d->ground == Ground::None || held(f, id) == 0) return HuntAction::NoItem;
+    if (d->ground != Ground::Light) return HuntAction::None;
+    if (!night) return HuntAction::NotNight;  // texts 427, 428: the lights work at night
+    const Gate* g = gates.gate(gate);
+    if (!g || g->lists[1][season].entries.empty()) return HuntAction::NoOne;
+    const auto on_field = std::count_if(wild.begin(), wild.end(), [](const Wild& w) { return !w.caught; });
+    return uint32_t(on_field) + d->adds > kMostWild ? HuntAction::Crowded : HuntAction::None;
+}
+
+HuntAction HuntSession::place(Farm& f, const ShopData& data, const HuntData& gates, const GrowthData& growth,
+                              std::string_view id, std::vector<uint32_t>& added) {
+    const HuntAction why = place_refusal(f, data, gates, id);
+    if (why != HuntAction::None) return why;
+    spend(f, id);
+    const ItemDef& d = *data.find(id);
+    ground.push_back(GroundItem{d.id, false, {}});
+    if (d.ground != Ground::Light) return why;
+    // the gate's own draw for the night (draw_wild) on the session's generator; its first ones come, and it is drawn
+    // again while it gives too few (a list of Petimon alone can give few or none)
+    Rng r{rng};
+    const WildList& list = gates.gate(gate)->lists[1][season];
+    for (uint32_t tries = 0; added.size() < d.adds && tries < 100; tries++)
+        for (const std::string& name : draw_wild(list, growth.species(), r)) {
+            const Species* sp = growth.species().find(name);
+            if (!sp || added.size() >= d.adds) continue;
+            added.push_back(uint32_t(wild.size()));
+            wild.push_back(Wild{wild_record(*sp, growth, r)});
+        }
+    rng = r.next();
+    return why;
+}
+
+HuntAction HuntSession::touch(const ShopData& data, const SpeciesTable& species, uint32_t item, uint32_t i,
+                              ItemHit& hit) {
+    // invented: docs/desenho-remake-loja.md, "Os itens de chão (c3b)"
+    if (over()) return HuntAction::Over;
+    const ItemDef* d = item < ground.size() && !ground[item].spent ? data.find(ground[item].id) : nullptr;
+    if (!d || d->ground == Ground::Decoy || d->ground == Ground::Light) return HuntAction::NoItem;
+    if (i >= wild.size()) return HuntAction::NoSuchWild;
+    Wild& w = wild[i];
+    if (w.caught) return HuntAction::Caught;
+    if (w.record.stage > max_stage) return HuntAction::TooStrong;
+    if (w.record.hp == 0) return HuntAction::Down;
+    GroundItem& g = ground[item];
+    if (d->ground == Ground::Wire) {
+        if (std::find(g.touched.begin(), g.touched.end(), i) != g.touched.end()) return HuntAction::Touched;
+        g.touched.push_back(i);
+    } else if (d->ground == Ground::Catch) {
+        // the scan's rules but for its HP (text 436); refused, the trap stays set
+        if (w.record.stage > d->max_stage) return HuntAction::TooBig;
+        if (card_full(i, species)) return HuntAction::CardFull;
+        w.caught = true;
+        w.status = WildStatus::None;
+        card.push_back(i);
+    }
+    if (d->ground != Ground::Wire) g.spent = true;
+    // an item without power or status only stops the one that touched it: its state stays
+    hit = d->power || d->status != WildStatus::None ? hit_with(*d, w, i) : ItemHit{i, w.record.hp, false, w.status};
+    return HuntAction::None;
+}
+
+std::optional<ItemHit> HuntSession::poison(uint32_t i) {
+    if (over() || i >= wild.size() || wild[i].caught || wild[i].status != WildStatus::Poison) return std::nullopt;
+    Digimon& r = wild[i].record;
+    // battle.cpp's state 7: max_hp * 3 / 100; one at least, so that a small one feels it too (invented: the plan)
+    r.hp -= std::min(r.hp, std::max(1u, r.max_hp * 3 / 100));
+    if (r.hp == 0) wild[i].status = WildStatus::None;
+    return ItemHit{i, r.hp, r.hp == 0, wild[i].status};
 }
 
 std::optional<HuntSession> begin_hunt(Farm& f, const HuntData& data, const GrowthData& growth, std::string_view gate,

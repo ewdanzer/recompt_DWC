@@ -17,6 +17,10 @@ const ITEMS := """"items": [
         "count": 1
       },
       {
+        "id": "normal_meat",
+        "count": 10
+      },
+      {
         "id": "shot_a",
         "count": 20
       }

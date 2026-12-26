@@ -79,7 +79,7 @@ const std::string kFarmFields = R"("clock": {"minutes": 1200, "year": 0, "days":
     "rng": "00000000000004d2", "early_check_day": 0, "guide": {"seen": ["botamon", "numemon"], "paths": []})";
 const std::string kV2Rookie = "{" + kFarmFields + ", \"digimon\": [{" + kRookieFields + ", \"fatigue\": 37}]}";
 const std::string kV3Rookie = "{" + kFarmFields + ", \"titles_won\": [], \"classification\": 0, \"items\": [{\"id\": \"shot_a\", \"count\": 20}, "
-                              "{\"id\": \"memory_card_32\", \"count\": 1}], \"kit\": [\"shot_a\"], \"digimon\": [{" +
+                              "{\"id\": \"memory_card_32\", \"count\": 1}, {\"id\": \"normal_meat\", \"count\": 10}], \"kit\": [\"shot_a\"], \"digimon\": [{" +
                               kRookieFields +
                               ", \"stress\": 37, \"sp\": [0, 0], \"nature\": 3, \"resting\": false}]}";
 
@@ -316,7 +316,7 @@ void test_v4_to_v5() {
     });
     const LoadPlan p = plan_load(std::string_view(v4), std::nullopt, botamon_table());
     CHECK(p.outcome == LoadOutcome::Migrated && p.copy_before_migration == 4);
-    CHECK(p.farm.items == (std::map<std::string, uint32_t>{{"shot_a", 20}, {"memory_card_32", 1}}));
+    CHECK(p.farm.items == (std::map<std::string, uint32_t>{{"shot_a", 20}, {"memory_card_32", 1}, {"normal_meat", 10}}));
     CHECK(p.farm.kit == std::vector<std::string>{"shot_a"});
     CHECK(kSaveVersion == 5);
 }

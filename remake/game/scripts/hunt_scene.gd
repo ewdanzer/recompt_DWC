@@ -10,7 +10,8 @@ extends Node3D
 ## open the menu ("End the hunt?"); the end (the time up, or the menu's Yes) opens HuntEnd, whose Back sends finished.
 ## The kit's items (docs/desenho-remake-loja.md, "Tiros e bombas"): X uses the chosen one on the target, Y passes to the
 ## next with any left. The core takes the HP and keeps the state; the scene keeps the reach, the second between uses, the
-## bomb's fuse and how long a state lasts.
+## bomb's fuse and how long a state lasts. The ground items ("Os itens de chão (c3b)") need no target: X puts one down
+## in front of the tamer, HuntGround keeps where it lies, and the wild ones go to it, round it or step on it here.
 ## The environment rides on the camera, as in the battle, so the scene can open over the farm.
 
 ## The end screen's result (task 13), for the farm.
@@ -27,6 +28,7 @@ const PARTNER_BEHIND_M := 1.5  ## the partner's place behind the tamer (invented
 const FLEE_SPEED := 3.0
 const FLEE_NATURES := [2, 7]  ## hasty and coward (docs/rom-facts.md, "Natureza": text 452 + n)
 const FLEE_FROM_M := 4.0
+const FLEE_AHEAD_M := 3.0  ## where one that runs is heading: past a wire in its way
 const MESSAGE_SECONDS := 2.0
 ## The items' numbers (invented: docs/desenho-remake-loja.md, "Tiros e bombas"; the paralysis lasts as the battle's
 ## states, 600 frames: ov019:0x02137A0C).
@@ -35,7 +37,9 @@ const ITEM_WAIT := 1.0  ## seconds between uses
 const HOLD_SECONDS := 2.0  ## a hit holds a wild one this long
 const FUSE_SECONDS := 1.0
 const BLAST_M := 3.0
-const STATUS_SECONDS := {"sleep": 60.0, "stun": 10.0, "blind": 10.0}
+const STATUS_SECONDS := {"sleep": 60.0, "stun": 10.0, "blind": 10.0, "poison": 10.0}
+const BITE_SECONDS := 3.0  ## between the poison's bites, as the battle's (180 frames)
+const CALLED_FROM_M := 8.0  ## a light's wild ones come from the field's edge, at least this far from the tamer
 const SHOT_SECONDS := 0.2  ## a shot's flight; those of one use leave within SHOTS_WITHIN
 const SHOTS_WITHIN := 0.7
 const FLASH_SECONDS := 0.12
@@ -46,8 +50,10 @@ const REFUSALS := {"too_strong": "HUNT_TOO_STRONG", "partner_down": "HUNT_PARTNE
 		"no_partner": "HUNT_NO_PARTNER", "no_data": "GATE_NONE", "fuse_lit": "HUNT_FUSE"}
 ## FarmCore.can_use_item's; "over" and "busy" show nothing.
 const ITEM_REFUSALS := {"no_item": "HUNT_ITEM_OUT", "no_such_wild": "HUNT_ITEM_NO_TARGET", "fuse_lit": "HUNT_FUSE",
-		"too_strong": "HUNT_TOO_STRONG", "down": "HUNT_DOWN", "caught": "HUNT_ITEM_NO_TARGET"}
-const STATUS_TINTS := {"sleep": Color(0.55, 0.65, 1.0), "stun": Color(1.0, 0.95, 0.4), "blind": Color(0.75, 0.75, 0.75)}
+		"too_strong": "HUNT_TOO_STRONG", "down": "HUNT_DOWN", "caught": "HUNT_ITEM_NO_TARGET",
+		"not_night": "HUNT_ITEM_NOT_NIGHT", "no_one": "HUNT_ITEM_NO_ONE", "crowded": "HUNT_ITEM_CROWDED"}
+const STATUS_TINTS := {"sleep": Color(0.55, 0.65, 1.0), "stun": Color(1.0, 0.95, 0.4), "blind": Color(0.75, 0.75, 0.75),
+		"poison": Color(0.8, 0.55, 0.95)}
 const AIM_COLORS := {"fight": Color(1, 1, 1), "scan": Color(0.45, 0.9, 1.0), "": Color(1, 0.3, 0.25)}
 
 ## For the tests and the acceptance: {"move": Vector2, "act": bool, "next_target": bool, "use": bool, "next_item": bool}, read in place of the
@@ -89,7 +95,9 @@ var _field: Node3D
 var _art: ArtPacks
 var _rng := RandomNumberGenerator.new()
 ## One per wild Digimon of the hunt's snapshot, in its order: {sprite, stage, nature, speed, goal, pause, flee, away,
-## caught, down, moving, hold (seconds it stays put after a hit), status and status_left (seconds), flash}
+## caught, down, moving, hold (seconds it stays put after a hit), status and status_left (seconds), bite (seconds to the
+## poison's next), flash, strong (too strong for the rank), called (the index of the light that brought it, -1 none),
+## round (the points of its way round a wire)}
 var _wild: Array[Dictionary] = []
 var _partner: DigimonSprite
 var _facing := Vector2(1, 0)
@@ -108,6 +116,8 @@ var _bomb_status := ""
 var _bomb_from := Vector3.ZERO
 var _shots: Array[Dictionary] = []  ## in flight: {node, wild, from, wait, t}
 var _blast_left := 0.0
+var _blast_size := BLAST_M
+var _ground: HuntGround
 var _fight: BattleScene  ## the fight on screen, while there is one
 var _fight_wild := -1
 var _scan_wild := -1
@@ -127,6 +137,8 @@ func _ready() -> void:
 	_yes.focus_neighbor_right = _yes.get_path_to(_no)
 	_no.focus_neighbor_left = _no.get_path_to(_yes)
 	_end_screen.finished.connect(func(result: Dictionary) -> void: finished.emit(result))
+	_ground = HuntGround.new()
+	add_child(_ground)
 	_aim = _ring_mesh(Color(1, 1, 1, 0.9))
 	_scan_mark = _ring_mesh(Color(0.45, 0.9, 1.0, 0.95))
 	_bomb = _ball_mesh(0.22, Color(0.2, 0.2, 0.24))
@@ -155,22 +167,10 @@ func start(core: FarmCore, a_hunt: HuntCore, gate: Dictionary) -> void:
 		species.append(String(w["species"]))
 	_rng.seed = hash("%s|%s" % [id, ",".join(species)])
 	for w: Dictionary in wild:
-		var sprite := DigimonSprite.new()
-		var art := _art_for(String(w["species"]), String(w.get("sprite_base", "")))
-		if art.is_empty() or art.has("error"):
-			sprite.show_silhouette()
-		else:
-			sprite.show_art(art)
 		var place := Vector2.ZERO
 		while place.length() < FieldBuilder.CLEAR_RADIUS + 2.0:
 			place = _random_point()
-		sprite.position = Vector3(place.x, 0, place.y)
-		_wild_root.add_child(sprite)
-		var stage := int(w["stage"])
-		_wild.append({"sprite": sprite, "stage": stage, "nature": int(w.get("nature", 0)), "speed": 0.4 + 0.2 * stage,
-			"goal": _random_point(), "pause": _rng.randf_range(0.0, 2.0), "flee": 0.0, "away": Vector2.ZERO,
-			"caught": bool(w.get("caught", false)), "down": bool(w.get("down", false)), "moving": 0.0,
-			"hold": 0.0, "status": String(w.get("status", "")), "status_left": 0.0, "flash": 0.0})
+		_add_wild(w, place)
 	var partner: Dictionary = snap.get("partner", {})
 	_partner = DigimonSprite.new()
 	var partner_art := _art_for(String(partner.get("species", "")), String(partner.get("sprite_base", "")))
@@ -194,6 +194,24 @@ func start(core: FarmCore, a_hunt: HuntCore, gate: Dictionary) -> void:
 	_kit_box.visible = not _kit.is_empty()
 	set_tamer(Vector2.ZERO, Vector2(1, 0))
 	_update_hud()
+
+
+## A wild one of the hunt's snapshot, the next in its order, on the field at `place`.
+func _add_wild(w: Dictionary, place: Vector2) -> void:
+	var sprite := DigimonSprite.new()
+	var art := _art_for(String(w["species"]), String(w.get("sprite_base", "")))
+	if art.is_empty() or art.has("error"):
+		sprite.show_silhouette()
+	else:
+		sprite.show_art(art)
+	sprite.position = Vector3(place.x, 0, place.y)
+	_wild_root.add_child(sprite)
+	var stage := int(w["stage"])
+	_wild.append({"sprite": sprite, "stage": stage, "nature": int(w.get("nature", 0)), "speed": 0.4 + 0.2 * stage,
+		"goal": _random_point(), "pause": _rng.randf_range(0.0, 2.0), "flee": 0.0, "away": Vector2.ZERO,
+		"caught": bool(w.get("caught", false)), "down": bool(w.get("down", false)), "moving": 0.0,
+		"hold": 0.0, "status": String(w.get("status", "")), "status_left": 0.0, "bite": 0.0, "flash": 0.0,
+		"strong": bool(w.get("too_strong", false)), "called": -1, "round": []})
 
 
 ## The wild Digimon's sprites, in the order of the hunt's snapshot.
@@ -243,7 +261,8 @@ func shown() -> Dictionary:
 		"kit": _kit.map(func(k: Dictionary) -> Dictionary: return {"id": k["id"], "held": k["held"]}),
 		"kit_slot": _kit_slot, "fuse": _fuse > 0.0,
 		"statuses": _wild.map(func(w: Dictionary) -> String: return w["status"]), "info": _info_lines(),
-		"radar": _radar_points()}
+		"radar": _radar_points(),
+		"ground": _ground.items.map(func(i: Dictionary) -> Dictionary: return {"ground": i["ground"], "at": i["at"]})}
 
 
 func _process(delta: float) -> void:
@@ -293,6 +312,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_burn_fuse(delta)
 	_walk_partner(delta)
+	_ground.tick(delta)
 	_walk_wild(delta)
 	_show_items(delta)
 	_place_marks()
@@ -341,6 +361,7 @@ func _end(reason: String) -> void:
 		_scanned()
 	_menu.visible = false
 	_put_out()
+	_ground.clear()
 	_aim.visible = false
 	_scan_mark.visible = false
 	for part: Control in [$Hud/Top, _target_box, _partner_box, _hint, _kit_box, _radar]:
@@ -468,7 +489,7 @@ func _on_fight_finished(result: Dictionary) -> void:
 
 
 func _show_field(on: bool) -> void:
-	for node: Node3D in [_world, _wild_root, _tamer, _partner]:
+	for node: Node3D in [_world, _wild_root, _tamer, _partner, _ground]:
 		node.visible = on
 	_blast.visible = false
 	_hud.visible = on
@@ -541,11 +562,14 @@ func _next_slot(from: int) -> int:
 
 
 ## X: the chosen item on the target (FarmCore.use_item, which spends it), within ITEM_REACH_M and ITEM_WAIT after the
-## last; else why not.
+## last; else why not. A ground item is put down instead.
 func use_item() -> void:
 	if _kit.is_empty() or _item_wait > 0.0:
 		return
 	var id := String(_kit[_kit_slot]["id"])
+	if not String(_kit[_kit_slot]["ground"]).is_empty():
+		_put_down(id)
+		return
 	var refusal := _core.can_use_item(hunt, id, _target)
 	if not refusal.is_empty():
 		_say(tr(ITEM_REFUSALS[refusal]) if ITEM_REFUSALS.has(refusal) else "")
@@ -570,13 +594,100 @@ func use_item() -> void:
 	_take_hits(used["hits"], String(used["status"]))
 
 
-## What the core's hits changed: each one hit stands still for HOLD_SECONDS and stops running, with its state from now;
-## one down lies there to be scanned.
-func _take_hits(hits: Array, dealt: String) -> void:
+## A ground item in front of the tamer (FarmCore.place_item, which spends it), where there is room; else why not.
+func _put_down(id: String) -> void:
+	var refusal := _core.can_place_item(hunt, id)
+	if not refusal.is_empty():
+		_say(tr(ITEM_REFUSALS[refusal]) if ITEM_REFUSALS.has(refusal) else "")
+		return
+	var at := Vector2(_tamer.position.x, _tamer.position.z) + _facing * HuntGround.AHEAD_M
+	var places := []
+	for i in _wild.size():
+		if not _wild[i]["caught"]:
+			places.append(_place(i))
+	if not _ground.has_room(at, _facing, float(_kit[_kit_slot]["length"]), places):
+		_say(tr("HUNT_ITEM_NO_ROOM"))
+		return
+	var info := _core.place_item(hunt, id)
+	_kit = _core.kit()
+	_item_wait = ITEM_WAIT
+	var item := _ground.add(id, info, at, _facing, Vector2.from_angle(_rng.randf_range(0.0, TAU)))
+	var wild: Array = hunt.snapshot().get("wild", [])
+	for i: int in info["added"]:
+		_add_wild(wild[i], _edge_point())
+		_wild[i]["called"] = item["index"]
+	if not (info["added"] as Array).is_empty():
+		_say(tr("HUNT_LIGHT_CALLED") % (info["added"] as Array).size())
+
+
+## A point of the field's edge away from the tamer, where a light's wild ones come in.
+func _edge_point() -> Vector2:
+	var half := FieldBuilder.SIZE / 2.0 - Vector2.ONE
+	var at := Vector2.ZERO
+	for attempt in 20:
+		at = _random_point()
+		if _rng.randf() < 0.5:
+			at.x = half.x if at.x > 0.0 else -half.x
+		else:
+			at.y = half.y if at.y > 0.0 else -half.y
+		if at.distance_to(Vector2(_tamer.position.x, _tamer.position.z)) >= CALLED_FROM_M:
+			break
+	return at
+
+
+## Wild `i` runs into a ground item (HuntCore.touch): a wire's shock or hold, a mine, a trap or a bite of the meat. A
+## trap says once to each one why it does not take it.
+func _touch(i: int, item: Dictionary) -> void:
+	var done := hunt.touch(int(item["index"]), i)
+	var kind := String(item["ground"])
+	var refusal := String(done["refusal"])
+	if not refusal.is_empty():
+		if kind == "catch" and not (item["told"] as Dictionary).has(i):
+			item["told"][i] = true
+			var why: String = {"card_full": "HUNT_CARD_FULL", "too_big": "HUNT_TRAP_TOO_BIG",
+				"too_strong": "HUNT_TOO_STRONG"}.get(refusal, "")
+			if not why.is_empty():
+				_say(tr(why))
+		return
+	if bool(done["caught"]):
+		_wild[i]["caught"] = true
+		(_wild[i]["sprite"] as Node3D).visible = false
+		_flash_at(item["at"], 1.0)
+		_ground.remove(item)
+		if _target == i:
+			_target = -1
+			_manual = false
+		_say(tr("HUNT_CAUGHT") % _wild_name(i))
+		return
+	var hit: Dictionary = done["hit"]
+	if kind == "wire" and float(item["hold"]) <= 0.0:
+		return  # a plain wire only stands in the way
+	_take_hits([hit], String(item["status"]), float(item["hold"]))
+	if kind == "meat":
+		item["eaten"] = true  # it lies there while it is eaten
+		item["left"] = float(item["hold"])
+	elif kind == "mine":
+		_wild[i]["flash"] = FLASH_SECONDS
+		_flash_at(item["at"], 1.5)
+		_ground.remove(item)
+	else:
+		_wild[i]["flash"] = FLASH_SECONDS
+
+
+## The explosion's light, `size` metres wide.
+func _flash_at(at: Vector2, size: float) -> void:
+	_blast_left = BLAST_SECONDS
+	_blast_size = size
+	_blast.position = Vector3(at.x, 0.2, at.y)
+
+
+## What the core's hits changed: each one hit stands still for `hold` seconds at least and stops running, with its state
+## from now; one down lies there to be scanned.
+func _take_hits(hits: Array, dealt: String, hold := HOLD_SECONDS) -> void:
 	for hit: Dictionary in hits:
 		var i := int(hit["wild"])
 		var w: Dictionary = _wild[i]
-		w["hold"] = HOLD_SECONDS
+		w["hold"] = maxf(float(w["hold"]), hold)
 		w["flee"] = 0.0
 		# a hit with a state starts it again; one without keeps what the core says is left of it
 		if not dealt.is_empty() or String(hit["status"]) != w["status"]:
@@ -592,6 +703,7 @@ func _set_status(i: int, status: String) -> void:
 		return
 	_wild[i]["status"] = status
 	_wild[i]["status_left"] = float(STATUS_SECONDS.get(status, 0.0))
+	_wild[i]["bite"] = BITE_SECONDS
 	_tint(i)
 
 
@@ -611,8 +723,7 @@ func _burn_fuse(delta: float) -> void:
 		return
 	_fuse = 0.0
 	_bomb.visible = false
-	_blast_left = BLAST_SECONDS
-	_blast.position = Vector3(_bomb_at.x, 0.2, _bomb_at.y)
+	_flash_at(_bomb_at, BLAST_M)
 	var near := PackedInt32Array()
 	for i in _wild.size():
 		if not _wild[i]["caught"] and _place(i).distance_to(_bomb_at) <= BLAST_M:
@@ -662,7 +773,7 @@ func _show_items(delta: float) -> void:
 				_tint(i)
 	_blast.visible = _blast_left > 0.0
 	if _blast.visible:
-		_blast.scale = Vector3.ONE * BLAST_M * (1.0 - 0.7 * _blast_left / BLAST_SECONDS)
+		_blast.scale = Vector3.ONE * _blast_size * (1.0 - 0.7 * _blast_left / BLAST_SECONDS)
 		_blast_left -= delta
 
 
@@ -722,7 +833,8 @@ func _walk_partner(delta: float) -> void:
 
 ## The wild Digimon's walk (invented: docs/desenho-remake-caca.md, "O andar dos selvagens"): to a point of the field,
 ## a pause, another point, at a speed by the stage; the hasty and the coward run from the tamer within 4 m; a scared one
-## runs off for its seconds; one down, or being scanned, stays where it is.
+## runs off for its seconds; one down, or being scanned, stays where it is. Before a point of its own it goes to a bait
+## (HuntGround.lure), at TOY_SPEED at least; a wire in the way is walked round; what it steps on acts on it.
 func _walk_wild(delta: float) -> void:
 	var tamer := Vector2(_tamer.position.x, _tamer.position.z)
 	for i in _wild.size():
@@ -733,6 +845,10 @@ func _walk_wild(delta: float) -> void:
 			continue
 		if not String(w["status"]).is_empty():
 			w["status_left"] = float(w["status_left"]) - delta
+			if w["status"] == "poison":
+				_bite(i, delta)
+				if w["down"]:
+					continue
 			if float(w["status_left"]) <= 0.0:
 				hunt.clear_status(i)
 				_set_status(i, "")
@@ -742,26 +858,71 @@ func _walk_wild(delta: float) -> void:
 		var at := Vector2(sprite.position.x, sprite.position.z)
 		if wander and w["status"] != "blind" and float(w["flee"]) <= 0.0 and FLEE_NATURES.has(int(w["nature"])) and at.distance_to(tamer) < FLEE_FROM_M:
 			_scare(i, SCARED_SECONDS)
-		if float(w["flee"]) > 0.0:
+		var fleeing := float(w["flee"]) > 0.0
+		var lure := {} if fleeing or w["status"] == "blind" \
+			else _ground.lure(at, int(w["called"]), w["strong"])
+		if fleeing:
 			w["flee"] = float(w["flee"]) - delta
 			w["away"] = _off_the_walls(at, w["away"], tamer)
-			at += (w["away"] as Vector2) * FLEE_SPEED * delta
-			w["moving"] = FLEE_SPEED
+			at = _step(i, at, at + (w["away"] as Vector2) * FLEE_AHEAD_M, FLEE_SPEED, delta)
+		elif not lure.is_empty():
+			if at.distance_to(lure["at"]) > float(HuntGround.STOP_M[lure["ground"]]):
+				at = _step(i, at, lure["at"], maxf(float(w["speed"]), HuntGround.TOY_SPEED), delta)
+			elif lure["ground"] == "light":
+				w["called"] = -1  # it came: from here it wanders
 		elif wander:
 			if float(w["pause"]) > 0.0:
 				w["pause"] = float(w["pause"]) - delta
 			else:
 				var goal: Vector2 = w["goal"]
-				var step := float(w["speed"]) * delta
-				if at.distance_to(goal) <= step:
-					at = goal
+				if at.distance_to(goal) <= float(w["speed"]) * delta or _ground.in_a_wire(goal):
 					w["goal"] = _random_point()
 					w["pause"] = _rng.randf_range(1.0, 3.0)
 				else:
-					at += (goal - at).normalized() * step
-					w["moving"] = float(w["speed"])
+					at = _step(i, at, goal, float(w["speed"]), delta)
 		at = at.clamp(-FieldBuilder.SIZE / 2.0 + Vector2.ONE, FieldBuilder.SIZE / 2.0 - Vector2.ONE)
 		sprite.position = Vector3(at.x, 0, at.y)
+		if w["caught"]:
+			continue
+		var item := _ground.under(at)
+		if not item.is_empty() and (item["ground"] != "meat" or item == lure):
+			_touch(i, item)
+
+
+## Wild `i`'s step from `at` towards `goal`: where it gets. A wire in the way stops it, acts on it, and from then on it
+## follows the way round; with none, it gives up that point or that direction.
+func _step(i: int, at: Vector2, goal: Vector2, speed: float, delta: float) -> Vector2:
+	var w: Dictionary = _wild[i]
+	var way: Array = w["round"]
+	while not way.is_empty() and at.distance_to(way[0]) <= speed * delta:
+		way.pop_front()
+	var next := at.move_toward(goal if way.is_empty() else way[0], speed * delta)
+	var wire := _ground.wire_between(at, next)
+	if not wire.is_empty():
+		var half := FieldBuilder.SIZE / 2.0 - Vector2.ONE
+		w["round"] = _ground.way_round(at, goal.clamp(-half, half))
+		if (w["round"] as Array).is_empty():
+			w["goal"] = _random_point()
+			w["away"] = (w["away"] as Vector2).orthogonal()
+		_touch(i, wire)
+		return at
+	w["moving"] = speed
+	return next
+
+
+## The poison on wild `i`: its bites, BITE_SECONDS apart (HuntCore.poison takes the HP). They do not stop it.
+func _bite(i: int, delta: float) -> void:
+	var w: Dictionary = _wild[i]
+	w["bite"] = float(w["bite"]) - delta
+	if float(w["bite"]) > 0.0:
+		return
+	w["bite"] = float(w["bite"]) + BITE_SECONDS
+	var hit := hunt.poison(i)
+	if hit.is_empty():
+		return
+	w["flash"] = FLASH_SECONDS
+	if bool(hit["down"]):
+		_take_hits([hit], "")
 
 
 func _scare(i: int, seconds: float) -> void:
@@ -770,6 +931,7 @@ func _scare(i: int, seconds: float) -> void:
 	var away := _place(i) - Vector2(_tamer.position.x, _tamer.position.z)
 	_wild[i]["away"] = away.normalized() if away.length() > 0.01 else Vector2(1, 0)
 	_wild[i]["flee"] = seconds
+	_wild[i]["round"] = []
 
 
 ## A flight's direction at `at`: a wall it runs into is followed instead (the part into the wall dropped); in a corner,

@@ -40,7 +40,7 @@ func test_without_a_shop_layer() -> bool:
 func test_the_list() -> bool:
 	var core := _core("list")
 	var food := _row(core, "food")
-	var ok := _check(core.shop().size() == 44 and food == {"id": "food", "name": "Item 0", "shelf": "care", "price": 10,
+	var ok := _check(core.shop().size() == 62 and food == {"id": "food", "name": "Item 0", "shelf": "care", "price": 10,
 		"held": 50, "max": 99, "most": 49, "on_sale": true, "unlock": "always", "value": 0, "title_name": ""}, food)
 	var rank := _row(core, "shot_b")
 	ok = _check(not rank["on_sale"] and rank["unlock"] == "rank" and rank["value"] == 2, rank) and ok
@@ -83,11 +83,12 @@ func test_busy() -> bool:
 
 func test_kit() -> bool:
 	var core := _core("kit")
-	var ok := _check(core.kit() == [{"id": "shot_a", "name": "Item 16", "held": 20, "in_kit": true}], core.kit())
+	var ok := _check(core.kit() == [{"id": "shot_a", "name": "Item 16", "held": 20, "ground": "", "length": 0,
+		"in_kit": true}], core.kit())
 	ok = _check(core.buy("normal_bomb", 2) == "" and core.kit().size() == 2, "bought joins") and ok
 	ok = _check(core.set_kit(PackedStringArray(["normal_bomb"])) == "" and core.kit().size() == 1, "set") and ok
 	ok = _check(core.kit_choices().map(func(c: Dictionary) -> Array: return [c["id"], c["held"], c["in_kit"]]) ==
-		[["shot_a", 20, false], ["normal_bomb", 2, true]], core.kit_choices()) and ok
+		[["shot_a", 20, false], ["normal_meat", 10, false], ["normal_bomb", 2, true]], core.kit_choices()) and ok
 	ok = _check(core.set_kit(PackedStringArray(["stun_bomb"])) == "not_held", "not held") and ok
 	ok = _check(core.set_kit(PackedStringArray(["shot_a", "shot_a"])) == "repeated", "repeated") and ok
 	core.free()
@@ -179,4 +180,69 @@ func test_upgrades() -> bool:
 	all.finish_hunt(hunt, PackedInt32Array())
 	hunt.free()
 	all.free()
+	return ok
+
+
+## The ground items through the bridge (docs/plano-remake-itens-chao.md, task 2).
+func test_ground_items() -> bool:
+	var core := _core("ground", Layers.with_items({"shot_a": 1, "normal_mine": 2, "poison_meat": 1, "yellow_light": 1,
+		"digicatch": 1}, ["shot_a", "normal_mine"]))
+	var ok := _check(core.kit().map(func(k: Dictionary) -> String: return k["ground"]) == ["", "mine"], core.kit())
+	var hunt := core.begin_hunt("gate_0")
+	ok = _check(core.place_item(hunt, "shot_a")["refusal"] == "no_item" and core.can_use_item(hunt, "normal_mine", 0) ==
+		"no_item", "aimed and ground") and ok
+	ok = _check(core.can_place_item(hunt, "yellow_light") == "not_night" and core.can_place_item(null, "normal_mine") ==
+		"no_hunt", "refusals") and ok
+	var mine := core.place_item(hunt, "normal_mine")
+	ok = _check(mine == {"refusal": "", "index": 0, "ground": "mine", "length": 0, "reach": 0, "seconds": 0, "hold": 2,
+		"status": "", "added": []} and core.kit()[1]["held"] == 1, mine) and ok
+	var hp: int = hunt.snapshot()["wild"][0]["hp"]
+	var hit := hunt.touch(0, 0)
+	ok = _check(hit["refusal"] == "" and not hit["caught"] and hit["hit"] == {"wild": 0, "hp": maxi(0, hp - 50),
+		"down": hp <= 50, "status": ""}, hit) and ok
+	ok = _check(hunt.touch(0, 0)["refusal"] == "no_item" and hunt.touch(-1, 0)["refusal"] == "no_item" and
+		hunt.touch(0, -1)["refusal"] == "no_such_wild", "spent") and ok
+	var meat: int = core.place_item(hunt, "poison_meat")["index"]
+	ok = _check(hunt.poison(1) == {} and hunt.touch(meat, 1)["hit"]["status"] == "poison", "poison") and ok
+	var before: int = hunt.snapshot()["wild"][1]["hp"]
+	var bite := hunt.poison(1)
+	ok = _check(bite["hp"] < before and hunt.snapshot()["wild"][1]["hp"] == bite["hp"] and hunt.poison(-1) == {}, bite) and ok
+	var trap: int = core.place_item(hunt, "digicatch")["index"]
+	var caught := hunt.touch(trap, 2)
+	ok = _check(caught["refusal"] == "" and caught["caught"] and hunt.snapshot()["card"] == [2], caught) and ok
+	ok = _check(hunt.lurable() == [], "by day") and ok
+	var battle := hunt.fight(1)
+	ok = _check(core.place_item(hunt, "normal_mine")["refusal"] == "busy" and hunt.touch(0, 1)["refusal"] == "busy", "in a fight") and ok
+	battle.skip()
+	hunt.finish_fight(battle)
+	battle.free()
+	var again := Layers.core_on("user://test_save_shop_ground")
+	again.start("user://test_save_shop_ground")
+	ok = _check(again.kit()[1]["held"] == 1, "saved at each use") and ok
+	again.free()
+	core.finish_hunt(hunt, PackedInt32Array())
+	hunt.free()
+	core.free()
+	return ok
+
+
+func test_a_light_at_night() -> bool:
+	var edits := Layers.with_items({"blue_light": 1}, ["blue_light"])
+	edits['"minutes": 520'] = '"minutes": 900'  # 15:00 here is night at gate_0 (hunt_shots.gd)
+	var core := Layers.core_as(Files._fresh("shop_light"), "koromon", 2, edits)
+	var hunt := core.begin_hunt("gate_0")
+	var ok := _check(hunt != null and hunt.snapshot()["night"], "night")
+	if hunt == null:
+		core.free()
+		return false
+	var names := hunt.lurable().map(func(s: Dictionary) -> String: return s["species"])
+	ok = _check(names == ["pagumon", "numemon"], names) and ok
+	var count: int = hunt.snapshot()["wild"].size()
+	var light := core.place_item(hunt, "blue_light")
+	var wild: Array = hunt.snapshot()["wild"]
+	ok = _check(light["refusal"] == "" and light["added"] == [count, count + 1] and wild.size() == count + 2 and
+		names.has(wild[count]["species"]), light) and ok
+	core.finish_hunt(hunt, PackedInt32Array())
+	hunt.free()
+	core.free()
 	return ok

@@ -33,7 +33,7 @@ public:
     // {"gate", "night", "season", "minutes_left", "minutes_total", "over", "capacity", "capacity_used" (the farm's,
     // as the hunt began), "card_slots", "card_capacity", "card_used", "card": [wild index], "wild": [{"index",
     // "species", "name", "sprite_base", "stage", "size", "hp", "max_hp", "nature", "caught", "too_strong", "down",
-    // "can_fight", "status" ("", "sleep", "stun", "blind")}], "bomb" (the lit one's id, "" none), "partner": {"index", "species", "name", "sprite_base", "tp", "max_tp", "down"}, "fighting"};
+    // "can_fight", "status" (core::kWildStatusIds)}], "bomb" (the lit one's id, "" none), "partner": {"index", "species", "name", "sprite_base", "tp", "max_tp", "down"}, "fighting"};
     // {} unset.
     godot::Dictionary snapshot() const;
     // The hunt's clock on the frame's delta, at the farm's speed (minutes_per_second when it began), keeping the
@@ -54,12 +54,20 @@ public:
     // throws it.
     godot::Array explode(const godot::PackedInt32Array& near);
     void clear_status(int wild);
+    // `wild` runs into the ground item `item` (FarmCore::place_item's index; HuntSession::touch): {"refusal", "caught" (a
+    // trap took it to the card), "hit": {"wild", "hp", "down", "status"}, or {} when refused}; "busy" with a fight open.
+    godot::Dictionary touch(int item, int wild);
+    // The poison's bite on `wild` (HuntSession::poison): its hit, {} when it is not poisoned.
+    godot::Dictionary poison(int wild);
+    // The species a night light can bring here now, each once: [{"species", "name", "sprite_base"}]; [] by day.
+    godot::Array lurable() const;
     // What the farm's analyzers show of `wild`, only the keys they reveal: "stage", "families" ([id], empty when not
     // known), "attribute" ("" when not known), "hp" and "max_hp", "nature", "size", "attack", "defense", "wisdom" and
     // "speed". {} with no analyzer or no such wild.
     godot::Dictionary wild_info(int wild) const;
     // {"on" (the farm has a radar), "wild": [index of each one a radar covers and that is not scanned]}.
     godot::Dictionary radar() const;
+    static godot::Dictionary hit_row(const core::ItemHit& hit);
     static godot::Array hits_of(const std::vector<core::ItemHit>& hits);
     static godot::String refusal_name(core::HuntAction);
     godot::String last_refusal() const { return last_refusal_; }

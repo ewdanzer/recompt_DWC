@@ -178,7 +178,7 @@ public:
     // The refusal: "no_data", "busy" (a battle, an event or a hunt under way), "no_such_item", "not_on_sale",
     // "bad_quantity", "full", "no_money"; "" when bought, and then the farm is saved.
     godot::String buy(const godot::String& id, int quantity);
-    godot::Array kit() const;          // [{"id", "name", "held", "in_kit"}] in the kit's order
+    godot::Array kit() const;          // [{"id", "name", "held", "ground", "length" (a wire's), "in_kit"}] in the kit's order
     godot::Array kit_choices() const;  // the same of every kit item the farm has or carries, in the shop's order
     // The refusal: "no_data", "busy", "too_many", "repeated", "no_such_item", "not_held"; "" when set (and saved).
     godot::String set_kit(const godot::PackedStringArray& ids);
@@ -189,6 +189,12 @@ public:
     // "hp", "down", "status"}]}.
     godot::Dictionary use_item(HuntCore* hunt, const godot::String& id, int wild);
     godot::String can_use_item(HuntCore* hunt, const godot::String& id, int wild) const;  // its refusal, without using
+    // A ground item of the kit put down (HuntSession::place), spent and saved as use_item: {"refusal" (as use_item's),
+    // "index" (for HuntCore::touch; -1 refused), "ground" (core::kGroundIds), "length", "reach" (metres), "seconds" (0:
+    // until stepped on), "hold" (seconds), "status" (what it gives), "added": [indexes of the wild ones a
+    // light brought]}. The room for it, and where it lies, are the scene's.
+    godot::Dictionary place_item(HuntCore* hunt, const godot::String& id);
+    godot::String can_place_item(HuntCore* hunt, const godot::String& id) const;
     // The hunt's end on the farm (hunt.hpp finish_hunt), the card's positions in `keep` joining the farm: {"refusal"
     // ("" or "no_hunt", "bad_keep", "over_capacity"; the hunt goes on after the last two), "events": [{"kind",
     // "digimon", "id", "species"}], "arrived": [the new Digimon's indexes]}. Emits the events, saves and lets the farm

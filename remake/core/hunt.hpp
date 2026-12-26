@@ -77,7 +77,7 @@ struct Wild {
 inline constexpr uint32_t kFightMinutes = 10;
 
 enum class HuntAction { None, Over, NoSuchWild, Caught, TooStrong, Down, NoFight, NoPartner, PartnerDown, NotDown, CardFull,
-                        FuseLit, NoItem };
+                        FuseLit, NoItem, NotNight, NoOne, Crowded, Touched, TooBig };
 
 // What an item did to a wild Digimon: its HP and status after it.
 struct ItemHit {
@@ -86,6 +86,17 @@ struct ItemHit {
     WildStatus status = WildStatus::None;
     bool operator==(const ItemHit&) const = default;
 };
+
+// An item put on the ground; where it is and for how long is the scene's.
+struct GroundItem {
+    std::string id;
+    bool spent = false;             // gone off, eaten or sprung
+    std::vector<uint32_t> touched;  // wires: the wild ones it has acted on
+    bool operator==(const GroundItem&) const = default;
+};
+
+// The most wild Digimon on the field a light can bring it to (invented: docs/plano-remake-itens-chao.md).
+inline constexpr uint32_t kMostWild = 30;
 
 // One hunt under way (docs/desenho-remake-caca.md, "Caminhos considerados", 1, and "Revisão de 2026-12-25"): the gate's
 // wild Digimon, the hunt's clock, the card and the partner; the scene tells it what happened. Its own generator (rng)
@@ -132,7 +143,26 @@ public:
     // nothing without a lit one or once the hunt is over, which puts it out.
     std::vector<ItemHit> explode(const ShopData&, const std::vector<uint32_t>& near);
     void clear_status(uint32_t wild);
+    std::vector<GroundItem> ground;  // in the order they were put down
+    // A ground item of the kit (docs/plano-remake-itens-chao.md, "Regras fechadas aqui"): one is spent from `farm` and
+    // joins `ground`; a light also brings its wild ones, drawn from the gate's list for this night and season (`added`:
+    // their indexes). Refused, nothing spent: Over, FuseLit, NoItem (none left, or not a ground item), NotNight, NoOne
+    // (a light at a gate whose list is empty now), Crowded (past kMostWild). The room for it is the scene's.
+    HuntAction place(Farm&, const ShopData&, const HuntData&, const GrowthData&, std::string_view id,
+                     std::vector<uint32_t>& added);
+    HuntAction place_refusal(const Farm&, const ShopData&, const HuntData&, std::string_view id) const;
+    // `wild` runs into ground[item] (`hit`: its HP and status after it). A wire acts once on each and stays; a mine and a
+    // meat are spent; a catch trap is spent and the wild one goes to the card. Refused, nothing changes: Over, NoItem
+    // (spent, or a decoy or a light), NoSuchWild, Caught, TooStrong, Down, Touched (a wire again), TooBig (above the
+    // trap's stage), CardFull (as scan).
+    HuntAction touch(const ShopData&, const SpeciesTable&, uint32_t item, uint32_t wild, ItemHit& hit);
+    // The poison's bite, every 3 s of the scene: 3% of the max HP as in battle, one at least (the bite is the scene's to
+    // time; it can bring one down). nullopt when the wild one is not poisoned or the hunt is over.
+    std::optional<ItemHit> poison(uint32_t wild);
     bool operator==(const HuntSession&) const = default;
+
+private:
+    bool card_full(uint32_t wild, const SpeciesTable&) const;
 };
 
 // can_hunt, then the fee charged (ov012:0x02117290), the session's seed taken from the farm's generator (one next()),

@@ -2,7 +2,8 @@
   "clock": {"minutes": 520, "year": 0, "days": 0},
   "money": 10000,
   "stock": {"food": 50, "protein": 10, "bandages": 10, "medicine": 10},
-  "items": [{"id": "shot_a", "count": 20}, {"id": "memory_card_32", "count": 1}],
+  "items": [{"id": "shot_a", "count": 20}, {"id": "memory_card_32", "count": 1},
+    {"id": "normal_meat", "count": 10}],
   "kit": ["shot_a"],
   "digimon": [
     {

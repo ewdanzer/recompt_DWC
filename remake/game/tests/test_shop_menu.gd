@@ -55,7 +55,8 @@ func test_tabs_and_groups() -> bool:
 		s["money"] == "10000 bits", s)
 	menu.show_tab("hunt")
 	s = menu.shown()
-	ok = _check(s["rows"].size() == 19 and s["groups"] == ["Tiros", "Bombas", "Cartões de memória"], s) and ok
+	ok = _check(s["rows"].size() == 37 and s["groups"] == ["Tiros", "Bombas", "Fios", "Iscas", "Minas", "Armadilhas",
+		"Cartões de memória"], s) and ok
 	var locked := _row(menu, "shot_b")
 	ok = _check(locked["disabled"] and locked["reason"] == "Rank 2 necessário", locked) and ok
 	ok = _check(_row(menu, "shot_burst_a")["reason"] == "Vença: Bloom Cup", "title") and ok
@@ -92,7 +93,8 @@ func test_quantity_and_buying() -> bool:
 	menu.show_tab("hunt")
 	menu.select("memory_card_64")
 	menu.buy()
-	ok = _check(menu.shown()["buy_disabled"] and core.shop()[18]["held"] == 1, menu.shown()) and ok
+	ok = _check(menu.shown()["buy_disabled"] and core.shop().filter(func(r: Dictionary) -> bool:
+		return r["id"] == "memory_card_64")[0]["held"] == 1, menu.shown()) and ok
 	menu.buy()
 	ok = _check(menu.shown()["refusal"] == "Você já tem este item", menu.shown()) and ok
 	menu.free()
