@@ -105,6 +105,20 @@ def main():
     same = all((a / f.relative_to(a)).read_bytes() == (b / f.relative_to(a)).read_bytes() for f in files)
     check(same, "two runs write the same bytes")
 
+    # Another process reads the cache while it is written again (the farm extracts in the background): always whole files.
+    whole = {f: f.read_bytes() for f in files}
+    torn, reads = set(), 0
+    for _ in range(4):
+        run = subprocess.Popen([extract, str(rom), str(a), "--species", "m007_botamon"], stdout=subprocess.DEVNULL)
+        while run.poll() is None:
+            for f, data in whole.items():
+                reads += 1
+                if f.read_bytes() != data:
+                    torn.add(f.name)
+    left = sorted(f.name for f in a.rglob("*") if f.is_file() and f not in whole)
+    check(reads > 0 and not torn, f"files are whole while they are written again ({reads} reads, torn: {sorted(torn)})")
+    check(not left, f"and nothing else is left in the cache ({left})")
+
     bad = work / "changed.nds"
     shutil.copy(rom, bad)
     with open(bad, "r+b") as f:

@@ -15,6 +15,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <random>
 #include <set>
 #include <sstream>
 #include <string>
@@ -57,15 +58,36 @@ SpriteSet load_set(const ntr::Rom& rom, const std::string& base, const std::stri
                                       file_of(rom, stem + ".nanr"));
 }
 
+// Writes `path` whole or not at all: `write` fills a file of its own beside it, which then takes its place. The game
+// may be reading the cache meanwhile, or another run writing it.
+template <class Write>
+void replace_file(const fs::path& path, Write write) {
+    static const std::string suffix = "." + std::to_string(std::random_device{}()) + ".tmp";
+    const fs::path part = path.string() + suffix;
+    try {
+        write(part);
+        fs::rename(part, path);
+    } catch (...) {
+        std::error_code ignored;
+        fs::remove(part, ignored);
+        throw;
+    }
+}
+
 void write_text(const fs::path& path, const std::string& text) {
-    std::ofstream out(path, std::ios::binary);
-    out << text;
-    if (!out) throw std::runtime_error("cannot write " + path.string());
+    replace_file(path, [&](const fs::path& part) {
+        std::ofstream out(part, std::ios::binary);
+        out << text;
+        out.close();
+        if (!out) throw std::runtime_error("cannot write " + path.string());
+    });
 }
 
 void write_png(const fs::path& path, const Rgba8Image& image) {
-    std::string error;
-    if (!remake::rom::write_png_rgba(path, image, error)) throw std::runtime_error(error);
+    replace_file(path, [&](const fs::path& part) {
+        std::string error;
+        if (!remake::rom::write_png_rgba(part, image, error)) throw std::runtime_error(error);
+    });
 }
 
 void blit(Rgba8Image& sheet, const Rgba8Image& image, int x, int y) {
