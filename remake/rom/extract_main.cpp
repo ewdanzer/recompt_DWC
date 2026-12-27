@@ -241,8 +241,8 @@ int usage() {
     return 64;
 }
 
-// Opens the ROM; nullopt (and the reason on stderr) when it is not the known game.
-std::optional<ntr::Rom> open_known(const char* path) {
+// Opens the ROM; nullopt (and the reason on stderr) when it is not the known game, or no DS ROM at all.
+std::optional<ntr::Rom> open_known(const char* path) try {
     ntr::Rom rom = ntr::Rom::open(path);
     const ydie::RomCheck check = ydie::check_rom(rom);
     if (!check.ok()) {
@@ -250,6 +250,9 @@ std::optional<ntr::Rom> open_known(const char* path) {
         return std::nullopt;
     }
     return rom;
+} catch (const ntr::RomError& e) {
+    std::fprintf(stderr, "remake-extract: %s\n", e.what());
+    return std::nullopt;
 }
 
 }  // namespace

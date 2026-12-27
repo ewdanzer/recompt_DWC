@@ -1,0 +1,23 @@
+DWC Remake - Digimon World Championship em HD-2D, para Linux (x86_64)
+
+COMO JOGAR
+1. Deixe a pasta inteira junta.
+2. Ponha o .nds da sua cópia de Digimon World Championship (USA) nesta pasta (ou escolha o arquivo quando o jogo pedir).
+3. Abra dwc-remake.x86_64.
+Na primeira vez ele prepara os Digimon e a música a partir da sua cópia; leva cerca de meio minuto.
+Precisa de uma placa de vídeo com Vulkan e de um Linux com glibc 2.38 ou mais nova (Ubuntu 24.04, SteamOS 3.6...).
+Os saves ficam em ~/.local/share/godot/app_userdata/DWC Remake/save.
+
+HOW TO PLAY
+1. Keep the whole folder together.
+2. Put the .nds of your own copy of Digimon World Championship (USA) in this folder (or choose it when the game asks).
+3. Open dwc-remake.x86_64.
+The first time, it prepares the Digimon and the music from your copy; it takes about half a minute.
+It needs a graphics card with Vulkan and a Linux with glibc 2.38 or newer (Ubuntu 24.04, SteamOS 3.6...).
+The saves are in ~/.local/share/godot/app_userdata/DWC Remake/save.
+
+Projeto de fã, sem fins lucrativos. Este pacote não contém nenhum dado do jogo original.
+A fan project, not for profit. This package has no data from the original game.
+GPL-3.0-or-later: LICENSE. Código-fonte / source code:
+https://github.com/ewdanzer/recompt_DWC, commit @COMMIT@
+Outras licenças / other licences: THIRD-PARTY.txt.

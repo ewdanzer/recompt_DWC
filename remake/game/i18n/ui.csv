@@ -746,3 +746,20 @@ HINT_ALBUM_STAGE,Left and right: another stage.,Esquerda e direita: outro estág
 ALBUM_PATHS,Paths walked: %d of %d,Caminhos percorridos: %d de %d
 ALBUM_NO_PATHS,No paths from here,Sem caminhos a partir daqui
 HINT_BACK_TO_GUIDE,Back to the evolution guide.,Volta para o guia de evolução.
+ROM_TITLE,Your copy of the game,A sua cópia do jogo
+ROM_ASK,"The remake takes the Digimon, their numbers and the music from your own ROM of Digimon World Championship (USA). Nothing leaves this computer.
+
+Put the .nds beside the game, choose the file (a .zip serves too), or drop it on this window.","O remake tira os Digimon, os números deles e a música da sua ROM de Digimon World Championship (USA). Nada sai deste computador.
+
+Deixe o .nds ao lado do jogo, escolha o arquivo (um .zip também serve) ou arraste-o para esta janela."
+ROM_CHOOSE,Choose file,Escolher arquivo
+ROM_PLAY,Play now,Jogar já
+ROM_FILES,DS game,Jogo de DS
+ROM_CHECKING,Checking the file…,Conferindo o arquivo…
+ROM_EXTRACTING,"Preparing the Digimon. It takes about half a minute, only this once; you can also play now, and each one is prepared as it appears.","Preparando os Digimon. Leva cerca de meio minuto, só desta vez; você também pode jogar já, e cada um é preparado quando aparece."
+ROM_NOT_FOUND,That file is not there any more.,Esse arquivo não está mais lá.
+ROM_ZIP,That .zip does not have one .nds inside.,Esse .zip não tem um .nds dentro (só um).
+ROM_DISK,The file could not be kept: is the disk full?,Não deu para guardar o arquivo: o disco está cheio?
+ROM_WRONG,"That is not Digimon World Championship (USA), or the copy is damaged.","Esse não é o Digimon World Championship (USA), ou a cópia está danificada."
+ROM_NO_EXTRACTOR,"A part of the game is missing (remake-extract). Unpack the whole folder again.","Falta uma parte do jogo (remake-extract). Descompacte a pasta inteira de novo."
+ROM_FAILED,The data could not be taken from the file. Is the disk full?,Não deu para tirar os dados do arquivo. O disco está cheio?

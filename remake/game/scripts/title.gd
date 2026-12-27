@@ -5,7 +5,9 @@ extends Control
 ## Controller, keyboard and mouse: up and down walk the buttons (each shows a hint), ui_accept presses one. New game
 ## over a save asks first, and keeps that save as the backup. There are three saves (SlotsMenu): Continue opens the last
 ## saved, Load any, and New game asks where once there is one. In the browser there is no Quit. Options opens over it.
-## User argument: --save-dir DIR (the save's folder instead of user://save, for the tests).
+## Continue and New game ask for the ROM first (RomPanel) when the farm could not start on the original's data.
+## User arguments: --save-dir DIR (the save's folder instead of user://save, for the tests), --rom FILE (the ROM, without
+## asking), --play (straight to the last save's farm, or to a new game).
 
 ## Emitted when Continue or New game leads to the farm (before the scene changes).
 signal farm_requested
@@ -17,6 +19,7 @@ const FARM := "res://scenes/farm.tscn"
 static var save_dir := "user://save"
 ## In the browser (OS.has_feature("web")): no Quit. The tests set it.
 static var web := false
+static var _played := false  ## --play was done: the way back from the farm stays on the title
 
 ## False in the tests: the title then only touches the save, and does not open the farm.
 var open_farm := true
@@ -29,6 +32,7 @@ var _summaries: Array = []  ## FarmCore.peek's of each slot
 var _new_slot := 1  ## where the confirmed new game goes
 var _picking_new := false  ## the slots are open for a new game
 var _deleting := false  ## the question on the screen is about deleting _new_slot
+var _to_farm := false  ## the ROM was asked for on the way to the farm
 var _on_language := false  ## opens on the options' language, just changed
 
 @onready var _name: Label = %Name
@@ -40,6 +44,7 @@ var _on_language := false  ## opens on the options' language, just changed
 @onready var _options_button: Button = %OptionsButton
 @onready var _options: OptionsMenu = %Options
 @onready var _quit: Button = %Quit
+@onready var _rom: RomPanel = %Rom
 @onready var _hint: Label = %Hint
 @onready var _confirm: ConfirmationDialog = %Confirm
 
@@ -73,6 +78,13 @@ func _ready() -> void:
 	_slots.closed.connect(func() -> void: (_new_game if _picking_new else _load).grab_focus())
 	_options_button.pressed.connect(_options.open)
 	_options.closed.connect(func() -> void: _options_button.grab_focus())
+	_rom.closed.connect(func() -> void: (_continue if has_save() else _new_game).grab_focus())
+	_rom.done.connect(func() -> void:
+		Sound.prepare()
+		if _to_farm:
+			_start_farm()
+		else:
+			_rom.close())
 	_quit.pressed.connect(func() -> void: get_tree().quit())
 	_confirm.cancel_button_text = tr("TITLE_CONFIRM_CANCEL")
 	_confirm.confirmed.connect(_on_confirmed)
@@ -82,6 +94,13 @@ func _ready() -> void:
 		_options.open(true)
 	Sound.prepare()
 	Sound.music("SEQ_N_01")
+	var rom_at := args.find("--rom")
+	var rom: String = args[rom_at + 1] if rom_at >= 0 and rom_at + 1 < args.size() else ""
+	if "--play" in args and open_farm and not _played:
+		_played = true
+		_open_farm.call_deferred(rom)
+	elif not rom.is_empty() and open_farm and _to_extract():
+		_rom.open(rom)
 
 
 ## Reads the save again (peek: nothing is copied or changed) and lays the screen out for it.
@@ -243,10 +262,22 @@ func _on_confirmed() -> void:
 	_open_farm()
 
 
-func _open_farm() -> void:
+func _open_farm(rom := "") -> void:
 	farm_requested.emit()
 	if not open_farm:
 		return
+	if RomCache.needs_rom() or (not rom.is_empty() and _to_extract()):
+		_to_farm = true
+		_rom.open(rom)
+		return
+	_start_farm()
+
+
+func _to_extract() -> bool:
+	return RomCache.needs_rom() or not RomCache.missing_sets().is_empty()
+
+
+func _start_farm() -> void:
 	var farm: Node = load(FARM).instantiate()
 	farm.save_dir = farm_dir
 	farm.shown_warning = _warning.text if _warning.visible else ""

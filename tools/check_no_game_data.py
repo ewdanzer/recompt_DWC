@@ -162,6 +162,44 @@ def check_site(site: Path, rom: Path | None, known: list[Path], hashes: set[str]
     return 0
 
 
+PACKAGE_FILES = {"dwc-remake.x86_64", "dwc-remake.pck", "libdwc_remake.so", "remake-extract", "LICENSE",
+                 "THIRD-PARTY.txt", "LEIA-ME.txt"}
+
+
+def check_package(package: Path, rom: Path | None, engine: Path, known: list[Path], hashes: set[str]) -> int:
+    """The packaged remake: exactly our files, the engine as Godot released it, and (with the ROM at hand) no piece of the
+    ROM in the others."""
+    files = {str(p.relative_to(package)): p for p in package.rglob("*") if not p.is_dir()}
+    size, chunks = 32, set()
+    if rom:
+        data = rom.read_bytes()
+        chunks = {c for i in range(0, len(data) - size, size) if distinctive(c := data[i:i + size])}
+    known_data = [k.read_bytes() for k in known]
+    problems = [f"{name}: not a file the package has" for name in sorted(files.keys() - PACKAGE_FILES)]
+    problems += [f"{name}: missing" for name in sorted(PACKAGE_FILES - files.keys())]
+    for name in sorted(files.keys() & PACKAGE_FILES):
+        data = files[name].read_bytes()
+        if name == "dwc-remake.x86_64":
+            if data != engine.read_bytes():
+                problems.append(f"{name}: not the engine as released")
+            continue
+        problems += [f"{name}: {p}" for p in check_file(name, data, PACKAGE_FILES, hashes)]
+        for private in (str(Path(__file__).resolve().parent.parent), str(Path.home())):
+            if private.encode() in data:
+                problems.append(f"{name}: a path of this computer")
+                break
+        if rom and (shared := shared_with_rom(data, chunks, size, known_data)):
+            problems.append(f"{name}: {shared} pieces of the ROM")
+    for problem in problems:
+        print(f"BLOCKED {problem}", file=sys.stderr)
+    if problems:
+        print("\nThis must not be published (docs/desenho-remake-pacote-linux.md).", file=sys.stderr)
+        return 1
+    print(f"game-data guard: the package's {len(files)} files are clean"
+          + (f" (no piece of {rom.name} in them)" if rom else ""))
+    return 0
+
+
 def staged_blob(rel: str) -> bytes:
     return subprocess.run(["git", "show", f":{rel}"], cwd=REPO, check=True, capture_output=True).stdout
 
@@ -178,7 +216,9 @@ def main() -> int:
     ap.add_argument("--staged", action="store_true", help="scan the staged versions of staged files")
     ap.add_argument("--install-hook", action="store_true", help="install as a git pre-commit hook")
     ap.add_argument("--site", type=Path, metavar="DIR", help="scan the website that is about to be published")
-    ap.add_argument("--rom", type=Path, help="with --site: also look for pieces of this ROM")
+    ap.add_argument("--package", type=Path, metavar="DIR", help="scan the packaged remake (tools/package_remake.sh)")
+    ap.add_argument("--engine", type=Path, help="with --package: Godot's own linux_release.x86_64")
+    ap.add_argument("--rom", type=Path, help="with --site or --package: also look for pieces of this ROM")
     ap.add_argument("--known", type=Path, action="append", default=[],
                     help="with --rom: a file made without the ROM that has public tables the game has too "
                          "(web/CMakeLists.txt)")
@@ -191,6 +231,8 @@ def main() -> int:
 
     allow = load_allowlist()
     hashes = known_sha1s()
+    if args.package:
+        return check_package(args.package, args.rom, args.engine, args.known, hashes)
     if args.site:
         return check_site(args.site, args.rom, args.known, hashes)
     # Submodules (gitlinks, mode 160000) are pinned upstream sources, not blobs; skip them.

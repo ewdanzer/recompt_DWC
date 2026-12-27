@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/title.gd" id="1"]
 [ext_resource type="PackedScene" path="res://ui/options_menu.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://ui/slots_menu.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://ui/rom_panel.tscn" id="4"]
 
 [node name="Title" type="Control"]
 layout_mode = 3
@@ -104,6 +105,11 @@ visible = false
 layout_mode = 1
 
 [node name="Slots" parent="." instance=ExtResource("3")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+
+[node name="Rom" parent="." instance=ExtResource("4")]
 unique_name_in_owner = true
 visible = false
 layout_mode = 1

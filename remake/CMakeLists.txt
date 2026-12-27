@@ -11,7 +11,11 @@ set(DWC_REMAKE_PROJECT "${CMAKE_CURRENT_SOURCE_DIR}/game")
 # godot-cpp (MIT): the C++ bindings for Godot's extension interface, for the API of Godot 4.8.
 include(FetchContent)
 set(GODOTCPP_API_VERSION 4.8 CACHE STRING "" FORCE)
-set(GODOTCPP_TARGET template_debug CACHE STRING "" FORCE)
+if(CMAKE_BUILD_TYPE STREQUAL "Release")  # the packaged game (tools/package_remake.sh)
+  set(GODOTCPP_TARGET template_release CACHE STRING "" FORCE)
+else()
+  set(GODOTCPP_TARGET template_debug CACHE STRING "" FORCE)
+endif()
 # Our code uses the standard library, which reports errors by exception (std::filesystem, std::thread).
 set(GODOTCPP_DISABLE_EXCEPTIONS OFF CACHE BOOL "" FORCE)
 FetchContent_Declare(godot-cpp
@@ -32,10 +36,12 @@ add_library(dwc_remake SHARED
   gdext/pack_reader.cpp)
 target_link_libraries(dwc_remake PRIVATE godot::cpp remake_oracle remake_core)
 set_target_properties(dwc_remake PROPERTIES CXX_VISIBILITY_PRESET hidden)
+if(NOT CMAKE_BUILD_TYPE STREQUAL "Release")  # the package has a project folder of its own
 add_custom_command(TARGET dwc_remake POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E make_directory "${DWC_REMAKE_PROJECT}/bin"
   COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:dwc_remake> "${DWC_REMAKE_PROJECT}/bin/"
   VERBATIM)
+endif()
 
 # The oracle side (no Godot): reads the recompiled game's state for the slice (docs/plano-remake-hd2d.md, M1).
 find_package(Threads REQUIRED)
@@ -343,6 +349,9 @@ endif()
 
 # The ROM side: reads the player's ROM for the remake (species, sprites), never anything from the repository.
 if(TARGET ydie_rom)
+  if(CMAKE_BUILD_TYPE STREQUAL "Release")
+    set(ZLIB_USE_STATIC_LIBS ON)  # remake-extract goes to computers without our libraries
+  endif()
   find_package(ZLIB REQUIRED)
   find_package(Threads REQUIRED)
   add_library(remake_rom STATIC
@@ -380,6 +389,9 @@ if(TARGET ydie_rom)
   endif()
   add_executable(remake-extract rom/extract_main.cpp)
   target_link_libraries(remake-extract PRIVATE remake_rom)
+  if(CMAKE_BUILD_TYPE STREQUAL "Release")
+    target_link_options(remake-extract PRIVATE -static-libstdc++ -static-libgcc)
+  endif()
   if(YDIE_BUILD_TESTS AND YDIE_ROM AND YDIE_BUILD_RUNTIME)
     find_program(DWC_PYTHON3 python3)
     # A decoded cell of the slice's Digimon must appear, exactly, in 60 shots of the base.
@@ -441,6 +453,13 @@ if(YDIE_BUILD_TESTS AND DWC_GODOT)
   if(TARGET remake-extract)
     set(DWC_REMAKE_ENV "DWC_ROM=${YDIE_ROM};DWC_REMAKE_EXTRACT=$<TARGET_FILE:remake-extract>")
     set_tests_properties(remake_godot PROPERTIES ENVIRONMENT "${DWC_REMAKE_ENV}")
+  endif()
+  # The packaged game, made and played (about three minutes, more the first time).
+  if(YDIE_ROM)
+    add_test(NAME remake_package
+             COMMAND python3 -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/package_acceptance.py" "${PROJECT_SOURCE_DIR}"
+                     "${YDIE_ROM}" "${PROJECT_SOURCE_DIR}/build/remake-release/test")
+    set_tests_properties(remake_package PROPERTIES TIMEOUT 1500 SKIP_RETURN_CODE 77 RUN_SERIAL ON LABELS "display;long")
   endif()
   # Pictures of the scenes (Godot's movie writer): they open windows, so they carry the label "display".
   find_program(DWC_PYTHON3 python3)
