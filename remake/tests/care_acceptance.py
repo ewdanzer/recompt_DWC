@@ -35,7 +35,8 @@ def main():
     work.mkdir(parents=True)
     before = dwc_natives()
     most = before
-    cmd = [godot, "--path", str(project), "--resolution", "1920x1080", "-s", "res://tests/care_acceptance.gd", "--",
+    cmd = [godot, "--audio-driver", "Dummy", "--path", str(project), "--resolution", "1920x1080",
+           "-s", "res://tests/launch.gd", "--", "--script", "res://tests/care_acceptance.gd",
            "--render-1080p", "--care-dir", str(work)]
     with open(work / "godot.log", "w") as log:
         run = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, text=True)

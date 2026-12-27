@@ -104,6 +104,7 @@ func _show(page: String) -> void:
 	_page = page
 	_time = 0.0
 	visible = true
+	Sound.music("SEQ_N_16" if page == "congratulations" else "SEQ_N_13")  # arm9:0x020BE7F4
 	_congratulations.visible = page == "congratulations"
 	_roll.visible = page == "credits"
 	if page == "credits":

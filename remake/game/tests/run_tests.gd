@@ -13,6 +13,7 @@ func _initialize() -> void:
 
 
 func _run_all() -> void:
+	await process_frame  # the root is in the tree from here on
 	var filters := Array(OS.get_cmdline_user_args())
 	var passed := 0
 	var failed := 0

@@ -2,9 +2,9 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "remake/schema/pack",
   "title": "An art pack's pack.json",
-  "description": "remake/packs/README.md. The text fields are also checked in code: not empty, at most 200 bytes, no control characters; the species list is not empty and names each ID once.",
+  "description": "remake/packs/README.md. The text fields are also checked in code: not empty, at most 200 bytes, no control characters; species and music name each ID once and are not both empty; a music ID is SEQ_ and then capitals, digits or _.",
   "type": "object",
-  "required": ["format", "name", "version", "author", "license", "species"],
+  "required": ["format", "name", "version", "author", "license"],
   "additionalProperties": false,
   "properties": {
     "format": {"const": 1},
@@ -12,7 +12,8 @@
     "version": {"type": "string"},
     "author": {"type": "string"},
     "license": {"type": "string"},
-    "species": {"description": "the species IDs this pack has art for: species/<id>/", "type": "array", "items": {"$ref": "#/$defs/id"}}
+    "species": {"description": "the species IDs this pack has art for: species/<id>/", "type": "array", "items": {"$ref": "#/$defs/id"}},
+    "music": {"description": "the original's songs this pack replaces: music/<ID>.ogg", "type": "array", "items": {"type": "string"}}
   },
   "$defs": {
     "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"}

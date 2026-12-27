@@ -459,6 +459,24 @@ void test_starting_status() {
           first[0].amount == 3);
 }
 
+// What the scene's sounds need (docs/desenho-remake-som.md): the arena, and the move each one is making.
+void test_view_tells_the_move() {
+    BattleSetup s = one_on_one(fighter("koromon"), fighter("tokomon"), 5);
+    s.field = 3;
+    auto b = begin(s, data());
+    CHECK(b->field() == 3 && b->view()[0].move.empty());
+    bool moved = false;
+    for (int i = 0; i < 3000 && !b->over(); i++) {
+        b->tick();
+        for (const FighterView& v : b->view()) {
+            const bool striking = v.anim == Anim::Attack || v.anim == Anim::Special;
+            CHECK(striking == !v.move.empty());
+            moved = moved || striking;
+        }
+    }
+    CHECK(moved);
+}
+
 // Protein eaten before the battle: buff 1 for 60 ticks each (ov019:0x0211BE98).
 void test_starting_boost() {
     BattleSetup s = one_on_one(fighter("koromon"), fighter("tokomon"), 5);
@@ -491,6 +509,7 @@ int main() {
     test_refusals();
     test_starting_status();
     test_starting_boost();
+    test_view_tells_the_move();
     if (failures) std::fprintf(stderr, "%d check(s) failed\n", failures);
     return failures ? 1 : 0;
 }

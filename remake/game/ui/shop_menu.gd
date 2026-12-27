@@ -149,6 +149,7 @@ func buy() -> void:
 		return
 	if _buy.disabled:
 		_refusal.text = _why_not(g)
+		Sound.ui("refuse")
 		return
 	var bought := _quantity
 	var refusal := ""
@@ -159,6 +160,10 @@ func buy() -> void:
 		refusal = _core.upgrade_cage(String(cage["id"]))
 	else:
 		refusal = _core.buy_cage(String(cage["id"]))
+	if refusal.is_empty():
+		Sound.effect("MENU_SE_078")  # ov017:0x02115F4C
+	else:
+		Sound.ui("refuse")
 	if refusal.is_empty() and not cage.is_empty():
 		_cage_done(cage)
 		return

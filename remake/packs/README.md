@@ -1,6 +1,6 @@
 # Pacotes de arte
 
-Um pacote troca a arte de um Digimon ou dá arte a um Digimon que a ROM não tem. O jogo acha a arte pelo ID da
+Um pacote troca a arte de um Digimon, dá arte a um Digimon que a ROM não tem ou troca as músicas. O jogo acha a arte pelo ID da
 espécie (`botamon`, `koromon`, `oremon_224`…; regra dos IDs em `docs/notes/especies-save.md`). Nenhum pacote entra
 no git.
 
@@ -23,6 +23,7 @@ meu_pacote/
   pack.json
   species/<id>/albedo.png     a folha com as células da espécie
   species/<id>/anim.json      onde estão as células e como elas se animam
+  music/<ID>.ogg              uma música, no lugar da original
 ```
 
 Os nomes `normal.png` e `emissive.png` em `species/<id>/` estão reservados para relevo e brilho, que ainda não são
@@ -37,7 +38,8 @@ lidos.
   "version": "1.0",
   "author": "Alguém",
   "license": "CC-BY-4.0",
-  "species": ["botamon", "koromon"]
+  "species": ["botamon", "koromon"],
+  "music": ["SEQ_U_06"]
 }
 ```
 
@@ -45,9 +47,10 @@ lidos.
 |---|---|
 | `format` | `1`. Um formato mais novo é recusado com o aviso de que o jogo é mais velho que o pacote |
 | `name`, `version`, `author`, `license` | texto obrigatório, de 1 a 200 bytes, sem caracteres de controle |
-| `species` | os IDs que o pacote cobre, cada um uma vez, pelo menos um. Um ID que o jogo não conhece é aceito, mas só aparece se uma espécie com esse ID existir |
+| `species` | os IDs que o pacote cobre, cada um uma vez. Um ID que o jogo não conhece é aceito, mas só aparece se uma espécie com esse ID existir |
+| `music` | as músicas que o pacote troca, cada uma uma vez (ver "Música") |
 
-Não há outros campos. Esquema: `remake/data/schema/pack.schema.json`.
+`species` ou `music` pode faltar, mas não os dois. Não há outros campos. Esquema: `remake/data/schema/pack.schema.json`.
 
 ## `anim.json`
 
@@ -70,6 +73,23 @@ Não há outros campos. Esquema: `remake/data/schema/pack.schema.json`.
 - **`animations`**: cada animação lista quadros. Cada quadro tem uma célula e uma duração em quadros de 1/60 s.
   A fazenda toca a primeira animação.
 
+## Música
+
+Cada ID de `music` tem um arquivo `music/<ID>.ogg` (Ogg Vorbis, até 64 MiB), que toca no lugar da música da ROM e repete
+inteiro. Vale o primeiro pacote, pela ordem das pastas, cujo arquivo abre; se nenhum abre, toca a da ROM.
+
+| ID | Onde |
+|---|---|
+| `SEQ_N_01` | título |
+| `SEQ_U_06` | fazenda |
+| `SEQ_U_21` | loja |
+| `SEQ_N_05` | lutas do dia e fim da caça |
+| `SEQ_N_03` | escolha do portão |
+| `SEQ_N_06` `SEQ_N_07` `SEQ_N_08` `SEQ_U_08` `SEQ_U_10` `SEQ_U_11` `SEQ_U_12` `SEQ_U_13` | caça, conforme o portão |
+| `SEQ_N_04` `SEQ_N_09` `SEQ_N_10` `SEQ_N_11` `SEQ_N_12` `SEQ_U_15` `SEQ_U_16` | luta, conforme a arena; a `SEQ_N_10` também na luta da caça |
+| `SEQ_N_15` / `SEQ_N_14` | luta ganha / perdida |
+| `SEQ_N_16` / `SEQ_N_13` | campeão / créditos |
+
 ## Que arte aparece
 
 Para cada Digimon, nesta ordem:
@@ -82,12 +102,13 @@ Para cada Digimon, nesta ordem:
 
 ## O que é recusado
 
-Um pacote vem de terceiros. O jogo lê dele só PNG e JSON, e nada num pacote roda como código. Recusa:
+Um pacote vem de terceiros. O jogo lê dele só PNG, JSON e Ogg, e nada num pacote roda como código. Recusa:
 
 - JSON fora da regra estrita do remake: sem comentários, frações, chaves repetidas, texto depois do objeto ou UTF-8
   inválido;
 - `pack.json` ou `anim.json` com mais de 1 MiB, `albedo.png` com mais de 64 MiB ou com mais de 8192 pixels de lado.
   O tamanho é lido do cabeçalho do PNG, antes de decodificar a imagem;
+- uma música que falta, passa de 64 MiB ou não é Ogg Vorbis;
 - um `albedo.png` que não é PNG ou que não decodifica;
 - uma célula que sai da imagem, um quadro que aponta para uma célula que não existe, uma animação sem quadros.
 

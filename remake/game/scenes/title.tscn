@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/title.gd" id="1"]
+[ext_resource type="PackedScene" path="res://ui/options_menu.tscn" id="2"]
 
 [node name="Title" type="Control"]
 layout_mode = 3
@@ -69,6 +70,11 @@ custom_minimum_size = Vector2(0, 64)
 layout_mode = 2
 text = "TITLE_NEW_GAME"
 
+[node name="OptionsButton" type="Button" parent="Panel/Column/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+
 [node name="Quit" type="Button" parent="Panel/Column/Buttons"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 64)
@@ -85,3 +91,8 @@ autowrap_mode = 3
 
 [node name="Confirm" type="ConfirmationDialog" parent="."]
 unique_name_in_owner = true
+
+[node name="Options" parent="." instance=ExtResource("2")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1

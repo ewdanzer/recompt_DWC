@@ -154,5 +154,7 @@ func _use(kind: String) -> void:
 	if refusal == "no_such_digimon":
 		close()
 		return
+	if not refusal.is_empty():
+		Sound.ui("refuse")
 	_tell(done if refusal.is_empty() else _why(kind, refusal, before))
 	refresh()

@@ -26,7 +26,8 @@ from save_acceptance import listing, player_save_dir  # noqa: E402
 
 def run(godot, project, work, save, which):
     """One run of growth_acceptance.gd; its summary, or None (the reason checked)."""
-    cmd = [godot, "--path", str(project), "--resolution", "1920x1080", "-s", "res://tests/growth_acceptance.gd", "--",
+    cmd = [godot, "--audio-driver", "Dummy", "--path", str(project), "--resolution", "1920x1080",
+           "-s", "res://tests/launch.gd", "--", "--script", "res://tests/growth_acceptance.gd",
            "--render-1080p", "--save-dir", str(save), "--run", which, "--out", str(work)]
     log_path = work / f"{which}.log"
     with open(log_path, "w") as log:

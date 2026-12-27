@@ -3,7 +3,7 @@ extends Control
 ## The title screen, the main scene: the project's name, Continue (with the save's day and time), New game and Quit,
 ## and a line about what happened to the save (docs/desenho-remake-especies-save.md, "Tela de título").
 ## Controller, keyboard and mouse: up and down walk the buttons (each shows a hint), ui_accept presses one. New game
-## over a save asks first, and keeps that save as the backup. In the browser there is no Quit.
+## over a save asks first, and keeps that save as the backup. In the browser there is no Quit. Options opens over it.
 ## User argument: --save-dir DIR (the save's folder instead of user://save, for the tests).
 
 ## Emitted when Continue or New game leads to the farm (before the scene changes).
@@ -25,6 +25,8 @@ var summary := {}
 @onready var _warning: Label = %Warning
 @onready var _continue: Button = %Continue
 @onready var _new_game: Button = %NewGame
+@onready var _options_button: Button = %OptionsButton
+@onready var _options: OptionsMenu = %Options
 @onready var _quit: Button = %Quit
 @onready var _hint: Label = %Hint
 @onready var _confirm: ConfirmationDialog = %Confirm
@@ -39,12 +41,16 @@ func _ready() -> void:
 		web = true
 	_name.text = String(ProjectSettings.get_setting("application/config/name", ""))
 	_new_game.text = tr("TITLE_NEW_GAME")
+	_options_button.text = tr("TITLE_OPTIONS")
 	_quit.text = tr("TITLE_QUIT")
-	for pair in [[_continue, "HINT_CONTINUE"], [_new_game, "HINT_NEW_GAME"], [_quit, "HINT_QUIT"]]:
+	for pair in [[_continue, "HINT_CONTINUE"], [_new_game, "HINT_NEW_GAME"],
+			[_options_button, "HINT_OPTIONS"], [_quit, "HINT_QUIT"]]:
 		var hint: String = pair[1]
 		pair[0].focus_entered.connect(func() -> void: _hint.text = tr(hint))
 	_continue.pressed.connect(_open_farm)
 	_new_game.pressed.connect(_on_new_game)
+	_options_button.pressed.connect(_options.open)
+	_options.closed.connect(func() -> void: _options_button.grab_focus())
 	_quit.pressed.connect(func() -> void: get_tree().quit())
 	_confirm.dialog_text = tr("TITLE_CONFIRM")
 	_confirm.ok_button_text = tr("TITLE_CONFIRM_OK")
@@ -52,6 +58,8 @@ func _ready() -> void:
 	_confirm.confirmed.connect(_on_confirmed)
 	_confirm.canceled.connect(func() -> void: _new_game.grab_focus())
 	refresh()
+	Sound.prepare()
+	Sound.music("SEQ_N_01")
 
 
 ## Reads the save again (peek: nothing is copied or changed) and lays the screen out for it.
@@ -69,7 +77,7 @@ func refresh() -> void:
 	_warning.visible = not warning.is_empty()
 	# Up and down walk the shown buttons round.
 	var shown: Array[Button] = []
-	for button: Button in [_continue, _new_game, _quit]:
+	for button: Button in [_continue, _new_game, _options_button, _quit]:
 		if button.visible:
 			shown.append(button)
 	for i in shown.size():

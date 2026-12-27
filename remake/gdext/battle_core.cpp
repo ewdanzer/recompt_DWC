@@ -200,6 +200,7 @@ godot::Dictionary BattleCore::snapshot() const {
     out["seconds_left"] = battle_->seconds_left();
     out["over"] = battle_->over();
     out["meter"] = battle_->meter();
+    out["field"] = battle_->field();
     godot::Array fighters;
     const std::vector<core::FighterView> view = battle_->view();
     for (size_t i = 0; i < view.size(); i++) {
@@ -224,6 +225,7 @@ godot::Dictionary BattleCore::snapshot() const {
         f["order"] = v.order < 0 ? godot::String() : godot::String(core::order_name(core::OrderKind(v.order)));
         f["focus"] = v.focus;
         f["order_ticks"] = v.order_ticks;
+        f["move"] = str(v.move);
         fighters.push_back(f);
     }
     out["fighters"] = fighters;

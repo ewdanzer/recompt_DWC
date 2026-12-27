@@ -58,6 +58,8 @@ var _result: Dictionary = {}
 var _before := {}  ## the team's records before the battle: Digimon index -> snapshot entry
 var _team_names := {}  ## Digimon index -> its name on the result screen
 var _names: Array[String] = []  ## by fighter
+var _moves: Array[String] = []  ## the move each fighter is making, as the snapshot has it
+var _skipping := false  ## no sound for what a skip runs through
 var _sprites: Array[DigimonSprite] = []
 var _bar_boxes: Array[Control] = []
 var _numbers: Array = []  ## [Label3D, seconds left]
@@ -201,6 +203,8 @@ func _attach(a_battle: BattleCore) -> void:
 	_pause.disabled = false
 	_skip.disabled = false
 	_speed.focus_neighbor_left = _speed.get_path_to(_pause if replaying else _orders)
+	_moves.clear()
+	_play_song()
 	_meter_marks()
 	(_pause if replaying else _skip).grab_focus()
 	_refresh()
@@ -259,7 +263,9 @@ func skip() -> void:
 		return
 	if battle != null and not battle.is_over() and not _orders_open and not _result_panel.visible \
 			and not _round_panel.visible:
+		_skipping = true
 		battle.skip()
+		_skipping = false
 		_refresh()
 
 
@@ -361,7 +367,36 @@ func _name_of(fighter: int) -> String:
 	return _names[fighter] if fighter >= 0 and fighter < _names.size() else ""
 
 
+## The battle's song: its arena's (ov019:0x02117728). A hunt's fight has the tutorial fight's (invented:
+## docs/desenho-remake-som.md, "Que som onde").
+func _play_song() -> void:
+	if _hunt != null:
+		Sound.music("SEQ_N_10")
+	else:
+		Sound.arena_music(int(battle.snapshot().get("field", 0)))
+
+
+## The original's song of the result: all won, or not (ov008:0x02114B48).
+func _play_result(won: bool) -> void:
+	Sound.music("SEQ_N_15" if won else "SEQ_N_14")
+
+
+## A hit's sound is its move's (ov019:0x02137A6C); one that does nothing and a fall have their own (docs/rom-facts.md,
+## "Som").
+func _sound_of(e: Dictionary) -> void:
+	if _skipping:
+		return
+	match String(e.get("kind", "")):
+		"hit":
+			Sound.move_sound(String(e.get("move", "")), "hit")
+		"no_damage":
+			Sound.effect("BATTLE_SE_067_2")
+		"fell":
+			Sound.effect("BATTLE_SE_066_5")
+
+
 func _on_event(e: Dictionary) -> void:
+	_sound_of(e)
 	var line := event_line(e)
 	if not line.is_empty():
 		_log.append(line)
@@ -397,6 +432,7 @@ func _on_over(_end: Dictionary) -> void:
 		return
 	if _hunt != null:
 		_result = _hunt.finish_fight(battle)
+		_play_result(_result.get("down", false))
 		_result_panel.show_hunt(_result, _wild_name)
 		return
 	if _offer.get("event", false):
@@ -459,6 +495,7 @@ func give_up() -> void:
 func _show_result() -> void:
 	if battle != null and battle.is_replay() and _replay_from == "result":
 		_core.paused = _farm_was_paused
+	_play_result(_result.get("won", false))
 	var names := {}
 	for f: Dictionary in _result.get("fighters", []):
 		names[int(f["digimon"])] = _team_names.get(int(f["digimon"]), "?")
@@ -602,6 +639,12 @@ func _refresh() -> void:
 		var sprite := _sprites[i]
 		sprite.position = _arena_point(float(f["x"]), float(f["y"]))
 		sprite.play_pose(String(f["anim"]))
+		if _moves.size() <= i:
+			_moves.append("")
+		if _moves[i] != String(f["move"]):  # a move begins: its caster's sound (ov019:0x02137AF8)
+			_moves[i] = f["move"]
+			if not _skipping and not battle.is_over():
+				Sound.move_sound(_moves[i], "cast")
 		sprite.flip_h = _foe_x(fighters, i) < float(f["x"])  # the sheets face right
 		sprite.modulate = Color(1, 1, 1, 0.55) if f.get("down", false) else Color(1, 1, 1, 1)
 		var box := _bar_boxes[i]

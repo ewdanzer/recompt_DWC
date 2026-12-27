@@ -74,6 +74,21 @@ void test_bad_manifests() {
     CHECK(manifest_fails(big, {"pack.json", "larger than"}));
 }
 
+// A pack of songs (docs/desenho-remake-som.md, "O jogo"): it may have no species, and names the original's songs.
+void test_music_manifests() {
+    const std::string head = R"({"format": 1, "name": "N", "version": "1", "author": "A", "license": "L", )";
+    std::string error;
+    auto m = read_pack_manifest(head + R"("music": ["SEQ_N_01", "SEQ_U_06"]})", error);
+    CHECK(m && m->species.empty() && m->music == std::vector<std::string>({"SEQ_N_01", "SEQ_U_06"}));
+    m = read_pack_manifest(head + R"("species": ["botamon"], "music": []})", error);
+    CHECK(m && m->species.size() == 1 && m->music.empty());
+    CHECK(manifest_fails(head + R"("music": []})", {"species", "empty"}));
+    CHECK(manifest_fails(head.substr(0, head.size() - 2) + "}", {"species", "empty"}));
+    CHECK(manifest_fails(head + R"("music": ["SEQ_N_01", "SEQ_N_01"]})", {"music", "SEQ_N_01", "twice"}));
+    for (const char* bad : {"../SEQ_N_01", "seq_n_01", "SEQ_N_01.ogg", "UI_SE_005_1", "SEQ_", ""})
+        CHECK(manifest_fails(head + "\"music\": [\"" + bad + "\"]}", {"music", "not a song's ID"}));
+}
+
 void test_anim() {
     std::string error;
     const auto a = read_anim(kAnim, error);
@@ -152,6 +167,7 @@ void test_png_size() {
 int main() {
     test_manifest();
     test_bad_manifests();
+    test_music_manifests();
     test_anim();
     test_bad_anims();
     test_anim_battle_poses();

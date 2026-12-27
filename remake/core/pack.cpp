@@ -50,6 +50,12 @@ std::string text_field_problem(const std::string& field, const std::string& valu
     return "";
 }
 
+// "SEQ_" and then capitals, digits or '_', at least one: the ID names a file.
+bool is_song_id(const std::string& id) {
+    return id.size() > 4 && id.compare(0, 4, "SEQ_") == 0 &&
+           id.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_") == std::string::npos;
+}
+
 int32_t int_of(const json::Value& object, const char* key) {
     return int32_t(object.find(key)->as_int());
 }
@@ -82,15 +88,25 @@ std::optional<PackManifest> read_pack_manifest(std::string_view text, std::strin
             return std::nullopt;
         }
     }
-    std::set<std::string> seen;
-    for (const auto& id : value->find("species")->items()) {
-        if (!seen.insert(id.as_string()).second) {
-            error = "pack.json: species lists " + id.as_string() + " twice";
+    for (const auto& [field, list] : {std::pair<const char*, std::vector<std::string>*>{"species", &m.species},
+                                      {"music", &m.music}}) {
+        const json::Value* ids = value->find(field);
+        if (!ids) continue;
+        std::set<std::string> seen;
+        for (const auto& id : ids->items()) {
+            if (!seen.insert(id.as_string()).second) {
+                error = "pack.json: " + std::string(field) + " lists " + id.as_string() + " twice";
+                return std::nullopt;
+            }
+            list->push_back(id.as_string());
+        }
+    }
+    for (const std::string& id : m.music)
+        if (!is_song_id(id)) {
+            error = "pack.json: music has \"" + id + "\", which is not a song's ID";
             return std::nullopt;
         }
-        m.species.push_back(id.as_string());
-    }
-    if (m.species.empty()) {
+    if (m.species.empty() && m.music.empty()) {
         error = "pack.json: species is empty";
         return std::nullopt;
     }

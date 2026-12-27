@@ -1,19 +1,20 @@
 class_name ArtPacks
 extends RefCounted
 ## Art packs (remake/packs/README.md): folders in packs_dir, each with pack.json and species/<id>/albedo.png and
-## anim.json. A species' art comes, in this order, from the first pack (folders in name order) that lists it and whose
-## files pass the checks, from the local upscale of the ROM cache (sheet_hd.png), then from the original sheet
-## (sheet.png). Packs come from strangers: only their PNG and JSON files are read, after PackReader (the core's checks)
-## and the size limits below; never Godot resources or scripts.
+## anim.json. A species' art comes, in this order, from the first pack (folders in name order) that lists it and
+## whose files pass the checks, from the local upscale of the ROM cache (sheet_hd.png), then from the original sheet
+## (sheet.png). A pack may also bring songs (music). Packs come from strangers: only their PNG, JSON and Ogg files
+## are read, after PackReader (the core's checks) and the size limits below; never Godot resources or scripts.
 
 ## Where the player puts packs. Tests point it at their own folder.
 static var packs_dir := "user://packs"
 
 const MAX_TEXT_BYTES := 1 << 20  ## pack.json and anim.json (the core's kMaxPackTextBytes)
 const MAX_IMAGE_BYTES := 64 << 20  ## an albedo.png or sheet file
+const MAX_SONG_BYTES := 64 << 20  ## a song's .ogg
 
 ## The packs found by scan(), in folder-name order: {"folder", "name", "version", "author", "license",
-## "species": PackedStringArray}.
+## "species": PackedStringArray, "music": PackedStringArray}.
 var packs: Array[Dictionary] = []
 ## Why a pack, or a species' art in a pack, was skipped: "<folder>: pack.json: ..." or "<folder>: <id>: ...".
 var problems := PackedStringArray()
@@ -59,6 +60,27 @@ func from_packs(species_id: String) -> Dictionary:
 		art["folder"] = pack["folder"]
 		return art
 	return {}
+
+
+## The song `id` ("SEQ_N_01") from the first pack that has one that opens, repeating whole; null when none does, and a
+## line in `problems` for each that does not.
+func music(id: String) -> AudioStreamOggVorbis:
+	for pack in packs:
+		if not (pack["music"] as PackedStringArray).has(id):
+			continue
+		var read := _read(packs_dir.path_join(pack["folder"]).path_join("music").path_join(id + ".ogg"), MAX_SONG_BYTES)
+		var why := String(read.get("error", ""))
+		if why.is_empty():
+			var bytes: PackedByteArray = read["bytes"]
+			var song: AudioStreamOggVorbis = null
+			if bytes.slice(0, 4).get_string_from_ascii() == "OggS":
+				song = AudioStreamOggVorbis.load_from_buffer(bytes)
+			if song != null and song.get_length() > 0.0:
+				song.loop = true
+				return song
+			why = "not an Ogg Vorbis file"
+		problems.append("%s: %s: %s" % [pack["folder"], id, why])
+	return null
 
 
 ## A sprite set's art from the ROM cache in `cache_dir`: the local upscale ("source": "upscaled"), else the original

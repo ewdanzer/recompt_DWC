@@ -268,6 +268,7 @@ func back() -> void:
 	if _challenge:
 		close()
 	elif _page == "team" or _page == "practice":
+		Sound.ui("back")
 		var id := String(_offer.get("id", ""))
 		_show_offers()
 		for child in _offers.get_children():

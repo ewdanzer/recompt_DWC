@@ -42,6 +42,9 @@ godot::Dictionary PackReader::read_manifest(const godot::PackedByteArray& bytes)
     godot::PackedStringArray species;
     for (const std::string& id : m->species) species.push_back(utf8(id));
     out["species"] = species;
+    godot::PackedStringArray music;
+    for (const std::string& id : m->music) music.push_back(utf8(id));
+    out["music"] = music;
     return out;
 }
 

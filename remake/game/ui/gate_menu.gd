@@ -153,6 +153,7 @@ func close_kit() -> void:
 	if not _kit_page.visible:
 		return
 	_kit_page.visible = false
+	Sound.ui("back")
 	_show_kit_button()
 	_kit_button.grab_focus()
 

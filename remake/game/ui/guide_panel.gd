@@ -86,6 +86,7 @@ func choose(index: int) -> void:
 
 func back() -> void:
 	if _stack.size() > 1:
+		Sound.ui("back")
 		_stack.remove_at(_stack.size() - 1)
 		_show()
 	else:

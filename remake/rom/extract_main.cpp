@@ -3,8 +3,12 @@
 //   remake-extract <rom> <dir> [--species <sprite_base>...]
 //       <dir>/data/{species,evolutions,facilities,rules,battle,titles,hunt,shop,letters}.json (the base layer), and per sprite set (default: all):
 //       <dir>/sprites/<base>/{sheet.png, sheet_hd.png, anim.json}
+//   remake-extract <rom> <dir> --audio
+//       <dir>/audio/{index.json, <ID>.qoa}: the songs and effects (audio_layer.hpp), and nothing else
 //   remake-extract cells <rom> <sprite_base> <dir>
 //       every cell of digimon/<base>_{main,sub} as <side>_<NNN>.png
+//   remake-extract wav <audio folder> <ID> <file.wav>
+//       one of --audio's tracks as a WAV, a loop played twice (for tests/sound_reference.py)
 // A ROM that is not the known game exits with code 2 and writes nothing.
 #include <algorithm>
 #include <cmath>
@@ -16,13 +20,16 @@
 #include <string>
 #include <vector>
 
+#include "audio_layer.hpp"
 #include "battle_tables.hpp"
 #include "growth_tables.hpp"
 #include "hunt_tables.hpp"
+#include "json.hpp"
 #include "known_rom.hpp"
 #include "letter_tables.hpp"
 #include "nitro_sprite.hpp"
 #include "ntr/rom.hpp"
+#include "qoa.hpp"
 #include "shop_tables.hpp"
 #include "species_table.hpp"
 #include "upscale.hpp"
@@ -157,10 +164,58 @@ int cells(const ntr::Rom& rom, const std::string& base, const fs::path& dir) {
     return 0;
 }
 
+// The track `id` of an audio/ folder as a 16-bit WAV, its loop (when it has one) played a second time.
+int wav(const fs::path& dir, const std::string& id, const fs::path& path) {
+    const auto read = [](const fs::path& p) {
+        std::ifstream in(p, std::ios::binary);
+        if (!in) throw std::runtime_error("cannot read " + p.string());
+        std::ostringstream s;
+        s << in.rdbuf();
+        return s.str();
+    };
+    namespace json = remake::core::json;
+    const auto index = json::parse(read(dir / "index.json"));
+    const json::Value* track = index && index->find("tracks") ? index->find("tracks")->find(id) : nullptr;
+    if (!track) throw std::runtime_error("no track " + id);
+    const std::string file = read(dir / (id + ".qoa"));
+    std::vector<int16_t> samples =
+        remake::rom::qoa_decode({reinterpret_cast<const uint8_t*>(file.data()), file.size()});
+    const uint32_t channels = uint32_t(track->find("channels")->as_int()), rate = uint32_t(track->find("rate")->as_int());
+    if (const json::Value* loop = track->find("loop")) {
+        const size_t begin = size_t(loop->items().at(0).as_int()) * channels, end = size_t(loop->items().at(1).as_int()) * channels;
+        const std::vector<int16_t> turn(samples.begin() + ptrdiff_t(begin), samples.begin() + ptrdiff_t(end));
+        samples.resize(end);
+        samples.insert(samples.end(), turn.begin(), turn.end());
+    }
+    std::ofstream out(path, std::ios::binary);
+    const auto put = [&](uint32_t v, int bytes) {
+        for (int i = 0; i < bytes; i++) out.put(char(v >> (8 * i)));
+    };
+    const uint32_t size = uint32_t(samples.size() * 2);
+    out << "RIFF";
+    put(36 + size, 4);
+    out << "WAVEfmt ";
+    put(16, 4);
+    put(1, 2);
+    put(channels, 2);
+    put(rate, 4);
+    put(rate * channels * 2, 4);
+    put(channels * 2, 2);
+    put(16, 2);
+    out << "data";
+    put(size, 4);
+    for (int16_t v : samples) put(uint16_t(v), 2);
+    out.close();
+    if (!out) throw std::runtime_error("cannot write " + path.string());
+    return 0;
+}
+
 int usage() {
     std::fprintf(stderr,
                  "usage: remake-extract <rom> <dir> [--species <sprite_base>...]\n"
-                 "       remake-extract cells <rom> <sprite_base> <dir>\n");
+                 "       remake-extract <rom> <dir> --audio\n"
+                 "       remake-extract cells <rom> <sprite_base> <dir>\n"
+                 "       remake-extract wav <audio folder> <ID> <file.wav>\n");
     return 64;
 }
 
@@ -184,6 +239,14 @@ int main(int argc, char** argv) {
             if (argc != 5) return usage();
             const std::optional<ntr::Rom> rom = open_known(argv[2]);
             return rom ? cells(*rom, argv[3], argv[4]) : 2;
+        }
+        if (std::string(argv[1]) == "wav") return argc == 5 ? wav(argv[2], argv[3], argv[4]) : usage();
+        if (argc == 4 && std::string(argv[3]) == "--audio") {
+            const std::optional<ntr::Rom> rom = open_known(argv[1]);
+            if (!rom) return 2;
+            const fs::path out = fs::path(argv[2]) / "audio";
+            std::printf("%zu tracks in %s\n", remake::rom::write_audio(*rom, out), out.c_str());
+            return 0;
         }
         std::vector<std::string> bases;
         for (int i = 3; i < argc; i++) {

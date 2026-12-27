@@ -12,6 +12,9 @@ const LAYER_FILES: Array[String] = ["species.json", "evolutions.json", "faciliti
 		"titles.json", "hunt.json", "shop.json", "letters.json"]
 
 static var last_error := ""
+## Why ensure_audio failed: "no_rom" (no ROM or no extractor) or remake-extract's words. Apart from last_error, which
+## the thread that extracts the sprites writes.
+static var audio_error := ""
 
 
 static func repo_path(relative: String) -> String:
@@ -88,3 +91,29 @@ static func ensure(bases: PackedStringArray) -> bool:
 		last_error = "remake-extract exited with %d: %s" % [code, "".join(output).strip_edges()]
 		return false
 	return true
+
+
+## The sounds' folder in the cache (AudioBank).
+static func audio_dir() -> String:
+	return cache_dir.path_join("audio")
+
+
+static func audio_ready() -> bool:
+	return AudioBank.open(audio_dir()) != null
+
+
+## Extracts the ROM's sounds when the cache lacks them, about a second (SoundPlayer calls it on a thread). False, and
+## audio_error, when that fails.
+static func ensure_audio() -> bool:
+	if audio_ready():
+		return true
+	if not FileAccess.file_exists(rom_path()) or not FileAccess.file_exists(extract_path()):
+		audio_error = "no_rom"
+		return false
+	var output := []
+	var code := OS.execute(extract_path(), [rom_path(), ProjectSettings.globalize_path(cache_dir), "--audio"], output, true)
+	if code != 0:
+		audio_error = "remake-extract exited with %d: %s" % [code, "".join(output).strip_edges()]
+		push_warning("sound: " + audio_error)
+		return false
+	return audio_ready()

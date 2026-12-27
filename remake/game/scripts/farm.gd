@@ -69,6 +69,7 @@ func _ready() -> void:
 	gate_menu.hunt_started.connect(_on_hunt_started)
 	director.time_changed.connect(sky.apply)
 	sky.apply(720)
+	Sound.prepare()
 	var at := args.find("--minute")
 	if at >= 0 and at + 1 < args.size():
 		director.force_minute = int(args[at + 1])
@@ -200,11 +201,21 @@ func _on_challenge_accepted(offer: Dictionary) -> void:
 
 ## A letter that opens by itself (the President's) does so once nothing else is on the screen.
 func _process(_delta: float) -> void:
+	_play_song()
 	if source != "core" or _menu_open():
 		return
 	var due := core.mail_due()
 	if due >= 0:
 		open_mail(due)
+
+
+## The original's song for what is on the screen (arm9:0x020BE7F4: farm, shop, battles, the hunt's globe); a battle and
+## a hunt have their own.
+func _play_song() -> void:
+	if battle_scene != null or hunt_scene != null:
+		return
+	Sound.music("SEQ_U_21" if shop_menu.visible else "SEQ_N_05" if match_menu.visible
+			else "SEQ_N_03" if gate_menu.visible else "SEQ_U_06")
 
 
 ## A menu over the farm, or a battle or a hunt in its place: one at a time.
@@ -269,6 +280,7 @@ func _on_hunt_started(hunt: HuntCore, gate: Dictionary) -> void:
 	hunt_scene = preload("res://scenes/hunt.tscn").instantiate()
 	get_tree().root.add_child(hunt_scene)
 	hunt_scene.start(core, hunt, gate)
+	Sound.effect("STRM_JINGLE_ME_S_001_3")
 	hunt_scene.finished.connect(_on_hunt_finished)
 	visible = false
 	$Hud.visible = false

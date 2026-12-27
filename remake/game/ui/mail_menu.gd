@@ -111,6 +111,7 @@ func accept() -> void:
 			refusal = _core.accept_letter(l["index"])
 	if not refusal.is_empty():
 		_message.text = tr(REFUSALS.get(refusal, refusal))
+		Sound.ui("refuse")
 		return
 	var said := ""
 	if l["kind"] == "money":

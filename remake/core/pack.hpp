@@ -1,5 +1,5 @@
 // Art packs (remake/packs/README.md): third-party folders with pack.json and, per species ID,
-// species/<id>/albedo.png with its anim.json, which has the extractor's format. Packs come from strangers, so
+// species/<id>/albedo.png with its anim.json, which has the extractor's format, and songs, music/<ID>.ogg. Packs come from strangers, so
 // everything in them is checked here before the game uses it: the strict JSON, the schemas
 // (remake/data/schema/{pack,anim}.schema.json) and the limits below. The core reads no files: the extension
 // passes the bytes.
@@ -23,11 +23,13 @@ inline constexpr int32_t kMaxImageSide = 8192;                           // pixe
 struct PackManifest {
     std::string name, version, author, license;
     std::vector<std::string> species;  // IDs, in the pack's order, each once
+    std::vector<std::string> music;    // the original's songs it replaces ("SEQ_N_01"), the same way
 };
 
 // nullopt and "pack.json: ..." in `error` when the text is larger than kMaxPackTextBytes, is not JSON, has a newer
 // format ("format 2 is newer than this remake reads (1)"), breaks the schema, has a text field that is empty, longer
-// than kMaxPackTextField or has control characters, or lists no species or one twice.
+// than kMaxPackTextField or has control characters, or lists neither species nor
+// music, or one of either twice.
 std::optional<PackManifest> read_pack_manifest(std::string_view text, std::string& error);
 
 struct AnimCell {

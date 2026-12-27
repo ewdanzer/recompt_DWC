@@ -91,6 +91,7 @@ func back() -> void:
 	if _step == "order":
 		close()
 	else:
+		Sound.ui("back")
 		_show_orders()
 
 

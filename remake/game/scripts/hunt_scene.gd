@@ -194,6 +194,7 @@ func start(core: FarmCore, a_hunt: HuntCore, gate: Dictionary) -> void:
 	_kit_box.visible = not _kit.is_empty()
 	set_tamer(Vector2.ZERO, Vector2(1, 0))
 	_update_hud()
+	Sound.gate_music(id)
 
 
 ## A wild one of the hunt's snapshot, the next in its order, on the field at `place`.
@@ -367,6 +368,7 @@ func _end(reason: String) -> void:
 	for part: Control in [$Hud/Top, _target_box, _partner_box, _hint, _kit_box, _radar]:
 		part.visible = false
 	_end_screen.open(_core, hunt, reason)
+	Sound.music("SEQ_N_05")  # the Digimon after the hunt (arm9:0x020BE7F4)
 
 
 func _walk_tamer(move: Vector2, delta: float) -> void:
@@ -442,7 +444,7 @@ func _act() -> void:
 	elif act[0] == "scan":
 		_start_scan()
 	elif not String(act[1]).is_empty():
-		_say(act[1])
+		_refuse(act[1])
 
 
 ## The fight with the target (HuntCore.fight) on the battle's scene; the field waits, hidden, under it.
@@ -450,7 +452,7 @@ func _open_fight() -> void:
 	var battle := hunt.fight(_target)
 	if battle == null:
 		var refusal := hunt.last_refusal()
-		_say(tr(REFUSALS[refusal]) if REFUSALS.has(refusal) else refusal)
+		_refuse(tr(REFUSALS[refusal]) if REFUSALS.has(refusal) else refusal)
 		return
 	_fight_wild = _target
 	_wild[_target]["hold"] = 0.0
@@ -472,6 +474,8 @@ func _on_fight_finished(result: Dictionary) -> void:
 	_fight = null
 	_fight_wild = -1
 	_show_field(true)
+	if not bool(result.get("over", false)):
+		Sound.gate_music(String(hunt.snapshot().get("gate", _gate.get("id", ""))))
 	_act_was = true  # the A that pressed Continue
 	_use_was = true
 	_item_was = true
@@ -505,10 +509,11 @@ func _show_field(on: bool) -> void:
 func _start_scan() -> void:
 	var refusal := hunt.scan(_target)
 	if not refusal.is_empty():
-		_say(tr(REFUSALS[refusal]) if REFUSALS.has(refusal) else "")
+		_refuse(tr(REFUSALS[refusal]) if REFUSALS.has(refusal) else "")
 		return
 	_scan_wild = _target
 	_scan_frames = SCAN_FRAMES
+	Sound.effect("HUNT_SE_039_8")
 
 
 func _scanned() -> void:
@@ -517,6 +522,7 @@ func _scanned() -> void:
 	var w: Dictionary = _wild[_scan_wild]
 	w["caught"] = true
 	(w["sprite"] as Node3D).visible = false
+	Sound.effect("STRM_JINGLE_ME_S_002_3")
 	_say(tr("HUNT_CAUGHT") % _wild_name(_scan_wild))
 	_scan_wild = -1
 	_target = -1
@@ -572,10 +578,10 @@ func use_item() -> void:
 		return
 	var refusal := _core.can_use_item(hunt, id, _target)
 	if not refusal.is_empty():
-		_say(tr(ITEM_REFUSALS[refusal]) if ITEM_REFUSALS.has(refusal) else "")
+		_refuse(tr(ITEM_REFUSALS[refusal]) if ITEM_REFUSALS.has(refusal) else "")
 		return
 	if _place(_target).distance_to(Vector2(_tamer.position.x, _tamer.position.z)) > ITEM_REACH_M:
-		_say(tr("HUNT_ITEM_FAR"))
+		_refuse(tr("HUNT_ITEM_FAR"))
 		return
 	var used := _core.use_item(hunt, id, _target)
 	_kit = _core.kit()
@@ -587,6 +593,7 @@ func use_item() -> void:
 		_bomb_at = _place(_target)
 		_bomb_from = hand
 		return
+	Sound.effect("HUNT_SE_020_3")
 	var times := maxi(1, int(used["times"]))
 	for k in times:
 		_shots.append({"node": _ball_mesh(0.1, Color(1, 0.95, 0.6)), "wild": _target, "from": hand,
@@ -598,7 +605,7 @@ func use_item() -> void:
 func _put_down(id: String) -> void:
 	var refusal := _core.can_place_item(hunt, id)
 	if not refusal.is_empty():
-		_say(tr(ITEM_REFUSALS[refusal]) if ITEM_REFUSALS.has(refusal) else "")
+		_refuse(tr(ITEM_REFUSALS[refusal]) if ITEM_REFUSALS.has(refusal) else "")
 		return
 	var at := Vector2(_tamer.position.x, _tamer.position.z) + _facing * HuntGround.AHEAD_M
 	var places := []
@@ -606,11 +613,12 @@ func _put_down(id: String) -> void:
 		if not _wild[i]["caught"]:
 			places.append(_place(i))
 	if not _ground.has_room(at, _facing, float(_kit[_kit_slot]["length"]), places):
-		_say(tr("HUNT_ITEM_NO_ROOM"))
+		_refuse(tr("HUNT_ITEM_NO_ROOM"))
 		return
 	var info := _core.place_item(hunt, id)
 	_kit = _core.kit()
 	_item_wait = ITEM_WAIT
+	Sound.effect("HUNT_SE_019_3")
 	var item := _ground.add(id, info, at, _facing, Vector2.from_angle(_rng.randf_range(0.0, TAU)))
 	var wild: Array = hunt.snapshot().get("wild", [])
 	for i: int in info["added"]:
@@ -654,6 +662,7 @@ func _touch(i: int, item: Dictionary) -> void:
 		(_wild[i]["sprite"] as Node3D).visible = false
 		_flash_at(item["at"], 1.0)
 		_ground.remove(item)
+		Sound.effect("STRM_JINGLE_ME_S_002_3")
 		if _target == i:
 			_target = -1
 			_manual = false
@@ -669,6 +678,7 @@ func _touch(i: int, item: Dictionary) -> void:
 	elif kind == "mine":
 		_wild[i]["flash"] = FLASH_SECONDS
 		_flash_at(item["at"], 1.5)
+		Sound.effect("HUNT_SE_023_3")
 		_ground.remove(item)
 	else:
 		_wild[i]["flash"] = FLASH_SECONDS
@@ -724,6 +734,7 @@ func _burn_fuse(delta: float) -> void:
 	_fuse = 0.0
 	_bomb.visible = false
 	_flash_at(_bomb_at, BLAST_M)
+	Sound.effect("HUNT_SE_023_3")
 	var near := PackedInt32Array()
 	for i in _wild.size():
 		if not _wild[i]["caught"] and _place(i).distance_to(_bomb_at) <= BLAST_M:
@@ -1034,6 +1045,12 @@ func _clock_text() -> String:
 		return ""
 	var left := int(hunt.snapshot().get("minutes_left", 0))
 	return tr("HUNT_CLOCK") % [left / 60, left % 60]
+
+
+## Why something cannot be done now.
+func _refuse(why: String) -> void:
+	Sound.ui("refuse")
+	_say(why)
 
 
 func _say(text: String) -> void:

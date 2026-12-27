@@ -783,6 +783,7 @@ std::vector<FighterView> Battle::view() const {
                  : f.hurt_ticks ? Anim::Hurt
                  : f.moved ? Anim::Walk
                            : Anim::Idle;
+        if ((w.anim == Anim::Attack || w.anim == Anim::Special) && f.move) w.move = f.move->id;
         v.push_back(std::move(w));
     }
     return v;

@@ -83,6 +83,7 @@ func bring(index: int) -> void:
 				GrowthText.display_name(String(d["name"])), String(d["home_name"])]
 	else:
 		_told.text = tr(REFUSALS.get(refusal, refusal))
+		Sound.ui("refuse")
 	(_digimon.get_child(index) as Button).grab_focus()
 
 
@@ -90,11 +91,13 @@ func place_or_store() -> void:
 	var c := _row(_selected)
 	if _place.disabled:
 		_told.text = _why_not(c)
+		Sound.ui("refuse")
 		return
 	var refusal := _core.store_cage(_selected) if c["placed"] else _core.place_cage(_selected)
 	_refresh()
 	if not refusal.is_empty():
 		_told.text = tr(REFUSALS.get(refusal, refusal))
+		Sound.ui("refuse")
 	elif c["placed"]:
 		_told.text = tr("CAGES_STORED_NOW") % [String(c["name"]), String(_row("waiting_room")["name"])]
 	else:

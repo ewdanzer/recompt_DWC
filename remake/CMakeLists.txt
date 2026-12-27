@@ -322,6 +322,7 @@ endif()
 # The ROM side: reads the player's ROM for the remake (species, sprites), never anything from the repository.
 if(TARGET ydie_rom)
   find_package(ZLIB REQUIRED)
+  find_package(Threads REQUIRED)
   add_library(remake_rom STATIC
     rom/species_table.cpp
     rom/game_text.cpp
@@ -331,16 +332,29 @@ if(TARGET ydie_rom)
     rom/shop_tables.cpp
     rom/letter_tables.cpp
     rom/nitro_sprite.cpp
+    rom/sound_data.cpp
+    rom/sequence_player.cpp
+    rom/qoa.cpp
+    rom/audio_layer.cpp
     rom/png.cpp
     rom/upscale.cpp
     ${PROJECT_SOURCE_DIR}/third_party/xbrz/xbrz.cpp)
   target_include_directories(remake_rom PUBLIC rom PRIVATE ${PROJECT_SOURCE_DIR}/third_party/xbrz)
-  target_link_libraries(remake_rom PUBLIC ntr_common ydie_rom remake_core PRIVATE ZLIB::ZLIB)
+  target_link_libraries(remake_rom PUBLIC ntr_common ydie_rom remake_core PRIVATE ZLIB::ZLIB Threads::Threads)
   set_source_files_properties(${PROJECT_SOURCE_DIR}/third_party/xbrz/xbrz.cpp PROPERTIES COMPILE_OPTIONS -w)
   if(YDIE_BUILD_TESTS)
     add_executable(test_nitro_sprite rom/tests/test_nitro_sprite.cpp)
     target_link_libraries(test_nitro_sprite PRIVATE remake_rom)
     add_test(NAME remake_nitro_sprite COMMAND test_nitro_sprite)
+    add_executable(test_sound_data rom/tests/test_sound_data.cpp)
+    target_link_libraries(test_sound_data PRIVATE remake_rom)
+    add_test(NAME remake_sound_data COMMAND test_sound_data)
+    add_executable(test_sequence_player rom/tests/test_sequence_player.cpp)
+    target_link_libraries(test_sequence_player PRIVATE remake_rom)
+    add_test(NAME remake_sequence_player COMMAND test_sequence_player)
+    add_executable(test_qoa rom/tests/test_qoa.cpp)
+    target_link_libraries(test_qoa PRIVATE remake_rom)
+    add_test(NAME remake_qoa COMMAND test_qoa)
   endif()
   add_executable(remake-extract rom/extract_main.cpp)
   target_link_libraries(remake-extract PRIVATE remake_rom)
@@ -357,6 +371,16 @@ if(TARGET ydie_rom)
              COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/rom/tests/test_extract.py"
                      $<TARGET_FILE:remake-extract> "${YDIE_ROM}" "${CMAKE_BINARY_DIR}/remake/extract-test")
     set_tests_properties(remake_extract PROPERTIES TIMEOUT 120 FIXTURES_SETUP remake_base_layer)
+    add_test(NAME remake_extract_audio
+             COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/rom/tests/test_extract_audio.py"
+                     $<TARGET_FILE:remake-extract> "${YDIE_ROM}" "${CMAKE_BINARY_DIR}/remake/audio-test")
+    set_tests_properties(remake_extract_audio PROPERTIES TIMEOUT 120 FIXTURES_SETUP remake_audio)
+    # The songs against the recompiled game's own sound, on the way to the farm.
+    add_test(NAME remake_sound_reference
+             COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/sound_reference.py" $<TARGET_FILE:dwc-native>
+                     $<TARGET_FILE:remake-extract> "${YDIE_ROM}" "${CMAKE_BINARY_DIR}/remake/audio-test/a/audio"
+                     "${PROJECT_SOURCE_DIR}/tests/scenarios/boot_to_hub.txt" "${CMAKE_BINARY_DIR}/remake/sound-reference")
+    set_tests_properties(remake_sound_reference PROPERTIES FIXTURES_REQUIRED remake_audio TIMEOUT 120 SKIP_RETURN_CODE 77)
   endif()
   if(YDIE_BUILD_TESTS AND YDIE_ROM)
     add_executable(test_species_table rom/tests/test_species_table.cpp)
@@ -549,10 +573,19 @@ if(YDIE_BUILD_TESTS AND DWC_GODOT)
                    "${DWC_REMAKE_PROJECT}" "${CMAKE_BINARY_DIR}/remake/cage-acceptance")
   set_tests_properties(remake_cage_acceptance PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 300
                        RUN_SERIAL ON SKIP_RETURN_CODE 77 LABELS display)
+  # The sound end to end on the ROM's own sounds, without playing it aloud (docs/plano-remake-som.md, task 7).
+  if(TARGET remake-extract)
+    add_test(NAME remake_sound_acceptance
+             COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/sound_acceptance.py" "${DWC_GODOT}"
+                     "${DWC_REMAKE_PROJECT}" "${CMAKE_BINARY_DIR}/remake/sound-acceptance")
+    set_tests_properties(remake_sound_acceptance PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 240
+                         RUN_SERIAL ON SKIP_RETURN_CODE 77 LABELS display ENVIRONMENT "${DWC_REMAKE_ENV}")
+  endif()
   # Frame times on this machine's GPU (60 fps budget); run alone (RUN_SERIAL), it measures the machine.
   add_test(NAME remake_perf
-           COMMAND "${DWC_GODOT}" --path "${DWC_REMAKE_PROJECT}" --resolution 1920x1080 -s res://tests/perf.gd
-                   -- --offline)
+           COMMAND "${DWC_GODOT}" --audio-driver Dummy --path "${DWC_REMAKE_PROJECT}" --resolution 1920x1080
+                   -s res://tests/launch.gd
+                   -- --script res://tests/perf.gd --offline)
   set_tests_properties(remake_perf PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 120 RUN_SERIAL ON
                        LABELS "display;perf")
   if(TARGET remake-extract)

@@ -337,6 +337,7 @@ func _command(button: Button, refusal: String) -> void:
 	if refusal == "no_such_digimon":
 		close()
 	elif not refusal.is_empty():
+		Sound.ui("refuse")
 		button.disabled = true
 		button.tooltip_text = tr(REFUSALS.get(refusal, refusal))
 		_hint.text = button.tooltip_text

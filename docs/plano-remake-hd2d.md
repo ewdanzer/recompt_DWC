@@ -828,4 +828,9 @@ O foco começa no botão Fechar.
      terreno que cresce com o rank; a casa de cada Digimon; lotação, aperto, solidão, companhia, contágio e reações da
      natureza; os cercados desenhados no campo; e o save v8. O desenho é docs/desenho-remake-fazenda.md e o plano,
      docs/plano-remake-fazenda.md;
+   - som e música (feito: docs/notes/som.md). O que entrou: o tocador das sequências do original, conferido contra o som
+     do port; a música de cada tela, arena e portão; os efeitos dos menus, do cuidado, dos golpes e da caça; as Opções,
+     com volumes e sem som; e os pacotes de músicas. O desenho é docs/desenho-remake-som.md e o plano,
+     docs/plano-remake-som.md;
+   - conforto: velocidade do relógio, controles, vários saves, tamanho do texto e daltonismo;
    - Windows, e a web se o M0 aprovar.

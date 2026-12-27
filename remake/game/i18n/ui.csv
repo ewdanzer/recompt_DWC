@@ -550,3 +550,17 @@ SHOP_CAGE_TOP,It is at the top level,Já está no nível máximo
 SHOP_CAGE_PLACED,Bought: %s. It is already on the farm.,Comprado: %s. Já está na fazenda.
 SHOP_CAGE_STORED,Bought: %s. No space on the farm: it is stored (see Cages).,Comprado: %s. Sem espaço na fazenda: está guardado (veja Cercados).
 SHOP_CAGE_UPGRADED,%s is now at level %d,%s está no nível %d
+TITLE_OPTIONS,Options,Opções
+HINT_OPTIONS,The volumes of the sound,Os volumes do som
+OPTIONS_TITLE,Options,Opções
+OPTIONS_GENERAL,Volume,Volume
+OPTIONS_MUSIC,Music,Música
+OPTIONS_EFFECTS,Effects,Efeitos
+OPTIONS_MUTE,Mute,Sem som
+HINT_VOLUME,Left and right change it,Esquerda e direita mudam
+HINT_MUTE,The M key does this anywhere in the game,A tecla M faz isto em qualquer parte do jogo
+SOUND_LOADING,The sound is being taken from your ROM.,O som está sendo tirado da sua ROM.
+SOUND_NO_ROM,"No sound: it comes from your ROM, which was not found.","Sem som: ele vem da sua ROM, que não foi encontrada."
+SOUND_FAILED,No sound: it could not be taken from your ROM.,Sem som: não foi possível tirá-lo da sua ROM.
+SOUND_DAMAGED,Some sounds are damaged. They will be taken from your ROM again the next time you open the game.,Há sons estragados. Eles serão tirados da sua ROM de novo na próxima vez que você abrir o jogo.
+SOUND_NO_OUTPUT,No sound: this computer has no audio output.,Sem som: este computador não tem saída de áudio.

@@ -306,7 +306,7 @@ a luta do tutorial (inscrição 0, prêmio 2 500). O remake nunca o oferece (`kY
 | `+0x0C` | condição (−1: nenhuma; tabela abaixo) |
 | `+0x10` | grupo, de 0 a 4: o título só entra na lista com `rank >> 1 ≥ grupo` (11, 14, 14, 14 e 8 títulos por grupo) |
 | `+0x14`, `+0x18` | estação e dia, a contar de 0 |
-| `+0x1C` | de 0 a 7; deve ser a arena (não conferido) |
+| `+0x1C` | a arena, de 0 a 7 (cenário e música; ver "Som") |
 | `+0x20`, `+0x24` | prêmio e inscrição |
 
 Exemplo: o Ace of Spring (8) é na primavera, dia 3, grupo 0, com inscrição de 100 e prêmio de 5 300.
@@ -1187,3 +1187,39 @@ os valores escritos pelo `remake/tools/battle_stats.py`; tarefa 15 do `docs/plan
 - uma caminhada dura passos inteiros de `+0x170` quadros (vistos 20, 27 e 28): durante a recarga, as escolhas vêm a
   cada 80 quadros ou mais (uma de 81 = 4 × 20 + 1);
 - no 1 contra 3, 33 dos 140 golpes do jogador que acertaram pegaram 2 ou 3 adversários no mesmo quadro.
+
+## Som
+
+Arquivo `sound_data.sdat`, com nomes: 28 sequências, 10 arquivos de efeitos, 38 bancos, 38 arquivos de ondas e 37 *streams*.
+O motor é o NNS_Snd; o ARM7 toca as sequências. Lido com scripts sobre o SDAT e decompilando quem chama.
+
+**Funções (ARM9) [A].** `0x0203E038(música, volume)` toca uma música; a atual fica em `0x021083B4` (`0xFF`: nenhuma);
+`0x0203E0D8(quadros)` a para. `0x0203DEB8(efeito, volume, pan)` toca um efeito: `arquivo << 8 | número`, e `0xFFnn` é o
+*stream* nn (`0x0203E12C`). `0x0203DFA0(quadros)` para o efeito contínuo.
+
+**Música por cena** (`arm9:0x020BE7F4`, 4 bytes por cena: música e *stream*, no byte baixo de cada; `0xFF`, nenhum), tocada por
+`arm9:0x0207A5E0`. Números do SDAT:
+
+| Cena | Música | Cena | Música |
+|---|---|---|---|
+| fazenda, Cage Edit, lista, Help, Schedule, Tamer Info | 19 (`U_06`) | título | 2 (`N_01`) |
+| loja | 27 (`U_21`) | globo da caça | 3 (`N_03`); 5 (`N_05`) numa parte (`ov012:0x02116574`) |
+| Database | 18 (`U_02`) | créditos | 13 (`N_13`) |
+| menu de lutas, rede, Digimon depois da caça | 5 (`N_05`) | vencedor do campeonato | 16 (`N_16`) |
+
+- **Caça:** pelo mapa, `arm9:0x020CB0F4 + 0x58·mapa` (lido por `ov000:0x0211E394`): mapa = 2·portão + noite, e 32 é o tutorial;
+  o dia e a noite de um portão têm a mesma música.
+- **Batalha:** pela arena, `ov019:0x02117728`: arenas 0 a 10 = 9, 25, 11, 25, 26, 11, 4, 26, 10, 10, 12. A arena fica em
+  `+0xCE4` do estado global e vem do campo `+0x1C` do título (confere a suposição da tabela de títulos); as
+  eliminatórias e o campeonato usam a 10.
+- **Resultado:** 15 se todas as rodadas foram vencidas, 14 se não (`ov008:0x02114B48`).
+- **Golpes:** o registro do golpe tem `+0x60`, o som de quem ataca (tabela de efeitos `ov019:0x02137AF8`), e `+0x64`, o do
+  acerto (`ov019:0x02137A6C`); 0 é nenhum. Sem efeito toca `BATTLE_067_2`; quem cai toca o efeito `0x210`.
+
+**Formatos.** As sequências só usam os comandos `80 81 93 94 95 C0 C1 C4 C5 C7 CA CB D5 E1 FC-FF` (nem sorteio nem
+variáveis); os instrumentos são PCM, bateria e divisão por tecla (nem PSG nem ruído); as ondas, ADPCM, com cinco em PCM16. Cada
+efeito é uma onda só, na nota da raiz e no volume máximo. Os *streams* são ADPCM sem laço.
+
+**Tocador do ARM7** (tabelas em `arm7:0x023902AC`, decibéis; `0x02390288`, seno; `0x023904C0`, ataque): passo de
+64·2728 ciclos (~192 Hz); o contador soma o tempo e anda um tique a cada 240. Decibéis em décimos: `400·log10(v/127)`, com
+−32768 em 0 e −722 em 1.

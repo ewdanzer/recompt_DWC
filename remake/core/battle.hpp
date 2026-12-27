@@ -53,6 +53,7 @@ struct FighterView {
     int8_t order = -1;         // the OrderKind running (Strong pending, Retreat walking); -1 none
     int32_t focus = -1;        // the foe the Focus order points it at, while it holds
     uint32_t order_ticks = 0;  // what is left of the Focus or the Retreat
+    std::string move;          // the move it is making while anim is Attack or Special; else empty
 };
 // The player's orders (docs/desenho-remake-ordens.md): invented, the original has none.
 enum class OrderKind : uint8_t { Focus, Strong, Retreat, Cheer };
@@ -108,6 +109,7 @@ public:
     std::vector<BattleEvent> run_to_end();  // the same events as ticking one by one
     bool over() const { return over_; }
     uint32_t ticks() const { return ticks_; }
+    uint32_t field() const { return field_; }  // the arena, 0 to 10
     uint32_t seconds_left() const;          // 120 down to 0, as the original's 120 − counter / 60
     std::vector<FighterView> view() const;  // side 0 first, in setup order
     BattleResult result() const;            // meaningful once over()

@@ -59,6 +59,12 @@ var _queued := PackedStringArray()  ## the sprite sets to extract when the runni
 ## The farm's other Digimon, farm.digimon[1..]: {"sprite", "shown", "id", "base", "egg", "rng", "target", "pause"}.
 var _pen: Array[Dictionary] = []
 
+## The sounds of what happens on the farm: the original's files (ov018); which moment each one is for is invented
+## (docs/desenho-remake-som.md, "Que som onde").
+const EVENT_SOUNDS := {"ate": "TRAINING_SE_026_1", "cleaned": "TRAINING_SE_092_2", "cured": "TRAINING_SE_036_2",
+		"evolved": "STRM_TRAINING_029_1", "hatched": "DIGI_SE_102", "lost": "TRAINING_SE_072_1",
+		"sick": "DIGI_SE_032_4", "near_death": "DIGI_SE_032_4", "letter": "MENU_SE_010_2"}
+
 
 ## Starts the game behind the bridge; on failure the HUD shows why and the farm stays empty.
 func connect_bridge(bridge: OracleBridge) -> bool:
@@ -91,7 +97,7 @@ func connect_core(core: FarmCore, save_dir := "") -> Dictionary:
 	var wiring := {core.snapshot_updated: apply_snapshot, core.event: _on_core_event,
 		core.save_failed: _on_save_failed, core.evolved: _on_evolved, core.blocked: _on_blocked,
 		core.lost: _on_lost, core.hatched: _on_hatched, core.extended: _on_extended,
-		core.letter: _on_letter}
+		core.letter: _on_letter, core.trained: _on_trained}
 	for sig: Signal in wiring:
 		if not sig.is_connected(wiring[sig]):
 			sig.connect(wiring[sig])
@@ -167,7 +173,13 @@ static func day_index(s: Dictionary) -> int:
 	return int(s.get("minutes", 0)) / 1440
 
 
+## `outcome`: the facility's, or -1 when the session failed (ov018:0x021201CC and 0x021201EC, by the session's end).
+func _on_trained(_digimon: int, outcome: int, _gains: Array) -> void:
+	Sound.effect("TRAINING_SE_027_3" if outcome >= 0 else "TRAINING_SE_027_4")
+
+
 func _on_core_event(kind: String, digimon: int) -> void:
+	Sound.effect(EVENT_SOUNDS.get(kind, ""))
 	if HEALTH_NOTICES.has(kind):
 		var list: Array = _core.snapshot().get("digimon", []) if _core else []
 		var weak: bool = digimon >= 0 and digimon < list.size() and list[digimon].get("weak_only", false)
