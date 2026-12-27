@@ -162,6 +162,10 @@ json::Value farm_to_json(const Farm& f) {
         facilities.push(e);
     }
     out.set("facilities", facilities);
+    json::Value routine = json::Value::object();
+    routine.set("feeder", int64_t(f.routine.feeder));
+    routine.set("cleaner", int64_t(f.routine.cleaner));
+    out.set("routine", routine);
     out.set("rank", int64_t(f.rank));
     out.set("classification", int64_t(f.classification));
     out.set("rng", hex16(f.rng));
@@ -307,6 +311,7 @@ std::optional<Farm> farm_from_json(const json::Value& v, const SpeciesTable& tab
     for (const json::Value& e : v.find("facilities")->items())
         f.facilities.push_back(Facility{e.find("id")->as_string(), u(e, "level"), b(e, "placed")});
     settle(f);
+    f.routine = Routine{u(*v.find("routine"), "feeder"), u(*v.find("routine"), "cleaner")};
     f.rank = u(v, "rank");
     f.classification = u(v, "classification");
     f.rng = from_hex16(v.find("rng")->as_string());

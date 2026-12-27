@@ -5,7 +5,7 @@
   "description": "The core's farm (remake/core/farm.hpp): new_game.json, and the farm member of a save. Care parameters are not here: they come from the species table on load.",
   "type": "object",
   "required": ["clock", "money", "stock", "digimon", "waste", "facilities", "rank", "classification", "rng", "guide",
-               "titles_won", "items", "kit", "mail"],
+               "titles_won", "items", "kit", "mail", "routine"],
   "additionalProperties": false,
   "properties": {
     "clock": {
@@ -99,6 +99,14 @@
         "properties": {"id": {"$ref": "#/$defs/id"}, "level": {"type": "integer", "minimum": 0, "maximum": 2},
                        "placed": {"description": "on the plot, not stored", "$ref": "#/$defs/flag"}}
       }
+    },
+    "routine": {
+      "description": "the machines' levels, 0 for none (docs/desenho-remake-rotina.md)",
+      "type": "object",
+      "required": ["feeder", "cleaner"],
+      "additionalProperties": false,
+      "properties": {"feeder": {"type": "integer", "minimum": 0, "maximum": 3},
+                     "cleaner": {"type": "integer", "minimum": 0, "maximum": 3}}
     },
     "rank": {"description": "the tamer's rank: 8 the champion's, 9 every title of a year on top", "type": "integer",
              "minimum": 0, "maximum": 9},

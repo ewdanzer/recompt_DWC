@@ -11,6 +11,7 @@
 #include "hunt.hpp"
 #include "personality.hpp"
 #include "practice.hpp"
+#include "routine.hpp"
 #include "titles.hpp"
 #include "training.hpp"
 
@@ -116,6 +117,7 @@ godot::String event_name(core::EventKind k) {
         case core::EventKind::NearDeath: return "near_death";
         case core::EventKind::Recovered: return "recovered";
         case core::EventKind::Cured: return "cured";
+        case core::EventKind::FeederEmpty: return "feeder_empty";
     }
     return "unknown";
 }
@@ -1599,7 +1601,7 @@ static bool stops_skip(const core::Event& e, const core::Farm& farm, bool clean_
         case core::EventKind::Ate:
         case core::EventKind::Cleaned: return false;
         case core::EventKind::Hungry: return farm.digimon.at(size_t(e.digimon)).satiety <= kSkipSatiety;
-        case core::EventKind::Soiled: return clean_before;
+        case core::EventKind::Soiled: return clean_before && farm.routine.cleaner == 0;  // else the machine sees to it
         default: return true;
     }
 }
@@ -2116,6 +2118,58 @@ godot::String FarmCore::move_home(int digimon, const godot::String& id) {
     });
 }
 
+namespace {
+
+constexpr std::array<std::pair<const char*, core::Machine>, 2> kMachines = {
+    {{"feeder", core::Machine::Feeder}, {"cleaner", core::Machine::Cleaner}}};
+
+const char* machine_refusal_name(core::MachineRefusal r) {
+    switch (r) {
+        case core::MachineRefusal::None: return "";
+        case core::MachineRefusal::TopLevel: return "top_level";
+        case core::MachineRefusal::RankTooLow: return "rank_too_low";
+        case core::MachineRefusal::NoMoney: return "no_money";
+    }
+    return "unknown";
+}
+
+}  // namespace
+
+godot::Array FarmCore::routine() const {
+    godot::Array out;
+    if (!started_ || !shop_data_) return out;
+    for (const auto& [id, machine] : kMachines) {
+        const uint32_t level = core::machine_level(farm_, machine), next = std::min(level + 1, core::kTopMachine);
+        godot::Dictionary one;
+        one["id"] = id;
+        one["level"] = level;
+        one["max"] = core::kTopMachine;
+        one["price"] = level < core::kTopMachine ? core::machine_price(machine, level) : 0u;
+        one["rank"] = core::machine_rank(level);
+        one["refusal"] = machine_refusal_name(core::can_improve(farm_, machine));
+        godot::PackedInt32Array rounds;
+        for (uint32_t i = 0; i < next; i++) rounds.push_back(int32_t(core::kRounds[i]));
+        rounds.sort();
+        one["rounds"] = rounds;
+        out.push_back(one);
+    }
+    return out;
+}
+
+godot::String FarmCore::improve_routine(const godot::String& id) {
+    if (!started_ || !shop_data_) return "no_data";
+    if (busy()) return "busy";
+    for (const auto& [name, machine] : kMachines) {
+        if (id != name) continue;
+        if (const core::MachineRefusal r = core::improve(farm_, machine); r != core::MachineRefusal::None)
+            return machine_refusal_name(r);
+        save();
+        emit_signal("snapshot_updated", snapshot());
+        return "";
+    }
+    return "no_such_machine";
+}
+
 godot::Dictionary FarmCore::kit_row(const core::ItemDef& d) const {
     godot::Dictionary one;
     one["id"] = str(d.id);
@@ -2331,6 +2385,8 @@ void FarmCore::_bind_methods() {
     ClassDB::bind_method(D_METHOD("cages"), &FarmCore::cages);
     ClassDB::bind_method(D_METHOD("buy_cage", "id"), &FarmCore::buy_cage);
     ClassDB::bind_method(D_METHOD("upgrade_cage", "id"), &FarmCore::upgrade_cage);
+    ClassDB::bind_method(D_METHOD("routine"), &FarmCore::routine);
+    ClassDB::bind_method(D_METHOD("improve_routine", "id"), &FarmCore::improve_routine);
     ClassDB::bind_method(D_METHOD("place_cage", "id"), &FarmCore::place_cage);
     ClassDB::bind_method(D_METHOD("store_cage", "id"), &FarmCore::store_cage);
     ClassDB::bind_method(D_METHOD("move_home", "digimon", "id"), &FarmCore::move_home);

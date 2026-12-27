@@ -841,4 +841,6 @@ O foco começa no botão Fechar.
    - personalidade que puxa a evolução (feito: docs/notes/personalidade.md). O que entrou: bravo e manso, movidos pelas lutas,
      pelo treino cansado, pelo carinho e pelo tratamento; os caminhos do atributo que combina ficam mais fáceis;
      a linha na ficha e o aviso no guia; e o save v10. O desenho e o plano são docs/desenho-remake-personalidade.md;
+   - rotina de cuidado (feito: docs/notes/rotina.md). O que entrou: o alimentador e a limpeza da fazenda, comprados e
+     melhorados na loja, com uma a três rondas por dia; e o save v11. O desenho é docs/desenho-remake-rotina.md;
    - Windows, e a web se o M0 aprovar.

@@ -93,6 +93,7 @@ std::string with_cages(std::string farm) {
                                                        "\"lonely\": 0, \"company\": 0, \"exposed\": 0, "
                                                        "\"legacy\": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], \"legacy_sp\": 0, \"fierce\": 0, \"gentle\": 0"}})
         farm.replace(farm.find(from), from.size(), to);
+    farm.insert(1, "\"routine\": {\"feeder\": 0, \"cleaner\": 0}, ");  // v11
     return farm;
 }
 const std::string kV7Rookie = "{" + kFarmFields + ", \"titles_won\": [], \"classification\": 0, \"items\": [{\"id\": \"shot_a\", \"count\": 20}, "
@@ -336,7 +337,7 @@ void test_v4_to_v5() {
     CHECK(p.outcome == LoadOutcome::Migrated && p.copy_before_migration == 4);
     CHECK(p.farm.items == (std::map<std::string, uint32_t>{{"shot_a", 20}, {"memory_card_32", 1}, {"normal_meat", 10}}));
     CHECK(p.farm.kit == std::vector<std::string>{"shot_a"});
-    CHECK(kSaveVersion == 10);
+    CHECK(kSaveVersion == 11);
 }
 
 // v6 -> v7 (docs/desenho-remake-cuidado-completo.md, "Dados e save"): the renown is the bond, the stress the fatigue.
@@ -361,6 +362,22 @@ void test_v6_to_v7() {
     expected.digimon[0].bond = 7;
     expected.digimon[0].fatigue = 40;
     CHECK(p.farm == expected && p.farm.digimon[0].stress == 0);  // and nothing else changed
+}
+
+// v10 -> v11 (docs/desenho-remake-rotina.md, "Onde"), and the machines through the file.
+void test_v10_to_v11() {
+    const std::string v10 = sealed(good_main(), [](json::Value& v) {
+        v.set("version", int64_t(10));
+        json::Value farm = *v.find("farm");
+        farm.erase("routine");
+        v.set("farm", farm);
+    });
+    const LoadPlan p = plan(v10, good_backup());
+    CHECK(p.outcome == LoadOutcome::Migrated && p.copy_before_migration == 10 && p.farm == slice_farm());
+    Farm kept = slice_farm();
+    kept.routine = {3, 1};
+    const LoadPlan again = plan(write_save(kept, 1, kMainAt), good_backup());
+    CHECK(again.outcome == LoadOutcome::Loaded && again.farm == kept);
 }
 
 // v9 -> v10 (docs/desenho-remake-personalidade.md, "Save v10"), and a personality through the file.
@@ -548,6 +565,7 @@ int main() {
     test_v7_to_v8();
     test_v8_to_v9();
     test_v9_to_v10();
+    test_v10_to_v11();
     test_items_and_kit();
     test_v3_fields();
     test_broken_main();

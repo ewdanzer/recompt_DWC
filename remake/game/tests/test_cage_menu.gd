@@ -101,16 +101,16 @@ func test_the_shop_sells_cages() -> bool:
 	var menu: ShopMenu = await _open("res://ui/shop_menu.tscn", core)
 	menu.show_tab("farm")
 	var s := menu.shown()
-	var ok := _check(s["groups"] == ["Cercados à venda", "Melhorar os seus"] and s["selected"] == "cage:volcano" and
+	var ok := _check(s["groups"] == ["Cercados à venda", "Melhorar os seus", "Rotina da fazenda"] and s["selected"] == "cage:volcano" and
 		s["rows"].map(func(r: Dictionary) -> String: return r["id"]) == ["cage:volcano", "cage:beach", "cage:zoo",
-			"cage:gym", "cage:empty_lot", "cage:playground"], s)
+			"cage:gym", "cage:empty_lot", "cage:playground", "routine:feeder", "routine:cleaner"], s)
 	ok = _check(s["description"] == "Espaço: 3 · cabem 6\nAgrada: Máquina, Dragão\nTreina: Ataque" and
 		s["rows"][2]["reason"] == "Rank 2 necessário" and s["rows"][3]["reason"] == "Vença: Bloom Cup" and
 		s["rows"][4]["reason"] == "Rank 6 necessário", s) and ok
 	await _press(menu, JOY_BUTTON_A)
 	s = menu.shown()
 	ok = _check(core.money() == 800 and s["selected"] == "cage:volcano" and s["refusal"].contains("Sem espaço") and
-		s["buy_disabled"] and s["rows"].size() == 6, s) and ok
+		s["buy_disabled"] and s["rows"].size() == 8, s) and ok
 	menu.select("cage:beach")
 	await _press(menu, JOY_BUTTON_A)
 	ok = _check(core.money() == 100, menu.shown()) and ok

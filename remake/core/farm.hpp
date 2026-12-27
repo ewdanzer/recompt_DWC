@@ -20,9 +20,10 @@ namespace remake::core {
 // (docs/desenho-remake-caca.md): Caught (digimon: the new one's index; species). The letters'
 // (docs/desenho-remake-cartas.md): Letter (outcome: the record that arrived). The health's
 // (docs/desenho-remake-cuidado-completo.md): Sick, NearDeath, Recovered (no longer near death), Cured (id: the item;
-// outcome 1 it worked, 0 it did not); Lost has outcome 1 when it was neglect.
+// outcome 1 it worked, 0 it did not). FeederEmpty: the feeder's round found no food (routine.hpp). Lost has outcome 1 when it was neglect.
 enum class EventKind { DayStarted, Hungry, Soiled, Ate, Cleaned, Trained, Evolved, Blocked, Extended, Lost, Hatched,
-                       Fought, TitleWon, RankUp, Rested, Woke, Qualified, Caught, Letter, Sick, NearDeath, Recovered, Cured };
+                       Fought, TitleWon, RankUp, Rested, Woke, Qualified, Caught, Letter, Sick, NearDeath, Recovered, Cured,
+                       FeederEmpty };
 
 inline constexpr uint32_t kNightCounters = 540;    // what the night adds to the stage clock and the waste counter
 inline constexpr uint32_t kHungerAfterMeal = 360;  // the next drop, in stage-clock units after the last point eaten
@@ -115,6 +116,12 @@ struct Mail {
     bool operator==(const Mail&) const = default;
 };
 
+// The levels of the farm's machines, 0 (none) to 3 (routine.hpp).
+struct Routine {
+    uint32_t feeder = 0, cleaner = 0;
+    bool operator==(const Routine&) const = default;
+};
+
 class Farm {
 public:
     Clock clock;
@@ -135,6 +142,7 @@ public:
     std::map<std::string, uint32_t> items;
     std::vector<std::string> kit;  // the items carried on a hunt, at most kKitSlots (shop.hpp), each once
     Mail mail;
+    Routine routine;
 
     // One portion of food (4 points) put down for this Digimon, as the original's food tool: the stock loses 1 at
     // once and the Digimon eats it within step.

@@ -37,7 +37,7 @@ std::optional<EventRun> begin_event(const Farm& f, const BattleData& data, std::
     run.event = e->index;
     run.team = team;
     run.strategies = strategies;
-    run.left_at = minute_of_day(f.clock);  // ov018:0x021175D8 keeps it as the farm is left
+    run.away.left_at = run.left_at = minute_of_day(f.clock);  // ov018:0x021175D8 keeps it as the farm is left
     return run;
 }
 

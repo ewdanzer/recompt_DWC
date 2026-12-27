@@ -257,6 +257,20 @@ void test_the_last_round_gives_no_recovery() {
     CHECK(run.over && run.won == 3 && f.digimon[0].hp == 200 && last.refusal == Refusal::None);
 }
 
+// Given up before any round: no time went by, so the machines missed nothing (docs/desenho-remake-rotina.md).
+void test_given_up_at_once() {
+    const BattleData d = data();
+    const GrowthData g = growth();
+    Farm f = farm();
+    f.routine = {3, 3};
+    for (Digimon& one : f.digimon) one.satiety = 1, one.food_on_floor = 0;
+    CHECK(minute_of_day(f.clock) > 480 && minute_of_day(f.clock) < 750);  // after 08:00's, well before 13:00's
+    EventRun run = begin(f, d, "event_qualifiers");
+    const uint32_t food = f.stock.food;
+    end_event(f, d, g, run);
+    CHECK(f.stock.food == food);
+}
+
 void test_a_lost_round_ends_it() {
     const BattleData d = data();
     const GrowthData g = growth();
@@ -423,6 +437,7 @@ int main() {
     test_the_round_opponent_is_drawn();
     test_a_won_round_recovers();
     test_the_last_round_gives_no_recovery();
+    test_given_up_at_once();
     test_a_lost_round_ends_it();
     test_winning_the_qualifiers();
     test_winning_the_championship();

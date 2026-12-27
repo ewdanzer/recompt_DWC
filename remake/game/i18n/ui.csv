@@ -669,3 +669,11 @@ PERSONALITY_VALUE,Fierce %d · Gentle %d,Bravo %d · Manso %d
 HINT_PERSONALITY,Battles and training while tired make it fierce; petting and treatment make it gentle.,Lutas e treino com cansaço o deixam bravo; carinho e tratamento o deixam manso.
 PERSONALITY_PULLS,Now it is drawn to the paths of the attribute %s and needs less for them.,Agora ele puxa para os caminhos do atributo %s e precisa de menos para eles.
 PULLED_PATH,suits it,combina com ele
+SHOP_ROUTINE,Farm routine,Rotina da fazenda
+ROUTINE_FEEDER,Feeder,Alimentador
+ROUTINE_CLEANER,Cleaner,Limpeza
+ROUTINE_FEEDER_DOES,Gives a portion of your food to each Digimon with room for it. It does not buy food.,Dá uma porção da sua comida a cada Digimon em que ela cabe. Não compra comida.
+ROUTINE_CLEANER_DOES,Takes the waste and the food gone bad from all the cages.,Tira a sujeira e a comida estragada de todos os cercados.
+ROUTINE_NEXT,At the next level: %s.,No próximo nível: %s.
+ROUTINE_NOW,Every day: %s.,Todo dia: %s.
+NOTICE_FEEDER_EMPTY,The feeder has no food: buy more in the shop,O alimentador está sem comida: compre mais na loja

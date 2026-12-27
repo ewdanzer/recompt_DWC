@@ -83,6 +83,7 @@
     {"id": "playground", "level": 0, "placed": true},
     {"id": "mini_infirmary", "level": 0, "placed": true}
   ],
+  "routine": {"feeder": 0, "cleaner": 0},
   "rank": 0,
   "classification": 0,
   "rng": "9e3779b97f4a7c15",

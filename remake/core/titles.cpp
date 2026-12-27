@@ -1,5 +1,7 @@
 #include "titles.hpp"
 
+#include "routine.hpp"
+
 #include <algorithm>
 #include <charconv>
 #include <set>
@@ -312,6 +314,7 @@ void injury_at_home(Farm& f, const std::vector<int32_t>& digimon) {
 
 void clock_away(Farm& f, uint32_t left_at, uint32_t ticks, AwayClock& away) {
     const uint32_t fought = battle_clock(ticks);
+    away.left_at = left_at;
     away.units = away_units(left_at, fought, away.units);
     // nothing writes the records' counters in the battle: no tick, no hunger, no HP back (battle_probe.py rewards)
     away.days_started += advance(f.clock, fought).days_started;
@@ -319,6 +322,7 @@ void clock_away(Farm& f, uint32_t left_at, uint32_t ticks, AwayClock& away) {
 
 void clock_away_minutes(Farm& f, uint32_t left_at, uint32_t minutes, AwayClock& away) {
     const uint32_t room = kDayEnd - std::min(left_at, kDayEnd);
+    away.left_at = left_at;
     away.units = uint32_t(std::min<uint64_t>(uint64_t(away.units) + minutes, room));
     away.days_started += advance(f.clock, minutes).days_started;
 }
@@ -331,6 +335,7 @@ std::vector<Event> back_at_base(Farm& f, const GrowthData& growth, const AwayClo
         for (size_t d = 0; d < f.digimon.size(); d++) pass_night(f, int32_t(d), events, &growth);
         grow_minute(f, growth, true, events);
     }
+    routine_missed(f, away.left_at, away.days_started > 0, events);
     return events;
 }
 

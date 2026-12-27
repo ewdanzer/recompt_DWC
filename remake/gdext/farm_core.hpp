@@ -215,6 +215,11 @@ public:
     // goes on the plot when it fits.
     godot::String buy_cage(const godot::String& id);
     godot::String upgrade_cage(const godot::String& id);
+    // The machines (core/routine.hpp): each as {id: "feeder" or "cleaner", level, max, price and rank of the next level,
+    // refusal, rounds: the minutes of the day of the next level's rounds (the top level's own)}; empty without the shop's
+    // data. improve_routine buys the next level: "", "no_data", "busy", "no_such_machine", or the refusal.
+    godot::Array routine() const;
+    godot::String improve_routine(const godot::String& id);
     godot::String place_cage(const godot::String& id);
     godot::String store_cage(const godot::String& id);
     godot::String move_home(int digimon, const godot::String& id);

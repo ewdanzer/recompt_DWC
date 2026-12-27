@@ -1,0 +1,35 @@
+# Rotina de cuidado — desenho
+
+A proposta P2 "alimentador e limpeza que se compram e melhoram; o cuidado manual continua dando bônus"
+(docs/plano-remake-hd2d.md, seção 5). Tudo aqui é inventado: o original só tem o Zoo e o Ranch, que já existem.
+
+## Regras
+
+- Duas máquinas para a fazenda toda: o **alimentador** e a **limpeza**. Cada uma vai do nível 0 (não tem) ao 3.
+- Cada nível é uma ronda a mais por dia: 08:00; depois também 18:00; depois também 13:00.
+- **Limpeza**: tira a sujeira e a comida estragada de todos os cercados. Vem antes da comida na mesma ronda.
+- **Alimentador**: dá uma porção do estoque a cada Digimon em que cabem 2 pontos ou mais e que não tem comida no chão.
+  O limite não é a fome (menos de 3), porque a noite nunca deixa a saciedade abaixo de 3: com ele, a ronda da manhã
+  não serviria ninguém.
+- Sem comida no estoque, o alimentador avisa, uma vez por ronda.
+- A ronda que cai durante uma luta ou uma caça é feita na volta, uma vez só, também quando a noite passou no meio.
+- **O que a mão ainda faz melhor**: carinho, proteína, remédio e curativo dão vínculo, força e personalidade; as máquinas
+  não dão nada disso, e nenhuma compra comida.
+- O Pular não para mais pela sujeira de quem tem a limpeza.
+
+| Nível | Rank | Alimentador | Limpeza |
+|---|---|---|---|
+| 1 | 0 | 1 500 | 1 000 |
+| 2 | 2 | 3 000 | 2 000 |
+| 3 | 4 | 6 000 | 4 000 |
+
+## Onde
+
+- Núcleo: `remake/core/routine.{hpp,cpp}`; a ronda entra em `Farm::step` e em `back_at_base`.
+- Loja, aba Fazenda, no fim: prateleira "Rotina da fazenda".
+- Save v11: `routine: {feeder, cleaner}`; as fazendas de antes começam sem máquinas.
+
+## Descartado
+
+- Uma máquina por cercado: mais compras e uma tela a mais para o mesmo efeito.
+- O alimentador comprar comida sozinho: gastaria dinheiro sem o jogador ver.

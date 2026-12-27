@@ -63,7 +63,7 @@ var _pen: Array[Dictionary] = []
 ## (docs/desenho-remake-som.md, "Que som onde").
 const EVENT_SOUNDS := {"ate": "TRAINING_SE_026_1", "cleaned": "TRAINING_SE_092_2", "cured": "TRAINING_SE_036_2",
 		"evolved": "STRM_TRAINING_029_1", "hatched": "DIGI_SE_102", "lost": "TRAINING_SE_072_1",
-		"sick": "DIGI_SE_032_4", "near_death": "DIGI_SE_032_4", "letter": "MENU_SE_010_2"}
+		"sick": "DIGI_SE_032_4", "near_death": "DIGI_SE_032_4", "feeder_empty": "DIGI_SE_032_4", "letter": "MENU_SE_010_2"}
 
 
 ## Starts the game behind the bridge; on failure the HUD shows why and the farm stays empty.
@@ -184,6 +184,8 @@ func _on_core_event(kind: String, digimon: int) -> void:
 		var list: Array = _core.snapshot().get("digimon", []) if _core else []
 		var weak: bool = digimon >= 0 and digimon < list.size() and list[digimon].get("weak_only", false)
 		show_notice(tr("NOTICE_WEAK" if kind == "near_death" and weak else HEALTH_NOTICES[kind]) % _name_before(digimon))
+	if kind == "feeder_empty":
+		show_notice(tr("NOTICE_FEEDER_EMPTY"))
 	if kind == "day_started" and day_label and _core:
 		day_label.text = tr("DAY_STARTED") % (day_index(_core.snapshot()) + 1)
 		day_label.visible = true

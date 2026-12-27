@@ -75,6 +75,7 @@ void injury_at_home(Farm&, const std::vector<int32_t>& digimon);
 // the days the clock started meanwhile.
 struct AwayClock {
     uint32_t units = 0, days_started = 0;
+    uint32_t left_at = 0;  // the minute of the day it left the base
     bool operator==(const AwayClock&) const = default;
 };
 // A battle of `ticks` away from the base, left at minute `left_at` of the day: its minutes on the clock while nothing
