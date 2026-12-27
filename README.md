@@ -54,6 +54,19 @@ python3 -m http.server -d build/web/site        # http://localhost:8000
 
 O [fluxo do GitHub Actions](.github/workflows/web.yml) faz o mesmo e publica no GitHub Pages, depois de conferir que nada do jogo vai junto. Para ligar: *Settings → Pages → Source: GitHub Actions*. Detalhes em [docs/plano-web.md](docs/plano-web.md).
 
+## O remake em HD-2D
+
+Um jogo novo, feito na Godot, com os Digimon, os números e a música tirados da sua ROM no primeiro uso: fazenda, caça com luta e scan, campeonatos, loja, cartas, fusão e Database. As regras são um núcleo próprio em C++ ([remake/core](remake/core)); não é a recompilação acima. O que já existe e o que falta está em [docs/plano-remake-hd2d.md](docs/plano-remake-hd2d.md).
+
+Para montar o pacote para Linux, com o build acima já feito:
+
+```
+bash tools/setup_godot.sh templates
+bash tools/package_remake.sh
+```
+
+O jogo sai em `build/remake-release/DWC-Remake-linux-x86_64/`, com um LEIA-ME; ele pede a sua ROM ao começar. Detalhes em [docs/notes/pacote-linux.md](docs/notes/pacote-linux.md). Para trocar desenhos e músicas: [remake/packs/README.md](remake/packs/README.md).
+
 ## Sua ROM
 
 Este repositório não contém nenhum dado do jogo. Você precisa da sua própria cópia, colocada em `rom/YDIE.nds`:
