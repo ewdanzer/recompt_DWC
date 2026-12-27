@@ -69,9 +69,16 @@ layout_mode = 2
 theme_type_variation = &"Chip"
 text = "MATCH_TEAM"
 
-[node name="Members" type="VBoxContainer" parent="Panel/Column/TeamPage"]
+[node name="MemberScroll" type="ScrollContainer" parent="Panel/Column/TeamPage"]
 unique_name_in_owner = true
 layout_mode = 2
+follow_focus = true
+horizontal_scroll_mode = 0
+
+[node name="Members" type="VBoxContainer" parent="Panel/Column/TeamPage/MemberScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
 theme_override_constants/separation = 8
 
 [node name="RivalsLabel" type="Label" parent="Panel/Column/TeamPage"]
@@ -100,6 +107,22 @@ visible = false
 custom_minimum_size = Vector2(220, 0)
 layout_mode = 2
 size_flags_horizontal = 0
+
+[node name="CodeButtons" type="HBoxContainer" parent="Panel/Column/TeamPage"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="CopyCode" type="Button" parent="Panel/Column/TeamPage/CodeButtons"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "CODE_COPY"
+
+[node name="PasteCode" type="Button" parent="Panel/Column/TeamPage/CodeButtons"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "CODE_PASTE"
 
 [node name="Hint" type="Label" parent="Panel/Column"]
 unique_name_in_owner = true

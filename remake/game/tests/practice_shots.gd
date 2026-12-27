@@ -40,6 +40,18 @@ func _process(_delta: float) -> void:
 		return
 	_frame += 1
 	match _frame:
+		4:
+			_farm.open_match()  # the friend's page, with the farm's own two as the friend's
+			var friend: MatchMenu = _farm.match_menu
+			var code: String = _farm.core.team_code([0, 1], [])
+			friend.read_clipboard = func() -> String: return code
+			friend.choose("friend")
+			friend.paste_code()
+		14:
+			await _shot("friend_page")
+			_report("friend_panel", _farm.match_menu.get_node("%Panel"))
+			_farm.match_menu.back()
+			_farm.match_menu.close()
 		20:
 			_farm.open_match()
 			var menu: MatchMenu = _farm.match_menu

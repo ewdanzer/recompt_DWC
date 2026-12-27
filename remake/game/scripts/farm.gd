@@ -82,6 +82,7 @@ func _ready() -> void:
 	mail_menu.sold.connect(_on_digimon_sold)
 	match_menu.battle_started.connect(_on_battle_started)
 	match_menu.replay_started.connect(_on_replay_started)
+	match_menu.rivals_read.connect(_extract_missing)
 	gate_menu.hunt_started.connect(_on_hunt_started)
 	director.time_changed.connect(sky.apply)
 	sky.apply(720)

@@ -537,7 +537,7 @@ def cages(godot, project, work):
                   f"the {panel} ({x:.0f}, {y:.0f}, {pw:.0f}x{ph:.0f}) is inside the picture")
 
 
-PRACTICE_SHOTS = ["practice_page", "practice_battle", "practice_result"]
+PRACTICE_SHOTS = ["friend_page", "practice_page", "practice_battle", "practice_result"]
 
 
 def practice(godot, project, work):
@@ -568,7 +568,7 @@ def practice(godot, project, work):
     for a, b in zip(PRACTICE_SHOTS, PRACTICE_SHOTS[1:]):
         if a in pictures and b in pictures and pictures[a][:2] == pictures[b][:2]:
             check(pictures[a][3] != pictures[b][3], f"{b}.png differs from {a}.png")
-    for panel in ("match_panel", "result_panel"):
+    for panel in ("friend_panel", "match_panel", "result_panel"):
         rects = [tuple(float(v) for v in line.split()[2:6]) for line in r.stdout.splitlines()
                  if line.startswith(f"ui {panel} ")]
         check(len(rects) == 1, f"the scene reports where the {panel} is ({rects})")

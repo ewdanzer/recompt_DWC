@@ -17,7 +17,7 @@
 namespace remake::core {
 
 enum class EntryRefusal { None, NoSuchOffer, NotToday, Closed, NoTeam, TooMany, Repeated, NoSuchDigimon, IsEgg,
-                          Unwell, Resting, Stage, NoBattleData, NoMoney, NoData, NotQualified, NoSuchField };
+                          Unwell, Resting, Stage, NoBattleData, NoMoney, NoData, NotQualified, NoSuchField, NoCode };
 
 inline constexpr uint32_t kFirstBattleStage = 2;  // ov010:0x0211798C: a Digimon of stage 2 or more can fight
 inline constexpr uint32_t kTopTitleRank = 7;      // ov008:0x02114B48 raises the rank only below 7

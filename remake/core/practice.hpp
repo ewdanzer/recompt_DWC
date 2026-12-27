@@ -49,6 +49,19 @@ std::optional<BattleSetup> prepare_practice(const Farm&, const BattleData&, cons
 // (side 0's, then side 1's, in setup order) as the battle left them, before its minutes run.
 CommandResult finish_practice(Farm&, const BattleData&, const GrowthData&, const BattleSetup&, const BattleResult&,
                               std::vector<Digimon>* after_rewards = nullptr);
+// The battle against a friend's team, read from its code (invented: docs/desenho-remake-codigos.md): the practice's
+// kind and end, with the rewards to the farm's team only.
+inline constexpr std::string_view kFriendOffer = "friend";
+// Checked in this order: NoData; the team (NoTeam, TooMany, Repeated, then each Digimon as in can_practice); no rivals
+// or more than kPracticeTeam (NoCode); NoSuchField.
+EntryRefusal can_friend(const Farm&, const BattleData&, const std::vector<uint32_t>& team,
+                        const std::vector<Combatant>& rivals, uint32_t field);
+std::optional<BattleSetup> prepare_friend(const Farm&, const BattleData&, const std::vector<uint32_t>& team,
+                                          const std::vector<Strategy>& strategies, const std::vector<Combatant>& rivals,
+                                          uint32_t field, EntryRefusal& why);
+// As finish_practice, with side 0's Digimon alone (`after_rewards` still has a record per fighter, blank for a rival).
+CommandResult finish_friend(Farm&, const BattleData&, const GrowthData&, const BattleSetup&, const BattleResult&,
+                            std::vector<Digimon>* after_rewards = nullptr);
 // How `field` treats `d`'s species (the field table's row of its type, docs/rom-facts.md "Luta", step 5): 1 when it
 // favors it (its hits +20 %), -1 when it hinders it (it takes 20 % more), 0 otherwise, for a species without battle
 // data and for a field past the table.

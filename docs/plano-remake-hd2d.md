@@ -843,4 +843,6 @@ O foco começa no botão Fechar.
      a linha na ficha e o aviso no guia; e o save v10. O desenho e o plano são docs/desenho-remake-personalidade.md;
    - rotina de cuidado (feito: docs/notes/rotina.md). O que entrou: o alimentador e a limpeza da fazenda, comprados e
      melhorados na loja, com uma a três rondas por dia; e o save v11. O desenho é docs/desenho-remake-rotina.md;
+   - códigos de time em texto (feito: docs/notes/codigos.md). O que entrou: a luta com amigo, com o time dele colado como
+     texto, sem servidor; e a lista de Digimon do menu de lutas, que rola. O desenho é docs/desenho-remake-codigos.md;
    - Windows, e a web se o M0 aprovar.

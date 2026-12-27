@@ -11,6 +11,7 @@
 #include "hunt.hpp"
 #include "personality.hpp"
 #include "practice.hpp"
+#include "team_code.hpp"
 #include "routine.hpp"
 #include "titles.hpp"
 #include "training.hpp"
@@ -194,6 +195,7 @@ godot::String entry_refusal_name(core::EntryRefusal r) {
         case core::EntryRefusal::NoData: return "no_data";
         case core::EntryRefusal::NotQualified: return "not_qualified";
         case core::EntryRefusal::NoSuchField: return "no_such_field";
+        case core::EntryRefusal::NoCode: return "no_code";
     }
     return "unknown";
 }
@@ -885,16 +887,18 @@ godot::Dictionary FarmCore::offer_row(const core::Offer& o) {
                                                            : core::can_enter(farm_, *battle_data_, o.id, {0});
     one["refusal"] = entry_refusal_name(why);
     godot::Array rivals;
-    for (const std::string& id : species) {
-        godot::Dictionary r;
-        const core::Species* s = table().find(table().resolve(id));
-        r["species"] = str(id);
-        r["name"] = s ? str(s->name) : str(id);
-        r["sprite_base"] = s ? str(s->sprite_base) : godot::String();
-        rivals.push_back(r);
-    }
+    for (const std::string& id : species) rivals.push_back(rival_row(id));
     one["rivals"] = rivals;
     return one;
+}
+
+godot::Dictionary FarmCore::rival_row(const std::string& id) {
+    godot::Dictionary r;
+    const core::Species* s = table().find(table().resolve(id));
+    r["species"] = str(id);
+    r["name"] = s ? str(s->name) : str(id);
+    r["sprite_base"] = s ? str(s->sprite_base) : godot::String();
+    return r;
 }
 
 godot::Array FarmCore::offers() {
@@ -912,6 +916,23 @@ godot::Array FarmCore::offers() {
         if (core::digimon_refusal(farm_, *battle_data_, i, core::kFirstBattleStage, core::kPracticeMaxStage) ==
             core::EntryRefusal::None)
             able.push_back(i);
+    // the friend's battle (docs/desenho-remake-codigos.md): the first one that may fight, or why the first cannot
+    godot::Dictionary with_friend;
+    with_friend["id"] = str(std::string(core::kFriendOffer));
+    with_friend["friend"] = true;
+    with_friend["name"] = "";
+    with_friend["fields"] = battle_data_->tables().fields;
+    with_friend["min_stage"] = core::kFirstBattleStage;
+    with_friend["max_stage"] = core::kPracticeMaxStage;
+    godot::PackedInt32Array team;
+    if (!able.empty()) team.push_back(int32_t(able[0]));
+    with_friend["team"] = team;
+    with_friend["refusal"] = entry_refusal_name(
+        !able.empty()            ? core::EntryRefusal::None
+        : farm_.digimon.empty() ? core::EntryRefusal::NoTeam
+                                : core::digimon_refusal(farm_, *battle_data_, 0, core::kFirstBattleStage,
+                                                        core::kPracticeMaxStage));
+    out.push_back(with_friend);
     godot::Dictionary practice;
     practice["id"] = str(std::string(core::kPracticeOffer));
     practice["practice"] = true;
@@ -966,10 +987,14 @@ BattleCore* FarmCore::begin_practice(const godot::PackedInt32Array& blue, const 
         last_error_ = entry_refusal_name(why);
         return nullptr;
     }
+    return start_unpaid(*setup, core::kPracticeOffer);
+}
+
+BattleCore* FarmCore::start_unpaid(const core::BattleSetup& setup, std::string_view offer) {
     BattleCore* battle = memnew(BattleCore);
     std::string error;
-    const std::string offer(core::kPracticeOffer);
-    if (!battle->setup(battle_data_, growth_->rules(), *setup, offer, next_battle_token_, labels_of(*setup), error)) {
+    if (!battle->setup(battle_data_, growth_->rules(), setup, std::string(offer), next_battle_token_, labels_of(setup),
+                       error)) {
         memdelete(battle);
         last_error_ = str(error);
         return nullptr;
@@ -977,6 +1002,85 @@ BattleCore* FarmCore::begin_practice(const godot::PackedInt32Array& blue, const 
     battle_token_ = next_battle_token_++;
     paused_ = true;
     return battle;
+}
+
+namespace {
+const char* code_refusal_name(core::CodeRefusal r) {
+    switch (r) {
+        case core::CodeRefusal::None: return "";
+        case core::CodeRefusal::Empty: return "empty";
+        case core::CodeRefusal::NotACode: return "not_a_code";
+        case core::CodeRefusal::Newer: return "newer";
+        case core::CodeRefusal::Damaged: return "damaged";
+        case core::CodeRefusal::UnknownSpecies: return "unknown_species";
+    }
+    return "damaged";
+}
+}  // namespace
+
+godot::String FarmCore::team_code(const godot::PackedInt32Array& team, const godot::PackedStringArray& strategies) const {
+    const std::optional<std::vector<uint32_t>> m = members(team);
+    const std::optional<std::vector<core::Strategy>> s = strategies_of(strategies);
+    if (!started_ || !battle_data_ || !battle_data_->loaded() || !m || !s) return "";
+    for (const uint32_t i : *m)  // a code the friend's game would refuse is not given
+        if (core::digimon_refusal(farm_, *battle_data_, i, core::kFirstBattleStage, core::kPracticeMaxStage) !=
+            core::EntryRefusal::None)
+            return "";
+    return str(core::write_team_code(core::player_side(farm_, *m, *s)));
+}
+
+godot::Dictionary FarmCore::read_team_code(const godot::String& code) {
+    godot::Dictionary out;
+    godot::Array rivals;
+    out["rivals"] = rivals;
+    if (!battle_data_ || !battle_data_->loaded()) {
+        out["refusal"] = "no_data";
+        return out;
+    }
+    const core::ReadTeam read = core::read_team_code(utf8(code), *battle_data_);
+    out["refusal"] = code_refusal_name(read.refusal);
+    for (const core::Combatant& c : read.team) rivals.push_back(rival_row(c.species));
+    return out;
+}
+
+godot::String FarmCore::can_friend(const godot::PackedInt32Array& team, const godot::String& code, int field) const {
+    if (!battle_data_ || !battle_data_->loaded()) return entry_refusal_name(core::EntryRefusal::NoData);
+    const std::optional<std::vector<uint32_t>> m = members(team);
+    if (!m) return entry_refusal_name(core::EntryRefusal::NoSuchDigimon);
+    if (field < 0) return entry_refusal_name(core::EntryRefusal::NoSuchField);
+    return entry_refusal_name(core::can_friend(farm_, *battle_data_, *m,
+                                               core::read_team_code(utf8(code), *battle_data_).team, uint32_t(field)));
+}
+
+BattleCore* FarmCore::begin_friend(const godot::PackedInt32Array& team, const godot::PackedStringArray& strategies,
+                                   const godot::String& code, int field) {
+    if (busy()) {
+        last_error_ = "busy";
+        return nullptr;
+    }
+    if (!started_ || !battle_data_ || !battle_data_->loaded() || !growth_) {
+        last_error_ = entry_refusal_name(core::EntryRefusal::NoData);
+        return nullptr;
+    }
+    const godot::String refusal = can_friend(team, code, field);
+    if (!refusal.is_empty()) {
+        last_error_ = refusal;
+        return nullptr;
+    }
+    const std::optional<std::vector<core::Strategy>> chosen = strategies_of(strategies);
+    if (!chosen) {
+        last_error_ = "unknown strategy";
+        return nullptr;
+    }
+    core::EntryRefusal why = core::EntryRefusal::None;
+    const std::optional<core::BattleSetup> setup =
+        core::prepare_friend(farm_, *battle_data_, *members(team), *chosen,
+                             core::read_team_code(utf8(code), *battle_data_).team, uint32_t(field), why);
+    if (!setup) {
+        last_error_ = entry_refusal_name(why);
+        return nullptr;
+    }
+    return start_unpaid(*setup, core::kFriendOffer);
 }
 
 godot::PackedInt32Array FarmCore::field_marks(int field) const {
@@ -992,13 +1096,14 @@ godot::Dictionary FarmCore::finish_practice(BattleCore* battle, godot::Dictionar
     const core::BattleResult result = *battle->final_result();
     const std::vector<std::string> before = species_now();
     std::vector<core::Digimon> after_rewards;  // what the battle did, before a deadline in its minutes changes it
-    core::CommandResult r = core::finish_practice(farm_, *battle_data_, *growth_, battle->battle_setup(), result,
-                                                  &after_rewards);
+    const bool with_friend = battle->offer() == core::kFriendOffer;
+    core::CommandResult r = (with_friend ? core::finish_friend : core::finish_practice)(
+        farm_, *battle_data_, *growth_, battle->battle_setup(), result, &after_rewards);
     if (r.refusal == core::Refusal::None) mail_home(r.events);
     battle_token_ = 0;
     paused_ = false;
     out["refusal"] = refusal_name(r.refusal);
-    out["practice"] = true;
+    out["practice"] = !with_friend;
     out["won"] = result.player_won;
     out["time_up"] = result.time_up;
     if (r.refusal != core::Refusal::None) return out;
@@ -1111,7 +1216,7 @@ godot::Dictionary FarmCore::finish_battle(BattleCore* battle) {
     out["qualified"] = "";
     if (!battle || !battle_token_ || battle->token() != battle_token_ || event_) return out;
     if (!battle->is_over()) battle->skip();
-    if (battle->offer() == core::kPracticeOffer) return growth_ ? finish_practice(battle, out) : out;
+    if (battle->offer() == core::kPracticeOffer || battle->offer() == core::kFriendOffer) return growth_ ? finish_practice(battle, out) : out;
     const core::BattleResult result = *battle->final_result();
     // the offer as it stands before the end changes the farm: its fee, prize and whether it is a title
     std::optional<core::Offer> offer = core::challenge_offer(farm_, *battle_data_, battle->offer());
@@ -1474,6 +1579,8 @@ godot::String FarmCore::rematch_refusal() const {
     if (!last_battle_) return entry_refusal_name(core::EntryRefusal::NoSuchOffer);
     const core::BattleSetup& s = last_battle_->setup;
     if (last_battle_->offer == core::kPracticeOffer) return can_practice(team_of(s.sides[0]), team_of(s.sides[1]), int(s.field));
+    if (last_battle_->offer == core::kFriendOffer)
+        return can_friend(team_of(s.sides[0]), str(core::write_team_code(s.sides[1])), int(s.field));
     // the free teams keep their ids from one day to the next, with others in them
     if (last_battle_->day != std::pair<uint32_t, uint32_t>{farm_.clock.year, farm_.clock.days})
         return entry_refusal_name(core::EntryRefusal::NotToday);
@@ -1490,6 +1597,9 @@ BattleCore* FarmCore::rematch() {
     if (last_battle_->offer == core::kPracticeOffer)
         return begin_practice(team_of(s.sides[0]), team_of(s.sides[1]), strategies_in(s.sides[0]), strategies_in(s.sides[1]),
                               int(s.field));
+    if (last_battle_->offer == core::kFriendOffer)
+        return begin_friend(team_of(s.sides[0]), strategies_in(s.sides[0]), str(core::write_team_code(s.sides[1])),
+                            int(s.field));
     return begin_battle(str(last_battle_->offer), team_of(s.sides[0]), strategies_in(s.sides[0]));
 }
 
@@ -2356,6 +2466,10 @@ void FarmCore::_bind_methods() {
     ClassDB::bind_method(D_METHOD("can_enter", "offer", "team"), &FarmCore::can_enter);
     ClassDB::bind_method(D_METHOD("begin_battle", "offer", "team", "strategies"), &FarmCore::begin_battle);
     ClassDB::bind_method(D_METHOD("finish_battle", "battle"), &FarmCore::finish_battle);
+    ClassDB::bind_method(D_METHOD("team_code", "team", "strategies"), &FarmCore::team_code);
+    ClassDB::bind_method(D_METHOD("read_team_code", "code"), &FarmCore::read_team_code);
+    ClassDB::bind_method(D_METHOD("can_friend", "team", "code", "field"), &FarmCore::can_friend);
+    ClassDB::bind_method(D_METHOD("begin_friend", "team", "strategies", "code", "field"), &FarmCore::begin_friend);
     ClassDB::bind_method(D_METHOD("can_practice", "blue", "red", "field"), &FarmCore::can_practice);
     ClassDB::bind_method(D_METHOD("begin_practice", "blue", "red", "blue_strategies", "red_strategies", "field"),
                          &FarmCore::begin_practice);

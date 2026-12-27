@@ -73,6 +73,7 @@ add_library(remake_core STATIC
   core/battle.cpp
   core/titles.cpp
   core/practice.cpp
+  core/team_code.cpp
   core/events.cpp
   core/hunt_data.cpp
   core/hunt.cpp
@@ -129,6 +130,9 @@ if(YDIE_BUILD_TESTS)
   add_executable(test_titles core/tests/test_titles.cpp)
   target_link_libraries(test_titles PRIVATE remake_core)
   add_test(NAME remake_core_titles COMMAND test_titles)
+  add_executable(test_team_code core/tests/test_team_code.cpp)
+  target_link_libraries(test_team_code PRIVATE remake_core)
+  add_test(NAME remake_core_team_code COMMAND test_team_code)
   add_executable(test_practice core/tests/test_practice.cpp)
   target_link_libraries(test_practice PRIVATE remake_core)
   add_test(NAME remake_core_practice COMMAND test_practice)

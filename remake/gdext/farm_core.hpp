@@ -132,6 +132,16 @@ public:
     // "" or the refusal in lower case: can_enter's, and "no_such_field" (a negative field too).
     godot::String can_practice(const godot::PackedInt32Array& blue, const godot::PackedInt32Array& red,
                                int field) const;
+    // A team as text and the battle against a friend's (docs/desenho-remake-codigos.md; core: team_code.hpp, practice.hpp).
+    // offers() has its entry before the practice's: {"id": "friend", "friend": true, "fields", "team": [the first that
+    // may fight], ...}. team_code: "" when a Digimon of the team could not fight. read_team_code: {"refusal": "",
+    // "empty", "not_a_code", "newer", "damaged", "unknown_species" or "no_data", "rivals": as an offer's}.
+    // finish_battle ends it as a practice, with "practice": false and the farm's fighters only.
+    godot::String team_code(const godot::PackedInt32Array& team, const godot::PackedStringArray& strategies) const;
+    godot::Dictionary read_team_code(const godot::String& code);
+    godot::String can_friend(const godot::PackedInt32Array& team, const godot::String& code, int field) const;
+    BattleCore* begin_friend(const godot::PackedInt32Array& team, const godot::PackedStringArray& strategies,
+                             const godot::String& code, int field);
     // The practice as it starts now, as begin_battle starts a battle (busy, the farm paused, the offer "practice").
     BattleCore* begin_practice(const godot::PackedInt32Array& blue, const godot::PackedInt32Array& red,
                                const godot::PackedStringArray& blue_strategies,
@@ -278,6 +288,9 @@ private:
     godot::Dictionary offer_row(const core::Offer&);  // offers()'s
     void mail_home(std::vector<core::Event>&);        // core::back_home, with the letters' data
     const core::BattleData& battle_or_none() const;
+    godot::Dictionary rival_row(const std::string& species);
+    // Starts a battle that costs and pays nothing (busy, the farm paused), under `offer`.
+    BattleCore* start_unpaid(const core::BattleSetup& setup, std::string_view offer);
     godot::Dictionary finish_practice(BattleCore* battle, godot::Dictionary out);  // finish_battle's practice end
     void reload_growth();  // over the current table, from the growth texts
     void reload_battle();  // over the current table, from the battle texts

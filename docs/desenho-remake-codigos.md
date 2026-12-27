@@ -1,0 +1,53 @@
+# Desenho — Códigos de time em texto
+
+Item P3 da tabela "Senhas de luta" (docs/plano-remake-hd2d.md, seção 5). O original troca senhas e luta pela rede; o
+remake troca um texto, sem servidor.
+
+## O que o jogador faz
+
+- No menu de lutas, a linha **Luta com amigo** (antes da luta de treino) existe todos os dias, a qualquer hora.
+- A página mostra os seus Digimon e estratégias, o time do amigo, o campo e dois botões:
+  - **Copiar o código do meu time**: os escolhidos (1 a 3), com as estratégias, vão para a área de transferência.
+  - **Colar o código do amigo**: lê a área de transferência e mostra o time, ou diz por que não serve.
+- Lutar começa a luta contra a cópia do time do amigo, comandada pelo jogo. O amigo não precisa estar jogando.
+
+## Regras
+
+- O código leva, por Digimon: espécie (o ID em texto), HP e TP máximos, os quatro atributos, os cinco AP, os dois SP, a
+  estratégia e a natureza. Não leva nome de jogador, fazenda nem data.
+- O rival entra com HP e TP cheios e sem a força da proteína.
+- As regras do fim são as da luta de treino (tipo 5), só para o seu time: a luta e a vitória contam, com o cansaço e o
+  ferimento em casa. Sem inscrição, prêmio, fama, título ou rank. Assim, um código inventado não rende dinheiro.
+- Quem entra: as recusas da luta livre (estágio 2 ou mais, saudável, acordado).
+- O time colado vale enquanto o jogo está aberto. O save não muda.
+- Rever e Revanche funcionam. A revanche leva o mesmo time do amigo.
+
+## O formato
+
+`DWC1-` e base32 de Crockford (sem I, L, O, U) em grupos de 5 separados por `-`. Na leitura, maiúsculas, espaços, quebras de
+linha e `-` não importam; `O` vale 0, e `I` e `L` valem 1. Até 2 000 caracteres.
+
+Os bytes: a quantidade (1 a 3); por Digimon, o tamanho e o texto do ID, e os números em varint (AP em zigue-zague); no
+fim, o CRC-32 do que veio antes, com o byte menor primeiro. O número depois de `DWC` é a versão do formato.
+
+Recusas, nesta ordem: vazio; não é um código; versão mais nova; estragado (caractere, CRC, tamanho, valor fora dos
+limites); espécie que este jogo não tem ou que não luta.
+
+Limites: HP 1 a 9999; TP e atributos 0 a 9999; AP -9999 a 9999; SP 0 a 29; natureza 0 a 7. A escrita corta nos limites, para que
+o código do próprio jogo sempre seja lido.
+
+## Caminhos considerados
+
+1. **Texto com o ID da espécie** (escolhido): serve também para espécies de pacotes, e o tamanho não atrapalha quem cola.
+2. **O número da espécie na ROM:** código mais curto, mas as espécies novas do remake não têm número.
+3. **A semente junto, para os dois verem a mesma luta:** pediria os dois times nos dois lados. Fica fora.
+
+## Fora
+
+Digitar o código com o controle; guardar códigos de amigos; QR; nome do jogador; luta ao vivo.
+
+## Plano
+
+1. Núcleo: `core/team_code.*` (escrever e ler), `core/practice.*` (`can_friend`, `prepare_friend`, `finish_friend`).
+2. Ponte: `team_code`, `read_team_code`, `can_friend`, `begin_friend`, a linha em `offers()`, fim e revanche.
+3. Menu, resultado e textos. 4. Suíte, revisão, notas e commit.

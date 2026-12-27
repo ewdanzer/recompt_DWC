@@ -280,9 +280,63 @@ void test_refused_when_no_longer_valid() {
     CHECK(r.refusal == Refusal::NotEntered && f == before);
 }
 
+std::vector<Combatant> rivals(const Farm& f) {
+    std::vector<Combatant> out = player_side(f, {1}, {});
+    out[0].digimon = -1;
+    return out;
+}
+
+void test_friend_refusals() {
+    const BattleData d = data();
+    Farm f = farm(4);
+    const auto r = rivals(f);
+    CHECK(can_friend(f, d, {0}, r, 0) == EntryRefusal::None);
+    CHECK(can_friend(f, d, {}, r, 0) == EntryRefusal::NoTeam);
+    CHECK(can_friend(f, d, {0, 1, 2, 3}, r, 0) == EntryRefusal::TooMany);
+    CHECK(can_friend(f, d, {0, 0}, r, 0) == EntryRefusal::Repeated);
+    CHECK(can_friend(f, d, {99}, r, 0) == EntryRefusal::NoSuchDigimon);
+    CHECK(can_friend(f, d, {0}, {}, 0) == EntryRefusal::NoCode);
+    CHECK(can_friend(f, d, {0}, {r[0], r[0], r[0], r[0]}, 0) == EntryRefusal::NoCode);
+    CHECK(can_friend(f, d, {0}, r, 99) == EntryRefusal::NoSuchField);
+    f.digimon[0].injured = true;
+    CHECK(can_friend(f, d, {0}, {}, 0) == EntryRefusal::Unwell);
+}
+
+void test_friend_battle() {
+    const BattleData d = data();
+    const GrowthData g = growth();
+    Farm f = farm();
+    auto foe = rivals(f);
+    foe[0].digimon = 1;  // whatever it says, it is not the farm's
+    const Farm before = f;
+    EntryRefusal why = EntryRefusal::NoData;
+    const auto s = prepare_friend(f, d, {0}, {Strategy::Special}, foe, 2, why);
+    CHECK(s && why == EntryRefusal::None && f == before);
+    if (!s) return;
+    CHECK(s->sides[0].size() == 1 && s->sides[0][0].digimon == 0 && s->sides[0][0].strategy == Strategy::Special);
+    CHECK(s->sides[1].size() == 1 && s->sides[1][0].species == "numemon" && s->sides[1][0].digimon == -1);
+    CHECK(s->kind == kPracticeKind && s->field == 2);
+    uint64_t peek = f.rng;
+    CHECK(s->seed == Rng{peek}.next());
+    BattleResult r = ends(true);
+    r.rival[0].digimon = -1;
+    std::vector<Digimon> after;
+    CHECK(finish_friend(f, d, g, *s, r, &after).refusal == Refusal::None);
+    CHECK(f.digimon[0].wins == before.digimon[0].wins + 1 && f.digimon[0].bond == before.digimon[0].bond);
+    CHECK(f.digimon[1].battles == before.digimon[1].battles && f.digimon[1].fatigue == before.digimon[1].fatigue);
+    CHECK(f.money == before.money && f.rank == before.rank && f.clock.minutes > before.clock.minutes);
+    CHECK(after.size() == 2 && after[0].wins == before.digimon[0].wins + 1);
+    Farm hurt = before;
+    hurt.digimon[0].injured = true;
+    const Farm same = hurt;
+    CHECK(finish_friend(hurt, d, g, *s, r).refusal == Refusal::NotEntered && hurt == same);
+}
+
 }  // namespace
 
 int main() {
+    test_friend_refusals();
+    test_friend_battle();
     test_both_teams_rewarded();
     test_red_wins_at_time_up();
     test_the_same_steps_as_by_hand();

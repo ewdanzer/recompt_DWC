@@ -677,3 +677,19 @@ ROUTINE_CLEANER_DOES,Takes the waste and the food gone bad from all the cages.,T
 ROUTINE_NEXT,At the next level: %s.,No próximo nível: %s.
 ROUTINE_NOW,Every day: %s.,Todo dia: %s.
 NOTICE_FEEDER_EMPTY,The feeder has no food: buy more in the shop,O alimentador está sem comida: compre mais na loja
+MATCH_FRIEND,Friend Battle,Luta com amigo
+MATCH_FRIEND_LINE,Against a friend's team · no prize,Contra o time de um amigo · sem prêmio
+ENTRY_NO_CODE,Paste a friend's code first,Cole antes o código de um amigo
+CODE_COPY,Copy my team's code,Copiar o código do meu time
+CODE_PASTE,Paste a friend's code,Colar o código do amigo
+CODE_ABOUT,Send your team's code to a friend and paste theirs here.,Mande o código do seu time a um amigo e cole aqui o dele.
+CODE_COPIED,Code copied: paste it in a message to your friend.,Código copiado: cole numa mensagem para o seu amigo.
+CODE_PASTED,Your friend's team is ready.,O time do seu amigo está pronto.
+CODE_NO_TEAM,Choose 1 to 3 Digimon that can fight.,Escolha de 1 a 3 Digimon que possam lutar.
+CODE_EMPTY,There is no text to paste.,Não há texto para colar.
+CODE_NOT_ONE,That text is not a team code.,Esse texto não é um código de time.
+CODE_NEWER,That code is from a newer version of the game.,Esse código é de uma versão mais nova do jogo.
+CODE_DAMAGED,That code is damaged: copy it whole and try again.,Esse código está estragado: copie-o inteiro e tente de novo.
+CODE_UNKNOWN_SPECIES,That team has a Digimon this game does not know.,Esse time tem um Digimon que este jogo não conhece.
+HINT_COPY_CODE,The Digimon chosen go in the code with their strategies,Os Digimon escolhidos vão no código com as estratégias
+HINT_PASTE_CODE,Reads the code you copied from the message,Lê o código que você copiou da mensagem
