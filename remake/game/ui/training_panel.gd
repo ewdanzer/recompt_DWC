@@ -57,6 +57,7 @@ func open(core: FarmCore, digimon_index: int) -> void:
 		button.text = name if int(f["level"]) == 0 else tr("FACILITY_LEVEL") % [name, int(f["level"])]
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var id := String(f["id"])
+		button.set_meta("id", id)
 		button.focus_entered.connect(func() -> void: _show_facility(id))
 		button.mouse_entered.connect(button.grab_focus)
 		button.pressed.connect(func() -> void: _accept.grab_focus())
@@ -81,7 +82,11 @@ func open(core: FarmCore, digimon_index: int) -> void:
 		_back.grab_focus()
 		_hint.text = _accept.tooltip_text
 	else:
-		buttons[0].grab_focus()  # its focus_entered shows the preview
+		var at := 0  # the facility of the last time, whichever the Digimon (docs/desenho-remake-cursor.md)
+		for i in buttons.size():
+			if buttons[i].get_meta("id") == _facility:
+				at = i
+		buttons[at].grab_focus()  # its focus_entered shows the preview
 
 
 ## The texts on the panel: what the player reads.

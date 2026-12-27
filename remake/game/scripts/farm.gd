@@ -79,6 +79,7 @@ func _ready() -> void:
 	clock_bar.hold.connect(hold)
 	clock_bar.skip.connect(skip)
 	mail_menu.challenge_accepted.connect(_on_challenge_accepted)
+	mail_menu.sold.connect(_on_digimon_sold)
 	match_menu.battle_started.connect(_on_battle_started)
 	match_menu.replay_started.connect(_on_replay_started)
 	gate_menu.hunt_started.connect(_on_hunt_started)
@@ -156,15 +157,26 @@ static func render_at_1080p(window: Window) -> void:
 	window.content_scale_size = Vector2i(1920, 1080)
 
 
-## Opens the sheet of farm.digimon[index] (-1: the first), if there is one; L and R then go round the others.
+## Opens the sheet of farm.digimon[index] (-1: the one of the last time, else the first), if there is one; L and R then go round the others.
 func open_status(index := -1) -> void:
 	var list: Array = director.last_snapshot.get("digimon", [])
-	var i := maxi(index, 0)
+	var i := index
+	if i < 0:
+		i = status_menu.digimon_index if status_menu.digimon_index < list.size() else 0
 	if i >= list.size() or _menu_open():
 		return
 	status_menu.digimon_index = i
 	status_menu.digimon_count = list.size()
 	status_menu.show_digimon(list[i], director.minute_of_day, FarmDirector.day_index(director.last_snapshot))
+
+
+## What the sheet and the gates remember is a place in the farm's list, which a sale moves.
+func _on_digimon_sold(index: int) -> void:
+	if status_menu.digimon_index == index:
+		status_menu.digimon_index = 0
+	elif status_menu.digimon_index > index:
+		status_menu.digimon_index -= 1
+	gate_menu.digimon_left(index)
 
 
 ## Opens the day's battles (the remake's rules only: the recompiled game has its own menus).

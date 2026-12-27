@@ -24,6 +24,7 @@ const HINTS := {"bandage": "HINT_CARE_BANDAGE", "medicine": "HINT_CARE_BANDAGE",
 
 var _core: FarmCore
 var _digimon := 0
+var _last := "bandage"  ## the button of the last time (docs/desenho-remake-cursor.md)
 
 
 func _ready() -> void:
@@ -34,7 +35,9 @@ func _ready() -> void:
 	for kind: String in KINDS:
 		var button: Button = _buttons[kind]
 		button.pressed.connect(_use.bind(kind))
-		button.focus_entered.connect(func() -> void: _hint.text = tr(HINTS[kind]))
+		button.focus_entered.connect(func() -> void:
+			_last = kind
+			_hint.text = tr(HINTS[kind]))
 		button.mouse_entered.connect(button.grab_focus)
 		ring.append(button)
 	ring.append(_back)
@@ -51,7 +54,7 @@ func open(core: FarmCore, digimon_index: int) -> void:
 	visible = true
 	refresh()
 	if visible:
-		_buttons["bandage"].grab_focus()
+		_buttons[_last].grab_focus()
 
 
 ## The texts on the panel, each kind as [button, what it does or why not, disabled]: what the player reads.

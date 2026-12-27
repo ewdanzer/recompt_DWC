@@ -34,16 +34,19 @@ func _ready() -> void:
 	_back.pressed.connect(close)
 
 
-## Opens on `core`'s farm at the Waiting Room; its clock waits until close.
+## Opens on `core`'s farm at the cage of the last time (docs/desenho-remake-cursor.md), else at the Waiting Room; its clock waits until close.
 func open(core: FarmCore) -> void:
 	_core = core
 	_was_paused = core.paused
 	core.paused = true
 	visible = true
 	_told.text = ""
-	_selected = "waiting_room"
+	_all = core.cages()
+	if _row(_selected).is_empty():
+		_selected = "waiting_room"
 	_refresh()
 	_cage_button(_selected).grab_focus()
+	MenuFocus.show_row(_cage_button(_selected))
 
 
 func close() -> void:

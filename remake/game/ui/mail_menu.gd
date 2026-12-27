@@ -9,6 +9,7 @@ extends Control
 signal closed
 ## "Choose the team": the letter's battle, for the match menu; the letter stays until it is fought.
 signal challenge_accepted(offer: Dictionary)
+signal sold(index: int)  ## the Digimon that left, by its place in the farm before that
 
 const REFUSALS := {"no_data": "MAIL_GONE", "busy": "HUNT_BUSY", "no_such_letter": "MAIL_GONE", "nothing": "MAIL_GONE",
 		"last_digimon": "MAIL_LAST_DIGIMON"}
@@ -118,6 +119,7 @@ func accept() -> void:
 	if l["kind"] == "money":
 		said = tr("MAIL_TAKEN") % int(l["amount"])
 	elif l["kind"] == "buy":
+		sold.emit(int(l["digimon"]))
 		said = tr("MAIL_SOLD") % [GrowthText.display_name(l["name"]), int(l["amount"])]
 	_answered(said)
 

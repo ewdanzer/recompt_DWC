@@ -36,6 +36,7 @@ var _was_paused := false
 var _tab := "care"
 var _list: Array = []  ## FarmCore.shop() now, and the cages as goods (_cage_good)
 var _selected := ""
+var _last := {}  ## tab -> the item last chosen in it, for the next time (docs/desenho-remake-cursor.md)
 var _quantity := 0
 var _buttons: Array[Button] = []
 var _groups: Array[String] = []
@@ -59,14 +60,14 @@ func _ready() -> void:
 	_back.pressed.connect(close)
 
 
-## Opens the shop on `core`'s farm at the first tab; its clock waits until close.
+## Opens the shop on `core`'s farm where it was the last time, else at the first tab; its clock waits until close.
 func open(core: FarmCore) -> void:
 	_core = core
 	_was_paused = core.paused
 	core.paused = true
 	visible = true
 	%Hint.text = Settings.say("HINT_SHOP")
-	show_tab("care")
+	show_tab(_tab)
 
 
 func close() -> void:
@@ -120,7 +121,9 @@ func show_tab(tab: String) -> void:
 		_show({})
 		_back.grab_focus()
 	else:
-		select(String(_buttons[0].get_meta("row")["id"]))
+		var ids := _buttons.map(func(b: Button) -> String: return b.get_meta("row")["id"])
+		select(_last[tab] if ids.has(_last.get(tab)) else ids[0])
+		MenuFocus.show_row(_buttons[ids.find(_selected)])
 
 
 ## Chooses item `id` of the tab: its text on the right, one of it to buy.
@@ -130,6 +133,7 @@ func select(id: String) -> void:
 			continue
 		if _selected != id:
 			_selected = id
+			_last[_tab] = id
 			_quantity = 1
 			_show(_good(id))
 		if not button.has_focus():

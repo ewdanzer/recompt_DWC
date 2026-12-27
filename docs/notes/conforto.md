@@ -23,6 +23,8 @@ jogo não mudam.
 - **Revanche** no resultado da luta (`FarmCore.rematch`); quando não dá, a tela diz por quê. Depois de cair, o Digimon está à
   beira da morte e não pode lutar: na prática ela serve mais a quem venceu.
 - **Idioma** nas Opções do título.
+- **Os menus lembram a posição** enquanto a fazenda está aberta: ficha, treino, cuidar, loja (aba e item de cada aba), cercados,
+  portões (e o parceiro) e lutas. Desenho: docs/desenho-remake-cursor.md; testes: `test_menu_memory`.
 - As dicas abertas mudam na hora ao trocar de teclado para controle. A hora guardada no save é UTC (nos antigos, a local).
 
 Tudo fica em `user://settings.cfg`, ao lado do som. Um arquivo estragado vale o padrão. Os testes e as imagens não leem o
@@ -39,4 +41,4 @@ arquivo do jogador; `--settings ARQUIVO` indica outro.
 
 ## Ficou de fora
 
-Remapear o analógico, cursor que lembra a posição.
+Remapear o analógico.

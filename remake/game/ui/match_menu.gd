@@ -58,6 +58,7 @@ var _strategy := {}  ## Digimon index -> its strategy
 var _names: Array[String] = []  ## the farm's Digimon, by index
 var _member_buttons: Array[Button] = []
 var _strategy_buttons: Array[Button] = []
+var _last_offer := ""  ## the one last in focus on the list (docs/desenho-remake-cursor.md)
 var _art: ArtPacks  ## read the first time a rival needs a picture
 var _blue: Array[int] = []  ## the practice's teams, in farm order
 var _red: Array[int] = []
@@ -161,6 +162,8 @@ func choose(id: String) -> void:
 			_offer = o
 	if _offer.get("id", "") != id:
 		return
+	if not _challenge:
+		_last_offer = id
 	if _offer.get("practice", false):
 		_open_practice()
 		return
@@ -318,6 +321,7 @@ func _show_offers() -> void:
 			"won": bool(o.get("won_this_year", false))})
 		var id := String(o["id"])
 		button.focus_entered.connect(func() -> void:
+			_last_offer = id
 			_hint.text = refusal if not refusal.is_empty() else tr("HINT_OFFER"))
 		button.mouse_entered.connect(button.grab_focus)
 		button.pressed.connect(func() -> void: choose(id))
@@ -330,7 +334,12 @@ func _show_offers() -> void:
 	_ring(buttons, _back)
 	_fit_panel.call_deferred()
 	if not buttons.is_empty():
-		buttons[0].grab_focus()
+		var at := 0
+		for i in buttons.size():
+			if buttons[i].get_meta("line")["id"] == _last_offer:
+				at = i
+		buttons[at].grab_focus()
+		MenuFocus.show_row(buttons[at])
 	else:
 		_back.grab_focus()
 		_hint.text = tr("HINT_MATCH_BACK")

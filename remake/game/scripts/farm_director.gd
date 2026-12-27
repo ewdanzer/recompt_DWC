@@ -201,9 +201,11 @@ func apply_snapshot(s: Dictionary) -> void:
 	_apply(s)
 	var list: Array = s.get("digimon", [])
 	if sheet and not list.is_empty():
-		sheet.digimon_index = mini(sheet.digimon_index, list.size() - 1)
+		var at := mini(sheet.digimon_index, list.size() - 1)
+		if sheet.visible:  # closed, it remembers its Digimon, and farm.gd moves that after a sale
+			sheet.digimon_index = at
 		sheet.digimon_count = list.size()
-		sheet.refresh(list[sheet.digimon_index], minute_of_day, day_index(s))
+		sheet.refresh(list[at], minute_of_day, day_index(s))
 	elif sheet and list.is_empty():
 		sheet.close()  # its Digimon is no longer on the farm
 	if _log:

@@ -57,8 +57,7 @@ func _hunt(farm: Node, core: FarmCore) -> Dictionary:
 	m["caught"] = [core.snapshot()["digimon"][0]["sick"], farm.get_node("FarmDirector").status_label.text]
 	core.paused = true
 	await _tap(JOY_BUTTON_RIGHT_SHOULDER)
-	await _tap(JOY_BUTTON_DPAD_UP)  # round to the last: the Beach
-	m["last"] = menu.shown()["selected"]
+	m["last"] = menu.shown()["selected"]  # the menu opens where it was closed: the Beach
 	await _tap(JOY_BUTTON_DPAD_RIGHT)
 	await _tap(JOY_BUTTON_DPAD_RIGHT)  # the second Digimon
 	await _tap(JOY_BUTTON_A)

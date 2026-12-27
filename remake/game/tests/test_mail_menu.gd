@@ -84,6 +84,8 @@ func test_closing_keeps_the_unread() -> bool:
 func test_selling() -> bool:
 	var core := _core("sell", 3, [Layers.OFFER, Layers.OFFER.merged({"digimon": 2, "price": 800}, true)])
 	var menu := await _menu(core)
+	var left := []
+	menu.sold.connect(func(i: int) -> void: left.append(i))
 	var s := menu.shown()
 	var ok := _check(s["accept"] == "Vender por 900 bits" and s["refuse"] == "Recusar" and
 		s["brings"] == "Quer comprar: Koromon (Digimon 2 da fazenda). Vendido, não volta.", s)
@@ -95,6 +97,7 @@ func test_selling() -> bool:
 		s["accept"] == "Vender por 800 bits", s) and ok
 	menu.refuse()
 	ok = _check(core.mail() == [] and core.snapshot()["digimon"].size() == 2, "refused") and ok
+	ok = _check(left == [int(Layers.OFFER["digimon"])], ["who left", left]) and ok
 	menu.free()
 	core.free()
 	var alone := _core("alone", 1, [Layers.OFFER.merged({"digimon": 0}, true)])

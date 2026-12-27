@@ -69,12 +69,17 @@ func _ready() -> void:
 	_back.focus_neighbor_left = _back.get_path_to(_enter)
 
 
-## Opens the gates of `core`'s farm, the first chosen.
+## Opens the gates of `core`'s farm at the gate and with the partner of the last time, when they are still there
+## (docs/desenho-remake-cursor.md); else the first of each.
 func open(core: FarmCore) -> void:
+	var with := _partner_index()
 	_core = core
 	_list = core.gates()
 	_partners = core.partners()
 	_partner = 0
+	for i in _partners.size():
+		if int(_partners[i]["index"]) == with:
+			_partner = i
 	_show_partner()
 	_kit_page.visible = false
 	_show_kit_button()
@@ -181,6 +186,21 @@ func enter() -> void:
 	hunt_started.emit(hunt, gate)
 
 
+## Digimon `index` was sold: the partner stays the same one, now one place before when it came after; the first again
+## when it was the one sold.
+func digimon_left(index: int) -> void:
+	for i in range(_partners.size() - 1, -1, -1):
+		var at := int(_partners[i]["index"])
+		if at == index:
+			_partners.remove_at(i)
+			if i == _partner:
+				_partner = 0
+			elif i < _partner:
+				_partner -= 1
+		elif at > index:
+			_partners[i]["index"] = at - 1
+
+
 func close() -> void:
 	if not visible:
 		return
@@ -238,7 +258,10 @@ func _build() -> void:
 		_enter.disabled = true
 		_back.grab_focus()
 		return
-	select(String(_list[0]["id"]))
+	var ids := _list.map(func(g: Dictionary) -> String: return g["id"])
+	var last := String(_selected.get("id", ""))
+	select(last if ids.has(last) else ids[0])
+	MenuFocus.show_row(_buttons[ids.find(String(_selected["id"]))])
 
 
 func _show(g: Dictionary) -> void:
