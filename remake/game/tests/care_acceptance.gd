@@ -68,7 +68,7 @@ func _initialize() -> void:
 	quit(0 if minutes >= END else 1)
 
 
-## The footer from Close leftwards (status_menu.tscn: Feed, Clean, Rest, Close): how many presses of left reach each.
+## The footer from Close leftwards (status_menu.tscn: Care, Feed, Clean, Rest, Close): how many presses of left reach each.
 const STEPS_FROM_CLOSE := {"Rest": 1, "Clean": 2, "Feed": 3}
 
 

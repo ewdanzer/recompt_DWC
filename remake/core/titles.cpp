@@ -15,8 +15,8 @@ constexpr std::string_view kFreePrefix = "free:";
 constexpr uint64_t kFreeListSalt = 0x6672656562617474ull;  // the date's generator for the free list
 constexpr uint64_t kNatureSalt = 0x6e61747572650000ull;    // the opponents' natures, from the battle's seed
 constexpr uint32_t kCounterTop = 999;                      // battles and wins (ov019:0x02115C90)
-constexpr uint32_t kStressTop = 100, kFameTop = 100;
-constexpr uint32_t kStressPerLoss = 10, kStressPerFall = 10;
+constexpr uint32_t kFatigueTop = 100, kFameTop = 100;
+constexpr uint32_t kFatiguePerLoss = 10, kFatiguePerFall = 10;
 constexpr uint32_t kCareMistakesTop = 7;  // the injury at home raises +0x45 only below 7 (arm9:0x0205F3F0)
 constexpr uint32_t kDraw = 103;
 constexpr uint32_t kClockFramesPerMinute = 25, kClockExtraFrames = 600;
@@ -282,6 +282,7 @@ std::vector<Combatant> player_side(const Farm& f, const std::vector<uint32_t>& t
         c.sp = d.sp;
         c.strategy = k < strategies.size() ? strategies[k] : Strategy::Normal;
         c.nature = d.nature;
+        c.boost = d.boost;
         side.push_back(c);
     }
     return side;
@@ -301,7 +302,7 @@ void injury_at_home(Farm& f, const std::vector<int32_t>& digimon) {
     for (const int32_t i : digimon) {
         if (i < 0 || size_t(i) >= f.digimon.size()) continue;
         Digimon& d = f.digimon[size_t(i)];
-        if (Rng{f.rng}.below(kDraw) % 100 < d.stress) {
+        if (Rng{f.rng}.below(kDraw) % 100 < d.fatigue) {
             d.injured = true;
             if (d.care_mistakes < kCareMistakesTop) d.care_mistakes++;
         }
@@ -374,15 +375,16 @@ void apply_side(Farm& f, uint32_t kind, int32_t round, const std::vector<Fighter
         d.hp = uint32_t(std::clamp<int64_t>(p.hp, 0, d.max_hp));
         d.tp = uint32_t(std::clamp<int64_t>(p.tp, 0, d.max_tp));
         d.battles = std::min(d.battles + 1, kCounterTop);
+        d.boost = d.protein_bites = 0;  // ov019:0x02115C90
         if (p.fell || p.hp < 1) {
             d.hp = 1;
-            d.stress = std::min(d.stress + kStressPerFall, kStressTop);
+            d.fatigue = std::min(d.fatigue + kFatiguePerFall, kFatigueTop);
         }
         if (won) {
             d.wins = std::min(d.wins + 1, kCounterTop);
-            d.renown = std::min(d.renown + fame_for(kind, round), kFameTop);
+            d.bond = std::min(d.bond + fame_for(kind, round), kFameTop);
         } else {
-            d.stress = std::min(d.stress + kStressPerLoss, kStressTop);
+            d.fatigue = std::min(d.fatigue + kFatiguePerLoss, kFatigueTop);
         }
         events.push_back({EventKind::Fought, p.digimon, f.clock.minutes, won ? 1 : 0});
     }
@@ -400,7 +402,7 @@ CommandResult finish(Farm& f, const BattleData& data, const GrowthData& growth, 
     Rng{f.rng}.next();  // the battle's seed
     if (r.title) f.money -= r.title->fee;  // decision 5: the fee is saved with the result
     apply_result(f, setup.kind, setup.round, result, out.events);
-    // the injury at home: one draw per fighter, injured when it falls below the stress (arm9:0x0205F3F0)
+    // the injury at home: one draw per fighter, injured when it falls below the fatigue (arm9:0x0205F3F0)
     std::vector<int32_t> fighters;
     for (const FighterEnd& p : result.player) fighters.push_back(p.digimon);
     injury_at_home(f, fighters);

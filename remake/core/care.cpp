@@ -4,6 +4,7 @@
 #include <array>
 
 #include "farm.hpp"
+#include "health.hpp"
 #include "training.hpp"
 
 namespace remake::core {
@@ -23,7 +24,6 @@ constexpr uint32_t kWasteDecision = 10;
 constexpr uint32_t kGoHungry = 24;          // minutes to the first point when satiety is 0..2 (it goes at once)
 constexpr uint32_t kGoNotHungry = 40;       // and when it is 3 or more (seen: 21..40, when the Digimon decides)
 constexpr uint32_t kMinutesPerPoint = 18;   // 4 bites of 4.5 minutes
-constexpr uint32_t kHungryBelow = 3;
 constexpr uint32_t kRegenAfter = 10;   // ov018:0x0211CBD8: an HP step when +0x460 passes *arm9:0x020C905C / 6 = 10
 constexpr uint32_t kRegenDivisor = 100;  // the step: max / 100
 constexpr uint32_t kNightHpDivisor = 30;  // ov018:0x021245A0: the night gives max / 30
@@ -51,10 +51,24 @@ void timed_effect(Farm& farm, Digimon& d, const TimedEffect& t, uint32_t level, 
     for (uint32_t k = 0; k < times; k++) apply_effect(d, t.kind, amount);
 }
 
-// Full and not injured: the one resting leaves by itself (Woke).
-void wake_if_done(Farm& farm, int32_t index, std::vector<Event>& events) {
+// Whether the farm's infirmary lowers the stress (the Mini Infirmary: -1 every 6 ticks).
+bool calms(const Farm& farm, const GrowthData& growth) {
+    const Facility* infirmary = infirmary_of(farm, growth);
+    const FacilityKind* kind = infirmary ? growth.facility(infirmary->id) : nullptr;
+    return kind && std::any_of(kind->timed.begin(), kind->timed.end(), [](const TimedEffect& t) {
+               return t.kind == EffectKind::Stress && t.amount < 0;
+           });
+}
+
+// Nothing left for the infirmary to do. An injury is not its work: the bandage's (ov018:0x0211DE98).
+bool rested(const Farm& farm, const Digimon& d, const GrowthData& growth) {
+    return d.hp >= d.max_hp && d.tp >= d.max_tp && (d.stress == 0 || !calms(farm, growth));
+}
+
+// Rested: the one resting leaves by itself (Woke).
+void wake_if_done(Farm& farm, int32_t index, std::vector<Event>& events, const GrowthData& growth) {
     Digimon& d = farm.digimon[size_t(index)];
-    if (d.resting && d.hp >= d.max_hp && d.tp >= d.max_tp && !d.injured) {
+    if (d.resting && rested(farm, d, growth)) {
         d.resting = false;
         events.push_back(Event{EventKind::Woke, index, farm.clock.minutes});
     }
@@ -129,7 +143,7 @@ void tick_minute(Farm& farm, int32_t index, std::vector<Event>& events, const Gr
         d.regen_ticks = 0;
         d.hp = std::min(d.hp + d.max_hp / kRegenDivisor, d.max_hp);
     }
-    if (infirmary) wake_if_done(farm, index, events);
+    if (infirmary) wake_if_done(farm, index, events, *growth);
     if (d.stage_clock >= d.next_hunger) {
         d.next_hunger += kHungerInterval;
         if (d.satiety > 0) {
@@ -139,28 +153,26 @@ void tick_minute(Farm& farm, int32_t index, std::vector<Event>& events, const Gr
     }
     // in the infirmary's bed there is no floor under it: the counter runs on and the waste waits for the wake
     if (d.since_waste >= waste_entry(d) + kWasteDecision && !d.resting) soil(farm, index, events);
+    health_tick(farm, index, events, growth);
 }
 
 void pass_night(Farm& farm, int32_t index, std::vector<Event>& events, const GrowthData* growth) {
     Digimon& d = farm.digimon[size_t(index)];
     if (d.stage == 0) return;
+    health_pass(farm, index, kNightCounters, true);
     pass_counters(farm, index, kNightCounters, true, events);
     // the night gives max / 30 HP (ov018:0x021245A0) and fills TP
     d.hp = std::min(d.hp + d.max_hp / kNightHpDivisor, d.max_hp);
     d.tp = d.max_tp;
-    if (pass_timed(farm, d, kNightCounters, growth)) {
-        // the original heals injury only with items, which b1 leaves out: a night in the infirmary heals it
-        // (task 5's ruling of the battle plan)
-        d.injured = false;
-        wake_if_done(farm, index, events);
-    }
+    if (pass_timed(farm, d, kNightCounters, growth)) wake_if_done(farm, index, events, *growth);
 }
 
 void pass_away(Farm& farm, int32_t index, uint32_t units, std::vector<Event>& events, const GrowthData* growth) {
     Digimon& d = farm.digimon[size_t(index)];
     if (d.stage == 0) return;
+    health_pass(farm, index, units, false);
     pass_counters(farm, index, units, false, events);
-    if (pass_timed(farm, d, units, growth)) wake_if_done(farm, index, events);
+    if (pass_timed(farm, d, units, growth)) wake_if_done(farm, index, events, *growth);
 }
 
 const Facility* infirmary_of(const Farm& farm, const GrowthData& growth) {
@@ -179,7 +191,7 @@ Refusal Farm::can_rest(uint32_t index, const GrowthData& growth) const {
     if (d.stage == 0) return Refusal::IsEgg;
     if (!infirmary_of(*this, growth)) return Refusal::NoInfirmary;
     if (d.resting) return Refusal::Resting;
-    if (d.hp >= d.max_hp && d.tp >= d.max_tp && !d.injured) return Refusal::Full;
+    if (rested(*this, d, growth)) return Refusal::Full;
     return Refusal::None;
 }
 
@@ -207,7 +219,8 @@ void eat_minute(Farm& farm, int32_t index, std::vector<Event>& events) {
     if (d.stage == 0) return;
     if (d.eating && --d.meal_timer == 0) {
         d.satiety++;
-        d.food_on_floor--;
+        health_bite(d);
+        if (--d.food_on_floor == 0) d.food_age = d.protein_on_floor = 0;
         d.next_hunger = d.stage_clock + kHungerAfterMeal;
         events.push_back(Event{EventKind::Ate, index, farm.clock.minutes});
         d.eating = d.food_on_floor > 0 && d.satiety < d.care.max_satiety;  // species entry +0x1C

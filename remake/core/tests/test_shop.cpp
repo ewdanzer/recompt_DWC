@@ -34,7 +34,7 @@ Farm farm(uint32_t money = 1000) {
 
 void test_load() {
     const ShopData d = shop();
-    CHECK(d.items().size() == 62 && d.items()[0].id == "food");
+    CHECK(d.items().size() == 65 && d.items()[0].id == "food");
     const ItemDef* s = d.find("sleep_shot_b");
     CHECK(s && s->name == "Item 21" && s->price == 31 && s->max == 99 && s->shelf == Shelf::Shots && s->hits == 1 &&
           s->power == 20 && s->status == WildStatus::Sleep && s->in_kit());
@@ -125,6 +125,15 @@ void test_kit() {
     CHECK(spend(f, "shot_a") && !f.items.count("shot_a") && !spend(f, "shot_a"));
     CHECK(set_kit(f, d, {"shot_a"}) == KitRefusal::None);  // used up, but it was there
     CHECK(set_kit(f, d, {}) == KitRefusal::None && f.kit.empty());
+    // the farm's care items live in its stock (docs/desenho-remake-cuidado-completo.md)
+    Farm care = f;
+    care.money = 1000;
+    care.stock.protein = 10, care.stock.bandages = 97, care.stock.medicine = 0;
+    CHECK(held(care, "protein") == 10 && most_to_buy(care, *d.find("bandage")) == 2 &&
+          buy(care, d, "bandage", 3) == BuyRefusal::Full && buy(care, d, "bandage", 2) == BuyRefusal::None &&
+          buy(care, d, "medicine", 1) == BuyRefusal::None && buy(care, d, "protein", 4) == BuyRefusal::None);
+    CHECK(care.stock.protein == 14 && care.stock.bandages == 99 && care.stock.medicine == 1 && care.items == f.items);
+    CHECK(d.find("medicine")->price == 13 && d.find("bandage")->price == 12);
     CHECK(held(f, "food") == 50 && spend(f, "food") && held(f, "food") == 49);
 }
 

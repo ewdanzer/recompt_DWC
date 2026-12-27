@@ -59,4 +59,5 @@ Desenho: [docs/desenho-remake-loja.md](../desenho-remake-loja.md). Plano:
 
 ## O que falta
 
-Proteína, curativo e remédio esperam a frente do cuidado; as instalações, a das jaulas.
+Proteína, curativo e remédio vieram com o cuidado completo (docs/notes/cuidado.md); as instalações esperam a
+"Fazenda que cresce".

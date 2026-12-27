@@ -56,7 +56,8 @@ luta do jogo, e hoje o remake termina sem ela.
   da primeira vez, a oferta depois do título e a do President. (Inventado.)
 - **Fila vazia** para ofertas e desafios: sem contar a carta forçada já lida, para o President em espera não parar tudo.
 - **A marca da primeira vez** é gravada ao ler, como no original.
-- **Fome** é saciedade 0; **estresse** é 50 ou mais. (O original usa duas marcas do Digimon cujo limite não li.)
+- **Fome** é saciedade abaixo de 3 e **estresse** é 90 ou mais, como no original (docs/rom-facts.md, "Saúde e estresse"; os
+  limites desta frente eram inventados, 0 e 50). A carta 84, da doença, veio com o cuidado completo.
 - **Oferta**: nunca por um ovo, nem quando só há um Digimon, e vender o último é recusado. Sem isso o jogador poderia ficar
   sem nada. A carta some se o Digimon virar ovo. Depois de um título, o Digimon pedido é sorteado entre os que lutaram.
 - **Desafio**: a carta fica até a luta terminar; ganhar ou perder a tira. Voltar da escolha do time não gasta a carta.

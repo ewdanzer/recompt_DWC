@@ -52,7 +52,7 @@ inline const char* kGrowthFacilities = R"({"layer": "base", "format": 1, "extrac
      "outcomes": [{"weight": 70, "gains": [{"category": "defense", "amount": 5}, {"category": "attack", "amount": -4}]},
                   {"weight": 20, "gains": [{"category": "insect_plant", "amount": 6}, {"category": "machine", "amount": -6}]},
                   {"weight": 10, "gains": [{"category": "light", "amount": 6}, {"category": "darkness", "amount": -6}]}],
-     "effects": [{"kind": "satiety", "amount": -1}, {"kind": "hp", "amount": -120}, {"kind": "stress", "amount": 1}]},
+     "effects": [{"kind": "satiety", "amount": -1}, {"kind": "hp", "amount": -120}, {"kind": "fatigue", "amount": 1}]},
     {"id": "mini_ice", "index": 35, "name": "Mini Ice", "outcomes": [], "effects": []}]})";
 
 // Row r of the stat table: hp 200 + 80r, the others 10 + 4r (invented, like the table's shape).
@@ -84,7 +84,9 @@ inline std::string growth_rules(int rows = 25, int extension_entries = 7, int ca
     modifiers += R"(, "effect_satiety": {"summer": 0, "winter": 0, "level1": 1, "level2": 1, "jitter": 0},
         "effect_hp": {"summer": 0, "winter": 0, "level1": 2, "level2": 3, "jitter": 50},
         "effect_battles": {"summer": 0, "winter": 0, "level1": 1, "level2": 1, "jitter": 0},
-        "effect_stress": {"summer": 0, "winter": 1, "level1": 1, "level2": 1, "jitter": 0})";
+        "effect_stress": {"summer": 0, "winter": 0, "level1": 1, "level2": 1, "jitter": 0},
+        "effect_bond": {"summer": 0, "winter": 0, "level1": 1, "level2": 1, "jitter": 0},
+        "effect_fatigue": {"summer": 0, "winter": 1, "level1": 1, "level2": 1, "jitter": 0})";
     return R"({"layer": "base", "format": 1, "extractor": 4, "stat_table": [)" + table + "], \"ranks\": [" + ranks +
            "], \"extension_by_stage\": [" + ext + "], \"modifiers\": {" + modifiers + "}}";
 }

@@ -63,6 +63,7 @@ add_library(remake_core STATIC
   core/calendar.cpp
   core/commands.cpp
   core/care.cpp
+  core/health.cpp
   core/farm.cpp
   core/json.cpp
   core/growth_data.cpp
@@ -95,6 +96,9 @@ if(YDIE_BUILD_TESTS)
   add_executable(test_care core/tests/test_care.cpp)
   target_link_libraries(test_care PRIVATE remake_core)
   add_test(NAME remake_core_care COMMAND test_care)
+  add_executable(test_health core/tests/test_health.cpp)
+  target_link_libraries(test_health PRIVATE remake_core)
+  add_test(NAME remake_core_health COMMAND test_health)
   add_executable(test_json core/tests/test_json.cpp)
   target_link_libraries(test_json PRIVATE remake_core)
   add_test(NAME remake_core_json COMMAND test_json)
@@ -268,7 +272,7 @@ if(YDIE_BUILD_TESTS)
                      --layer "${CMAKE_BINARY_DIR}/remake/extract-test/a/data/shop.json")
     set_tests_properties(remake_shop_facts PROPERTIES FIXTURES_REQUIRED "remake_slice_save;remake_base_layer"
                          TIMEOUT 300 SKIP_RETURN_CODE 77)
-    # The qualifiers' round 0 on the port and the screen between the rounds: the recovery, the renown, the round and
+    # The qualifiers' round 0 on the port and the screen between the rounds: the recovery, the bond, the round and
     # the teams drawn (docs/plano-remake-campeonato.md, task 9).
     add_test(NAME remake_battle_event
              COMMAND ${DWC_PYTHON3} -I "${CMAKE_CURRENT_SOURCE_DIR}/tools/battle_probe.py" event
@@ -453,6 +457,15 @@ if(YDIE_BUILD_TESTS AND DWC_GODOT)
   if(TARGET remake-extract)
     set_tests_properties(remake_mail_shots PROPERTIES ENVIRONMENT "${DWC_REMAKE_ENV}")
   endif()
+  # The sheet and the care panel of a sick Digimon (docs/plano-remake-cuidado-completo.md, task 5).
+  add_test(NAME remake_health_shots
+           COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/shots.py" health "${DWC_GODOT}"
+                   "${DWC_REMAKE_PROJECT}" "${PROJECT_SOURCE_DIR}/build/health/shots")
+  set_tests_properties(remake_health_shots PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 300
+                       SKIP_RETURN_CODE 77 LABELS display)
+  if(TARGET remake-extract)
+    set_tests_properties(remake_health_shots PROPERTIES ENVIRONMENT "${DWC_REMAKE_ENV}")
+  endif()
   # The vertical slice end to end, with the recompiled game behind the bridge.
   add_test(NAME remake_slice_acceptance
            COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/slice_acceptance.py" "${DWC_GODOT}"
@@ -512,6 +525,12 @@ if(YDIE_BUILD_TESTS AND DWC_GODOT)
            COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/mail_acceptance.py" "${DWC_GODOT}"
                    "${DWC_REMAKE_PROJECT}" "${CMAKE_BINARY_DIR}/remake/mail-acceptance")
   set_tests_properties(remake_mail_acceptance PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 900
+                       RUN_SERIAL ON SKIP_RETURN_CODE 77 LABELS display)
+  # Sickness and its cure end to end, with the controller (docs/plano-remake-cuidado-completo.md, task 5).
+  add_test(NAME remake_health_acceptance
+           COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/health_acceptance.py" "${DWC_GODOT}"
+                   "${DWC_REMAKE_PROJECT}" "${CMAKE_BINARY_DIR}/remake/health-acceptance")
+  set_tests_properties(remake_health_acceptance PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 300
                        RUN_SERIAL ON SKIP_RETURN_CODE 77 LABELS display)
   # Frame times on this machine's GPU (60 fps budget); run alone (RUN_SERIAL), it measures the machine.
   add_test(NAME remake_perf

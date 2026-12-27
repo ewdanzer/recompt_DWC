@@ -29,8 +29,19 @@ struct Digimon {
     uint32_t generation = 0;     // +0x44: returns to egg, at most 100
     uint32_t care_mistakes = 0;  // +0x45
     uint32_t battles = 0, wins = 0;  // in this stage (+0x24, +0x28)
-    uint32_t renown = 0;         // +0x20: 50 or more lets the deadline be extended at the deadline
-    uint32_t stress = 0;         // +0x48, at most 100: training and lost battles raise it, nothing lowers it
+    uint32_t bond = 0;           // +0x20, at most 100: 50 or more lets the deadline be extended at the deadline
+    uint32_t fatigue = 0;        // +0x48, at most 100: training, lost battles and protein raise it, a bandage clears it
+    // Health (health.hpp; docs/rom-facts.md, "Saúde e estresse"), in ticks where it counts time.
+    uint32_t stress = 0;           // +0x1C, at most 100, where it falls sick
+    uint32_t boost = 0;            // +0x4C: whole portions of protein eaten since the last battle, at most 5
+    uint32_t protein_bites = 0;    // +0x4E, in points of 4 bites: at 4, one more of boost and of fatigue
+    uint32_t protein_on_floor = 0;  // how much of food_on_floor is protein; it is eaten first
+    uint32_t food_age = 0;         // ticks since the last food was put on the floor (the item's +0x14)
+    uint32_t since_dirty = 0;      // +0x1A8: ticks bothered by the waste
+    uint32_t untreated = 0;        // +0x188: ticks sick or injured
+    uint32_t starving = 0;         // +0x18C: ticks with satiety below 3
+    uint32_t dying = 0;            // +0x190: ticks near death
+    uint32_t petting = 0;          // ticks left of the petting under way
     // The battle (docs/rom-facts.md, "Golpes" and "Natureza"): the SP (+0x134, +0x138: SP n, 0 none) and the nature
     // (+0x18, 0..7), kept through evolution and egg returns; in the infirmary (task 13 of the battle plan).
     std::array<uint32_t, 2> sp{};

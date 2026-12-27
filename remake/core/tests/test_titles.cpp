@@ -97,25 +97,25 @@ void test_rewards() {
     // a win in a title (kind 1): battles +1, wins +1, fame +3; HP and TP as the battle ended
     apply_result(f, 1, -1, result(true, 200), events);
     const Digimon& d = f.digimon[0];
-    CHECK(d.battles == 1 && d.wins == 1 && d.renown == 3 && d.stress == 0 && d.hp == 200 && d.tp == 10);
+    CHECK(d.battles == 1 && d.wins == 1 && d.bond == 3 && d.fatigue == 0 && d.hp == 200 && d.tp == 10);
     CHECK(events.size() == 1 && events[0].kind == EventKind::Fought && events[0].digimon == 0 &&
           events[0].outcome == 1);
-    // a loss: stress +10, no win, no fame
+    // a loss: fatigue +10, no win, no fame
     apply_result(f, 1, -1, result(false, 150), events);
-    CHECK(d.battles == 2 && d.wins == 1 && d.renown == 3 && d.stress == 10 && d.hp == 150 && events[1].outcome == 0);
+    CHECK(d.battles == 2 && d.wins == 1 && d.bond == 3 && d.fatigue == 10 && d.hp == 150 && events[1].outcome == 0);
     // fallen in a loss: HP 1, +10 for the fall and +10 for the loss
     apply_result(f, 1, -1, result(false, 0, true), events);
-    CHECK(d.hp == 1 && d.stress == 30 && d.battles == 3);
+    CHECK(d.hp == 1 && d.fatigue == 30 && d.battles == 3);
     // fallen in a win: HP 1, +10, and the win
     apply_result(f, 2, -1, result(true, 0, true), events);
-    CHECK(d.hp == 1 && d.stress == 40 && d.wins == 2 && d.renown == 4);  // the free battle's fame is 1
+    CHECK(d.hp == 1 && d.fatigue == 40 && d.wins == 2 && d.bond == 4);  // the free battle's fame is 1
     // Review Focus 5: the limits
     Farm g = farm();
-    g.digimon[0].renown = 99;
-    g.digimon[0].stress = 95;
+    g.digimon[0].bond = 99;
+    g.digimon[0].fatigue = 95;
     g.digimon[0].battles = g.digimon[0].wins = 999;
     apply_result(g, 1, -1, result(true, 0, true), events);
-    CHECK(g.digimon[0].renown == 100 && g.digimon[0].stress == 100 && g.digimon[0].battles == 999 &&
+    CHECK(g.digimon[0].bond == 100 && g.digimon[0].fatigue == 100 && g.digimon[0].battles == 999 &&
           g.digimon[0].wins == 999);
     // the fame by kind
     CHECK(fame_for(0, 0) == 3 && fame_for(0, 1) == 10 && fame_for(0, -1) == 0 && fame_for(1, -1) == 3 &&
@@ -294,7 +294,7 @@ void test_finish_title() {
     CHECK(r.events.size() >= 2 && r.events[0].kind == EventKind::Fought && r.events[0].outcome == 1 &&
           r.events[1].kind == EventKind::TitleWon && r.events[1].id == "title_0");
     CHECK(battle_minutes(1000) == (1000 + 600) / 25 + 19 && f.clock.minutes == at_day(kSpringCupDay, 600) + 83);
-    CHECK(f.digimon[0].battles == 1 && f.digimon[0].wins == 1 && f.digimon[0].renown == 3);
+    CHECK(f.digimon[0].battles == 1 && f.digimon[0].wins == 1 && f.digimon[0].bond == 3);
     CHECK(f.rng != rng_before && f.rank == 0);  // one title of group 0: the rank needs two
     // the base does not run while they are away: HP comes home as the battle left it (battle_probe.py rewards); the
     // base's new object counts the 10 ticks of 664..683, one short of a step
@@ -310,7 +310,7 @@ void test_finish_title() {
     r = finish(l, d, g, "title_0", ls, result(false, 100));
     CHECK(l.money == 10000 - 100 && l.titles_won.empty() &&
           std::none_of(r.events.begin(), r.events.end(), [](const Event& e) { return e.kind == EventKind::TitleWon; }));
-    CHECK(l.digimon[0].stress == 10);
+    CHECK(l.digimon[0].fatigue == 10);
     // the rank rises at the fixture's thresholds: the second title of group 0 makes rank 1, once
     Farm k = farm(at_day(kSpringCupDay, 600));
     k.titles_won = {{"title_1", 0}};
@@ -406,7 +406,7 @@ void test_free_battle() {
     std::vector<std::string> team(today.triples[0].begin(), today.triples[0].end());
     const CommandResult r = finish(f, d, g, id, s, result(true));
     CHECK(r.refusal == Refusal::None && f.money == 10000 + d.free_prize(team) && f.titles_won.empty());
-    CHECK(f.digimon[0].renown == 1);
+    CHECK(f.digimon[0].bond == 1);
 }
 
 void test_challenge() {
@@ -432,28 +432,28 @@ void test_challenge() {
     CHECK(lost.money == f.money && lost.mail.letters.size() == 1 && lost.mail.letters[0].record == 3);
     const uint32_t money = f.money;
     CHECK(finish(f, d, g, "challenge_103", s, result(true)).refusal == Refusal::None);
-    CHECK(f.money == money + 300 && f.digimon[0].renown == 1 && f.titles_won.empty() && f.mail.letters.size() == 1);
+    CHECK(f.money == money + 300 && f.digimon[0].bond == 1 && f.titles_won.empty() && f.mail.letters.size() == 1);
     // once
     CHECK(finish(f, d, g, "challenge_103", s, result(true)).refusal == Refusal::NotEntered && f.money == money + 300);
 }
 
 void test_injury() {
-    // stress 100: the draw mod 100 is always below it, so the fighter comes home injured (care mistakes +1)
+    // fatigue 100: the draw mod 100 is always below it, so the fighter comes home injured (care mistakes +1)
     const BattleData d = data();
     const GrowthData g = growth();
     EntryRefusal why;
     Farm f = farm();
-    f.digimon[0].stress = 90;  // the loss adds 10
+    f.digimon[0].fatigue = 90;  // the loss adds 10
     f.digimon[0].care_mistakes = 6;
     finish(f, d, g, "free:0", *prepare(f, d, "free:0", {0}, {}, why), result(false));
     CHECK(f.digimon[0].injured && f.digimon[0].care_mistakes == 7 && !f.digimon[1].injured);
-    // stress 0 after a win: never
+    // fatigue 0 after a win: never
     Farm w = farm();
     finish(w, d, g, "free:0", *prepare(w, d, "free:0", {0}, {}, why), result(true));
     CHECK(!w.digimon[0].injured && w.digimon[0].care_mistakes == 0);
     // a care mistake count at 7 stays 7
     Farm c = farm();
-    c.digimon[0].stress = 100;
+    c.digimon[0].fatigue = 100;
     c.digimon[0].care_mistakes = 7;
     finish(c, d, g, "free:0", *prepare(c, d, "free:0", {0}, {}, why), result(true));
     CHECK(c.digimon[0].injured && c.digimon[0].care_mistakes == 7);

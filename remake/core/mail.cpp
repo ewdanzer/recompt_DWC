@@ -6,6 +6,7 @@
 #include "calendar.hpp"
 #include "data_files.hpp"
 #include "events.hpp"
+#include "health.hpp"
 #include "json.hpp"
 #include "rng.hpp"
 #include "schema.hpp"
@@ -20,7 +21,7 @@ constexpr uint32_t kTitleNotice = 2;                  // ov018:0x02125450
 constexpr uint32_t kFirstTip = 3, kLastTip = 65;      // ov018:0x0212DDA8
 constexpr uint32_t kFirstSeason = 66, kLastSeason = 81;  // ov018:0x0212DDE8
 constexpr uint32_t kFirstTold = 82, kLastTold = 93;   // arm9:0x0208CAA4
-constexpr uint32_t kHungry = 82, kStressed = 83, kInjured = 85, kNearDeath = 86, kEvolved = 87, kEgg = 89,
+constexpr uint32_t kHungry = 82, kStressed = 83, kSick = 84, kInjured = 85, kNearDeath = 86, kEvolved = 87, kEgg = 89,
                    kNoRoom = 92;                      // ov018:0x0212DB38
 constexpr uint32_t kFirstOffer = 94, kNeglectedOffer = 100, kFirstTitleOffer = 101;  // ov018:0x0212D580
 constexpr uint32_t kFirstChallenge = 123;             // ov018:0x0212D96C
@@ -145,8 +146,9 @@ struct Post {  // the farm's mail in one minute, or on coming back
         const auto any = [&](auto&& is) {
             return std::any_of(f.digimon.begin(), f.digimon.end(), [&](const Digimon& d) { return d.stage && is(d); });
         };
-        if (any([](const Digimon& d) { return d.satiety == 0; })) send_first_time(kHungry);
+        if (any([](const Digimon& d) { return d.satiety < kHungryBelow; })) send_first_time(kHungry);
         if (any([](const Digimon& d) { return d.stress >= kStressedAt; })) send_first_time(kStressed);
+        if (any([](const Digimon& d) { return d.sick; })) send_first_time(kSick);
         if (any([](const Digimon& d) { return d.injured; })) send_first_time(kInjured);
         if (any([](const Digimon& d) { return d.near_death; })) send_first_time(kNearDeath);
     }

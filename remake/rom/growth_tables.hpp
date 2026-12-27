@@ -33,7 +33,7 @@ struct Outcome {
     std::vector<Gain> gains;
 };
 struct Effect {
-    uint32_t kind = 0;  // 0 satiety, 1 HP, 4 battles, 5 stress (2 and 3 are left out; 6 is a timed effect)
+    uint32_t kind = 0;  // 0 satiety, 1 HP, 4 battles, 5 fatigue (2 and 3 are left out; 6 is a timed effect)
     int32_t amount = 0;
 };
 // A list entry of kind 6, (6, period, effect, amount): the effect acts every `every` ticks while the Digimon lives

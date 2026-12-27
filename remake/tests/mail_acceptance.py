@@ -54,7 +54,7 @@ def one_pass(godot, project, work):
           f"{where}: B on its team page keeps the letter, which does not open again ({m.get('president_team')}, "
           f"{m.get('kept')}, {m.get('opens_once')})")
     saved = m.get("saved", {})
-    check(saved.get("version") == 6 and saved.get("money") == total and saved.get("digimon") == ["koromon"]
+    check(saved.get("version") == 7 and saved.get("money") == total and saved.get("digimon") == ["koromon"]
           and saved.get("letters") == [173], f"{where}: the save has it all ({saved})")
     second = battle_acceptance.run(godot, project, work, save, "second", "mail_acceptance")
     if second is None:

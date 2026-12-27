@@ -11,8 +11,8 @@ namespace remake::core {
 namespace {
 
 constexpr int32_t kAffinityLimit = 1000000;  // the save's bound (farm.schema.json)
-constexpr uint32_t kStressMax = 100;
-constexpr uint32_t kHungryStress = 3;  // trained with satiety 0
+constexpr uint32_t kFatigueMax = 100, kStressMax = 100, kBondMax = 100;
+constexpr uint32_t kHungryFatigue = 3;  // trained with satiety 0
 constexpr uint64_t kMaxPreviewCases = 2000000;
 
 // A draw of 0..n-1 for one variation: the generator in train, every value in turn in preview.
@@ -75,7 +75,7 @@ int32_t apply_gain(Digimon& d, Category c, int32_t amount, const GrowthData& gro
     return int32_t(int64_t(v) - int64_t(before));
 }
 
-// The outcome's gains, then the effects, then the hungry stress: what one session does once the roll is known.
+// The outcome's gains, then the effects, then the hungry fatigue: what one session does once the roll is known.
 void apply_outcome(Digimon& d, const FacilityKind& kind, size_t outcome, uint32_t season, uint32_t level,
                    const GrowthData& growth, const Draw& draw, Event& e) {
     const Species* species = growth.species_for(d.species, d.stage);
@@ -90,7 +90,7 @@ void apply_outcome(Digimon& d, const FacilityKind& kind, size_t outcome, uint32_
         const int32_t amount = modified_effect(x.amount, season, level, draw_for(m, draw), m);
         e.effects.push_back({x.kind, apply_effect(d, x.kind, amount)});
     }
-    if (hungry) e.effects.push_back({EffectKind::Stress, apply_effect(d, EffectKind::Stress, kHungryStress)});
+    if (hungry) e.effects.push_back({EffectKind::Fatigue, apply_effect(d, EffectKind::Fatigue, kHungryFatigue)});
 }
 
 struct Checked {
@@ -139,6 +139,8 @@ int32_t apply_effect(Digimon& d, EffectKind kind, int32_t amount) {
         case EffectKind::Hp: return move(d.hp, amount, 1, std::max<uint32_t>(d.max_hp, 1));
         case EffectKind::Battles: return move(d.battles, amount, 0, std::numeric_limits<int32_t>::max());
         case EffectKind::Stress: return move(d.stress, amount, 0, kStressMax);
+        case EffectKind::Bond: return move(d.bond, amount, 0, kBondMax);
+        case EffectKind::Fatigue: return move(d.fatigue, amount, 0, kFatigueMax);
     }
     return 0;
 }

@@ -148,7 +148,7 @@ func test_rest_and_wake_on_the_sheet() -> bool:
 		print("rest button: %s %s" % [rest.text, core.snapshot()["digimon"][0].get("resting")])
 	menu.free()
 	core.free()
-	# HP and TP full: nothing to rest for, the button says so
+	# HP and TP full, no stress: nothing to rest for, the button says so
 	var full := _koromon("rest_full")
 	menu = load("res://ui/status_menu.tscn").instantiate()
 	_tree().root.add_child(menu)
@@ -156,7 +156,7 @@ func test_rest_and_wake_on_the_sheet() -> bool:
 	menu.core = full
 	menu.show_digimon(full.snapshot()["digimon"][0], 600, 0)
 	rest = menu.get_node("%Rest")
-	ok = ok and rest.disabled and rest.tooltip_text == "HP e TP cheios: não precisa descansar"
+	ok = ok and rest.disabled and rest.tooltip_text == "Não precisa descansar"
 	menu.free()
 	full.free()
 	return ok
@@ -200,8 +200,8 @@ func test_a_practice_time_up() -> bool:
 	var panel: BattleResult = load("res://ui/battle_result.tscn").instantiate()
 	_tree().root.add_child(panel)
 	await _tree().process_frame
-	var fighters := [{"digimon": 0, "team": 0, "battles": 1, "wins": 0, "renown": 0, "stress": 10},
-		{"digimon": 1, "team": 1, "battles": 1, "wins": 1, "renown": 0, "stress": 0}]
+	var fighters := [{"digimon": 0, "team": 0, "battles": 1, "wins": 0, "bond": 0, "fatigue": 10},
+		{"digimon": 1, "team": 1, "battles": 1, "wins": 1, "bond": 0, "fatigue": 0}]
 	panel.show_result({"practice": true, "won": false, "time_up": true, "fighters": fighters, "fee": 0, "prize": 0},
 		{}, {0: "Koromon", 1: "Numemon"}, {"id": "practice", "practice": true})
 	var s := panel.shown()

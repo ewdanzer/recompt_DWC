@@ -36,7 +36,7 @@ func test_focus_and_preview() -> bool:
 	ok = ok and s["title"] == "Treino: Botamon" and lines.size() == 4
 	ok = ok and lines[0].begins_with("70 %: Defesa +") and lines[0].contains(" a +") and lines[0].contains(" · Ataque 0")
 	ok = ok and lines[1].begins_with("20 %: Inseto/Planta +") and lines[3].begins_with("Custos: Saciedade −1 · HP −")
-	ok = ok and lines[3].ends_with("Estresse +1") and not s["accept_disabled"] and s["result"] == ""
+	ok = ok and lines[3].ends_with("Cansaço +1") and not s["accept_disabled"] and s["result"] == ""
 	ok = ok and not panel.get_node("%Result").visible
 	if not ok:
 		print("training panel: %s, focus %s" % [s, focus])
@@ -54,7 +54,7 @@ func test_accept_trains_and_shows_the_result() -> bool:
 	var s := panel.shown()
 	var ok: bool = (s["result"].begins_with("Resultado: ") or s["result"] == "O treino falhou")
 	ok = ok and panel.get_node("%Result").visible
-	ok = ok and core.snapshot()["digimon"][0]["hp"] < hp and core.snapshot()["digimon"][0]["stress"] == 1
+	ok = ok and core.snapshot()["digimon"][0]["hp"] < hp and core.snapshot()["digimon"][0]["fatigue"] == 1
 	TranslationServer.set_locale("en")
 	panel.open(core, 0)
 	ok = ok and panel.shown()["preview"][0].begins_with("70 %: Defense +") and panel.shown()["result"] == "" and not panel.get_node("%Result").visible

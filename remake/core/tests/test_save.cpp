@@ -62,8 +62,8 @@ Farm v1_farm_by_hand() {
 }
 
 // A save of version 2 as the game wrote it before this version (Review Focus 1 of the battle plan): a Rookie with
-// fatigue 37 near its deadline, food on the floor, the new game's facilities, a waste. The same farm as v3 holds it:
-// stress for fatigue, the new game's SP and nature, not resting, no title won.
+// fatigue 37 near its deadline, food on the floor, the new game's facilities, a waste. The same farm as this version
+// holds it: bond for renown, the new game's SP and nature, not resting, no title won.
 const std::string kRookieFields = R"("species": "numemon", "stage": 3, "satiety": 4, "stage_clock": 11500,
     "next_hunger": 11800, "since_waste": 10, "food_on_floor": 4, "eating": false, "meal_timer": 0, "hp": 500,
     "tp": 30, "max_hp": 500, "max_tp": 30, "attack": 40, "defense": 30, "wisdom": 30, "speed": 30, "injured": false,
@@ -78,11 +78,17 @@ const std::string kFarmFields = R"("clock": {"minutes": 1200, "year": 0, "days":
     "facilities": [{"id": "mini_ice", "level": 0}, {"id": "empty_lot", "level": 1}], "rank": 0,
     "rng": "00000000000004d2", "early_check_day": 0, "guide": {"seen": ["botamon", "numemon"], "paths": []})";
 const std::string kV2Rookie = "{" + kFarmFields + ", \"digimon\": [{" + kRookieFields + ", \"fatigue\": 37}]}";
-const std::string kV3Rookie = "{" + kFarmFields + ", \"titles_won\": [], \"classification\": 0, \"items\": [{\"id\": \"shot_a\", \"count\": 20}, "
+// the health's fields, at 0 for a farm of before them
+const std::string kHealthFields = R"(, "stress": 0, "boost": 0, "protein_bites": 0, "protein_on_floor": 0,
+    "food_age": 0, "since_dirty": 0, "untreated": 0, "starving": 0, "dying": 0, "petting": 0)";
+std::string with_bond(std::string fields) {  // v7 calls the renown the bond
+    return fields.replace(fields.find("renown"), 6, "bond");
+}
+const std::string kV7Rookie = "{" + kFarmFields + ", \"titles_won\": [], \"classification\": 0, \"items\": [{\"id\": \"shot_a\", \"count\": 20}, "
                               "{\"id\": \"memory_card_32\", \"count\": 1}, {\"id\": \"normal_meat\", \"count\": 10}], \"kit\": [\"shot_a\"], "
                               "\"mail\": {\"letters\": [], \"told\": [], \"tip\": 0}, \"digimon\": [{" +
-                              kRookieFields +
-                              ", \"stress\": 37, \"sp\": [0, 0], \"nature\": 3, \"resting\": false}]}";
+                              with_bond(kRookieFields) +
+                              ", \"fatigue\": 37, \"sp\": [0, 0], \"nature\": 3, \"resting\": false" + kHealthFields + "}]}";
 
 std::string v2_save() {
     json::Value save = json::Value::object();
@@ -222,7 +228,7 @@ void test_v1_to_v2() {
     CHECK(migrated.facilities == slice_farm().facilities && migrated.rank == 0 && migrated.rng == slice_farm().rng);
     CHECK(!migrated.early_check_day && migrated.guide.seen == std::vector<std::string>{"botamon"} &&
           migrated.guide.paths.empty());
-    CHECK(d.stress == 0 && d.nature == 3 && !d.resting && migrated.titles_won.empty());  // and on to v3
+    CHECK(d.fatigue == 0 && d.stress == 0 && d.nature == 3 && !d.resting && migrated.titles_won.empty());  // and on to v3
     // the same care, minute by minute, as the farm written by hand in this version
     Farm by_hand = v1_farm_by_hand();
     const auto events_migrated = migrated.step(600);
@@ -254,12 +260,12 @@ void test_v2_to_v3() {
     const SaveRead r = read_save(v2_save(), *table);
     if (!r.farm) std::fprintf(stderr, "%s\n", r.error.c_str());
     CHECK(r.status == SaveStatus::Migrated && r.version == 2 && r.farm.has_value());
-    const auto by_hand = farm_from_json(*json::parse(kV3Rookie), *table, error);
+    const auto by_hand = farm_from_json(*json::parse(kV7Rookie), *table, error);
     if (!by_hand) std::fprintf(stderr, "%s\n", error.c_str());
     CHECK(by_hand.has_value());
     if (!r.farm || !by_hand) return;
     Farm migrated = *r.farm, hand = *by_hand;
-    CHECK(migrated.digimon[0].stress == 37 && migrated.digimon[0].nature == 3 &&
+    CHECK(migrated.digimon[0].fatigue == 37 && migrated.digimon[0].bond == 10 && migrated.digimon[0].stress == 0 && migrated.digimon[0].nature == 3 &&
           (migrated.digimon[0].sp == std::array<uint32_t, 2>{0, 0}) && !migrated.digimon[0].resting &&
           migrated.titles_won.empty());
     CHECK(migrated == hand);  // every other field as it was
@@ -319,7 +325,31 @@ void test_v4_to_v5() {
     CHECK(p.outcome == LoadOutcome::Migrated && p.copy_before_migration == 4);
     CHECK(p.farm.items == (std::map<std::string, uint32_t>{{"shot_a", 20}, {"memory_card_32", 1}, {"normal_meat", 10}}));
     CHECK(p.farm.kit == std::vector<std::string>{"shot_a"});
-    CHECK(kSaveVersion == 6);
+    CHECK(kSaveVersion == 7);
+}
+
+// v6 -> v7 (docs/desenho-remake-cuidado-completo.md, "Dados e save"): the renown is the bond, the stress the fatigue.
+void test_v6_to_v7() {
+    const std::string v6 = sealed(good_main(), [](json::Value& v) {
+        v.set("version", int64_t(6));
+        json::Value farm = *v.find("farm");
+        json::Value d = farm.find("digimon")->items()[0];
+        for (const char* key : {"bond", "fatigue", "stress", "boost", "protein_bites", "protein_on_floor", "food_age",
+                                "since_dirty", "untreated", "starving", "dying", "petting"})
+            d.erase(key);
+        d.set("renown", int64_t(7));
+        d.set("stress", int64_t(40));
+        json::Value list = json::Value::array();
+        list.push(d);
+        farm.set("digimon", list);
+        v.set("farm", farm);
+    });
+    const LoadPlan p = plan(v6, good_backup());
+    CHECK(p.outcome == LoadOutcome::Migrated && p.copy_before_migration == 6 && !p.keep_main);
+    Farm expected = slice_farm();
+    expected.digimon[0].bond = 7;
+    expected.digimon[0].fatigue = 40;
+    CHECK(p.farm == expected && p.farm.digimon[0].stress == 0);  // and nothing else changed
 }
 
 void test_items_and_kit() {
@@ -343,7 +373,7 @@ void test_v3_fields() {
     Farm f = slice_farm();
     f.digimon[0].sp = {11, 19};
     f.digimon[0].nature = 7;
-    f.digimon[0].stress = 100;
+    f.digimon[0].fatigue = 100;
     f.digimon[0].resting = true;
     f.titles_won = {{"title_8", 0}};
     const SaveRead r = read_save(write_save(f, 1, kMainAt), botamon_table());
@@ -358,8 +388,8 @@ void test_v3_fields() {
     CHECK(bad.status == SaveStatus::Invalid && bad.error.find("sp") != std::string::npos);
     const std::string stress = sealed(good_main(), [](json::Value& v) { set_digimon_field(v, "stress", int64_t(101)); });
     CHECK(read_save(stress, botamon_table()).status == SaveStatus::Invalid);
-    const std::string fatigue = sealed(good_main(), [](json::Value& v) { set_digimon_field(v, "fatigue", int64_t(1)); });
-    CHECK(read_save(fatigue, botamon_table()).status == SaveStatus::Invalid);  // a v3 or later has no fatigue
+    const std::string renown = sealed(good_main(), [](json::Value& v) { set_digimon_field(v, "renown", int64_t(1)); });
+    CHECK(read_save(renown, botamon_table()).status == SaveStatus::Invalid);  // v7 has a bond instead
 }
 
 void test_broken_main() {
@@ -412,6 +442,7 @@ int main() {
     test_v2_to_v3();
     test_v3_to_v4();
     test_v4_to_v5();
+    test_v6_to_v7();
     test_items_and_kit();
     test_v3_fields();
     test_broken_main();

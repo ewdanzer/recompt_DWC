@@ -204,7 +204,7 @@ func test_evolution_is_told_and_the_sprite_swaps() -> bool:
 	ok = ok and director.status_label.text == "Botamon evoluiu para Koromon!"
 	ok = ok and director.last_snapshot["digimon"][0]["species"] == "koromon"
 	TranslationServer.set_locale("en")
-	core.lost.emit(0, "digitama")
+	core.lost.emit(0, "digitama", false)
 	ok = ok and director.status_label.text == "Koromon went back to an egg"
 	core.blocked.emit(0, "numemon")
 	ok = ok and director.status_label.text == "The farm is full: Koromon cannot become Numemon"

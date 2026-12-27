@@ -46,7 +46,7 @@ static func facilities_layer(holy := 0) -> String:
 			{"weight": 20, "gains": [{"category": "insect_plant", "amount": 6}, {"category": "machine", "amount": -6}]},
 			{"weight": 10, "gains": third}],
 		"effects": [{"kind": "satiety", "amount": -1}, {"kind": "hp", "amount": -120},
-			{"kind": "stress", "amount": 1}]},
+			{"kind": "fatigue", "amount": 1}]},
 		{"id": "mini_ice", "index": 35, "name": "Mini Ice", "outcomes": [], "effects": []}]})
 
 
@@ -66,18 +66,20 @@ static func rules_layer() -> String:
 	modifiers["effect_satiety"] = {"summer": 0, "winter": 0, "level1": 1, "level2": 1, "jitter": 0}
 	modifiers["effect_hp"] = {"summer": 0, "winter": 0, "level1": 2, "level2": 3, "jitter": 50}
 	modifiers["effect_battles"] = {"summer": 0, "winter": 0, "level1": 1, "level2": 1, "jitter": 0}
-	modifiers["effect_stress"] = {"summer": 0, "winter": 1, "level1": 1, "level2": 1, "jitter": 0}
+	modifiers["effect_stress"] = {"summer": 0, "winter": 0, "level1": 1, "level2": 1, "jitter": 0}
+	modifiers["effect_bond"] = modifiers["effect_stress"]
+	modifiers["effect_fatigue"] = {"summer": 0, "winter": 1, "level1": 1, "level2": 1, "jitter": 0}
 	return JSON.stringify({"layer": "base", "format": 1, "extractor": 4, "stat_table": table, "ranks": ranks,
 		"extension_by_stage": [60, 5760, 11520, 17280, 24480, 30240, 0], "modifiers": modifiers})
 
 
-## The acceptance's test facility: the Empty Lot with one outcome, Holy +7, that costs only stress (the fixture's own
+## The acceptance's test facility: the Empty Lot with one outcome, Holy +7, that costs only fatigue (the fixture's own
 ## Empty Lot cannot reach a Botamon path before the HP cost makes the Digimon too weak to train).
 static func holy_lot_layer() -> String:
 	return JSON.stringify({"layer": "base", "format": 1, "extractor": 4, "facilities": [
 		{"id": "empty_lot", "index": 0, "name": "Empty Lot", "outcomes": [
 			{"weight": 100, "gains": [{"category": "holy", "amount": 7}]}],
-		"effects": [{"kind": "stress", "amount": 1}]}]})
+		"effects": [{"kind": "fatigue", "amount": 1}]}]})
 
 
 ## Writes the four files into `dir` (made if missing) and returns their paths by name; `facilities` replaces the

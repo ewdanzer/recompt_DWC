@@ -199,7 +199,7 @@ void test_facilities() {
                       {"weight": 20, "gains": [{"category": "insect_plant", "amount": 6}]},
                       {"weight": 10, "gains": [{"category": "light", "amount": 6}]}],
          "effects": [{"kind": "satiety", "amount": -1}, {"kind": "hp", "amount": -120},
-                     {"kind": "stress", "amount": 1}, {"kind": "battles", "amount": 1}],
+                     {"kind": "fatigue", "amount": 1}, {"kind": "battles", "amount": 1}],
          "timed": [{"every": 2, "kind": "hp", "amount": 8}]},
         {"id": "mini_ice", "index": 35, "name": "Mini Ice", "outcomes": [], "effects": []}]})"));
     if (!ok.empty()) std::fprintf(stderr, "%s\n", describe(ok).c_str());
@@ -210,10 +210,6 @@ void test_facilities() {
     const auto effect = s->validate(j(R"({"layer": "base", "format": 1, "facilities": [{"id": "a", "index": 0,
         "name": "A", "outcomes": [], "effects": [{"kind": "mood", "amount": 1}]}]})"));
     CHECK(effect.size() == 1 && effect[0].path == "facilities[0].effects[0].kind");
-    // the front (a)'s fatigue is the game's Stress now
-    const auto fatigue = s->validate(j(R"({"layer": "base", "format": 1, "facilities": [{"id": "a", "index": 0,
-        "name": "A", "outcomes": [], "effects": [{"kind": "fatigue", "amount": 1}]}]})"));
-    CHECK(fatigue.size() == 1 && fatigue[0].path == "facilities[0].effects[0].kind" && fatigue[0].rule == "enum");
     const auto never = s->validate(j(R"({"layer": "base", "format": 1, "facilities": [{"id": "a", "index": 0,
         "name": "A", "outcomes": [], "effects": [], "timed": [{"every": 0, "kind": "hp", "amount": 8}]}]})"));
     CHECK(never.size() == 1 && never[0].path == "facilities[0].timed[0].every" && never[0].rule == "minimum 1");
@@ -223,7 +219,7 @@ std::string rules_text(bool with_holy) {
     const char* categories[] = {"virus", "vaccine", "data", "dragon", "beast", "aquatic", "bird", "machine", "holy",
                                 "insect_plant", "dark", "heat", "cold", "thunder", "light", "darkness", "hp", "tp",
                                 "attack", "defense", "wisdom", "speed", "effect_satiety", "effect_hp",
-                                "effect_battles", "effect_stress"};
+                                "effect_battles", "effect_stress", "effect_bond", "effect_fatigue"};
     std::string modifiers;
     for (const char* c : categories) {
         if (!with_holy && std::string(c) == "holy") continue;
@@ -247,9 +243,9 @@ void test_rules() {
     const auto no_holy = s->validate(j(rules_text(false)));
     CHECK(no_holy.size() == 1 && no_holy[0].path == "modifiers" && no_holy[0].rule == "required holy");
     std::string old = rules_text(true);
-    old.replace(old.find("effect_stress"), 13, "effect_fatigue");
-    const auto fatigue = s->validate(j(old));
-    CHECK(!fatigue.empty() && fatigue[0].path == "modifiers");
+    old.replace(old.find("effect_bond"), 11, "effect_none");
+    const auto no_bond = s->validate(j(old));
+    CHECK(!no_bond.empty() && no_bond[0].path == "modifiers");
 }
 
 void test_species_battle() {

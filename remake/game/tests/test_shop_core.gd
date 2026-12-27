@@ -40,7 +40,7 @@ func test_without_a_shop_layer() -> bool:
 func test_the_list() -> bool:
 	var core := _core("list")
 	var food := _row(core, "food")
-	var ok := _check(core.shop().size() == 62 and food == {"id": "food", "name": "Item 0", "shelf": "care", "price": 10,
+	var ok := _check(core.shop().size() == 65 and food == {"id": "food", "name": "Item 0", "shelf": "care", "price": 10,
 		"held": 50, "max": 99, "most": 49, "on_sale": true, "unlock": "always", "value": 0, "title_name": ""}, food)
 	var rank := _row(core, "shot_b")
 	ok = _check(not rank["on_sale"] and rank["unlock"] == "rank" and rank["value"] == 2, rank) and ok

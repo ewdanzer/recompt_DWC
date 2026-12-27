@@ -2,6 +2,9 @@
   "format": 1,
   "items": [
     {"id": "food", "record": 0, "shelf": "care"},
+    {"id": "protein", "record": 1, "shelf": "care"},
+    {"id": "bandage", "record": 2, "shelf": "care"},
+    {"id": "medicine", "record": 3, "shelf": "care"},
     {"id": "shot_a", "record": 16, "shelf": "shots", "hits": 1, "power": 10},
     {"id": "shot_b", "record": 17, "shelf": "shots", "hits": 1, "power": 20},
     {"id": "rapid_shot_a", "record": 18, "shelf": "shots", "hits": 3, "power": 10},

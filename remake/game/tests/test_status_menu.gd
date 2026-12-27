@@ -328,7 +328,7 @@ func test_growth_rows() -> bool:
 	ok = ok and s.get("ap_heat") == "%d (%d–%d)" % [d["heat"], heat[0], heat[1]]
 	ok = ok and s.get("hp") == "%d / %d (%d–%d)" % [d["hp"], d["max_hp"], hp[0], hp[1]]
 	ok = ok and s.get("attack") == "%d (%d–%d)" % [d["attack"], attack[0], attack[1]]
-	ok = ok and s.get("generation") == "0" and s.get("stress") == "0" and s.get("battles") == "0 vencidas de 0"
+	ok = ok and s.get("generation") == "0" and s.get("fatigue") == "0" and s.get("battles") == "0 vencidas de 0"
 	ok = ok and s.get("deadline") == "no dia 3 por volta das 07:00" and not s.has("hatch")
 	var texts := _texts(menu)
 	ok = ok and "Afinidades" in texts and "Sagrado" in texts and "Calor" in texts and "Evolui" in texts
@@ -377,7 +377,7 @@ func test_train_opens_the_panel_and_the_sheet_follows() -> bool:
 	var ok: bool = panel.visible and panel.is_ancestor_of(viewport.gui_get_focus_owner())
 	panel.get_node("%Accept").pressed.emit()
 	viewport.push_input(_key(KEY_ESCAPE))  # closes the panel, not the sheet
-	ok = ok and not panel.visible and menu.visible and menu.shown().get("stress") == "1"
+	ok = ok and not panel.visible and menu.visible and menu.shown().get("fatigue") == "1"
 	ok = ok and viewport.gui_get_focus_owner() == train
 	if not ok:
 		print("train from the sheet: panel %s, sheet %s, focus %s" % [panel.visible, menu.shown(),

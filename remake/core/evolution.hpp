@@ -14,7 +14,7 @@
 namespace remake::core {
 
 inline constexpr uint32_t kLastCheck = 21 * 60 + 30;  // no evolution check after 21:30 (ov018:0x0211E698)
-inline constexpr uint32_t kRenownToExtend = 50;
+inline constexpr uint32_t kBondToExtend = 50;
 inline constexpr uint32_t kMaxGeneration = 100, kLastEgg = 7;
 
 bool meets(const Digimon&, const Requirement&);  // a win rate with no battles is 0
@@ -23,8 +23,8 @@ enum class CheckMode { Early, Deadline };  // the morning check (no defaults) an
 
 // The decision of ov018:0x0211A288, simplified as the design says: the first candidate met wins (defaults only at
 // the deadline; a target the table lacks is skipped). A target past the rank's stage extends the deadline once (in
-// the early check, or with renown 50 at the deadline), else at the deadline the Digimon is lost; a target that does
-// not fit the farm's capacity is Blocked; no target at the deadline extends once with renown 50, else Lose. An
+// the early check, or with bond 50 at the deadline), else at the deadline the Digimon is lost; a target that does
+// not fit the farm's capacity is Blocked; no target at the deadline extends once with bond 50, else Lose. An
 // extension needs a next deadline above the current one.
 struct Decision {
     enum What { None, Evolve, Blocked, Extend, Lose } what = None;

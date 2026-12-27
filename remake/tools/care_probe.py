@@ -19,6 +19,8 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 from player import Game  # noqa: E402
+sys.path.insert(0, os.path.join(ROOT, "remake", "tests"))
+from shots import read_png  # noqa: E402
 
 SCENE, MINUTES, STATE, DIGIMON_LIST = 0x0210CEB0, 0x02112518, 0x02103468, 0x0211247C
 BASE_FRAME = 1801  # the slice save at the base, with the first record loaded (continue_to_base.txt)
@@ -28,6 +30,10 @@ FLOOR = (108, 108)  # an empty spot of the floor near the Digimon at the slice's
 SATIETY, DAY_TICKS, SINCE_MEAL, HUNGER_CLOCK, SINCE_WASTE, BITES = 0x08, 0x0C, 0x17C, 0x194, 0x198, 0x19C
 HUNGER_PHASE = 0x178  # counts only while +0x17C is at 240; at 120 satiety drops 1 and it goes back to 0
 WASTE_SLOTS, WASTE_SLOT_SIZE, WASTE_KIND = 41, 24, 0x23
+# health (docs/rom-facts.md, "Saúde e estresse")
+STRESS, BOND, FATIGUE, HP, MAX_HP = 0x1C, 0x20, 0x48, 0x58, 0x60
+INJURED, SICK, NEAR_DEATH, UNTREATED, DYING = 0x13C, 0x140, 0x144, 0x188, 0x190
+BANDAGE_TOOL, MEDICINE_TOOL = (144, 183), (171, 183)
 SPECIES_TABLE, SPECIES_SIZE = 0x020C1978, 0x84  # arm9: the species table (docs/rom-facts.md, "Registro da espécie")
 
 
@@ -97,6 +103,29 @@ class Base:
         while not done() and self.g.frame < end:
             self.g.run(step)
         return done()
+
+    def find_digimon(self):
+        """Where the slice's Botamon, the only dark thing on the floor, is on the touch screen; None unseen."""
+        path = os.path.join(self.work, "look.png")
+        self.g.shot(path)
+        _, _, ch, rows = read_png(path)
+        seen = [(x, y) for y in range(10, 150) for x in range(20, 175)
+                if max(rows[192 + y][x * ch:x * ch + 3]) < 48]
+        if not seen:
+            return None
+        return sorted(x for x, _ in seen)[len(seen) // 2], sorted(y for _, y in seen)[len(seen) // 2]
+
+    def use(self, tool, stock, done, limit):
+        """Takes a care item from the bar to the Digimon until done(), at most `limit` items; how many it took."""
+        first = self.stock()[stock]
+        for _ in range(12 * limit):
+            if done() or first - self.stock()[stock] >= limit:
+                break
+            self.g.tap(*tool, wait=30)
+            at = self.find_digimon()
+            if at:
+                self.g.tap(*at, wait=60)
+        return first - self.stock()[stock]
 
     def feed(self):
         self.g.tap(*FOOD_TOOL, wait=200)
@@ -399,7 +428,44 @@ def exp_night(args, c):
             b.close()
 
 
-EXPERIMENTS = {"counters": exp_counters, "day": exp_day, "feed": exp_feed, "leftover": exp_leftover,
+def exp_health(args, c):
+    """Stress 100 makes it sick; untreated or with little HP it is near death; the bandage and the medicine cure."""
+    b = Base(args)
+    try:
+        b.g.run(20)
+        b.write(BOND, 50)
+        b.write(FATIGUE, 70)
+        b.write(STRESS, 100)
+        b.g.run(60)
+        c.check("sick at stress 100", b.field(SICK) == 1 and b.field(BOND) == 45,
+                f"+0x140 {b.field(SICK)}, +0x20 {b.field(BOND)}, +0x1C {b.field(STRESS)}")
+        b.write(INJURED, 1)
+        b.write(UNTREATED, 1195)
+        b.run_until(lambda: b.field(NEAR_DEATH) == 1, 1000)  # when it chooses its next action
+        c.check("1200 ticks untreated: near death", b.field(NEAR_DEATH) == 1 and 1200 <= b.field(UNTREATED) <= 1220,
+                f"+0x144 {b.field(NEAR_DEATH)}, +0x188 {b.field(UNTREATED)}, +0x190 {b.field(DYING)}")
+        tries = b.use(BANDAGE_TOOL, 3, lambda: b.field(INJURED) == 0, 1)
+        c.check("a bandage heals the injury and the fatigue", tries == 1 and b.field(FATIGUE) == 0,
+                f"{tries} used, +0x48 {b.field(FATIGUE)}")
+        b.run_until(lambda: b.field(NEAR_DEATH) == 0, 1000)
+        c.check("treated, it leaves near death", b.field(NEAR_DEATH) == 0 and b.field(UNTREATED) < 1200,
+                f"+0x144 {b.field(NEAR_DEATH)}, +0x188 {b.field(UNTREATED)}")
+        tries = b.use(MEDICINE_TOOL, 2, lambda: b.field(SICK) == 0, 10)
+        c.check("a medicine, sometimes after others, heals the sickness and the stress",
+                0 < tries <= 10 and b.field(STRESS) <= 1, f"{tries} used, +0x1C {b.field(STRESS)}")
+        b.write(HP, b.field(MAX_HP) // 10)
+        b.run_until(lambda: b.field(NEAR_DEATH) == 1, 1000)
+        c.check("a tenth of the HP is near death too", b.field(NEAR_DEATH) == 1, f"HP {b.field(HP)}/{b.field(MAX_HP)}")
+        b.write(HP, 1)
+        b.write(DYING, 1435)
+        gone = b.run_until(lambda: b.record() == 0 or b.g.u32(b.g.u32(DIGIMON_LIST) + 4) == 0, 1500)
+        c.check("past 1440 ticks near death it is gone", bool(gone), f"minute {b.minutes()}")
+    finally:
+        b.close()
+
+
+EXPERIMENTS = {"health": exp_health,
+               "counters": exp_counters, "day": exp_day, "feed": exp_feed, "leftover": exp_leftover,
                "clean": exp_clean, "phase": exp_phase, "night": exp_night,
                "species_max_satiety": exp_species_max_satiety, "species_life": exp_species_life,
                "species_evolve": exp_species_evolve}

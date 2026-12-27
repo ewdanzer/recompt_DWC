@@ -29,14 +29,14 @@ func test_snapshot_has_the_bridge_keys() -> bool:
 	return ok
 
 
-## What the battle's menus read from the farm (docs/plano-remake-batalha.md, task 16): each Digimon's stress, SP (and
+## What the battle's menus read from the farm (docs/plano-remake-batalha.md, task 16): each Digimon's fatigue, SP (and
 ## their names, "" without an SP or the battle layer), nature and rest; the farm's rank and titles won.
 func test_snapshot_has_the_battle_keys() -> bool:
 	var core := _core()
 	var s := core.snapshot()
 	var d: Dictionary = s.get("digimon", [{}])[0]
 	var ok: bool = s.get("rank", -1) == 0 and s.get("titles_won", null) == []
-	for key in ["stress", "sp", "sp_names", "nature", "resting"]:
+	for key in ["fatigue", "sp", "sp_names", "nature", "resting"]:
 		ok = ok and d.has(key)
 	ok = ok and d["sp_names"] == ["", ""] and d["nature"] == 3 and not d["resting"]
 	core.free()
@@ -206,7 +206,7 @@ func test_train_on_the_empty_lot() -> bool:
 	var r: Dictionary = core.train(0, "empty_lot")
 	var after: Dictionary = core.snapshot()["digimon"][0]
 	var ok: bool = r.get("refusal", "?") == "" and r.get("outcome", -1) in [0, 1, 2] and trained.size() == 1
-	ok = ok and after["hp"] < before["hp"] and after["stress"] == 1 and after["satiety"] == before["satiety"] - 1
+	ok = ok and after["hp"] < before["hp"] and after["fatigue"] == 1 and after["satiety"] == before["satiety"] - 1
 	ok = ok and trained[0][0] == 0 and trained[0][1] == r["outcome"] and trained[0][2] == r["gains"]
 	for g in r.get("gains", []):
 		ok = ok and g.has("category") and g.has("amount")

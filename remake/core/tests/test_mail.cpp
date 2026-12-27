@@ -81,7 +81,7 @@ std::vector<Event> run(Farm& f, uint32_t minutes) { return play(f, minutes, null
 void test_data() {
     std::string error;
     CHECK(mail().letter(3) && mail().letter(3)->sender == 3 && mail().sender(3) == "Elder" && mail().sender(0).empty());
-    CHECK(mail().sender(99).empty() && !mail().letter(500) && mail().left_out(500) && mail().left_out(4));
+    CHECK(mail().sender(99).empty() && !mail().letter(500) && mail().left_out(500) && mail().left_out(7) && !mail().left_out(4));
     CHECK(!mail().left_out(3) && mail().price("numemon") == 2000 && mail().price("nobody") == 0);
     CHECK(mail().letter(123)->challenge == "challenge_101" && mail().letter(190)->attached == Attached::Other);
     CHECK(mail().challenge_stage(4) == 3 && mail().challenge_stage(5) == 4 && mail().challenge_stage(50) == 4);
@@ -119,7 +119,10 @@ void test_daily() {
     std::set<uint32_t> chats;
     std::vector<uint32_t> tips;
     Farm d = farm(1, 480, 7);
+    const std::vector<Digimon> well = d.digimon;
     for (int day = 0; day < 4000; day++) {
+        d.digimon = well;  // nobody cares for them here
+        d.waste.clear();
         d.mail.day.reset();
         d.mail.letters.clear();
         run(d, 1);
@@ -135,7 +138,7 @@ void test_daily() {
         }
     }
     CHECK(chats.size() == 15 && *chats.begin() == 175 && *chats.rbegin() == 189);
-    CHECK(tips.size() == 40 && tips[0] == 3 && tips[1] == 6 && std::is_sorted(tips.begin(), tips.end()) &&
+    CHECK(tips.size() == 46 && tips[0] == 3 && tips[1] == 4 && std::is_sorted(tips.begin(), tips.end()) &&
           tips.back() == 63);
     // a day that starts while the farm plays brings one
     Farm night = farm(4, 1319);
@@ -195,8 +198,8 @@ void test_title_notice() {
 
 void test_first_times() {
     Farm f = farm(1, 485);
-    f.digimon[0].satiety = 0;
-    f.digimon[0].stress = kStressedAt;
+    f.digimon[0].satiety = 2;  // hungry below 3 (ov018:0x0212DB38)
+    f.digimon[0].stress = 90;
     f.digimon[1].injured = true;
     run(f, 1);
     CHECK(records(f) == (std::vector<uint32_t>{82, 83, 85}));
@@ -207,6 +210,13 @@ void test_first_times() {
     f.mail.letters.clear();
     run(f, 1);
     CHECK(records(f) == (std::vector<uint32_t>{83, 85}));  // the one read does not come again
+    // sick, and near death
+    Farm s = farm(1, 485);
+    s.digimon[0].stress = 89;
+    s.digimon[1].sick = s.digimon[1].near_death = true;
+    s.digimon[1].untreated = 1200;
+    run(s, 1);
+    CHECK(records(s) == (std::vector<uint32_t>{84, 86}));
     // from what happened: an evolution, a full farm, an egg
     Farm e = farm(1, 485);
     std::vector<Event> events = {{EventKind::Evolved, 0, 0}, {EventKind::Blocked, 1, 0}, {EventKind::Lost, 1, 0}};

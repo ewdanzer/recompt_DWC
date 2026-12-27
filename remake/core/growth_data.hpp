@@ -51,8 +51,9 @@ struct Outcome {
     uint32_t weight = 0;  // out of 100, rolled in order; past the sum the training fails
     std::vector<Gain> gains;
 };
-enum class EffectKind : uint8_t { Satiety, Hp, Battles, Stress };  // Stress: the record's +0x48
-inline constexpr size_t kEffectKinds = 4;
+// Stress, Bond, Fatigue: the record's +0x1C, +0x20 and +0x48 (docs/rom-facts.md, "Saúde e estresse").
+enum class EffectKind : uint8_t { Satiety, Hp, Battles, Stress, Bond, Fatigue };
+inline constexpr size_t kEffectKinds = 6;
 struct Effect {
     EffectKind kind = EffectKind::Satiety;
     int32_t amount = 0;

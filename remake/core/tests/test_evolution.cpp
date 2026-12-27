@@ -229,7 +229,7 @@ void test_rank() {
 
     Farm famous = farm_on(t);
     become(famous, t, "numemon");
-    famous.digimon[0].renown = 50;
+    famous.digimon[0].bond = 50;
     events = famous.step(1, &g);
     CHECK(of_kind(events, EventKind::Extended).size() == 1 && famous.digimon[0].deadline_extended &&
           famous.digimon[0].deadline_override == 17280 && famous.digimon[0].species == "numemon");
@@ -282,10 +282,10 @@ void test_ultimate_without_a_candidate() {
     become(f, t, "andromon");
     f.rank = 6;
     CHECK(decide(f, 0, CheckMode::Deadline, g).what == Decision::Lose);
-    f.digimon[0].renown = 50;  // stage 5 extends to 30240
+    f.digimon[0].bond = 50;  // stage 5 extends to 30240
     CHECK(decide(f, 0, CheckMode::Deadline, g).what == Decision::Extend);
     become(f, t, "andromon");
-    f.digimon[0].renown = 50;
+    f.digimon[0].bond = 50;
     f.digimon[0].stage = 6;  // stage 6 has no next deadline (0): it leaves
     CHECK(decide(f, 0, CheckMode::Deadline, g).what == Decision::Lose);
 }
@@ -311,13 +311,13 @@ void test_egg() {
     const GrowthData g = growth(t);
     Farm f = farm_on(t);
     holy(f.digimon[0]) = 30;
-    f.digimon[0].stress = 40;
+    f.digimon[0].fatigue = 40;
     f.digimon[0].nature = 5;
     f.digimon[0].sp = {3, 4};
     std::vector<Event> events;
     lose(f, 0, t, events);
     const Digimon egg = f.digimon[0];
-    CHECK(egg.stage == 0 && egg.satiety == 0 && egg.stage_clock == 0 && holy(f.digimon[0]) == 0 && egg.stress == 0);
+    CHECK(egg.stage == 0 && egg.satiety == 0 && egg.stage_clock == 0 && holy(f.digimon[0]) == 0 && egg.fatigue == 0);
     // the egg keeps the nature (ov018 makes the new record with the old +0x18) and has no SP
     CHECK(egg.nature == 5 && (egg.sp == std::array<uint32_t, 2>{0, 0}));
     f.clock.minutes = at(0, 12, 0);

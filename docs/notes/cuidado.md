@@ -61,7 +61,7 @@ conta.
 
 ## Fora deste plano
 
-- Doença e remédio, curativo, proteína, estresse e volta a ovo: vêm num plano de cuidado completo, com o mesmo método.
+- Doença e remédio, curativo, proteína, estresse e volta a ovo: vieram depois, em "Saúde", abaixo.
 - Save: o núcleo começa sempre de `Farm::slice()`. Salvar e carregar vêm com o item 2 da fila (esquema de espécies e
   save v1).
 - Idade e vida: o original não guarda a idade na ficha, e o tempo de vida não foi achado. A ficha não tem linha de
@@ -81,3 +81,29 @@ Rodar a Godot sem `--oracle` (`build/godot/godot --path remake/game`) e:
 - [ ] às 22:00, o banner "Dia 2" aparece por 2 s e a manhã segue com a saciedade da regra da noite;
 - [ ] com `--oracle`, os botões não aparecem (o jogo recompilado não recebe comandos da ficha);
 - [ ] o botão Limpar apagado não tem caixa: o tema não tem estilo de botão desabilitado.
+
+## Saúde
+
+Plano: docs/plano-remake-cuidado-completo.md. Fatos do original: docs/rom-facts.md, "Saúde e estresse". O núcleo está em
+`remake/core/health.cpp` e o painel em `remake/game/ui/care_panel.gd`.
+
+- **Estresse** (0 a 100): sobe com sujeira e comida estragada, e com o remédio ou curativo que falha. Desce com carinho,
+  barriga cheia e enfermaria. Em 100 o Digimon adoece.
+- **Cansaço** (0 a 100): a chance de voltar ferido de uma luta. **Vínculo** (0 a 100): em 50 dá mais prazo para evoluir.
+- **Doente ou ferido**, não treina nem luta. Com 1 200 tiques (40 horas acordado) sem cura, com fome pelo mesmo tempo ou
+  com HP até um décimo do máximo, fica **à beira da morte**; mais 1 440 tiques assim e volta a ser um ovo.
+- A ficha diz o dia e a hora em que piora. A fazenda avisa quando adoece, quando corre perigo, quando sai dele e quando
+  volta a ovo por falta de cuidado.
+- **Cuidar**: curativo, remédio (com a chance do estágio), proteína (4 pontos de saciedade e força na próxima luta do dia)
+  e carinho (uma hora do jogo). O item que não é preciso é recusado e não se gasta.
+- **Mudou** o que já existia: a noite na enfermaria não cura mais o ferimento; é preciso um curativo. A força da proteína
+  não vale nas lutas da caça, nem se gasta nelas.
+
+Conferido por: `remake_core_health` (as regras), `remake_care_facts` (`--only health`: sete fatos no jogo original),
+`remake_godot` (o painel, a ficha e os avisos), `remake_health_acceptance` (com o controle: adoecer, ficar à beira da morte,
+comprar remédio, curar, limpar, fechar e abrir de novo) e `remake_health_shots` (as imagens).
+
+A conferir a olho:
+
+- [ ] a ficha tem hoje a altura quase toda da tela em 1080p; ver se o texto do estado cabe com nomes de estado longos;
+- [ ] o ritmo: um Digimon alimentado e limpo todo dia não deve adoecer.

@@ -92,8 +92,7 @@ Eles pertencem à caça com a corda, que o remake não tem. Os efeitos abaixo s�
 - As **cordas** (saíram na c1).
 - Os **contadores** (de tiro, fio, armadilha, de dano, de tudo e de memória). A caça do remake mostra sempre as
   quantidades do kit e o uso do cartão.
-- **Proteína, curativo e remédio:** o núcleo ainda não lhes dá uso. Entram na loja com a frente do cuidado completo,
-  que traz a doença e o curativo.
+- **Proteína, curativo e remédio:** vieram depois, com o cuidado completo (docs/desenho-remake-cuidado-completo.md).
 - **Vender** itens e os itens por senha.
 - **Arte dos itens** (ícones e modelos da ROM). A c3 usa formas simples no campo e texto na loja.
 

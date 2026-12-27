@@ -69,7 +69,7 @@ std::vector<Combatant> player_side(const Farm&, const std::vector<uint32_t>& tea
 // which the remake's table does not carry) from setup.seed, so the farm does not change.
 void add_opponents(BattleSetup&, const std::vector<TeamMember>&);
 // The injury at home (arm9:0x0205F3F0): one draw of farm.rng per Digimon in order, injured when it falls below the
-// stress, with a care mistake below 7.
+// fatigue, with a care mistake below 7.
 void injury_at_home(Farm&, const std::vector<int32_t>& digimon);
 // Away from the base: the units its counters get when it opens again (away_units, kept across an event's rounds) and
 // the days the clock started meanwhile.
@@ -113,8 +113,8 @@ CommandResult finish(Farm&, const BattleData&, const GrowthData&, std::string_vi
 // The rewards of ov019:0x02115C90 for each Digimon of the player in the result: apply_side with side 0's ends.
 void apply_result(Farm&, uint32_t kind, int32_t round, const BattleResult&, std::vector<Event>&);
 // The rewards of ov019:0x02115C90 for one team's ends (the loop runs once per team the player owns: both in a practice
-// battle), `won` when that team won: battles +1, a fallen one back at HP 1 with stress +10, then a win (+1 and the
-// kind's fame) or a loss (stress +10); a Fought event each.
+// battle), `won` when that team won: battles +1, a fallen one back at HP 1 with fatigue +10, then a win (+1 and the
+// kind's fame) or a loss (fatigue +10); a Fought event each.
 void apply_side(Farm&, uint32_t kind, int32_t round, const std::vector<FighterEnd>& ends, bool won,
                 std::vector<Event>&);
 // A battle of `ticks` from its result to the base: come_home, then the kMinutesToBase minutes at the base through

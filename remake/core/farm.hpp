@@ -18,9 +18,11 @@ namespace remake::core {
 // player), TitleWon (id: the title), RankUp (outcome: the new rank), Rested and Woke (the infirmary). The events'
 // (docs/desenho-remake-campeonato.md): Qualified (outcome: the new classification). The hunt's
 // (docs/desenho-remake-caca.md): Caught (digimon: the new one's index; species). The letters'
-// (docs/desenho-remake-cartas.md): Letter (outcome: the record that arrived).
+// (docs/desenho-remake-cartas.md): Letter (outcome: the record that arrived). The health's
+// (docs/desenho-remake-cuidado-completo.md): Sick, NearDeath, Recovered (no longer near death), Cured (id: the item;
+// outcome 1 it worked, 0 it did not); Lost has outcome 1 when it was neglect.
 enum class EventKind { DayStarted, Hungry, Soiled, Ate, Cleaned, Trained, Evolved, Blocked, Extended, Lost, Hatched,
-                       Fought, TitleWon, RankUp, Rested, Woke, Qualified, Caught, Letter };
+                       Fought, TitleWon, RankUp, Rested, Woke, Qualified, Caught, Letter, Sick, NearDeath, Recovered, Cured };
 
 inline constexpr uint32_t kNightCounters = 540;    // what the night adds to the stage clock and the waste counter
 inline constexpr uint32_t kHungerAfterMeal = 360;  // the next drop, in stage-clock units after the last point eaten
@@ -43,7 +45,7 @@ struct Event {
     uint32_t minutes;  // the clock when it happened
     int32_t outcome = 0;  // Trained: the outcome 0..2, or -1 when the roll fell past the weights (nothing changes)
     std::vector<AppliedGain> gains{};
-    std::vector<AppliedEffect> effects{};  // the facility's, then +3 stress when it trained hungry
+    std::vector<AppliedEffect> effects{};  // the facility's, then +3 fatigue when it trained hungry
     // Evolved, Blocked: the target; Lost: the egg; Hatched: the Baby I; Blocked by no Baby I to hatch: the egg; Caught:
     // the new one's.
     std::string species{};
@@ -52,8 +54,11 @@ struct Event {
 };
 
 // NotEntered: a battle's end for an entry that can no longer be made (titles.hpp). Resting and NoInfirmary: task 13.
+// Rotten: food gone bad on the floor; NotNeeded: not injured, or not sick; NoItem; Busy: eating or being petted.
 enum class Refusal { None, NoSuchDigimon, NoFood, Full, NothingToClean, NoSuchFacility, NoTraining, IsEgg, Unwell,
-                     TooWeak, NotEntered, Resting, NotResting, NoInfirmary };
+                     TooWeak, NotEntered, Resting, NotResting, NoInfirmary, Rotten, NotNeeded, NoItem, Busy };
+
+enum class Cure { Bandage, Medicine };
 
 // A refused command leaves the farm as it was and has no events.
 struct CommandResult {
@@ -121,7 +126,7 @@ public:
     std::optional<uint32_t> early_check_day;  // day_of_year + 32 * year of the last early evolution check
     Guide guide;
     std::vector<TitleWin> titles_won;  // in the order they were won
-    // What the shop sold (docs/desenho-remake-loja.md, "Núcleo"): item id -> count, never 0; the food is in stock.
+    // What the shop sold (docs/desenho-remake-loja.md, "Núcleo"): item id -> count, never 0; the care items are in stock.
     std::map<std::string, uint32_t> items;
     std::vector<std::string> kit;  // the items carried on a hunt, at most kKitSlots (shop.hpp), each once
     Mail mail;
@@ -129,14 +134,24 @@ public:
     // One portion of food (4 points) put down for this Digimon, as the original's food tool: the stock loses 1 at
     // once and the Digimon eats it within step.
     CommandResult feed(uint32_t digimon);
-    // Takes away every waste this Digimon made, as the original's waste tool does one by one.
+    // The same with a portion of protein: each whole one eaten gives one more of boost and of fatigue (health.cpp).
+    // Both are refused, in this order: no such Digimon, none left, full, food gone bad on the floor.
+    CommandResult feed_protein(uint32_t digimon);
+    // Uses a bandage (injured) or a medicine (sick): it goes even when it fails, and cure_chance tells how often it
+    // works. Refused, in this order: no such Digimon, an egg, not needed, none left.
+    CommandResult cure(uint32_t digimon, Cure);
+    Refusal can_cure(uint32_t digimon, Cure) const;
+    // Pets it for an hour. Refused, in this order: no such Digimon, an egg, resting, eating or already being petted.
+    CommandResult pet(uint32_t digimon);
+    Refusal can_pet(uint32_t digimon) const;
+    // Takes away every waste this Digimon made and the food gone bad, as the original's waste tool does one by one.
     CommandResult clean(uint32_t digimon);
     // One training session in a facility of the farm (docs/desenho-remake-ciclo-treino.md, "Treino"; training.cpp).
     // Refused, in this order: no such Digimon, no such facility on the farm, an egg, injured/sick/near death, resting,
     // HP not above max_hp / 10, a facility kind with no training (or not in `growth`).
     CommandResult train(uint32_t digimon, std::string_view facility, const GrowthData& growth);
     // Puts it in the farm's infirmary (infirmary_of) until it is full or woken (care.cpp). Refused, in this order: no
-    // such Digimon, an egg, no infirmary on the farm, already resting, HP and TP full and not injured.
+    // such Digimon, an egg, no infirmary on the farm, already resting, HP and TP full and no stress it would lower.
     CommandResult rest(uint32_t digimon, const GrowthData& growth);
     // rest's refusal (None when it would rest), without changing anything: the sheet's Rest button.
     Refusal can_rest(uint32_t digimon, const GrowthData& growth) const;

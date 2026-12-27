@@ -6,6 +6,7 @@
 #include "battle_core.hpp"
 #include "evolution.hpp"
 #include "guide.hpp"
+#include "health.hpp"
 #include "hunt.hpp"
 #include "practice.hpp"
 #include "titles.hpp"
@@ -76,6 +77,10 @@ godot::String refusal_name(core::Refusal r) {
         case core::Refusal::Resting: return "resting";
         case core::Refusal::NotResting: return "not_resting";
         case core::Refusal::NoInfirmary: return "no_infirmary";
+        case core::Refusal::Rotten: return "rotten";
+        case core::Refusal::NotNeeded: return "not_needed";
+        case core::Refusal::NoItem: return "no_item";
+        case core::Refusal::Busy: return "busy";
     }
     return "unknown";
 }
@@ -101,6 +106,10 @@ godot::String event_name(core::EventKind k) {
         case core::EventKind::Qualified: return "qualified";
         case core::EventKind::Caught: return "caught";
         case core::EventKind::Letter: return "letter";
+        case core::EventKind::Sick: return "sick";
+        case core::EventKind::NearDeath: return "near_death";
+        case core::EventKind::Recovered: return "recovered";
+        case core::EventKind::Cured: return "cured";
     }
     return "unknown";
 }
@@ -115,6 +124,8 @@ godot::String effect_name(core::EffectKind k) {
         case core::EffectKind::Hp: return "hp";
         case core::EffectKind::Battles: return "battles";
         case core::EffectKind::Stress: return "stress";
+        case core::EffectKind::Bond: return "bond";
+        case core::EffectKind::Fatigue: return "fatigue";
     }
     return "unknown";
 }
@@ -472,7 +483,18 @@ godot::Dictionary FarmCore::snapshot() const {
             }
         e["ranges"] = ranges;
         e["generation"] = d.generation;
+        e["fatigue"] = d.fatigue;
         e["stress"] = d.stress;
+        e["bond"] = d.bond;
+        e["boost"] = d.boost;
+        e["petting"] = d.petting > 0;
+        e["rotten"] = core::rotten(d);
+        e["weak_only"] = core::weak_only(d);
+        // when it gets worse if nothing is done: near death, or an egg again from there
+        const std::optional<uint32_t> worse = core::minutes_to_worse(farm_, uint32_t(i));
+        core::Clock then = farm_.clock;
+        if (worse) core::advance(then, *worse);
+        e["worse_at"] = worse ? godot::Variant(when(then)) : godot::Variant();
         godot::Array sp;
         for (const uint32_t n : d.sp) sp.push_back(n);
         e["sp"] = sp;
@@ -829,8 +851,8 @@ godot::Dictionary FarmCore::finish_practice(BattleCore* battle, godot::Dictionar
             f["team"] = int32_t(side);
             f["battles"] = d.battles;
             f["wins"] = d.wins;
-            f["renown"] = d.renown;
-            f["stress"] = d.stress;
+            f["bond"] = d.bond;
+            f["fatigue"] = d.fatigue;
             f["hp"] = d.hp;
             f["tp"] = d.tp;
             f["fell"] = slot < ends.size() && ends[slot].fell;
@@ -952,8 +974,8 @@ godot::Dictionary FarmCore::finish_battle(BattleCore* battle) {
         f["digimon"] = i;
         f["battles"] = d.battles;
         f["wins"] = d.wins;
-        f["renown"] = d.renown;
-        f["stress"] = d.stress;
+        f["bond"] = d.bond;
+        f["fatigue"] = d.fatigue;
         f["hp"] = d.hp;
         f["tp"] = d.tp;
         f["fell"] = k < result.player.size() && result.player[k].fell;
@@ -1092,8 +1114,8 @@ godot::Dictionary FarmCore::finish_round(BattleCore* battle) {
         f["digimon"] = i;
         f["battles"] = d.battles;
         f["wins"] = d.wins;
-        f["renown"] = d.renown;
-        f["stress"] = d.stress;
+        f["bond"] = d.bond;
+        f["fatigue"] = d.fatigue;
         f["hp"] = d.hp;
         f["tp"] = d.tp;
         f["fell"] = k < result.player.size() && result.player[k].fell;
@@ -1185,8 +1207,8 @@ godot::Dictionary FarmCore::give_up() {
         f["digimon"] = int64_t(i);
         f["battles"] = d.battles;
         f["wins"] = d.wins;
-        f["renown"] = d.renown;
-        f["stress"] = d.stress;
+        f["bond"] = d.bond;
+        f["fatigue"] = d.fatigue;
         f["hp"] = d.hp;
         f["tp"] = d.tp;
         f["fell"] = false;
@@ -1315,6 +1337,62 @@ godot::String FarmCore::clean(int digimon) {
     return refusal_name(r.refusal);
 }
 
+godot::String FarmCore::feed_protein(int digimon) {
+    if (!started_ || digimon < 0) return refusal_name(core::Refusal::NoSuchDigimon);
+    const core::CommandResult r = farm_.feed_protein(uint32_t(digimon));
+    if (r.refusal == core::Refusal::None) emit_signal("snapshot_updated", snapshot());
+    return refusal_name(r.refusal);
+}
+
+godot::String FarmCore::pet(int digimon) {
+    if (!started_ || digimon < 0) return refusal_name(core::Refusal::NoSuchDigimon);
+    const core::CommandResult r = farm_.pet(uint32_t(digimon));
+    if (r.refusal == core::Refusal::None) emit_signal("snapshot_updated", snapshot());
+    return refusal_name(r.refusal);
+}
+
+godot::Dictionary FarmCore::cure(int digimon, const godot::String& item) {
+    godot::Dictionary out;
+    out["worked"] = false;
+    if (item != "bandage" && item != "medicine") {
+        out["refusal"] = refusal_name(core::Refusal::NoItem);
+        return out;
+    }
+    if (!started_ || digimon < 0) {
+        out["refusal"] = refusal_name(core::Refusal::NoSuchDigimon);
+        return out;
+    }
+    const core::CommandResult r =
+        farm_.cure(uint32_t(digimon), item == "bandage" ? core::Cure::Bandage : core::Cure::Medicine);
+    out["refusal"] = refusal_name(r.refusal);
+    if (r.refusal != core::Refusal::None) return out;
+    out["worked"] = r.events[0].outcome == 1;
+    emit_events(r.events);
+    emit_signal("snapshot_updated", snapshot());
+    return out;
+}
+
+godot::Dictionary FarmCore::care_options(int digimon) const {
+    godot::Dictionary out;
+    if (!started_ || digimon < 0 || size_t(digimon) >= farm_.digimon.size()) return out;
+    const uint32_t i = uint32_t(digimon), stage = farm_.digimon[i].stage;
+    const auto option = [&](const char* id, uint32_t count, core::Refusal why, uint32_t chance) {
+        godot::Dictionary one;
+        one["count"] = count;
+        one["refusal"] = refusal_name(why);
+        one["chance"] = chance;
+        out[id] = one;
+    };
+    option("bandage", farm_.stock.bandages, farm_.can_cure(i, core::Cure::Bandage),
+           core::cure_chance(core::Cure::Bandage, stage));
+    option("medicine", farm_.stock.medicine, farm_.can_cure(i, core::Cure::Medicine),
+           core::cure_chance(core::Cure::Medicine, stage));
+    core::Farm probe = farm_;
+    option("protein", farm_.stock.protein, probe.feed_protein(i).refusal, 100);
+    option("pet", 0, farm_.can_pet(i), 100);
+    return out;
+}
+
 void FarmCore::advance(double delta) {
     if (!started_ || paused_) return;
     // A frame plays at most kMaxMinutesPerFrame; what a long frame (a stall, the computer asleep) brings past that is
@@ -1363,7 +1441,7 @@ void FarmCore::emit_events(const std::vector<core::Event>& events, std::vector<s
             case core::EventKind::Blocked: emit_signal("blocked", e.digimon, str(e.species)); break;
             case core::EventKind::Extended: emit_signal("extended", e.digimon); break;
             case core::EventKind::Lost:
-                emit_signal("lost", e.digimon, str(e.species));
+                emit_signal("lost", e.digimon, str(e.species), e.outcome == 1);
                 before[i] = e.species;
                 break;
             case core::EventKind::Hatched:
@@ -1830,6 +1908,10 @@ void FarmCore::_bind_methods() {
     ClassDB::bind_method(D_METHOD("snapshot"), &FarmCore::snapshot);
     ClassDB::bind_method(D_METHOD("feed", "digimon"), &FarmCore::feed);
     ClassDB::bind_method(D_METHOD("clean", "digimon"), &FarmCore::clean);
+    ClassDB::bind_method(D_METHOD("feed_protein", "digimon"), &FarmCore::feed_protein);
+    ClassDB::bind_method(D_METHOD("cure", "digimon", "item"), &FarmCore::cure);
+    ClassDB::bind_method(D_METHOD("pet", "digimon"), &FarmCore::pet);
+    ClassDB::bind_method(D_METHOD("care_options", "digimon"), &FarmCore::care_options);
     ClassDB::bind_method(D_METHOD("advance", "delta"), &FarmCore::advance);
     ClassDB::bind_method(D_METHOD("set_growth_json", "evolutions", "facilities", "rules"), &FarmCore::set_growth_json);
     ClassDB::bind_method(D_METHOD("train", "digimon", "facility"), &FarmCore::train);
@@ -1892,7 +1974,8 @@ void FarmCore::_bind_methods() {
                                  PropertyInfo(Variant::STRING, "to")));
     ADD_SIGNAL(godot::MethodInfo("blocked", PropertyInfo(Variant::INT, "digimon"), PropertyInfo(Variant::STRING, "to")));
     ADD_SIGNAL(godot::MethodInfo("extended", PropertyInfo(Variant::INT, "digimon")));
-    ADD_SIGNAL(godot::MethodInfo("lost", PropertyInfo(Variant::INT, "digimon"), PropertyInfo(Variant::STRING, "egg")));
+    ADD_SIGNAL(godot::MethodInfo("lost", PropertyInfo(Variant::INT, "digimon"), PropertyInfo(Variant::STRING, "egg"),
+                                 PropertyInfo(Variant::BOOL, "neglected")));
     ADD_SIGNAL(godot::MethodInfo("hatched", PropertyInfo(Variant::INT, "digimon"),
                                  PropertyInfo(Variant::STRING, "species")));
 }

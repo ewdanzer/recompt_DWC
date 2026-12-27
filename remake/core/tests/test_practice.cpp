@@ -200,9 +200,9 @@ void test_both_teams_rewarded() {
     const Digimon& blue = f.digimon[0];
     const Digimon& red = f.digimon[1];
     CHECK(blue.battles == before.digimon[0].battles + 1 && blue.wins == before.digimon[0].wins + 1);
-    CHECK(blue.renown == before.digimon[0].renown && blue.stress == before.digimon[0].stress);
+    CHECK(blue.bond == before.digimon[0].bond && blue.fatigue == before.digimon[0].fatigue);
     CHECK(red.battles == before.digimon[1].battles + 1 && red.wins == before.digimon[1].wins);
-    CHECK(red.stress == before.digimon[1].stress + 20);  // fell +10, lost +10
+    CHECK(red.fatigue == before.digimon[1].fatigue + 20);  // fell +10, lost +10
     CHECK(f.money == before.money && f.rank == before.rank && f.titles_won.empty());
     CHECK(f.classification == before.classification);
     CHECK(fought(r.events, 0, 1) && fought(r.events, 1, 0));  // the outcome is the win
@@ -215,14 +215,14 @@ void test_red_wins_at_time_up() {
     const Farm before = f;
     finish_practice(f, d, g, setup_of(f, d), ends(false, true));
     CHECK(f.digimon[1].wins == before.digimon[1].wins + 1);
-    CHECK(f.digimon[0].wins == before.digimon[0].wins && f.digimon[0].stress == before.digimon[0].stress + 10);
+    CHECK(f.digimon[0].wins == before.digimon[0].wins && f.digimon[0].fatigue == before.digimon[0].fatigue + 10);
 }
 
 void test_the_same_steps_as_by_hand() {
     const BattleData d = data();
     const GrowthData g = growth();
     Farm f = farm();
-    for (Digimon& x : f.digimon) x.stress = 100;
+    for (Digimon& x : f.digimon) x.fatigue = 100;
     Farm hand = f;
     const BattleSetup s = setup_of(f, d);
     const BattleResult r = ends(true);

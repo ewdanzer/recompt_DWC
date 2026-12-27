@@ -459,6 +459,18 @@ void test_starting_status() {
           first[0].amount == 3);
 }
 
+// Protein eaten before the battle: buff 1 for 60 ticks each (ov019:0x0211BE98).
+void test_starting_boost() {
+    BattleSetup s = one_on_one(fighter("koromon"), fighter("tokomon"), 5);
+    s.sides[0][0].boost = 2;
+    auto b = begin(s, data());
+    CHECK(b->view()[0].buff == 1 && b->view()[1].buff == 0);
+    for (int i = 0; i < 119; i++) b->tick();
+    CHECK(b->view()[0].buff == 1);
+    b->tick();
+    CHECK(b->view()[0].buff == 0);
+}
+
 }  // namespace
 
 int main() {
@@ -478,6 +490,7 @@ int main() {
     test_swing_hits_every_foe_in_reach();
     test_refusals();
     test_starting_status();
+    test_starting_boost();
     if (failures) std::fprintf(stderr, "%d check(s) failed\n", failures);
     return failures ? 1 : 0;
 }

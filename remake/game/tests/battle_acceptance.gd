@@ -132,7 +132,7 @@ func _first(farm: Node, core: FarmCore, menu: StatusMenu, summary: Dictionary) -
 	core.evolved.connect(func(_digimon: int, from: String, to: String) -> void:
 		outcome.append({"evolved": true, "from": from, "to": to, "when": _when(core)})
 		core.paused = true)
-	core.lost.connect(func(_digimon: int, egg: String) -> void:
+	core.lost.connect(func(_digimon: int, egg: String, _neglected: bool) -> void:
 		outcome.append({"evolved": false, "egg": egg, "when": _when(core)})
 		core.paused = true)
 	await _run_until(core, func() -> bool: return not outcome.is_empty())
@@ -265,8 +265,19 @@ func _run_until(core: FarmCore, done: Callable) -> void:
 	core.paused = false
 	var deadline := Time.get_ticks_msec() + TIMEOUT_MS
 	while Time.get_ticks_msec() < deadline and not done.call():
+		_care(core)
 		await process_frame
 	core.paused = true
+
+
+## A player's day: without it the days between the titles leave it hungry, dirty and in the end sick.
+func _care(core: FarmCore) -> void:
+	core.clean(0)
+	var d: Dictionary = core.snapshot()["digimon"][0]
+	if d["satiety"] < 3 and int(d["food_on_floor"]) == 0:
+		core.feed(0)
+	if d["injured"]:
+		core.cure(0, "bandage")
 
 
 func _when(core: FarmCore) -> Dictionary:

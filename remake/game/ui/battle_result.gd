@@ -1,7 +1,7 @@
 class_name BattleResult
 extends Control
 ## The end of a battle (docs/plano-remake-batalha.md, task 18): victory or defeat; for each Digimon of the team what
-## the battle changed on its record (battles, wins, renown, stress); the fee, the prize, the title won and the new rank.
+## the battle changed on its record (battles, wins, bond, fatigue); the fee, the prize, the title won and the new rank.
 ## Continue (A or B) goes back to the farm. b2: Replay (docs/desenho-remake-ordens.md, "Rever") plays the battle
 ## again, its orders with it, and comes back to this screen. b3 (docs/desenho-remake-campeonato.md): an event's end
 ## (FarmCore.finish_round or give_up): "Eliminated" unless every round was won, the champion, and each classification.
@@ -20,8 +20,8 @@ signal replay_requested
 @onready var _continue: Button = %Continue
 @onready var _replay: Button = %Replay
 
-const STATS := [["battles", "RESULT_BATTLES"], ["wins", "RESULT_WINS"], ["renown", "RESULT_RENOWN"],
-		["stress", "RESULT_STRESS"]]
+const STATS := [["battles", "RESULT_BATTLES"], ["wins", "RESULT_WINS"], ["bond", "RESULT_BOND"],
+		["fatigue", "RESULT_FATIGUE"]]
 
 
 func _ready() -> void:

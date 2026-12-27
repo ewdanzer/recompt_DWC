@@ -31,6 +31,7 @@ struct Combatant {
     uint32_t nature = 0;  // the record's +0x18: its rage threshold (nature_rage)
     // the status it comes in with, 0 none (a wild one put to sleep in the hunt: docs/desenho-remake-loja.md, "Na luta")
     uint32_t status = 0;
+    uint32_t boost = 0;  // +0x4C: it starts with buff 1 for 60 ticks each (ov019:0x0211BE98)
 };
 // start() takes the nine levels from the values (battle_levels); they are never stored.
 struct BattleSetup {

@@ -51,7 +51,7 @@ func test_tabs_and_groups() -> bool:
 	var core := _core("tabs")
 	var menu := await _menu(core)
 	var s := menu.shown()
-	var ok := _check(s["visible"] and s["tab"] == "care" and s["rows"].size() == 1 and s["selected"] == "food" and
+	var ok := _check(s["visible"] and s["tab"] == "care" and s["rows"].size() == 4 and s["selected"] == "food" and
 		s["money"] == "10000 bits", s)
 	menu.show_tab("hunt")
 	s = menu.shown()

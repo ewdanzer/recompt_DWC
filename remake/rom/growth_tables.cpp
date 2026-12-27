@@ -44,8 +44,10 @@ const char* effect_name(uint32_t kind) {
     switch (kind) {
         case 0: return "satiety";
         case 1: return "hp";
+        case 2: return "stress";   // the record's +0x1C
+        case 3: return "bond";     // +0x20 (ov018:0x0211DF98)
         case 4: return "battles";
-        case 5: return "stress";  // the record's +0x48, the Stress of the help text
+        case 5: return "fatigue";  // +0x48
         default: return nullptr;
     }
 }
@@ -148,7 +150,7 @@ std::vector<FacilityKind> read_facilities(const ntr::Rom& rom) {
                 const uint32_t effect = image.u32(list + 4 * word);
                 if (effect > 6) throw std::runtime_error("facilities: unknown effect");
                 // ov018:0x0211C0EC takes 4 words for kind 6 (a timed effect, registered when the Digimon's object is
-                // built), 2 for the rest; kinds 2 (the record's +0x1C) and 3 are not in the remake's rules
+                // built), 2 for the rest
                 if (effect == 6) {
                     const uint32_t every = image.u32(list + 4 * word + 4), timed = image.u32(list + 4 * word + 8);
                     if (every == 0 || every > 1440 || timed > 5) throw std::runtime_error("facilities: a bad timed effect");
@@ -319,7 +321,7 @@ std::string rules_layer_json(const Rules& r) {
         modifiers.set(name, v);
     };
     for (size_t row = 0; row < 22; row++) modifier(kCategoryNames[row], row);
-    for (uint32_t kind : {0u, 1u, 4u, 5u}) modifier(std::string("effect_") + effect_name(kind), 22 + kind);
+    for (uint32_t kind : {0u, 1u, 2u, 3u, 4u, 5u}) modifier(std::string("effect_") + effect_name(kind), 22 + kind);
     json::Value v = layer("format", 1);
     v.set("stat_table", table);
     v.set("ranks", ranks);

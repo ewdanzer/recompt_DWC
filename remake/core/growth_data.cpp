@@ -14,7 +14,8 @@ namespace {
 constexpr std::array<std::string_view, kCategories> kCategoryIds = {
     "virus", "vaccine", "data", "dragon", "beast", "aquatic", "bird", "machine", "holy", "insect_plant", "dark",
     "heat",  "cold",    "thunder", "light", "darkness", "hp", "tp", "attack", "defense", "wisdom", "speed"};
-constexpr std::array<std::string_view, kEffectKinds> kEffectIds = {"satiety", "hp", "battles", "stress"};
+constexpr std::array<std::string_view, kEffectKinds> kEffectIds = {"satiety", "hp",     "battles",
+                                                                      "stress",  "bond",   "fatigue"};
 constexpr std::array<std::string_view, 7> kStatColumns = {"hp", "tp", "attack", "defense", "wisdom", "speed", "ap"};
 constexpr size_t kStatRows = 25, kRanks = 8, kExtensionEntries = 7, kMaxOutcomes = 3;
 

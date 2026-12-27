@@ -48,6 +48,7 @@ constexpr uint32_t kWaitBase = 90, kWaitPerLevel = 2;  // the wait from a choice
 // the cooldown +0x24 from a strike's start, measured (rom-facts "Ritmo da luta"): 150 − 5/4 × the speed level, 40 more
 // for a special; a move is chosen only once it is out (ov019:0x0211D494)
 constexpr uint32_t kCooldownBase = 150, kCooldownSpecial = 40;
+constexpr uint32_t kProteinBuff = 1, kProteinTicks = 60;  // ov019:0x0211BE98: for each protein eaten
 constexpr uint32_t kSpeedBuff = 3;        // × 0.8 on the wait, × 1.25 on the walk
 // The fighter's status a move's +0x5C puts (ov019:0x0211C468's last switch).
 constexpr std::array<uint32_t, 14> kStatusOfMove = {0, 5, 7, 10, 9, 11, 8, 6, 12, 13, 2, 1, 4, 14};
@@ -164,6 +165,7 @@ std::optional<Battle> Battle::start(const BattleSetup& setup, const BattleData& 
             f.x = Pace::start_x[side] + (slot == 0 ? 0 : side == 0 ? Pace::flank_ahead : -Pace::flank_ahead);
             f.y = Pace::mid_y + (slot == 1 ? Pace::flank_y : slot == 2 ? -Pace::flank_y : 0);
             f.wait = Pace::opening;
+            if (c.boost) f.s.buff = kProteinBuff, f.buff_ticks = c.boost * kProteinTicks;
             b.fighters_.push_back(std::move(f));
             if (c.status) b.set_status(b.fighters_.size() - 1, c.status, b.pending_);
         }

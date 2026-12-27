@@ -820,4 +820,10 @@ O foco começa no botão Fechar.
      estação, os avisos de título e as da primeira vez; as ofertas de compra de um Digimon; os desafios dos cinco
      rivais; o President depois do campeonato e a cada estação; e o save v6. O desenho é
      docs/desenho-remake-cartas.md e o plano, docs/plano-remake-cartas.md;
+   - cuidado completo (feito: docs/notes/cuidado.md, "Saúde"). O que entrou: estresse, cansaço e vínculo com as regras do
+     original; doença, ferimento e beira da morte com o prazo na ficha; o painel Cuidar (curativo, remédio, proteína e
+     carinho); comida que estraga; os três itens na loja; a carta da doença; e o save v7. O desenho é
+     docs/desenho-remake-cuidado-completo.md e o plano, docs/plano-remake-cuidado-completo.md;
+   - fazenda que cresce: instalações e cercados comprados na loja (a próxima), com o que depende deles: contágio, lotação e
+     reações da natureza;
    - Windows, e a web se o M0 aprovar.

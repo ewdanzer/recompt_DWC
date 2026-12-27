@@ -19,6 +19,7 @@ SPEED,Speed,Velocidade
 STATE,Condition,Estado
 STATE_HEALTHY,Healthy,Saudável
 STATE_INJURED,Injured,Ferido
+STATE_HUNGRY,Hungry,Com fome
 STATE_SICK,Sick,Doente
 STATE_NEAR_DEATH,Near death,À beira da morte
 DAY_TIME,"Day %d, %02d:%02d","Dia %d, %02d:%02d"
@@ -29,14 +30,14 @@ HINT_ATTACK,Strength of physical attacks.,Força dos golpes físicos.
 HINT_DEFENSE,How well it withstands physical attacks.,Resistência aos golpes físicos.
 HINT_WISDOM,Strength of and resistance to special moves.,Força e resistência nos golpes especiais.
 HINT_SPEED,Who acts first and how often.,Quem age primeiro e com que frequência.
-HINT_STATE,Injured or sick Digimon cannot enter tournaments.,Digimon ferido ou doente não pode entrar nos torneios.
+HINT_STATE,"Injured, sick or near death it does not train or fight. Left alone it gets worse on the day shown: use Care, and feed it if it is hungry.","Ferido, doente ou à beira da morte, ele não treina nem luta. Sem cuidado, piora no dia mostrado: use Cuidar, e dê comida se estiver com fome."
 HINT_CLOSE,Back to the farm.,Volta para a fazenda.
 WASTE,Waste,Sujeira
-HINT_WASTE,Waste on the floor of its pen. Clean it up.,Sujeira no chão do cercado. Limpe-a.
+HINT_WASTE,Waste on the floor of its pen. It adds to the stress: clean it up.,Sujeira no chão do cercado. Aumenta o estresse: limpe.
 FEED,Feed (%d),Alimentar (%d)
 HINT_FEED,Puts one portion of food on the floor (4 points of satiety).,Põe uma porção de comida no chão (4 pontos de saciedade).
 CLEAN,Clean,Limpar
-HINT_CLEAN,Takes the waste away from its pen.,Tira a sujeira do cercado.
+HINT_CLEAN,Takes the waste and the spoiled food away from its pen.,Tira a sujeira e a comida estragada do cercado.
 REFUSAL_NO_FOOD,No food left,Não há comida
 REFUSAL_FULL,It is full,Está satisfeito
 REFUSAL_NOTHING_TO_CLEAN,Nothing to clean,Não há sujeira
@@ -78,8 +79,12 @@ AFFINITIES,Affinities,Afinidades
 AP_TITLE,AP,AP
 GENERATION,Generation,Geração
 HINT_GENERATION,Times it went back to an egg.,Quantas vezes voltou a ser ovo.
+FATIGUE,Fatigue,Cansaço
+HINT_FATIGUE,"The chance, in %, of coming home hurt from a battle. Training and losing raise it; a bandage on an injury clears it.","A chance, em %, de voltar ferido de uma luta. Treino e derrota aumentam; o curativo no ferimento zera."
+BOND,Bond,Vínculo
+HINT_BOND,"Petting, cures and victories raise it; falling sick lowers it. At 50 it gets more time to evolve.","Carinho, curas e vitórias aumentam; adoecer diminui. Com 50, ele ganha mais tempo para evoluir."
 STRESS,Stress,Estresse
-HINT_STRESS,Grows with training and lost battles and does not go down by itself.,Sobe com o treino e com as derrotas e não cai sozinho.
+HINT_STRESS,"Waste and spoiled food raise it; petting, a full belly and the infirmary lower it. At 100 it falls sick.","Sujeira e comida estragada aumentam; carinho, barriga cheia e a enfermaria baixam. Em 100, ele adoece."
 BATTLES,Battles,Batalhas
 BATTLES_VALUE,%d won of %d,%d vencidas de %d
 HINT_BATTLES,Battles in this stage and how many it won.,Batalhas neste estágio e quantas venceu.
@@ -183,9 +188,10 @@ HINT_FIGHT,Start the battle.,Começa a luta.
 HINT_MATCH_BACK,Back.,Volta.
 REST,Rest,Descansar
 WAKE,Wake,Acordar
-HINT_REST,Rest in the farm's infirmary until HP and TP are back.,Descansa na enfermaria da fazenda até o HP e o TP voltarem.
+HINT_REST,Rest in the farm's infirmary until HP and TP are back and the stress is gone.,Descansa na enfermaria da fazenda até o HP e o TP voltarem e o estresse acabar.
 HINT_WAKE,Take it out of the infirmary.,Tira da enfermaria.
-REFUSAL_REST_FULL,HP and TP full: no need to rest,HP e TP cheios: não precisa descansar
+REFUSAL_REST_FULL,It does not need to rest,Não precisa descansar
+REFUSAL_REST_UNWELL,The infirmary does not heal this: use Care,A enfermaria não cura isso: use Cuidar
 REFUSAL_NO_INFIRMARY,The farm has no infirmary,A fazenda não tem enfermaria
 REFUSAL_RESTING,Already resting,Já está descansando
 SPEED_N,%d×,%d×
@@ -196,8 +202,8 @@ RESULT_DEFEAT,Defeat,Derrota
 RESULT_TIME_UP,Time is up: the side with more HP left wins,Tempo esgotado: vence o lado com mais HP
 RESULT_BATTLES,Battles %s,Batalhas %s
 RESULT_WINS,Wins %s,Vitórias %s
-RESULT_RENOWN,Renown %s,Fama %s
-RESULT_STRESS,Stress %s,Estresse %s
+RESULT_BOND,Bond %s,Vínculo %s
+RESULT_FATIGUE,Fatigue %s,Cansaço %s
 RESULT_FEE,Fee %s bits,Inscrição %s bits
 RESULT_PRIZE,Prize %s bits,Prêmio %s bits
 RESULT_TITLE,Title won: %s,Título conquistado: %s
@@ -346,6 +352,9 @@ KIT_FULL,The kit has %d slots,O kit tem %d espaços
 HINT_KIT,A: put in or take out of the kit. B: back.,A: pôr no kit ou tirar. B: voltar.
 HINT_GATE_KIT,A: choose the items to carry.,A: escolher os itens que vão junto.
 ITEM_FOOD,Feeds a Digimon on the farm.,Alimenta um Digimon na fazenda.
+ITEM_PROTEIN,Feeds a Digimon and makes it stronger at the start of its next battle that day.,Alimenta um Digimon e o deixa mais forte no começo da próxima luta do dia.
+ITEM_BANDAGE,Treats an injury.,Trata um ferimento.
+ITEM_MEDICINE,Treats a sickness. It may take more than one.,Trata uma doença. Pode ser preciso mais de um.
 ITEM_SHOT_A,One hit of 10 HP.,Um acerto de 10 de HP.
 ITEM_SHOT_B,One hit of 20 HP.,Um acerto de 20 de HP.
 ITEM_RAPID_SHOT_A,Three hits of 10 HP.,Três acertos de 10 de HP.
@@ -460,8 +469,45 @@ MAIL_LAST_DIGIMON,It is your only Digimon,É o seu único Digimon
 HINT_MAIL,"▲▼ letter · A answer · B close. Plain letters already read go away on closing.","▲▼ carta · A responder · B fechar. As comuns já lidas somem ao fechar."
 NOTICE_LETTER,A letter has arrived,Chegou uma carta
 NOTICE_LETTER_FROM,A letter from %s,Carta de %s
-LETTER_82,"A Digimon is hungry. Open its sheet and give it food; the shop sells more.","Um Digimon está com fome. Abra a ficha e dê comida; a loja vende mais."
-LETTER_83,"A Digimon is stressed. Training, falling and losing battles add to it, and the more stressed it is, the easier it comes home hurt.","Um Digimon está estressado. Treinar, cair e perder lutas aumentam o estresse, e quanto maior ele é, mais fácil voltar ferido."
-LETTER_85,"A Digimon got hurt. It does not train or fight until it rests in the farm's infirmary.","Um Digimon se feriu. Ele não treina nem luta até descansar na enfermaria da fazenda."
-LETTER_86,"A Digimon is in a very bad way. Feed it and let it rest in the farm's infirmary.","Um Digimon está muito mal. Dê comida e deixe que descanse na enfermaria da fazenda."
+LETTER_82,"A Digimon is hungry. Open its sheet and give it food; the shop sells more. Hungry for days, it can end up near death.","Um Digimon está com fome. Abra a ficha e dê comida; a loja vende mais. Com fome por dias, ele fica à beira da morte."
+LETTER_83,"A Digimon is very stressed and about to fall sick. Clean its pen, pet it or let it rest in the farm's infirmary.","Um Digimon está muito estressado e vai adoecer. Limpe o cercado, faça carinho ou deixe que descanse na enfermaria da fazenda."
+LETTER_84,A Digimon fell sick. It does not train or fight until a medicine works: open its sheet and choose Care. One may not be enough.,Um Digimon adoeceu. Ele não treina nem luta até um remédio fazer efeito: abra a ficha e escolha Cuidar. Um pode não bastar.
+LETTER_85,A Digimon got hurt. It does not train or fight until you use a bandage: open its sheet and choose Care.,Um Digimon se feriu. Ele não treina nem luta até você usar um curativo: abra a ficha e escolha Cuidar.
+LETTER_86,"A Digimon is near death. Feed it, treat what it has and let its HP come back, or it will go back to an egg.","Um Digimon está à beira da morte. Dê comida, trate o que ele tem e deixe o HP voltar, ou ele volta a ser um ovo."
 LETTER_92,"There is no room for that Digivolution. A higher rank gives more capacity, and so does having fewer Digimon.","Falta espaço para essa digievolução. Um rank maior dá mais capacidade, e ter menos Digimon também."
+CARE,Care,Cuidar
+HINT_CARE,"Bandage, medicine, protein and petting.","Curativo, remédio, proteína e carinho."
+CARE_TITLE,Care for %s,Cuidar de %s
+CARE_STATUS,%s · Stress %d · Fatigue %d · Bond %d,%s · Estresse %d · Cansaço %d · Vínculo %d
+CARE_BANDAGE,Bandage (%d),Curativo (%d)
+CARE_MEDICINE,Medicine (%d),Remédio (%d)
+CARE_PROTEIN,Protein (%d),Proteína (%d)
+CARE_PET,Pet,Carinho
+CARE_BANDAGE_DOES,Heals the injury and the fatigue (chance: %d %%),Cura o ferimento e o cansaço (chance: %d %%)
+CARE_MEDICINE_DOES,Heals the sickness and the stress (chance: %d %%),Cura a doença e o estresse (chance: %d %%)
+CARE_PROTEIN_DOES,4 points of satiety; fatigue +1 and strength %d of 5,4 pontos de saciedade; cansaço +1 e força %d de 5
+CARE_PET_DOES,"One hour: stress −5, bond +5","Uma hora: estresse −5, vínculo +5"
+HINT_CARE_BANDAGE,"The item is spent even when it does not work, and then the stress goes up by 1.","O item é gasto mesmo quando não funciona, e aí o estresse sobe 1."
+HINT_CARE_PROTEIN,Each portion eaten gives strength for the start of the next battle. A battle or a new day spends it.,Cada porção comida dá força para o começo da próxima luta. Uma luta ou um novo dia gasta.
+HINT_CARE_PET,It happens as time passes on the farm.,Acontece enquanto o tempo passa na fazenda.
+REFUSAL_NOT_INJURED,It is not injured,Não está ferido
+REFUSAL_NOT_SICK,It is not sick,Não está doente
+REFUSAL_NO_BANDAGE,No bandages left: the shop sells them,Acabaram os curativos: a loja vende
+REFUSAL_NO_MEDICINE,No medicine left: the shop sells it,Acabaram os remédios: a loja vende
+REFUSAL_NO_PROTEIN,No protein left: the shop sells it,Acabou a proteína: a loja vende
+REFUSAL_ROTTEN,There is spoiled food on the floor: clean it first,Há comida estragada no chão: limpe antes
+REFUSAL_BUSY_EATING,It is eating now,Está comendo agora
+REFUSAL_BUSY_PETTING,It is already being petted,Já está recebendo carinho
+CARE_WORKED,It worked!,Funcionou!
+CARE_FAILED,It did not work. Stress +1,Não fez efeito. Estresse +1
+CARE_PROTEIN_DONE,The protein is on the floor,A proteína está no chão
+CARE_PET_DONE,%s likes it,%s gostou
+STATE_WORSE_AT,"%s · worse on day %d, %02d:%02d","%s · piora dia %d, %02d:%02d"
+STATE_EGG_AT,"%s · egg on day %d, %02d:%02d","%s · ovo dia %d, %02d:%02d"
+STATE_WEAK,Near death: HP coming back,À beira da morte: HP voltando
+WASTE_ROTTEN,%d + spoiled food,%d + comida estragada
+NOTICE_SICK,%s fell sick: open its sheet and choose Care,%s adoeceu: abra a ficha e escolha Cuidar
+NOTICE_NEAR_DEATH,%s is near death: it needs care now,%s está à beira da morte: precisa de cuidado já
+NOTICE_WEAK,%s is very weak: let its HP come back,%s está muito fraco: deixe o HP voltar
+NOTICE_RECOVERED,%s is out of danger,%s está fora de perigo
+NOTICE_NEGLECTED,%s was not cared for and went back to an egg,%s ficou sem cuidado e voltou a ser um ovo

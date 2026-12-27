@@ -1,6 +1,7 @@
 #include "farm_json.hpp"
 
 #include <algorithm>
+#include <utility>
 
 #include "data_files.hpp"
 #include "schema.hpp"
@@ -11,6 +12,14 @@ namespace {
 
 constexpr const char* kAffinityIds[11] = {"virus", "vaccine", "data",  "dragon",       "beast", "aquatic",
                                           "bird",  "machine", "holy", "insect_plant", "dark"};
+
+// The health's fields (health.hpp), under the names of the struct.
+constexpr std::pair<const char*, uint32_t Digimon::*> kHealth[] = {
+    {"stress", &Digimon::stress},           {"boost", &Digimon::boost},
+    {"protein_bites", &Digimon::protein_bites}, {"protein_on_floor", &Digimon::protein_on_floor},
+    {"food_age", &Digimon::food_age},       {"since_dirty", &Digimon::since_dirty},
+    {"untreated", &Digimon::untreated},     {"starving", &Digimon::starving},
+    {"dying", &Digimon::dying},             {"petting", &Digimon::petting}};
 
 std::string hex16(uint64_t v) {
     static const char* const digits = "0123456789abcdef";
@@ -86,8 +95,9 @@ json::Value farm_to_json(const Farm& f) {
         e.set("care_mistakes", int64_t(d.care_mistakes));
         e.set("battles", int64_t(d.battles));
         e.set("wins", int64_t(d.wins));
-        e.set("renown", int64_t(d.renown));
-        e.set("stress", int64_t(d.stress));
+        e.set("bond", int64_t(d.bond));
+        e.set("fatigue", int64_t(d.fatigue));
+        for (const auto& [key, field] : kHealth) e.set(key, int64_t(d.*field));
         e.set("deadline_extended", d.deadline_extended);
         e.set("deadline_override", int64_t(d.deadline_override));
         e.set("hatch_at", int64_t(d.hatch_at));
@@ -233,8 +243,9 @@ std::optional<Farm> farm_from_json(const json::Value& v, const SpeciesTable& tab
         d.care_mistakes = u(e, "care_mistakes");
         d.battles = u(e, "battles");
         d.wins = u(e, "wins");
-        d.renown = u(e, "renown");
-        d.stress = u(e, "stress");
+        d.bond = u(e, "bond");
+        d.fatigue = u(e, "fatigue");
+        for (const auto& [key, field] : kHealth) d.*field = u(e, key);
         d.deadline_extended = b(e, "deadline_extended");
         d.deadline_override = u(e, "deadline_override");
         d.hatch_at = u(e, "hatch_at");

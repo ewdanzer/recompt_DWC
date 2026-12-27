@@ -25,6 +25,9 @@ const DEMO_SNAPSHOT := {"minute_of_day": 530, "minutes": 530, "scene": 3, "year"
 ## "silhouette:<species ID>"; "" with no Digimon.
 var current_species := ""
 var last_snapshot := {}  ## the latest snapshot applied
+## What the health tells on the HUD (docs/desenho-remake-cuidado-completo.md, "Tela").
+const HEALTH_NOTICES := {"sick": "NOTICE_SICK", "near_death": "NOTICE_NEAR_DEATH", "recovered": "NOTICE_RECOVERED"}
+
 var _letter_line := ""  ## the last letter's line on the status label
 var minute_of_day := 0  ## the minute the light shows (force_minute or the game's)
 var force_minute := -1:  ## >= 0: the light shows this minute instead of the game's
@@ -128,8 +131,8 @@ func _on_blocked(digimon: int, to: String) -> void:
 	show_notice(tr("NOTICE_BLOCKED") % [_name_before(digimon), species_name(to)])
 
 
-func _on_lost(digimon: int, _egg: String) -> void:
-	show_notice(tr("NOTICE_LOST") % _name_before(digimon))
+func _on_lost(digimon: int, _egg: String, neglected: bool) -> void:
+	show_notice(tr("NOTICE_NEGLECTED" if neglected else "NOTICE_LOST") % _name_before(digimon))
 
 
 func _on_hatched(_digimon: int, species: String) -> void:
@@ -163,7 +166,11 @@ static func day_index(s: Dictionary) -> int:
 	return int(s.get("minutes", 0)) / 1440
 
 
-func _on_core_event(kind: String, _digimon: int) -> void:
+func _on_core_event(kind: String, digimon: int) -> void:
+	if HEALTH_NOTICES.has(kind):
+		var list: Array = _core.snapshot().get("digimon", []) if _core else []
+		var weak: bool = digimon >= 0 and digimon < list.size() and list[digimon].get("weak_only", false)
+		show_notice(tr("NOTICE_WEAK" if kind == "near_death" and weak else HEALTH_NOTICES[kind]) % _name_before(digimon))
 	if kind == "day_started" and day_label and _core:
 		day_label.text = tr("DAY_STARTED") % (day_index(_core.snapshot()) + 1)
 		day_label.visible = true

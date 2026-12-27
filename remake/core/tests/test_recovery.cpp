@@ -211,25 +211,14 @@ void test_waking() {
 }
 
 void test_injury() {
-    // the original heals injury only with items, which b1 leaves out: a night in the infirmary heals it (task 5's
-    // ruling), and an injured Digimon with full HP and TP may still rest
+    // the infirmary does not heal an injury, by day or by night: the bandage does (test_health.cpp)
     const GrowthData g = growth();
     Farm f = hurt();
-    Digimon& d = f.digimon[0];
-    d.hp = d.max_hp;
-    d.tp = d.max_tp;
-    d.injured = true;
+    f.digimon[0].injured = true;
     CHECK(f.rest(0, g).refusal == Refusal::None);
-    f.step(120, &g);
-    CHECK(f.digimon[0].injured && f.digimon[0].resting);  // the day does not heal it
     std::vector<Event> events;
     pass_night(f, 0, events, &g);
-    CHECK(!f.digimon[0].injured && !f.digimon[0].resting && has(events, EventKind::Woke));
-    // outside the infirmary the night leaves it injured
-    Farm out = hurt();
-    out.digimon[0].injured = true;
-    pass_night(out, 0, events, &g);
-    CHECK(out.digimon[0].injured);
+    CHECK(f.digimon[0].injured && f.digimon[0].resting);
 }
 
 void test_refusals() {

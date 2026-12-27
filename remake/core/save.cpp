@@ -169,10 +169,44 @@ bool v5_to_v6(json::Value& save, std::string& error) {
     return true;
 }
 
+// v6 -> v7 (docs/desenho-remake-cuidado-completo.md, "Dados e save"): the renown is the bond and the stress the fatigue
+// (the record's +0x20 and +0x48); the health's fields start at 0.
+bool v6_to_v7(json::Value& save, std::string& error) {
+    const json::Value* old_farm = save.find("farm");
+    const json::Value* old_list = old_farm ? old_farm->find("digimon") : nullptr;
+    if (!old_list || old_list->type() != json::Value::Type::Array) {
+        error = "no farm.digimon list";
+        return false;
+    }
+    json::Value farm = *old_farm;
+    json::Value list = json::Value::array();
+    for (const json::Value& old : old_list->items()) {
+        if (old.type() != json::Value::Type::Object) {
+            error = "a Digimon that is not an object";
+            return false;
+        }
+        if (!old.find("renown")) {  // not a v6 Digimon: the farm's schema says what is wrong with it
+            list.push(old);
+            continue;
+        }
+        json::Value d = json::Value::object();
+        for (const auto& [key, value] : old.members())
+            d.set(key == "renown" ? "bond" : key == "stress" ? "fatigue" : key, value);
+        for (const char* key : {"stress", "boost", "protein_bites", "protein_on_floor", "food_age", "since_dirty",
+                                "untreated", "starving", "dying", "petting"})
+            d.set(key, int64_t(0));
+        list.push(d);
+    }
+    farm.set("digimon", list);
+    save.set("farm", farm);
+    return true;
+}
+
 }  // namespace
 
 const Migrations& migrations() {
-    static const Migrations chain = {{1, v1_to_v2}, {2, v2_to_v3}, {3, v3_to_v4}, {4, v4_to_v5}, {5, v5_to_v6}};
+    static const Migrations chain = {{1, v1_to_v2}, {2, v2_to_v3}, {3, v3_to_v4}, {4, v4_to_v5}, {5, v5_to_v6},
+                                     {6, v6_to_v7}};
     return chain;
 }
 

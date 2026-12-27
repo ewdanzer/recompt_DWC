@@ -233,7 +233,7 @@ void test_a_won_round_recovers() {
     // ov019:0x02115C90: HP and TP back by 3 * (max / 10), up to the max; the fame of a won round, 3
     CHECK(round_recovery(500) == 150 && round_recovery(50) == 15 && round_recovery(9) == 0);
     CHECK(f.digimon[0].hp == 350 && f.digimon[0].tp == 25 && f.digimon[1].hp == 350);
-    CHECK(f.digimon[0].renown == 3 && f.digimon[0].battles == 1 && f.digimon[0].wins == 1);
+    CHECK(f.digimon[0].bond == 3 && f.digimon[0].battles == 1 && f.digimon[0].wins == 1);
     CHECK(f.money == money && !has(r.events, EventKind::TitleWon) && f.digimon[0].stage_clock == clock);
     Farm full = farm();
     EventRun high = begin(full, d, "event_qualifiers");
@@ -243,7 +243,7 @@ void test_a_won_round_recovers() {
     Farm c = farm(600, 3, 2);
     EventRun champ = begin(c, d, "event_championship");
     round(c, d, g, champ, result(true, {0, 1}));
-    CHECK(c.digimon[0].renown == 10 && champ.round == 1);
+    CHECK(c.digimon[0].bond == 10 && champ.round == 1);
 }
 
 void test_the_last_round_gives_no_recovery() {
@@ -264,7 +264,7 @@ void test_a_lost_round_ends_it() {
     const uint32_t money = f.money;
     EventRun run = begin(f, d, "event_qualifiers");
     const CommandResult r = round(f, d, g, run, result(false, {0, 1}, 1000, 100));
-    CHECK(run.over && run.won == 0 && f.money == money && f.classification == 1 && f.digimon[0].stress >= 10);
+    CHECK(run.over && run.won == 0 && f.money == money && f.classification == 1 && f.digimon[0].fatigue >= 10);
     CHECK(!prepare_round(f, d, run) && finish_round(f, d, g, run, BattleSetup{}, result(true, {0})).refusal ==
                                            Refusal::NotEntered);
     CHECK(end_event(f, d, g, run).refusal == Refusal::NotEntered);
@@ -284,7 +284,7 @@ void test_winning_the_qualifiers() {
     }
     // ov008:0x02114B48, type 0: the prize, classification 2
     CHECK(run.over && f.money == money + 5000 && f.classification == 2 && has(all, EventKind::Qualified, 2));
-    CHECK(f.rank == 0 && !has(all, EventKind::RankUp) && f.digimon[0].renown == 9);
+    CHECK(f.rank == 0 && !has(all, EventKind::RankUp) && f.digimon[0].bond == 9);
     Farm three = farm(600, 0, 3);
     EventRun again = begin(three, d, "event_qualifiers");
     std::vector<Event> more;
@@ -392,7 +392,7 @@ void test_a_fallen_digimon_goes_on() {
     Farm f = farm();
     EventRun run = begin(f, d, "event_qualifiers");
     round(f, d, g, run, result(true, {0, 1}, 1000, 300, {1}));
-    CHECK(f.digimon[1].hp == 1 + round_recovery(f.digimon[1].max_hp) && f.digimon[1].stress == 10);
+    CHECK(f.digimon[1].hp == 1 + round_recovery(f.digimon[1].max_hp) && f.digimon[1].fatigue == 10);
     const auto next = prepare_round(f, d, run);  // and fights the next round with the HP full (as every battle)
     CHECK(next && next->sides[0].size() == 2 && next->sides[0][1].digimon == 1 &&
           next->sides[0][1].hp == f.digimon[1].max_hp && next->sides[0][1].tp == f.digimon[1].tp);

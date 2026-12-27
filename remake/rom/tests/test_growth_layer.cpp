@@ -104,9 +104,9 @@ int main(int argc, char** argv) {
             CHECK(lot.effects[2].kind == 5 && lot.effects[2].amount == 1);
         }
         CHECK(facilities[35].outcomes.empty() && facilities[35].effects.empty() && facilities[35].timed.empty());
-        // the Mini Infirmary: HP +8 every 2 ticks; its +0x1C effect is not in the remake's rules (docs/rom-facts.md,
-        // "Enfermaria")
-        CHECK(facilities[15].timed.size() == 1 && facilities[15].timed[0].every == 2 &&
+        // the Mini Infirmary: HP +8 every 2 ticks, stress -1 every 6 (docs/rom-facts.md, "Enfermaria")
+        CHECK(facilities[15].timed.size() == 2 && facilities[15].timed[1].every == 6 &&
+              facilities[15].timed[1].kind == 2 && facilities[15].timed[1].amount == -1 && facilities[15].timed[0].every == 2 &&
               facilities[15].timed[0].kind == 1 && facilities[15].timed[0].amount == 8);
         CHECK(facilities[36].outcomes.empty() && facilities[36].effects.empty());
     }

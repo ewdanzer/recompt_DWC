@@ -56,8 +56,16 @@ public:
     void start_new_game(const godot::String& save_dir);  // farm.json becomes the backup; the new game; save()
     godot::String last_error() const { return last_error_; }
     godot::Dictionary snapshot() const;  // OracleBridge's keys ("frame" is -1), the stock and the care fields
-    godot::String feed(int digimon);     // "" or the refusal: "no_food", "full", "no_such_digimon"
+    godot::String feed(int digimon);     // "" or the refusal: "no_food", "full", "rotten", "no_such_digimon"
     godot::String clean(int digimon);    // "" or "nothing_to_clean", "no_such_digimon"
+    // The care items (docs/desenho-remake-cuidado-completo.md). feed_protein: "" or "no_item", "full", "rotten",
+    // "no_such_digimon"; pet: "" or "is_egg", "resting", "busy", "no_such_digimon"; cure with "bandage" or "medicine":
+    // {"refusal": "" or "is_egg", "not_needed", "no_item", "no_such_digimon"; "worked"}.
+    godot::String feed_protein(int digimon);
+    godot::String pet(int digimon);
+    godot::Dictionary cure(int digimon, const godot::String& item);
+    // What the care panel offers: {"bandage", "medicine", "protein", "pet"}, each {"count", "refusal", "chance"}.
+    godot::Dictionary care_options(int digimon) const;
     void advance(double delta);          // what _process does with the frame's delta
     // A training session (docs/desenho-remake-ciclo-treino.md, "Treino"): {"refusal": "" or "no_such_digimon",
     // "no_such_facility", "no_training", "is_egg", "unwell", "too_weak", "no_data"; "outcome": 0..2 or -1 (failed);
@@ -92,8 +100,8 @@ public:
     BattleCore* begin_battle(const godot::String& offer, const godot::PackedInt32Array& team,
                              const godot::PackedStringArray& strategies);
     // The battle's end on the farm (titles.hpp finish), played to the end first when it is not over: {"refusal" (""
-    // or "no_battle", "not_entered"), "won", "time_up", "fighters": [{"digimon", "battles", "wins", "renown",
-    // "stress", "hp", "tp", "fell"}], "fee", "prize", "title" ("" or the id won), "rank", "rank_up", "events":
+    // or "no_battle", "not_entered"), "won", "time_up", "fighters": [{"digimon", "battles", "wins", "bond",
+    // "fatigue", "hp", "tp", "fell"}], "fee", "prize", "title" ("" or the id won), "rank", "rank_up", "events":
     // [{"kind", "digimon", "id"}]}. Emits the events, saves and lets the farm go on.
     godot::Dictionary finish_battle(BattleCore* battle);
     // Lets the farm go on; nothing changes. An event's round: giving up the event (give_up).
@@ -103,7 +111,7 @@ public:
     // offers() ends with its entry: {"id": "practice", "practice": true, "name": "", "fields" (the field table's
     // count), "min_stage" and "max_stage" (the free battle's: core::kPracticeMaxStage), "blue": [the first Digimon that may fight], "red": [the second], "refusal" (can_practice's for them on
     // field 0)}. finish_battle ends it: {"refusal", "practice": true, "won" (Blue won), "time_up", "fighters":
-    // [{"digimon", "team" (0 Blue, 1 Red), "battles", "wins", "renown", "stress", "hp", "tp", "fell"}], "fee": 0,
+    // [{"digimon", "team" (0 Blue, 1 Red), "battles", "wins", "bond", "fatigue", "hp", "tp", "fell"}], "fee": 0,
     // "prize": 0, "title": "", "rank", "rank_up": false, "qualified": "", "events"}.
     // "" or the refusal in lower case: can_enter's, and "no_such_field" (a negative field too).
     godot::String can_practice(const godot::PackedInt32Array& blue, const godot::PackedInt32Array& red,
@@ -122,7 +130,7 @@ public:
     BattleCore* begin_event(const godot::String& offer, const godot::PackedInt32Array& team,
                             const godot::PackedStringArray& strategies);
     // The round's end (played to the end first): {"refusal" ("" or "no_battle"), "won", "time_up", "round" (the one
-    // fought, from 0), "rounds", "over", "fighters": [{"digimon", "battles", "wins", "renown", "stress", "hp", "tp",
+    // fought, from 0), "rounds", "over", "fighters": [{"digimon", "battles", "wins", "bond", "fatigue", "hp", "tp",
     // "fell"}] (HP and TP after the recovery between rounds)} and, once over, the end: "prize", "champion",
     // "qualified" ("", "preliminaries" or "championship": the classification it gave), "rank", "rank_up", "events".
     godot::Dictionary finish_round(BattleCore* battle);

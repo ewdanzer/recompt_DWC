@@ -157,7 +157,7 @@ Decision decide(const Farm& f, uint32_t index, CheckMode mode, const GrowthData&
         if (rules.loaded && !rules.ranks.empty()) {
             const Rank& rank = rules.ranks[std::min<size_t>(f.rank, rules.ranks.size() - 1)];
             if (target->stage > rank.max_stage) {
-                if (can_extend && (mode == CheckMode::Early || d.renown >= kRenownToExtend)) return {Decision::Extend, ""};
+                if (can_extend && (mode == CheckMode::Early || d.bond >= kBondToExtend)) return {Decision::Extend, ""};
                 return {mode == CheckMode::Deadline ? Decision::Lose : Decision::None, ""};
             }
             const Species* own = g.species_for(d.species, d.stage);
@@ -167,7 +167,7 @@ Decision decide(const Farm& f, uint32_t index, CheckMode mode, const GrowthData&
         return {Decision::Evolve, target->id};
     }
     if (mode == CheckMode::Early) return {};
-    if (can_extend && d.renown >= kRenownToExtend) return {Decision::Extend, ""};
+    if (can_extend && d.bond >= kBondToExtend) return {Decision::Extend, ""};
     return {Decision::Lose, ""};
 }
 
@@ -198,6 +198,10 @@ void evolve(Farm& f, uint32_t index, const std::string& to, const GrowthData& g,
     d.deadline_extended = false;
     d.deadline_override = 0;
     d.next_hunger = kHungerAfterMeal;
+    // the game makes the record again (docs/rom-facts.md, "Evolução"): it comes out well, and keeps the bond
+    d.injured = d.sick = d.near_death = false;
+    d.stress = d.fatigue = d.boost = d.protein_bites = 0;
+    d.since_dirty = d.untreated = d.starving = d.dying = d.petting = 0;
     // the SP: one of the new species' three pairs, drawn after the evolution's other draws; a species without
     // battle data leaves them (invented: docs/desenho-remake-batalha.md, decision 9; the original's rule was not
     // found, docs/rom-facts.md "Natureza")

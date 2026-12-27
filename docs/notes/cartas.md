@@ -17,8 +17,8 @@ Desenho: [docs/desenho-remake-cartas.md](../desenho-remake-cartas.md). Plano:
   perdendo.
 - **O President** escreve depois do campeonato, e a carta abre sozinha uma vez. A revanche vem no primeiro dia de cada
   estação, ao meio-dia.
-- **Os textos** são os da ROM do jogador, em inglês. Cinco cartas falam de itens que o remake não tem (82, 83, 85, 86 e
-  92) e usam textos nossos, em `ui.csv`.
+- **Os textos** são os da ROM do jogador, em inglês. Seis cartas (82 a 86 e 92) usam textos nossos, em
+  `ui.csv`, porque dizem onde fica cada coisa no remake.
 
 ## Decisões tomadas durante a execução
 

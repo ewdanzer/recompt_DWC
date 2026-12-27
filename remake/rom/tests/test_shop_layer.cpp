@@ -80,10 +80,10 @@ int main(int argc, char** argv) {
         std::vector<std::string> open;
         for (const core::ItemDef& d : shop->items()) {
             CHECK(core::held(*farm, d.id) == d.start);
-            CHECK(d.max == (d.in_kit() || d.id == "food" ? 99u : 1u));
+            CHECK(d.max == (d.in_kit() || d.shelf == core::Shelf::Care ? 99u : 1u));
             if (core::on_sale(*farm, d)) open.push_back(d.id);
         }
-        CHECK(open == (std::vector<std::string>{"food", "shot_a", "normal_meat", "memory_card_32", "gen_analyzer", "gen_radar_a"}));
+        CHECK(open == (std::vector<std::string>{"food", "protein", "bandage", "medicine", "shot_a", "normal_meat", "memory_card_32", "gen_analyzer", "gen_radar_a"}));
         CHECK(shop->find("shot_a")->name == "Shot α" && shop->find("metal_radar")->name == "Metal Radar");
     }
 

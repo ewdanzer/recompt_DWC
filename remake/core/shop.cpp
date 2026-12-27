@@ -35,6 +35,17 @@ uint32_t number(const json::Value& o, const char* key) {
     return v ? uint32_t(v->as_int()) : 0;
 }
 
+// The care items are the farm's stock (state + 0x10CC); the others are in Farm::items.
+constexpr std::pair<std::string_view, uint32_t Stock::*> kStocked[] = {{"food", &Stock::food},
+                                                                       {"protein", &Stock::protein},
+                                                                       {"bandage", &Stock::bandages},
+                                                                       {"medicine", &Stock::medicine}};
+uint32_t Stock::* stocked(std::string_view id) {
+    for (const auto& [name, field] : kStocked)
+        if (name == id) return field;
+    return nullptr;
+}
+
 }  // namespace
 
 std::optional<ShopData> ShopData::load(std::string_view base, std::string_view items, std::string& error) {
@@ -111,7 +122,7 @@ const ItemDef* ShopData::find(std::string_view id) const {
 }
 
 uint32_t held(const Farm& f, std::string_view id) {
-    if (id == "food") return f.stock.food;
+    if (const auto field = stocked(id)) return f.stock.*field;
     const auto it = f.items.find(std::string(id));
     return it != f.items.end() ? it->second : 0;
 }
@@ -151,8 +162,8 @@ BuyRefusal buy(Farm& f, const ShopData& data, std::string_view id, uint32_t quan
     if (why != BuyRefusal::None) return why;
     const ItemDef& d = *data.find(id);
     f.money -= d.price * quantity;
-    if (d.id == "food") {
-        f.stock.food += quantity;
+    if (const auto field = stocked(d.id)) {
+        f.stock.*field += quantity;
         return why;
     }
     f.items[d.id] += quantity;  // arm9:0x0208BD80
@@ -179,8 +190,8 @@ KitRefusal set_kit(Farm& f, const ShopData& data, const std::vector<std::string>
 
 bool spend(Farm& f, std::string_view id) {
     if (held(f, id) == 0) return false;
-    if (id == "food") {
-        f.stock.food--;
+    if (const auto field = stocked(id)) {
+        (f.stock.*field)--;
         return true;
     }
     const auto it = f.items.find(std::string(id));

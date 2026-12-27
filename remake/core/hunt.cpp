@@ -246,6 +246,7 @@ std::optional<BattleSetup> HuntSession::fight(uint32_t i, const Farm& f, const B
     s.seed = Rng{rng}.next();
     s.sides[0] = player_side(f, {uint32_t(partner)}, {Strategy::Normal});
     s.sides[0][0].tp = std::min(partner_tp, s.sides[0][0].max_tp);
+    s.sides[0][0].boost = 0;  // the protein waits for a battle of the farm's: the original's hunt has no fight
     s.sides[1].push_back(wild_combatant(wild[i].record));
     s.sides[1][0].status = battle_status(wild[i].status);
     wild[i].status = WildStatus::None;

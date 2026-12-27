@@ -197,8 +197,8 @@ Farm farm_before(const SpeciesTable& t, const json::Value& before, uint32_t minu
     d.max_tp = uint32_t(num(before, "max_tp"));
     d.battles = uint32_t(num(before, "battles"));
     d.wins = uint32_t(num(before, "wins"));
-    d.renown = uint32_t(num(before, "renown"));
-    d.stress = uint32_t(num(before, "stress"));
+    d.bond = uint32_t(num(before, "renown"));
+    d.fatigue = uint32_t(num(before, "stress"));
     d.injured = num(before, "injured") != 0;
     d.care_mistakes = uint32_t(num(before, "care_mistakes"));
     apply_species(d, t);
@@ -299,7 +299,7 @@ int run_rewards(const BattleData& data, const GrowthData& growth, const std::str
         const bool title_won = std::any_of(f.titles_won.begin(), f.titles_won.end(),
                                            [&](const TitleWin& w) { return w.id == title; });
         const Pair pairs[] = {{"battles", num(after, "battles"), d.battles}, {"wins", num(after, "wins"), d.wins},
-                              {"fame", num(after, "renown"), d.renown},     {"stress", num(after, "stress"), d.stress},
+                              {"fame", num(after, "renown"), d.bond},     {"stress", num(after, "stress"), d.fatigue},
                               {"HP", num(after, "hp"), d.hp},               {"TP", num(after, "tp"), d.tp},
                               {"money", num(after, "money"), f.money},
                               {"title", num(after, "ace_won") != 0 && !title.empty(), title_won},
@@ -312,7 +312,7 @@ int run_rewards(const BattleData& data, const GrowthData& growth, const std::str
                 same = false;
             }
         std::printf("%s (kind %u, %s): battles %u wins %u fame %u stress %u HP %u TP %u money %u%s\n", name, kind,
-                    r.player_won ? "won" : "lost", d.battles, d.wins, d.renown, d.stress, d.hp, d.tp, f.money,
+                    r.player_won ? "won" : "lost", d.battles, d.wins, d.bond, d.fatigue, d.hp, d.tp, f.money,
                     same ? "; the same as the original" : "");
         CHECK(same);
     }

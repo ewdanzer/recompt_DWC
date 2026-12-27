@@ -45,7 +45,7 @@ static func facilities_layer() -> String:
 			{"weight": 20, "gains": [{"category": "insect_plant", "amount": 6}, {"category": "machine", "amount": -6}]},
 			{"weight": 10, "gains": [{"category": "light", "amount": 6}, {"category": "darkness", "amount": -6}]}],
 		"effects": [{"kind": "satiety", "amount": -1}, {"kind": "hp", "amount": -120},
-			{"kind": "stress", "amount": 1}]},
+			{"kind": "fatigue", "amount": 1}]},
 		{"id": "mini_ice", "index": 35, "name": "Mini Ice", "outcomes": [], "effects": []},
 		{"id": "mini_infirmary", "index": 40, "name": "Mini Infirmary", "outcomes": [], "effects": [],
 			"timed": [{"every": 5, "kind": "hp", "amount": 30}]}]})

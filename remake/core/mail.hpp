@@ -20,7 +20,7 @@ namespace remake::core {
 
 inline constexpr size_t kMailBox = 4;  // arm9:0x0208B73C: a fifth letter is lost
 inline constexpr uint32_t kPresidentLetter = 173, kRematchLetter = 174;
-inline constexpr uint32_t kStressedAt = 50;  // invented: docs/desenho-remake-cartas.md, "Regras do remake"
+inline constexpr uint32_t kStressedAt = 90;  // ov018:0x0212DB38 (+0x404)
 
 enum class Attached : uint8_t { None, Money, Buy, Battle, Other };  // Other: what the remake has no use for
 

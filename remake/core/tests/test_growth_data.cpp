@@ -75,7 +75,7 @@ void test_candidates_in_priority_order() {
     CHECK(r.loaded && r.ranks.size() == 8 && r.ranks[0].max_stage == 3 && r.ranks[0].capacity == 64);
     CHECK(r.extension_by_stage.size() == 7 && r.extension_by_stage[1] == 5760);
     CHECK(r.by_category[size_t(Category::Hp)].summer == 10 && r.by_category[size_t(Category::Holy)].jitter == 4);
-    CHECK(r.by_effect[size_t(EffectKind::Hp)].jitter == 50 && r.by_effect[size_t(EffectKind::Stress)].winter == 1);
+    CHECK(r.by_effect[size_t(EffectKind::Hp)].jitter == 50 && r.by_effect[size_t(EffectKind::Fatigue)].winter == 1);
 }
 
 void test_remake_layer_replaces_and_adds() {
@@ -173,12 +173,12 @@ void test_timed_effects() {
     const std::string facilities = std::string(kGrowthFacilities).replace(
         std::string(kGrowthFacilities).find(empty), empty.size(),
         "\"effects\": [], \"timed\": [{\"every\": 2, \"kind\": \"hp\", \"amount\": 8}, "
-        "{\"every\": 6, \"kind\": \"stress\", \"amount\": -1}]");
+        "{\"every\": 6, \"kind\": \"fatigue\", \"amount\": -1}]");
     const auto g = GrowthData::load(kGrowthEvolutions, kNoRemake, facilities, growth_rules(), table(), error);
     if (!g) std::fprintf(stderr, "%s\n", error.c_str());
     const FacilityKind* ice = g ? g->facility("mini_ice") : nullptr;
     CHECK(ice && ice->timed.size() == 2 && ice->timed[0].every == 2 && ice->timed[0].kind == EffectKind::Hp &&
-          ice->timed[0].amount == 8 && ice->timed[1].kind == EffectKind::Stress && ice->timed[1].amount == -1);
+          ice->timed[0].amount == 8 && ice->timed[1].kind == EffectKind::Fatigue && ice->timed[1].amount == -1);
     const FacilityKind* lot = g ? g->facility("empty_lot") : nullptr;
     CHECK(lot && lot->timed.empty());
 }

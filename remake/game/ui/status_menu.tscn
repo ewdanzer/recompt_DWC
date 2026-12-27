@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://ui/status_menu.gd" id="1"]
 [ext_resource type="PackedScene" path="res://ui/training_panel.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://ui/guide_panel.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://ui/care_panel.tscn" id="4"]
 
 [node name="StatusMenu" type="Control"]
 layout_mode = 3
@@ -116,6 +117,12 @@ visible = false
 layout_mode = 2
 text = "GUIDE"
 
+[node name="Care" type="Button" parent="Panel/Column/Footer"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "CARE"
+
 [node name="Feed" type="Button" parent="Panel/Column/Footer"]
 unique_name_in_owner = true
 visible = false
@@ -144,5 +151,9 @@ unique_name_in_owner = true
 layout_mode = 1
 
 [node name="GuidePanel" parent="." instance=ExtResource("3")]
+unique_name_in_owner = true
+layout_mode = 1
+
+[node name="CarePanel" parent="." instance=ExtResource("4")]
 unique_name_in_owner = true
 layout_mode = 1

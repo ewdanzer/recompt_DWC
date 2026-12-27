@@ -417,7 +417,7 @@ Cada ficha tem `0x1D4` bytes, em palavras de 32 bits:
 | `+0x140`, `+0x144` | doente; à beira da morte. Impedem de lutar |
 | `+0x13C` | também impede; por eliminação, ferido (não observado) |
 | `+0x188` | contagem que leva a "à beira da morte" |
-| `+0x1B4` | contagem até adoecer; escrever 0 faz adoecer |
+| `+0x1B4` | tempo com companheiros de cercado ("Saúde e estresse"); escrever 0 faz adoecer (sonda antiga, não explicada) |
 
 O save guarda esses números com menos bits: HP até 8191 e atributos até 511.
 
@@ -593,12 +593,12 @@ Alimentar (`feed`, `leftover`):
 
 - O gesto é tocar na comida da barra (65, 183), esperar e tocar num ponto vazio do chão (108, 108 no começo da
   fatia). Tocar no Digimon só o seleciona (`+0x1C` = 1).
-- O estoque (`estado + 0x10CC`, comida, proteína, curativo e remédio em 16 bits) perde 1 na hora.
+- O estoque (`estado + 0x10CC`, comida, proteína, remédio e curativo em 16 bits) perde 1 na hora.
 - O Digimon anda até a comida (no teste, 10 minutos) e come uma mordida a cada 4 minutos. A cada 4 mordidas (a
   quarta leva 6 minutos), a saciedade sobe 1: 18 minutos por ponto.
 - Uma porção vale 4 pontos, e a saciedade para em 6. O que sobra fica no chão, e o Digimon come o resto quando a
   saciedade estiver abaixo de 6 (com 5, foi comer depois de 12 minutos).
-- Não achado: quando a sobra estraga.
+- Quando a sobra estraga: 2 dias ("Saúde e estresse").
 
 Sujeira (`day`, `clean`):
 
@@ -617,7 +617,7 @@ Sujeira (`day`, `clean`):
   a sujeira saiu com `+0x198` = 330 e não saiu na manhã seguinte.
 - Limpar: a ferramenta de limpeza (118, 183), depois um toque na sujeira, nas coordenadas da tabela. A entrada deixa
   de estar ativa.
-- Não achado: o que a sujeira faz com a doença (`+0x1B4` não mudou em 3 dias com até 8 sujeiras).
+- O que a sujeira faz com a doença: "Saúde e estresse". `+0x1B4` conta o tempo com companheiros de cercado.
 
 Idade e vida:
 
@@ -625,8 +625,8 @@ Idade e vida:
 - `+0x180` não é a vida: vale 374 no save, 37 por volta das 20:46, 370 às 22:00 e 397 no dia seguinte.
 - No começo do terceiro dia, o Botamon vira Koromon (espécie 21, estágio 2), com ou sem refeição. A digivolução zera
   os contadores e muda `+0x180`.
-- Não achados: o tempo de vida (a volta a ovo depende do prazo, em "Evolução") e o significado de `+0x184`, `+0x18C`
-  (sobe enquanto falta comida), `+0x1A4` e `+0x1A8`.
+- Não achados: o tempo de vida (a volta a ovo depende do prazo, em "Evolução") e o significado de `+0x184` e
+  `+0x1A4`.
 
 Também não é sujeira: `estado + 0x1B96` (16 bits) conta minutos reais de jogo, +1 a cada 3 600 quadros
 (`arm9:0x0207A71C`), até 59 999.
@@ -671,6 +671,50 @@ tipo; sem nenhum, o padrão) e registra os efeitos com tempo do cercado:
   lados logo depois de um tique do original.
 - No jogo, o jogador põe o Digimon no cercado arrastando-o (o pouso faz a ação do cercado, "Treino"). A sonda escreve
   `+0x14` e passa a noite.
+
+### Saúde e estresse (`ov018`)
+
+Pesquisado em 2026-12-26, lendo `ov018:0x0211C560` [A] (o tique do Digimon na base; um tique são 2 minutos jogados),
+`ov018:0x0211F080` [A] (a escolha da próxima ação) e `arm9:0x020843CC` [A] (a passada da noite e da volta de uma luta), e
+escrevendo na ficha com o jogo rodando. O que a sonda viu está em `care_probe.py --only health`.
+
+| Campo | O que é |
+|---|---|
+| `+0x1C` | **estresse**, 0 a 100; em 90 o aviso (`objeto + 0x404`, carta 83), em 100 o Digimon **adoece** |
+| `+0x20` | **vínculo**, 0 a 100 (`ov018:0x0211DF98` soma com limites): curar +2, carinho +1, adoecer −5, ficar à beira da morte −1, vitórias |
+| `+0x48` | **cansaço**, 0 a 100: a chance de voltar ferido de uma luta. Sobe com treino, derrota e proteína; o curativo zera |
+| byte `+0x4C` | proteínas inteiras comidas, até 5; a luta gasta todas |
+| u16 `+0x4E` | mordidas de proteína (16 por porção) |
+| `+0x13C`, `+0x140`, `+0x144` | ferido, doente, à beira da morte |
+| `+0x188` | tiques doente ou ferido (fora da beira da morte) |
+| `+0x18C` | tiques com saciedade abaixo de 3; zera quando ela volta a 3 comendo, não com a noite |
+| `+0x190` | tiques à beira da morte |
+| `+0x1A0` | tiques de carinho |
+| `+0x1A8` | tiques incomodado com a sujeira |
+
+- **Estresse sobe**: com sujeira ou comida estragada no cercado, a cada 61 tiques soma quantas há (`+ n − 1`, e a ação 0x12
+  soma 1); uma mordida de comida estragada soma 50; o efeito 2 do treino; um remédio que falha, 1; o cercado acima da
+  capacidade, a cada 181 tiques. Na volta de uma luta (não na noite), soma de uma vez a sujeira do cercado.
+  **Desce**: encher a barriga −10; carinho (a mão parada nele) −1 a cada 6 tiques, com vínculo +1; Mini Infirmary −1 a cada
+  6; o remédio zera. Reações da natureza mexem 1 para cima ou para baixo.
+- **Adoecer** (estresse 100): doente, vínculo −5, erros de cuidado +2 (até 7). O estresse não desce sozinho com isso.
+- **Contágio**: com `n` doentes no mesmo cercado, a cada 241 tiques um sorteio de `20·n` % põe o estresse em 100.
+- **Beira da morte**: 1 200 tiques sem tratar a doença ou o ferimento, 1 200 com fome, ou HP até um décimo do máximo. Sai
+  quando as três condições deixam de valer. Nela não conta `+0x188`; conta `+0x190`, e acima de 1 440 (com 720 o objeto muda
+  de aspecto) `ov018:0x0211E034` decide: ovo em Ultimate, Mega ou com mais de 9 batalhas, senão o Digimon se perde. Visto:
+  o Botamon da fatia sumiu com `+0x190` em 1 440. A noite soma 540 a `+0x188` ou a `+0x190`.
+- **Curativo e remédio** (`ov018:0x0211DE98`): a chance de dar certo depende do estágio, de Baby I a Mega: curativo 100,
+  100, 90, 80, 60 e 50 %; remédio 50, 50, 60, 80, 90 e 100 % (tabelas `ov018:0x0212DFF8` e `ov018:0x0212DFC0`, usadas com
+  `estado + 0xA8` em 6, o jogo normal). O item se gasta mesmo quando falha. Curativo: ferido, cansaço e `+0x188` em 0.
+  Remédio: doente, estresse e `+0x188` em 0. Os dois: vínculo +2. Visto: dois remédios falharam (estresse +1 cada) e o
+  terceiro curou.
+- **Proteína**: alimenta como a comida; uma porção inteira (16 mordidas) soma 1 ao cansaço e 1 a `+0x4C` (até 5). Na luta
+  (`ov019:0x0211BE98`), o lutador entra com o reforço 1 por 60 quadros a cada uma. A base zera `+0x4C` ao abrir de
+  manhã (`ov018:0x021161FC`).
+- **Comida estragada**: cada porção dura 1 440 unidades (`ov018:0x02113B0C`; a noite tira 270): 2 dias. Limpar a tira.
+- Cada 4 mordidas dão também HP + máximo / 100 (`ov018:0x0211FECC`).
+- O estoque `estado + 0x10CC` é, nesta ordem, comida, proteína, **remédio** e **curativo**. Na barra de baixo da base:
+  comida (65), proteína (91), limpeza (118), curativo (144) e remédio (171), com y = 183.
 
 ### Evolução (`ov018`)
 
@@ -742,12 +786,12 @@ Campos da ficha que a evolução usa (os outros estão em "Ficha do Digimon"):
 
 | Campo | O que é |
 |---|---|
-| `+0x1C` | 0 a 100; o treino mexe nele (efeito 2); tocar no Digimon põe 1 |
-| `+0x20` | 0 a 100; sobe com vitórias (+3, +10, +3 ou +1, pelo tipo de luta: `ov019:0x02115C90`) |
+| `+0x1C` | estresse, 0 a 100 ("Saúde e estresse"); o treino mexe nele (efeito 2) |
+| `+0x20` | vínculo, 0 a 100 ("Saúde e estresse"); sobe com vitórias (+3, +10, +3 ou +1, pelo tipo de luta: `ov019:0x02115C90`) |
 | `+0x24`, `+0x28` | batalhas e vitórias no estágio; a luta soma 1 a cada participante e 1 ao vencedor |
 | byte `+0x44` | geração: quantas vezes voltou a ovo |
 | byte `+0x45` | erros de cuidado no estágio; adoecer soma 2 (`ov018:0x0211C560`). Outras causas não achadas |
-| `+0x48` | 0 a 100; perder uma luta soma 10, treinar com fome soma 3, o treino mexe (efeito 5). Nome não achado |
+| `+0x48` | cansaço, 0 a 100 ("Saúde e estresse"); perder uma luta soma 10, treinar com fome soma 3, o treino mexe (efeito 5) |
 | `+0x108`–`+0x130` | os 11 contadores: Virus, Vaccine, Data, Dragon, Beast, Aquatic, Bird, Machine, Holy, InsectPlant, Dark (a ordem dos textos 19 a 29 de `ui/txt/txt_list_txt.dat`) |
 | `+0x194` | relógio do estágio: +1 a cada 2 minutos jogados (nos ímpares), +540 na noite e as unidades de uma luta na volta dela ("Os minutos da luta"); volta a 0 na evolução |
 
