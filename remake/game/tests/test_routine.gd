@@ -25,7 +25,7 @@ func test_the_bridge() -> bool:
 	var core := _core("bridge", {'"money": 10000': '"money": 2000'})
 	var rows := core.routine()
 	var ok := _check(rows.map(func(r: Dictionary) -> Array: return [r["id"], r["level"], r["max"], r["price"], r["rank"],
-			r["refusal"], Array(r["rounds"])]) == [["feeder", 0, 3, 1500, 0, "", [480]], ["cleaner", 0, 3, 1000, 0, "", [480]]], rows)
+			r["refusal"], Array(r["rounds"])]) == [["feeder", 0, 3, 1500, 0, "", [480]], ["cleaner", 0, 3, 1000, 0, "", [480]], ["trainer", 0, 3, 2000, 0, "", [600]]], rows)
 	ok = _check(core.improve_routine("oven") == "no_such_machine", "unknown") and ok
 	ok = _check(core.improve_routine("feeder") == "" and core.money() == 500, core.money()) and ok
 	ok = _check(core.improve_routine("feeder") == "rank_too_low" and core.improve_routine("cleaner") == "no_money", "refused") and ok
@@ -46,8 +46,8 @@ func test_the_shop() -> bool:
 	menu.open(core)
 	menu.show_tab("farm")
 	var s := menu.shown()
-	var ok := _check(s["groups"][-1] == "Rotina da fazenda" and s["rows"][-2]["id"] == "routine:feeder" and
-		s["rows"][-2]["text"] == "Alimentador · 1500 bits · Nível 0 de 3", s)
+	var ok := _check(s["groups"][-1] == "Rotina da fazenda" and s["rows"][-3]["id"] == "routine:feeder" and
+		s["rows"][-3]["text"] == "Alimentador · 1500 bits · Nível 0 de 3", s)
 	menu.select("routine:feeder")
 	ok = _check("08:00" in menu.shown()["description"] and not menu.shown()["buy_disabled"], menu.shown()) and ok
 	menu.buy()
@@ -114,4 +114,106 @@ func test_skip_leaves_the_mess_to_the_cleaner() -> bool:
 		var soiled: bool = int(core.snapshot()["digimon"][0]["waste"]) > 0
 		ok = _check(soiled and ended.has("soiled") == (level == 0), [level, soiled, ended]) and ok
 		core.free()
+	return ok
+
+
+func test_the_plan_on_the_training_panel() -> bool:
+	var core := _core("plan")
+	var panel: TrainingPanel = load("res://ui/training_panel.tscn").instantiate()
+	_tree().root.add_child(panel)
+	await _tree().process_frame
+	panel.open(core, 0)
+	var s := panel.shown()
+	var ok := _check(s["plan"] == "Treinar aqui todo dia" and s["plan_disabled"] and "aba Fazenda" in s["plan_about"], s)
+	core.improve_routine("trainer")
+	panel.open(core, 0)
+	var plan: Button = panel.get_node("%Plan")
+	ok = _check(not panel.shown()["plan_disabled"] and "10:00" in panel.shown()["plan_about"], panel.shown()) and ok
+	plan.pressed.emit()
+	s = panel.shown()
+	var at: String = core.training_plan(0)["facility"]
+	ok = _check(at != "" and s["plan"] == "Parar o treino diário" and s["facilities"][0].ends_with(" · todo dia"), s) and ok
+	ok = _check('"plan": "%s"' % at in Files._read("user://test_save_routine_plan/farm.json"), at) and ok
+	plan.pressed.emit()
+	ok = _check(core.training_plan(0)["facility"] == "" and not panel.shown()["facilities"][0].contains("todo dia"), panel.shown()) and ok
+	ok = _check(core.set_training_plan(0, "nowhere") == "no_such_facility" and core.set_training_plan(7, "") != "", "refused") and ok
+	panel.free()
+	core.free()
+	return ok
+
+
+func test_the_trainers_session() -> bool:
+	var core := _core("session", {'"trainer": 0': '"trainer": 1', '"minutes": 520': '"minutes": 595'})
+	var director := FarmDirector.new()
+	_tree().root.add_child(director)
+	var at := ""
+	for f: Dictionary in core.facilities():
+		if f.get("trains", false):
+			at = f["id"]
+	var ok := _check(core.set_training_plan(0, at) == "" and core.training_plan(0)["refusal"] == "", core.training_plan(0))
+	var told := []
+	core.event.connect(func(kind: String, digimon: int) -> void: told.append([kind, digimon]))
+	core.minutes_per_second = 1.0
+	for i in 10:
+		core.advance(1.0)
+	ok = _check(told.count(["trained", 0]) == 1 and told.count(["routine_trained", -1]) == 1, told) and ok
+	director.status_label = Label.new()
+	director.status_label.text = "Aviso sério"  # what matters more stays
+	director._on_core_event("routine_trained", -1)
+	ok = _check(director.status_label.text == "Aviso sério", director.status_label.text) and ok
+	director.status_label.text = ""
+	director._on_core_event("routine_trained", -1)
+	ok = _check("sessão do dia" in director.status_label.text, director.status_label.text) and ok
+	director.status_label.free()
+	director.free()
+	core.free()
+	return ok
+
+
+func test_skip_goes_through_a_session() -> bool:
+	var core := _core("skip_session", {'"trainer": 0': '"trainer": 1', '"minutes": 520': '"minutes": 595'})
+	var ok := _check(core.set_training_plan(0, "empty_lot") == "", "plan")
+	var ended := []
+	core.skip_ended.connect(func(kind: String, _digimon: int) -> void: ended.append(kind))
+	var told := []
+	core.event.connect(func(kind: String, _digimon: int) -> void: told.append(kind))
+	core.skip()
+	for i in 30:
+		if not told.has("routine_trained"):
+			core.advance(1.0 / 60.0)
+	ok = _check(told.has("routine_trained") and not ended.has("trained") and not ended.has("routine_trained"), [told, ended]) and ok
+	core.free()
+	return ok
+
+
+func test_the_open_panel_follows_a_session() -> bool:
+	var core := _core("follow", {'"trainer": 0': '"trainer": 1', '"minutes": 520': '"minutes": 595',
+		'"fatigue": 0': '"fatigue": 29'})
+	core.set_training_plan(0, "empty_lot")
+	var panel: TrainingPanel = load("res://ui/training_panel.tscn").instantiate()
+	_tree().root.add_child(panel)
+	await _tree().process_frame
+	panel.open(core, 0)
+	panel.get_node("%Plan").grab_focus()
+	var ok := _check("10:00" in panel.shown()["plan_about"], panel.shown())
+	core.minutes_per_second = 1.0
+	for i in 10:
+		core.advance(1.0)
+	ok = _check("descansa" in panel.shown()["plan_about"] and panel.shown()["hint"] == panel.shown()["plan_about"], panel.shown()) and ok
+	panel.free()
+	core.free()
+	return ok
+
+
+func test_a_plan_on_a_stored_cage() -> bool:
+	var core := _core("stored", {'"trainer": 0': '"trainer": 1'})
+	core.set_training_plan(0, "empty_lot")
+	var ok := _check(core.store_cage("empty_lot") == "", "store")
+	var panel: TrainingPanel = load("res://ui/training_panel.tscn").instantiate()
+	_tree().root.add_child(panel)
+	await _tree().process_frame
+	panel.open(core, 0)
+	ok = _check("Empty Lot" in panel.shown()["plan_about"] and "guardado" in panel.shown()["plan_about"], panel.shown()) and ok
+	panel.free()
+	core.free()
 	return ok

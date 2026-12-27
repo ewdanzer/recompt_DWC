@@ -84,6 +84,11 @@ layout_mode = 2
 theme_override_constants/separation = 16
 alignment = 2
 
+[node name="Plan" type="Button" parent="Panel/Column/Footer"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "PLAN_SET"
+
 [node name="Accept" type="Button" parent="Panel/Column/Footer"]
 unique_name_in_owner = true
 layout_mode = 2

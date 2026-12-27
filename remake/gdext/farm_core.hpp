@@ -225,10 +225,15 @@ public:
     // goes on the plot when it fits.
     godot::String buy_cage(const godot::String& id);
     godot::String upgrade_cage(const godot::String& id);
-    // The machines (core/routine.hpp): each as {id: "feeder" or "cleaner", level, max, price and rank of the next level,
+    // The machines (core/routine.hpp): each as {id: "feeder", "cleaner" or "trainer", level, max, price and rank of the next level,
     // refusal, rounds: the minutes of the day of the next level's rounds (the top level's own)}; empty without the shop's
     // data. improve_routine buys the next level: "", "no_data", "busy", "no_such_machine", or the refusal.
     godot::Array routine() const;
+    // The trainer's plan of a Digimon (docs/desenho-remake-treinador.md): {"facility": the cage's id or "", "refusal":
+    // why the next session would pass over it ("", "no_plan", "starving", "stressed", "tired", "cannot_train"), "rounds": the
+    // sessions' minutes of the day, none without the trainer}. set_training_plan: "" takes the plan away.
+    godot::Dictionary training_plan(int digimon) const;
+    godot::String set_training_plan(int digimon, const godot::String& facility);
     godot::String improve_routine(const godot::String& id);
     godot::String place_cage(const godot::String& id);
     godot::String store_cage(const godot::String& id);

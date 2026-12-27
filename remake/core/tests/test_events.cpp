@@ -258,6 +258,21 @@ void test_the_last_round_gives_no_recovery() {
 }
 
 // Given up before any round: no time went by, so the machines missed nothing (docs/desenho-remake-rotina.md).
+void test_the_teams_records_before_home() {
+    const BattleData d = data();
+    const GrowthData g = growth();
+    Farm f = farm();
+    f.clock.minutes = f.clock.minutes / 1440 * 1440 + 590;  // the trainer's session comes with the way home
+    f.routine.trainer = 1;
+    f.digimon[0].plan = "empty_lot";
+    const uint32_t hp = f.digimon[0].hp;
+    EventRun run = begin(f, d, "event_qualifiers");
+    std::vector<Digimon> after;
+    end_event(f, d, g, run, &after);
+    CHECK(after.size() == f.digimon.size() && after[0].hp == hp);
+    CHECK(f.digimon[0].hp < hp);
+}
+
 void test_given_up_at_once() {
     const BattleData d = data();
     const GrowthData g = growth();
@@ -437,6 +452,7 @@ int main() {
     test_the_round_opponent_is_drawn();
     test_a_won_round_recovers();
     test_the_last_round_gives_no_recovery();
+    test_the_teams_records_before_home();
     test_given_up_at_once();
     test_a_lost_round_ends_it();
     test_winning_the_qualifiers();

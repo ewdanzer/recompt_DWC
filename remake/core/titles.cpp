@@ -335,7 +335,7 @@ std::vector<Event> back_at_base(Farm& f, const GrowthData& growth, const AwayClo
         for (size_t d = 0; d < f.digimon.size(); d++) pass_night(f, int32_t(d), events, &growth);
         grow_minute(f, growth, true, events);
     }
-    routine_missed(f, away.left_at, away.days_started > 0, events);
+    routine_missed(f, away.left_at, away.days_started > 0, events, growth);
     return events;
 }
 

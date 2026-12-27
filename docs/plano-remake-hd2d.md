@@ -845,4 +845,7 @@ O foco começa no botão Fechar.
      melhorados na loja, com uma a três rondas por dia; e o save v11. O desenho é docs/desenho-remake-rotina.md;
    - códigos de time em texto (feito: docs/notes/codigos.md). O que entrou: a luta com amigo, com o time dele colado como
      texto, sem servidor; e a lista de Digimon do menu de lutas, que rola. O desenho é docs/desenho-remake-codigos.md;
+   - treinador da rotina (feito: docs/notes/treinador.md). O que entrou: a máquina que treina, de uma a três vezes por dia, cada
+     Digimon no cercado escolhido na ficha, também enquanto você caça; e o save v12. O desenho é
+     docs/desenho-remake-treinador.md;
    - Windows, e a web se o M0 aprovar.

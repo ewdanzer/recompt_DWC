@@ -30,6 +30,14 @@ const SpeciesTable& table() {
     return t;
 }
 
+const GrowthData& growth() {
+    static const GrowthData g = [] {
+        std::string error;
+        return GrowthData::load(kGrowthEvolutions, "", kGrowthFacilities, growth_rules(), table(), error).value();
+    }();
+    return g;
+}
+
 Farm new_farm() {
     std::string error;
     return new_game(table(), error).value();
@@ -130,15 +138,15 @@ void test_missed_rounds() {
     std::vector<Event> events;
     Farm f = farm_at(1100);
     f.routine.feeder = 3;
-    routine_missed(f, 470, false, events);  // three rounds missed: one done
+    routine_missed(f, 470, false, events, growth());  // three rounds missed: one done
     CHECK(f.stock.food == 49);
     Farm later = farm_at(1070);
     later.routine.feeder = 3;
-    routine_missed(later, 780, false, events);  // left right after the 13:00 one
+    routine_missed(later, 780, false, events, growth());  // left right after the 13:00 one
     CHECK(later.stock.food == 50);
     Farm night = farm_at(1440 + 420);
     night.routine.feeder = 2;
-    routine_missed(night, 1000, true, events);
+    routine_missed(night, 1000, true, events, growth());
     CHECK(night.stock.food == 49);
 }
 
@@ -184,6 +192,117 @@ void test_an_empty_cage() {
     CHECK(f.waste.empty() && count(events, EventKind::Cleaned) == 1);
 }
 
+// The first cage of the new game that trains.
+std::string gym() {
+    for (const Facility& c : new_farm().facilities)
+        if (const FacilityKind* k = growth().facility(c.id); c.placed && k && !k->outcomes.empty()) return c.id;
+    return "";
+}
+// `n` Botamon that can train, all with the plan.
+Farm planned(uint32_t minute, uint32_t n = 1) {
+    Farm f = farm_at(minute, n);
+    f.routine.trainer = 1;
+    for (Digimon& d : f.digimon) {
+        d.hp = d.max_hp = 100;
+        d.fatigue = 0;
+        d.plan = gym();
+    }
+    return f;
+}
+
+void test_set_plan() {
+    Farm f = farm_at(700);
+    const GrowthData& g = growth();
+    CHECK(set_plan(f, 0, gym(), g) == Refusal::None && f.digimon[0].plan == gym());
+    CHECK(set_plan(f, 0, "nowhere", g) == Refusal::NoSuchFacility && f.digimon[0].plan == gym());
+    CHECK(set_plan(f, 9, gym(), g) == Refusal::NoSuchDigimon);
+    CHECK(set_plan(f, 0, "mini_infirmary", g) == Refusal::NoTraining && f.digimon[0].plan == gym());
+    CHECK(set_plan(f, 0, "", g) == Refusal::None && f.digimon[0].plan.empty());
+    f.digimon[0].injured = true;  // for when it is well again
+    CHECK(set_plan(f, 0, gym(), g) == Refusal::None);
+    f.digimon[0].stage = 0;
+    CHECK(set_plan(f, 0, gym(), g) == Refusal::IsEgg);
+}
+
+void test_the_trainer() {
+    const GrowthData& g = growth();
+    Farm none = planned(599);
+    none.routine.trainer = 0;
+    CHECK(count(none.step(1, &g), EventKind::Trained) == 0);
+
+    Farm f = planned(598, 3);
+    f.digimon[1].plan.clear();
+    Farm hand = f;
+    CHECK(count(f.step(1, &g), EventKind::Trained) == 0);
+    const auto events = f.step(1, &g);
+    CHECK(count(events, EventKind::Trained) == 2 && count(events, EventKind::RoutineTrained) == 1);
+    hand.routine.trainer = 0;  // the same session as by hand
+    hand.step(2, &g);
+    hand.train(0, gym(), g);
+    hand.train(2, gym(), g);
+    hand.routine.trainer = 1;
+    CHECK(f == hand);
+    CHECK(count(f.step(1, &g), EventKind::Trained) == 0);
+
+    Farm later = planned(959);
+    CHECK(count(later.step(1, &g), EventKind::Trained) == 0);  // 16:00 is the second level's
+    later = planned(959);
+    later.routine.trainer = 2;
+    CHECK(count(later.step(1, &g), EventKind::Trained) == 1);
+    later = planned(1199);
+    later.routine.trainer = 3;
+    CHECK(count(later.step(1, &g), EventKind::Trained) == 1);
+    CHECK(count(planned(599).step(1), EventKind::Trained) == 0);  // no growth data, no training
+}
+
+void test_who_the_trainer_passes_over() {
+    const GrowthData& g = growth();
+    const auto passed = [&](auto edit, PlanRefusal why) {
+        Farm f = planned(599);
+        edit(f);
+        const std::string plan = f.digimon[0].plan;
+        CHECK(plan_refusal(f, 0, g) == why);
+        const auto events = f.step(1, &g);
+        CHECK((count(events, EventKind::Trained) == 1) == (why == PlanRefusal::None));
+        CHECK(count(events, EventKind::RoutineTrained) == count(events, EventKind::Trained));
+        CHECK(f.digimon[0].plan == plan);
+    };
+    passed([](Farm&) {}, PlanRefusal::None);
+    passed([](Farm& f) { f.digimon[0].plan.clear(); }, PlanRefusal::NoPlan);
+    passed([](Farm& f) { f.digimon[0].satiety = 0; }, PlanRefusal::Starving);
+    passed([](Farm& f) { f.digimon[0].fatigue = 30; }, PlanRefusal::Tired);
+    passed([](Farm& f) { f.digimon[0].fatigue = 29; }, PlanRefusal::None);
+    passed([](Farm& f) { f.digimon[0].stress = 50; }, PlanRefusal::Stressed);
+    passed([](Farm& f) { f.digimon[0].stress = 49; }, PlanRefusal::None);
+    Farm tired = planned(599);  // it rests instead, so that the plan goes on
+    tired.digimon[0].fatigue = 32;
+    tired.step(1, &g);
+    CHECK(tired.digimon[0].fatigue == 27);
+    passed([](Farm& f) { f.digimon[0].injured = true; }, PlanRefusal::CannotTrain);
+    passed([](Farm& f) { f.digimon[0].resting = true; }, PlanRefusal::CannotTrain);
+    passed([](Farm& f) { f.digimon[0].hp = 5; }, PlanRefusal::CannotTrain);
+    passed([](Farm& f) { f.digimon[0].plan = "sold_cage"; }, PlanRefusal::CannotTrain);
+}
+
+void test_training_missed_away() {
+    const GrowthData& g = growth();
+    Farm f = planned(590);
+    f.routine.trainer = 3;
+    f.digimon[0].satiety = f.digimon[0].care.max_satiety;
+    AwayClock away;
+    clock_away_minutes(f, 590, 375, away);  // back at 16:05, after two
+    const auto events = back_at_base(f, g, away);
+    CHECK(count(events, EventKind::Trained) == 1 && count(events, EventKind::RoutineTrained) == 1);
+}
+
+void test_buying_the_trainer() {
+    Farm f = farm_at(600);
+    f.money = 2000;
+    CHECK(improve(f, Machine::Trainer) == MachineRefusal::None && f.routine.trainer == 1 && f.money == 0);
+    CHECK(f.routine.feeder == 0 && f.routine.cleaner == 0 && machine_level(f, Machine::Trainer) == 1);
+    CHECK(machine_price(Machine::Trainer, 1) == 4000 && machine_price(Machine::Trainer, 2) == 8000);
+}
+
 void test_json() {
     Farm f = new_farm();
     f.routine = {2, 3};
@@ -203,6 +322,11 @@ int main() {
     test_after_a_battle();
     test_after_the_night();
     test_an_empty_cage();
+    test_set_plan();
+    test_the_trainer();
+    test_who_the_trainer_passes_over();
+    test_training_missed_away();
+    test_buying_the_trainer();
     test_json();
     if (!failures) std::puts("routine: all checks passed");
     return failures ? 1 : 0;

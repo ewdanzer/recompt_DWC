@@ -119,6 +119,7 @@ godot::String event_name(core::EventKind k) {
         case core::EventKind::Recovered: return "recovered";
         case core::EventKind::Cured: return "cured";
         case core::EventKind::FeederEmpty: return "feeder_empty";
+        case core::EventKind::RoutineTrained: return "routine_trained";
     }
     return "unknown";
 }
@@ -1367,8 +1368,9 @@ godot::Dictionary FarmCore::finish_round(BattleCore* battle) {
     const core::EventData* data = event_->data->event(event_->run.offer);
     out["rounds"] = data ? int64_t(data->rounds.size()) : int64_t(0);
     const std::vector<std::string> before = species_now();
-    core::CommandResult r =
-        core::finish_round(farm_, *event_->data, *growth_, event_->run, battle->battle_setup(), result);
+    std::vector<core::Digimon> after_rewards;  // before the base's own rounds change them
+    core::CommandResult r = core::finish_round(farm_, *event_->data, *growth_, event_->run, battle->battle_setup(),
+                                               result, &after_rewards);
     if (r.refusal == core::Refusal::None && event_->run.over) mail_home(r.events);
     battle_token_ = 0;
     out["refusal"] = refusal_name(r.refusal);
@@ -1379,8 +1381,8 @@ godot::Dictionary FarmCore::finish_round(BattleCore* battle) {
     const auto& side = battle->battle_setup().sides[0];
     for (size_t k = 0; k < side.size(); k++) {
         const int32_t i = side[k].digimon;
-        if (i < 0 || size_t(i) >= farm_.digimon.size()) continue;
-        const core::Digimon& d = farm_.digimon[size_t(i)];
+        if (i < 0 || size_t(i) >= after_rewards.size()) continue;
+        const core::Digimon& d = after_rewards[size_t(i)];
         godot::Dictionary f;
         f["digimon"] = i;
         f["battles"] = d.battles;
@@ -1462,7 +1464,8 @@ godot::Dictionary FarmCore::give_up() {
     }
     battle_token_ = 0;  // a round under way is given up with the event
     const std::vector<std::string> before = species_now();
-    core::CommandResult r = core::end_event(farm_, *event_->data, *growth_, event_->run);
+    std::vector<core::Digimon> after_rewards;
+    core::CommandResult r = core::end_event(farm_, *event_->data, *growth_, event_->run, &after_rewards);
     if (r.refusal == core::Refusal::None) mail_home(r.events);
     const core::EventData* data = event_->data->event(event_->run.offer);
     out["refusal"] = refusal_name(r.refusal);
@@ -1472,8 +1475,8 @@ godot::Dictionary FarmCore::give_up() {
     out["rounds"] = data ? int64_t(data->rounds.size()) : int64_t(0);
     godot::Array fighters;  // the team's records, for the result's lines (nobody fell: the event ended between rounds)
     for (const uint32_t i : event_->run.team) {
-        if (i >= farm_.digimon.size()) continue;
-        const core::Digimon& d = farm_.digimon[i];
+        if (i >= after_rewards.size()) continue;
+        const core::Digimon& d = after_rewards[i];
         godot::Dictionary f;
         f["digimon"] = int64_t(i);
         f["battles"] = d.battles;
@@ -1709,6 +1712,8 @@ godot::Dictionary FarmCore::care_options(int digimon) const {
 static bool stops_skip(const core::Event& e, const core::Farm& farm, bool clean_before) {
     switch (e.kind) {
         case core::EventKind::Ate:
+        case core::EventKind::Trained:  // the trainer's: by hand it does not come through here
+        case core::EventKind::RoutineTrained:
         case core::EventKind::Cleaned: return false;
         case core::EventKind::Hungry: return farm.digimon.at(size_t(e.digimon)).satiety <= kSkipSatiety;
         case core::EventKind::Soiled: return clean_before && farm.routine.cleaner == 0;  // else the machine sees to it
@@ -2230,8 +2235,9 @@ godot::String FarmCore::move_home(int digimon, const godot::String& id) {
 
 namespace {
 
-constexpr std::array<std::pair<const char*, core::Machine>, 2> kMachines = {
-    {{"feeder", core::Machine::Feeder}, {"cleaner", core::Machine::Cleaner}}};
+constexpr std::array<std::pair<const char*, core::Machine>, 3> kMachines = {{{"feeder", core::Machine::Feeder},
+                                                                             {"cleaner", core::Machine::Cleaner},
+                                                                             {"trainer", core::Machine::Trainer}}};
 
 const char* machine_refusal_name(core::MachineRefusal r) {
     switch (r) {
@@ -2258,7 +2264,7 @@ godot::Array FarmCore::routine() const {
         one["rank"] = core::machine_rank(level);
         one["refusal"] = machine_refusal_name(core::can_improve(farm_, machine));
         godot::PackedInt32Array rounds;
-        for (uint32_t i = 0; i < next; i++) rounds.push_back(int32_t(core::kRounds[i]));
+        for (uint32_t i = 0; i < next; i++) rounds.push_back(int32_t(core::rounds_of(machine)[i]));
         rounds.sort();
         one["rounds"] = rounds;
         out.push_back(one);
@@ -2278,6 +2284,37 @@ godot::String FarmCore::improve_routine(const godot::String& id) {
         return "";
     }
     return "no_such_machine";
+}
+
+godot::Dictionary FarmCore::training_plan(int digimon) const {
+    godot::Dictionary out;
+    const core::PlanRefusal why = started_ && growth_ && digimon >= 0
+                                      ? core::plan_refusal(farm_, uint32_t(digimon), *growth_)
+                                      : core::PlanRefusal::NoPlan;
+    const bool known = started_ && digimon >= 0 && size_t(digimon) < farm_.digimon.size();
+    out["facility"] = known ? str(farm_.digimon[size_t(digimon)].plan) : godot::String();
+    out["refusal"] = why == core::PlanRefusal::None       ? ""
+                     : why == core::PlanRefusal::NoPlan   ? "no_plan"
+                     : why == core::PlanRefusal::Starving ? "starving"
+                     : why == core::PlanRefusal::Stressed ? "stressed"
+                     : why == core::PlanRefusal::Tired    ? "tired"
+                                                          : "cannot_train";
+    const uint32_t level = started_ ? core::machine_level(farm_, core::Machine::Trainer) : 0;
+    godot::PackedInt32Array rounds;
+    for (uint32_t i = 0; i < level; i++) rounds.push_back(int32_t(core::rounds_of(core::Machine::Trainer)[i]));
+    out["rounds"] = rounds;
+    return out;
+}
+
+godot::String FarmCore::set_training_plan(int digimon, const godot::String& facility) {
+    if (!started_ || digimon < 0) return refusal_name(core::Refusal::NoSuchDigimon);
+    if (!growth_) return "no_data";
+    if (busy()) return "busy";
+    const core::Refusal why = core::set_plan(farm_, uint32_t(digimon), utf8(facility), *growth_);
+    if (why != core::Refusal::None) return refusal_name(why);
+    save();
+    emit_signal("snapshot_updated", snapshot());
+    return "";
 }
 
 godot::Dictionary FarmCore::kit_row(const core::ItemDef& d) const {
@@ -2500,6 +2537,8 @@ void FarmCore::_bind_methods() {
     ClassDB::bind_method(D_METHOD("buy_cage", "id"), &FarmCore::buy_cage);
     ClassDB::bind_method(D_METHOD("upgrade_cage", "id"), &FarmCore::upgrade_cage);
     ClassDB::bind_method(D_METHOD("routine"), &FarmCore::routine);
+    ClassDB::bind_method(D_METHOD("training_plan", "digimon"), &FarmCore::training_plan);
+    ClassDB::bind_method(D_METHOD("set_training_plan", "digimon", "facility"), &FarmCore::set_training_plan);
     ClassDB::bind_method(D_METHOD("improve_routine", "id"), &FarmCore::improve_routine);
     ClassDB::bind_method(D_METHOD("place_cage", "id"), &FarmCore::place_cage);
     ClassDB::bind_method(D_METHOD("store_cage", "id"), &FarmCore::store_cage);

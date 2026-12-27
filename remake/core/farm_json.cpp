@@ -135,6 +135,7 @@ json::Value farm_to_json(const Farm& f) {
         e.set("gentle", int64_t(d.gentle));
         e.set("resting", d.resting);
         e.set("home", d.home);
+        e.set("plan", d.plan);
         for (const auto& [key, field] : kCompany) e.set(key, int64_t(d.*field));
         digimon.push(e);
     }
@@ -165,6 +166,7 @@ json::Value farm_to_json(const Farm& f) {
     json::Value routine = json::Value::object();
     routine.set("feeder", int64_t(f.routine.feeder));
     routine.set("cleaner", int64_t(f.routine.cleaner));
+    routine.set("trainer", int64_t(f.routine.trainer));
     out.set("routine", routine);
     out.set("rank", int64_t(f.rank));
     out.set("classification", int64_t(f.classification));
@@ -295,6 +297,7 @@ std::optional<Farm> farm_from_json(const json::Value& v, const SpeciesTable& tab
         d.nature = u(e, "nature");
         d.resting = b(e, "resting");
         d.home = e.find("home")->as_string();
+        d.plan = e.find("plan")->as_string();
         for (const auto& [key, field] : kCompany) d.*field = u(e, key);
         apply_species(d, table);
         f.digimon.push_back(std::move(d));
@@ -311,7 +314,8 @@ std::optional<Farm> farm_from_json(const json::Value& v, const SpeciesTable& tab
     for (const json::Value& e : v.find("facilities")->items())
         f.facilities.push_back(Facility{e.find("id")->as_string(), u(e, "level"), b(e, "placed")});
     settle(f);
-    f.routine = Routine{u(*v.find("routine"), "feeder"), u(*v.find("routine"), "cleaner")};
+    f.routine = Routine{u(*v.find("routine"), "feeder"), u(*v.find("routine"), "cleaner"),
+                        u(*v.find("routine"), "trainer")};
     f.rank = u(v, "rank");
     f.classification = u(v, "classification");
     f.rng = from_hex16(v.find("rng")->as_string());

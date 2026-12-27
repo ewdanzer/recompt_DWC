@@ -19,7 +19,7 @@ std::vector<Event> Farm::step(uint32_t minutes, const GrowthData* growth) {
         } else if (is_tick_minute(clock)) {
             for (size_t d = 0; d < digimon.size(); d++) tick_minute(*this, int32_t(d), events, growth);
         }
-        routine_minute(*this, events);
+        routine_minute(*this, events, growth);
         for (size_t d = 0; d < digimon.size(); d++) eat_minute(*this, int32_t(d), events);
         if (growth) grow_minute(*this, *growth, s.days_started > 0, events);
     }

@@ -58,6 +58,7 @@ var _extractor: Thread  ## remake-extract for a sprite set met in play, off the 
 var _queued := PackedStringArray()  ## the sprite sets to extract when the running extraction ends, in order
 ## The farm's other Digimon, farm.digimon[1..]: {"sprite", "shown", "id", "base", "egg", "rng", "target", "pause"}.
 var _pen: Array[Dictionary] = []
+var _trained_at := -1  ## the frame of the last training's sound
 
 ## The sounds of what happens on the farm: the original's files (ov018); which moment each one is for is invented
 ## (docs/desenho-remake-som.md, "Que som onde").
@@ -175,6 +176,9 @@ static func day_index(s: Dictionary) -> int:
 
 ## `outcome`: the facility's, or -1 when the session failed (ov018:0x021201CC and 0x021201EC, by the session's end).
 func _on_trained(_digimon: int, outcome: int, _gains: Array) -> void:
+	if _trained_at == Engine.get_process_frames():
+		return  # the trainer's round: one sound for all
+	_trained_at = Engine.get_process_frames()
 	Sound.effect("TRAINING_SE_027_3" if outcome >= 0 else "TRAINING_SE_027_4")
 
 
@@ -186,6 +190,8 @@ func _on_core_event(kind: String, digimon: int) -> void:
 		show_notice(tr("NOTICE_WEAK" if kind == "near_death" and weak else HEALTH_NOTICES[kind]) % _name_before(digimon))
 	if kind == "feeder_empty":
 		show_notice(tr("NOTICE_FEEDER_EMPTY"))
+	if kind == "routine_trained" and status_label and status_label.text.is_empty():  # the least of the news
+		show_notice(tr("NOTICE_ROUTINE_TRAINED"))
 	if kind == "day_started" and day_label and _core:
 		day_label.text = tr("DAY_STARTED") % (day_index(_core.snapshot()) + 1)
 		day_label.visible = true

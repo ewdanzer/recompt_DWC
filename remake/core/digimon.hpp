@@ -58,6 +58,7 @@ struct Digimon {
     std::array<uint32_t, 11> legacy{};
     uint32_t legacy_sp = 0;
     uint32_t fierce = 0, gentle = 0;  // 0 to 100 (personality.hpp)
+    std::string plan;  // the cage where the farm's trainer trains it, "" for none (docs/desenho-remake-treinador.md)
     bool resting = false;
     bool deadline_extended = false;  // +0x54
     uint32_t deadline_override = 0;  // the extended deadline (0: the species')

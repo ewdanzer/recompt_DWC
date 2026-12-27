@@ -3,6 +3,8 @@ extends Control
 ## Training from the sheet (docs/desenho-remake-ciclo-treino.md, "Treino"): the farm's facilities that train, the
 ## preview of the one in focus (each outcome's chance and what it can change, the failure, the costs), and Train,
 ## which runs one session and tells what it did. Train is disabled when the farm would refuse, with the reason.
+## "Train here every day" marks the facility in focus as the Digimon's plan for the farm's trainer
+## (docs/desenho-remake-treinador.md), or takes the plan away; the list marks the one of the plan.
 ## Controller, keyboard and mouse: up and down walk the facilities, then Train and Back; ui_cancel closes.
 
 signal closed
@@ -16,6 +18,7 @@ const REFUSALS := {"no_data": "REFUSAL_NO_DATA", "too_weak": "REFUSAL_TOO_WEAK",
 @onready var _preview: Label = %Preview
 @onready var _result: Label = %Result
 @onready var _hint: Label = %Hint
+@onready var _plan: Button = %Plan
 @onready var _accept: Button = %Accept
 @onready var _back: Button = %Back
 
@@ -31,12 +34,19 @@ func _ready() -> void:
 	_back.pressed.connect(close)
 	_back.focus_entered.connect(func() -> void: _hint.text = tr("HINT_BACK"))
 	_accept.focus_entered.connect(func() -> void: _hint.text = _accept.tooltip_text)
+	_plan.pressed.connect(_toggle_plan)
+	_plan.focus_entered.connect(func() -> void: _hint.text = _plan.tooltip_text)
+	_plan.focus_neighbor_right = _plan.get_path_to(_accept)
+	_accept.focus_neighbor_left = _accept.get_path_to(_plan)
 	_accept.focus_neighbor_right = _accept.get_path_to(_back)
 	_back.focus_neighbor_left = _back.get_path_to(_accept)
 
 
 func open(core: FarmCore, digimon_index: int) -> void:
+	if _core != null and is_instance_valid(_core) and _core.event.is_connected(_on_core_event):
+		_core.event.disconnect(_on_core_event)
 	_core = core
+	_core.event.connect(_on_core_event)
 	_digimon = digimon_index
 	_result.text = ""
 	_result.visible = false
@@ -54,7 +64,7 @@ func open(core: FarmCore, digimon_index: int) -> void:
 			continue
 		var button := Button.new()
 		var name := String(f["name"])
-		button.text = name if int(f["level"]) == 0 else tr("FACILITY_LEVEL") % [name, int(f["level"])]
+		button.set_meta("name", name if int(f["level"]) == 0 else tr("FACILITY_LEVEL") % [name, int(f["level"])])
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var id := String(f["id"])
 		button.set_meta("id", id)
@@ -70,7 +80,10 @@ func open(core: FarmCore, digimon_index: int) -> void:
 	for i in ring.size():
 		ring[i].focus_neighbor_top = ring[i].get_path_to(ring[i - 1])
 		ring[i].focus_neighbor_bottom = ring[i].get_path_to(ring[(i + 1) % ring.size()])
+	_plan.focus_neighbor_top = _plan.get_path_to(buttons[-1] if not buttons.is_empty() else _accept)
+	_plan.focus_neighbor_bottom = _plan.get_path_to(buttons[0] if not buttons.is_empty() else _accept)
 	_back.focus_neighbor_top = _back.get_path_to(buttons[-1] if not buttons.is_empty() else _accept)
+	_show_plan()
 	visible = true
 	if buttons.is_empty():
 		# No facility trains: without the growth data the farm says no_data, else nothing here trains.
@@ -96,7 +109,8 @@ func shown() -> Dictionary:
 		if child is Button and not child.is_queued_for_deletion():
 			names.append(child.text)
 	return {"title": _title.text, "facilities": names, "preview": Array(_lines), "result": _result.text,
-		"hint": _hint.text, "accept_disabled": _accept.disabled}
+		"hint": _hint.text, "accept_disabled": _accept.disabled,
+		"plan": _plan.text, "plan_disabled": _plan.disabled, "plan_about": _plan.tooltip_text}
 
 
 func close() -> void:
@@ -132,6 +146,7 @@ func _show_facility(id: String) -> void:
 	_preview.text = "\n".join(_lines)
 	var refusal := String(p.get("refusal", ""))
 	_set_accept(REFUSALS.get(refusal, refusal) if not refusal.is_empty() else "")
+	_show_plan()
 	_hint.text = tr("HINT_FACILITY") if refusal.is_empty() else _accept.tooltip_text
 
 
@@ -140,6 +155,59 @@ func _set_accept(refusal_key: String) -> void:
 	_accept.tooltip_text = tr(refusal_key if not refusal_key.is_empty() else "HINT_TRAIN_ACCEPT")
 	if _accept.has_focus():
 		_hint.text = _accept.tooltip_text
+
+
+## The plan's button for the facility in focus, and the mark on the list.
+func _show_plan() -> void:
+	var plan: Dictionary = _core.training_plan(_digimon)
+	var planned := String(plan["facility"])
+	for button in _list.get_children():
+		var id := String(button.get_meta("id"))
+		button.text = tr("PLAN_MARK") % button.get_meta("name") if id == planned else String(button.get_meta("name"))
+	var here := planned == _facility and not _facility.is_empty()
+	_plan.text = tr("PLAN_STOP") if here else tr("PLAN_SET")
+	var hours := PackedStringArray()
+	for minute: int in plan["rounds"]:
+		hours.append("%02d:%02d" % [minute / 60, minute % 60])
+	_plan.disabled = _facility.is_empty() or (hours.is_empty() and not here)
+	var listed := _list.get_children().any(func(b: Node) -> bool: return b.get_meta("id") == planned)
+	if not planned.is_empty() and not listed:
+		_plan.tooltip_text = tr("PLAN_STORED") % _cage_name(planned)
+	elif hours.is_empty():
+		_plan.tooltip_text = tr("PLAN_NO_TRAINER")
+	elif here and String(plan["refusal"]) != "":
+		_plan.tooltip_text = tr("PLAN_" + String(plan["refusal"]).to_upper())
+	else:
+		_plan.tooltip_text = tr("PLAN_ABOUT") % ", ".join(hours)
+
+
+func _cage_name(id: String) -> String:
+	for cage: Dictionary in _core.cages()["list"]:
+		if cage["id"] == id:
+			return String(cage["name"])
+	return id
+
+
+## The trainer held its session with the panel open: the preview and the plan follow it.
+func _on_core_event(kind: String, digimon: int) -> void:
+	if not visible or _facility.is_empty() or not (kind == "trained" and digimon == _digimon or kind == "routine_trained"):
+		return
+	_show_facility(_facility)
+	if _plan.has_focus():
+		_hint.text = _plan.tooltip_text
+	elif _accept.has_focus():
+		_hint.text = _accept.tooltip_text
+	elif _back.has_focus():
+		_hint.text = tr("HINT_BACK")
+
+
+func _toggle_plan() -> void:
+	if _core == null or _facility.is_empty():
+		return
+	var here := String(_core.training_plan(_digimon)["facility"]) == _facility
+	var refusal := _core.set_training_plan(_digimon, "" if here else _facility)
+	_show_plan()
+	_hint.text = _plan.tooltip_text if refusal.is_empty() else tr(REFUSALS.get(refusal, refusal))
 
 
 func _train() -> void:

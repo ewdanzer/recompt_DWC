@@ -21,6 +21,9 @@ int32_t modified_effect(int32_t amount, uint32_t season, uint32_t level, int32_t
 // One facility effect on the Digimon within its limits (ov018:0x0211C45C: HP from 1 to the maximum); what it moved.
 int32_t apply_effect(Digimon& d, EffectKind kind, int32_t amount);
 
+// What train() would refuse, None when it would train.
+Refusal training_refusal(const Farm&, uint32_t digimon, std::string_view facility, const GrowthData&);
+
 struct GainRange {
     Category category = Category::Virus;
     int32_t low = 0, high = 0;  // as applied: after the modifiers, every draw and the limits

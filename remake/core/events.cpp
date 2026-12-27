@@ -59,7 +59,7 @@ std::optional<BattleSetup> prepare_round(Farm& f, const BattleData& data, EventR
 }
 
 CommandResult finish_round(Farm& f, const BattleData& data, const GrowthData& growth, EventRun& run,
-                           const BattleSetup& setup, const BattleResult& result) {
+                           const BattleSetup& setup, const BattleResult& result, std::vector<Digimon>* after_rewards) {
     const EventData* e = data.event(run.offer);
     if (run.over || !e) return {Refusal::NotEntered, {}};
     CommandResult out;
@@ -78,15 +78,17 @@ CommandResult finish_round(Farm& f, const BattleData& data, const GrowthData& gr
                 d.hp = std::min(d.max_hp, d.hp + round_recovery(d.max_hp));
                 d.tp = std::min(d.max_tp, d.tp + round_recovery(d.max_tp));
             }
+            if (after_rewards) *after_rewards = f.digimon;
             return out;
         }
     }
-    const CommandResult end = end_event(f, data, growth, run);
+    const CommandResult end = end_event(f, data, growth, run, after_rewards);
     out.events.insert(out.events.end(), end.events.begin(), end.events.end());
     return out;
 }
 
-CommandResult end_event(Farm& f, const BattleData& data, const GrowthData& growth, EventRun& run) {
+CommandResult end_event(Farm& f, const BattleData& data, const GrowthData& growth, EventRun& run,
+                        std::vector<Digimon>* after_rewards) {
     const EventData* e = data.event(run.offer);
     if (run.over || !e) return {Refusal::NotEntered, {}};
     CommandResult out;
@@ -106,6 +108,7 @@ CommandResult end_event(Farm& f, const BattleData& data, const GrowthData& growt
             out.events.push_back({EventKind::RankUp, -1, f.clock.minutes, int32_t(kChampionRank)});
         }
     }
+    if (after_rewards) *after_rewards = f.digimon;
     const auto home = back_at_base(f, growth, run.away);
     out.events.insert(out.events.end(), home.begin(), home.end());
     const auto later = f.step(kMinutesToBase, &growth);

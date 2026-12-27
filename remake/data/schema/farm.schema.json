@@ -103,10 +103,11 @@
     "routine": {
       "description": "the machines' levels, 0 for none (docs/desenho-remake-rotina.md)",
       "type": "object",
-      "required": ["feeder", "cleaner"],
+      "required": ["feeder", "cleaner", "trainer"],
       "additionalProperties": false,
       "properties": {"feeder": {"type": "integer", "minimum": 0, "maximum": 3},
-                     "cleaner": {"type": "integer", "minimum": 0, "maximum": 3}}
+                     "cleaner": {"type": "integer", "minimum": 0, "maximum": 3},
+                     "trainer": {"description": "docs/desenho-remake-treinador.md", "type": "integer", "minimum": 0, "maximum": 3}}
     },
     "rank": {"description": "the tamer's rank: 8 the champion's, 9 every title of a year on top", "type": "integer",
              "minimum": 0, "maximum": 9},
@@ -163,7 +164,7 @@
       "required": ["species", "stage", "satiety", "stage_clock", "next_hunger", "since_waste", "food_on_floor",
                    "eating", "meal_timer", "hp", "tp", "max_hp", "max_tp", "attack", "defense", "wisdom", "speed",
                    "injured", "sick", "near_death", "affinity", "ap", "generation", "care_mistakes", "battles",
-                   "wins", "bond", "fatigue", "deadline_extended", "deadline_override", "hatch_at", "sp", "nature", "legacy", "legacy_sp", "fierce", "gentle",
+                   "wins", "bond", "fatigue", "deadline_extended", "deadline_override", "hatch_at", "sp", "nature", "legacy", "legacy_sp", "fierce", "gentle", "plan",
                    "resting", "stress", "boost", "protein_bites", "protein_on_floor", "food_age", "since_dirty",
                    "untreated", "starving", "dying", "petting", "home", "crowded", "cramped", "lonely", "company", "exposed"],
       "additionalProperties": false,
@@ -237,6 +238,7 @@
         "dying": {"$ref": "#/$defs/number"},
         "petting": {"$ref": "#/$defs/number"},
         "home": {"description": "+0x14: the cage it lives in", "$ref": "#/$defs/id"},
+        "plan": {"description": "the cage where the farm's trainer trains it, empty for none", "type": "string"},
         "crowded": {"$ref": "#/$defs/number"},
         "cramped": {"$ref": "#/$defs/number"},
         "lonely": {"$ref": "#/$defs/number"},

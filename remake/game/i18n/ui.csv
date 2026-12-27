@@ -693,3 +693,16 @@ CODE_DAMAGED,That code is damaged: copy it whole and try again.,Esse código est
 CODE_UNKNOWN_SPECIES,That team has a Digimon this game does not know.,Esse time tem um Digimon que este jogo não conhece.
 HINT_COPY_CODE,The Digimon chosen go in the code with their strategies,Os Digimon escolhidos vão no código com as estratégias
 HINT_PASTE_CODE,Reads the code you copied from the message,Lê o código que você copiou da mensagem
+ROUTINE_TRAINER,Trainer,Treinador
+ROUTINE_TRAINER_DOES,"Trains each Digimon in the cage you chose for it on its sheet, in Train.","Treina cada Digimon no cercado que você escolheu na ficha dele, em Treinar."
+PLAN_SET,Train here every day,Treinar aqui todo dia
+PLAN_STOP,Stop the daily training,Parar o treino diário
+PLAN_MARK,%s · every day,%s · todo dia
+PLAN_ABOUT,The trainer sees to it at %s. The tired rest instead.,"O Treinador cuida disso às %s. Quem está cansado descansa."
+PLAN_NO_TRAINER,"Needs the Trainer, in the shop's Farm tab.","Precisa do Treinador, na aba Fazenda da loja."
+PLAN_STARVING,Hungry: the next session waits until it eats.,Com fome: a próxima sessão espera ele comer.
+PLAN_TIRED,Tired: at the next session it rests instead.,"Cansado: na próxima sessão, ele descansa em vez de treinar."
+PLAN_STRESSED,Stressed: the sessions wait until it calms down.,Estressado: as sessões esperam ele se acalmar.
+PLAN_STORED,"Its plan is at %s, which is put away. Choose another here.","O plano dele é em %s, que está guardado. Escolha outro aqui."
+PLAN_CANNOT_TRAIN,It cannot train now: the sessions wait.,Agora ele não pode treinar: as sessões esperam.
+NOTICE_ROUTINE_TRAINED,The Trainer held the day's session,O Treinador deu a sessão do dia

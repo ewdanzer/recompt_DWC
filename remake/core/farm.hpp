@@ -20,10 +20,11 @@ namespace remake::core {
 // (docs/desenho-remake-caca.md): Caught (digimon: the new one's index; species). The letters'
 // (docs/desenho-remake-cartas.md): Letter (outcome: the record that arrived). The health's
 // (docs/desenho-remake-cuidado-completo.md): Sick, NearDeath, Recovered (no longer near death), Cured (id: the item;
-// outcome 1 it worked, 0 it did not). FeederEmpty: the feeder's round found no food (routine.hpp). Lost has outcome 1 when it was neglect.
+// outcome 1 it worked, 0 it did not). The machines' (routine.hpp): FeederEmpty, the feeder's round found no food;
+// RoutineTrained, after the Trained of a trainer's round. Lost has outcome 1 when it was neglect.
 enum class EventKind { DayStarted, Hungry, Soiled, Ate, Cleaned, Trained, Evolved, Blocked, Extended, Lost, Hatched,
                        Fought, TitleWon, RankUp, Rested, Woke, Qualified, Caught, Letter, Sick, NearDeath, Recovered, Cured,
-                       FeederEmpty };
+                       FeederEmpty, RoutineTrained };
 
 inline constexpr uint32_t kNightCounters = 540;    // what the night adds to the stage clock and the waste counter
 inline constexpr uint32_t kHungerAfterMeal = 360;  // the next drop, in stage-clock units after the last point eaten
@@ -118,7 +119,7 @@ struct Mail {
 
 // The levels of the farm's machines, 0 (none) to 3 (routine.hpp).
 struct Routine {
-    uint32_t feeder = 0, cleaner = 0;
+    uint32_t feeder = 0, cleaner = 0, trainer = 0;
     bool operator==(const Routine&) const = default;
 };
 

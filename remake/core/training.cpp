@@ -146,6 +146,10 @@ int32_t apply_effect(Digimon& d, EffectKind kind, int32_t amount) {
     return 0;
 }
 
+Refusal training_refusal(const Farm& farm, uint32_t index, std::string_view facility, const GrowthData& growth) {
+    return check(farm, index, facility, growth).refusal;
+}
+
 CommandResult Farm::train(uint32_t index, std::string_view facility, const GrowthData& growth) {
     const Checked c = check(*this, index, facility, growth);
     if (c.refusal != Refusal::None) return {c.refusal, {}};

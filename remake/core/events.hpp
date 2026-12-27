@@ -61,10 +61,12 @@ std::optional<BattleSetup> prepare_round(Farm&, const BattleData&, EventRun&);
 // (clock_away), and on a win with rounds ahead the recovery; a loss or the last round won ends the event (end_event,
 // its events after these). NotEntered, nothing changed, when the run is over.
 CommandResult finish_round(Farm&, const BattleData&, const GrowthData&, EventRun&, const BattleSetup&,
-                           const BattleResult&);
+                           const BattleResult&, std::vector<Digimon>* after_rewards = nullptr);
 // The event's end, once (also giving up between rounds): the injury at home for the team, and with every round won
 // the prize, the classification and the rank (ov008:0x02114B48, type 0); then back_at_base and the kMinutesToBase
-// minutes at the base. NotEntered when the run is already over.
-CommandResult end_event(Farm&, const BattleData&, const GrowthData&, EventRun&);
+// minutes at the base. NotEntered when the run is already over. `after_rewards`, here and in finish_round, gets the
+// farm's records as the event left them, before the base opens.
+CommandResult end_event(Farm&, const BattleData&, const GrowthData&, EventRun&,
+                        std::vector<Digimon>* after_rewards = nullptr);
 
 }  // namespace remake::core

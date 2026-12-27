@@ -59,6 +59,7 @@
       "dying": 0,
       "petting": 0,
       "home": "waiting_room",
+      "plan": "",
       "crowded": 0,
       "cramped": 0,
       "lonely": 0,
@@ -83,7 +84,7 @@
     {"id": "playground", "level": 0, "placed": true},
     {"id": "mini_infirmary", "level": 0, "placed": true}
   ],
-  "routine": {"feeder": 0, "cleaner": 0},
+  "routine": {"feeder": 0, "cleaner": 0, "trainer": 0},
   "rank": 0,
   "classification": 0,
   "rng": "9e3779b97f4a7c15",

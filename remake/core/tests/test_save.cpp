@@ -91,9 +91,9 @@ std::string with_cages(std::string farm) {
                                    {"\"minutes\": 1190", "\"minutes\": 1190, \"cage\": \"waiting_room\""},
                                    {"\"petting\": 0", "\"petting\": 0, \"home\": \"waiting_room\", \"crowded\": 0, \"cramped\": 0, "
                                                        "\"lonely\": 0, \"company\": 0, \"exposed\": 0, "
-                                                       "\"legacy\": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], \"legacy_sp\": 0, \"fierce\": 0, \"gentle\": 0"}})
+                                                       "\"legacy\": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], \"legacy_sp\": 0, \"fierce\": 0, \"gentle\": 0, \"plan\": \"\""}})
         farm.replace(farm.find(from), from.size(), to);
-    farm.insert(1, "\"routine\": {\"feeder\": 0, \"cleaner\": 0}, ");  // v11
+    farm.insert(1, "\"routine\": {\"feeder\": 0, \"cleaner\": 0, \"trainer\": 0}, ");  // v11, v12
     return farm;
 }
 const std::string kV7Rookie = "{" + kFarmFields + ", \"titles_won\": [], \"classification\": 0, \"items\": [{\"id\": \"shot_a\", \"count\": 20}, "
@@ -337,7 +337,7 @@ void test_v4_to_v5() {
     CHECK(p.outcome == LoadOutcome::Migrated && p.copy_before_migration == 4);
     CHECK(p.farm.items == (std::map<std::string, uint32_t>{{"shot_a", 20}, {"memory_card_32", 1}, {"normal_meat", 10}}));
     CHECK(p.farm.kit == std::vector<std::string>{"shot_a"});
-    CHECK(kSaveVersion == 11);
+    CHECK(kSaveVersion == 12);
 }
 
 // v6 -> v7 (docs/desenho-remake-cuidado-completo.md, "Dados e save"): the renown is the bond, the stress the fatigue.
@@ -376,6 +376,33 @@ void test_v10_to_v11() {
     CHECK(p.outcome == LoadOutcome::Migrated && p.copy_before_migration == 10 && p.farm == slice_farm());
     Farm kept = slice_farm();
     kept.routine = {3, 1};
+    const LoadPlan again = plan(write_save(kept, 1, kMainAt), good_backup());
+    CHECK(again.outcome == LoadOutcome::Loaded && again.farm == kept);
+}
+
+// v11 -> v12 (docs/desenho-remake-treinador.md, "Onde"), and a plan through the file.
+void test_v11_to_v12() {
+    const std::string v11 = sealed(good_main(), [](json::Value& v) {
+        v.set("version", int64_t(11));
+        json::Value farm = *v.find("farm");
+        json::Value routine = *farm.find("routine");
+        routine.erase("trainer");
+        routine.set("feeder", int64_t(2));
+        farm.set("routine", routine);
+        json::Value d = farm.find("digimon")->items()[0];
+        d.erase("plan");
+        json::Value list = json::Value::array();
+        list.push(d);
+        farm.set("digimon", list);
+        v.set("farm", farm);
+    });
+    const LoadPlan p = plan(v11, good_backup());
+    Farm expected = slice_farm();
+    expected.routine.feeder = 2;
+    CHECK(p.outcome == LoadOutcome::Migrated && p.copy_before_migration == 11 && p.farm == expected);
+    Farm kept = slice_farm();
+    kept.routine = {3, 1, 2};
+    kept.digimon[0].plan = "empty_lot";
     const LoadPlan again = plan(write_save(kept, 1, kMainAt), good_backup());
     CHECK(again.outcome == LoadOutcome::Loaded && again.farm == kept);
 }
@@ -566,6 +593,7 @@ int main() {
     test_v8_to_v9();
     test_v9_to_v10();
     test_v10_to_v11();
+    test_v11_to_v12();
     test_items_and_kit();
     test_v3_fields();
     test_broken_main();

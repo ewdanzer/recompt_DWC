@@ -48,6 +48,7 @@ func _press(action: String) -> void:
 
 
 func test_the_title_and_its_buttons() -> bool:
+	await _tree().process_frame  # a sound asked for by the test before is heard before
 	_listen()
 	Title.save_dir = "user://test_title_none"
 	var title: Title = load("res://scenes/title.tscn").instantiate()
@@ -113,6 +114,8 @@ func test_the_farms_moments() -> bool:
 	director._on_core_event("cleaned", 0)
 	director._on_core_event("cured", 0)
 	director._on_trained(0, 1, [])
+	director._on_trained(1, 1, [])  # the trainer's round: the others in the same frame are quiet
+	director._trained_at = -1
 	director._on_trained(0, -1, [])
 	director._on_core_event("evolved", 0)
 	director._on_core_event("hungry", 0)
