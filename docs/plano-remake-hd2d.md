@@ -833,6 +833,9 @@ O foco começa no botão Fechar.
      com volumes e sem som; e os pacotes de músicas. O desenho é docs/desenho-remake-som.md e o plano,
      docs/plano-remake-som.md;
    - conforto (feito: docs/notes/conforto.md). O que entrou: a velocidade do relógio da fazenda, parar e pular até acontecer
-     algo; as Opções na fazenda, com a volta ao título; os controles trocáveis; três saves; o texto em três tamanhos; e as
-     cores para daltônicos. O desenho é docs/desenho-remake-conforto.md e o plano, docs/plano-remake-conforto.md;
+     algo; as Opções na fazenda, com a volta ao título; os controles trocáveis; três saves, que se copiam, apagam e recuperam; o texto em três tamanhos;
+     as cores para daltônicos; o idioma; e a revanche. O desenho é docs/desenho-remake-conforto.md e o plano, docs/plano-remake-conforto.md;
+   - herança no renascimento (feito: docs/notes/heranca.md). O que entrou: o ovo herda um quarto da posição de cada atributo
+     na faixa e um golpe de apoio, que fica a vida toda; a linha na ficha; e o save v9. O desenho e o plano são
+     docs/desenho-remake-heranca.md;
    - Windows, e a web se o M0 aprovar.

@@ -24,6 +24,7 @@ const ROWS := [
 	["STATE", "HINT_STATE", "state"],
 	["EVOLVES", "HINT_EVOLVES", "deadline"],
 	["HATCHES", "HINT_HATCHES", "hatch"],
+	["LEGACY", "HINT_LEGACY", "legacy"],
 ]
 ## Rows of the right column, shown when the snapshot has growth (the remake's farm).
 const SIDE_ROWS := [
@@ -163,8 +164,12 @@ func _fill(d: Dictionary, minute_of_day: int, days: int) -> void:
 	_clock.text = tr("DAY_TIME") % [days + 1, minute / 60, minute % 60]
 	var egg: bool = d.get("is_egg", false)
 	var growth := d.has("affinity")
+	var focused := get_viewport().gui_get_focus_owner()
 	for kind in _row_of:
+		if kind == "legacy":
+			continue  # hidden and shown again, it would lose the focus: _fill_legacy decides
 		_row_of[kind].visible = (kind == "hatch") if egg else (kind != "hatch" and (growth or not kind in GROWTH_KINDS))
+	_fill_legacy(d, egg)
 	_side.visible = growth and not egg
 	if egg:
 		var hatch: Variant = d.get("hatch_at")
@@ -176,6 +181,8 @@ func _fill(d: Dictionary, minute_of_day: int, days: int) -> void:
 	if core != null and not egg:
 		_fill_buttons(d)
 	_link_focus()
+	if focused is PanelContainer and focused in _row_nodes and not focused.is_visible_in_tree() and visible and not _panel_open():
+		_close.grab_focus()  # the row that had it is gone
 
 
 func _fill_values(d: Dictionary) -> void:
@@ -225,6 +232,29 @@ func _fill_values(d: Dictionary) -> void:
 	for kind in ["stress", "fatigue", "bond"]:
 		_values[kind].text = str(int(d.get(kind, 0)))
 	_values["battles"].text = tr("BATTLES_VALUE") % [int(d.get("wins", 0)), int(d.get("battles", 0))]
+
+
+## What the last one left (docs/desenho-remake-heranca.md): the egg's stats, on average, and the move, which stays for life.
+func _fill_legacy(d: Dictionary, egg: bool) -> void:
+	var legacy: Dictionary = d.get("legacy", {}) if egg else {}
+	var move := String(d.get("legacy_move", ""))
+	_row_of["legacy"].visible = not legacy.is_empty() or not move.is_empty()
+	var parts := PackedStringArray()
+	var hint := tr("HINT_LEGACY_MOVE")
+	if not legacy.is_empty():
+		var sum := 0
+		var each := PackedStringArray()
+		for id: String in legacy:
+			sum += int(legacy[id])
+			each.append("%s %d %%" % [GrowthText.category(id), int(legacy[id])])
+		parts.append(tr("LEGACY_STATS") % maxi(1, roundi(sum / 11.0)))
+		hint = tr("HINT_LEGACY") % ", ".join(each)
+	if not move.is_empty():
+		parts.append(move)
+	_values["legacy"].text = " · ".join(parts)
+	_row_of["legacy"].set_meta(&"hint", hint)
+	if _row_of["legacy"].has_focus():
+		_hint.text = hint
 
 
 ## Where it lives, how many are there and the worst that troubles it; the hint explains each trouble. While it rests the

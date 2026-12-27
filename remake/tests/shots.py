@@ -447,35 +447,34 @@ def mail(godot, project, work):
 HEALTH_SHOTS = ["health_notice", "health_sheet", "health_panel", "health_result"]
 
 
-def health(godot, project, work):
-    """The sick Digimon's pictures (docs/plano-remake-cuidado-completo.md, task 5): res://tests/health_shots.tscn saves
-    them as PNGs."""
+def sheet_pictures(godot, project, work, scene, names, panels, what):
+    """Pictures of the farm's sheet and panels that res://tests/<scene>.tscn saves as PNGs."""
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
     cmd = [godot, "--audio-driver", "Dummy", "--path", str(project), "--resolution", "1920x1080", "--fixed-fps", "60",
-           "res://tests/health_shots.tscn", "--", "--render-1080p", "--shots-dir", str(work)]
+           f"res://tests/{scene}.tscn", "--", "--render-1080p", "--shots-dir", str(work)]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
     if r.returncode == 77:
         print(r.stdout[-500:])
         sys.exit(77)
-    check(r.returncode == 0, f"the sick Digimon's pictures were taken (exit {r.returncode})")
+    check(r.returncode == 0, f"{what} were taken (exit {r.returncode})")
     if r.returncode != 0:
         print(r.stdout[-2000:], r.stderr[-2000:])
         return
     errors = [line for line in (r.stdout + r.stderr).splitlines() if "ERROR" in line]
     check(not errors, f"the run logged no error ({errors[:3]})")
     pictures = {}
-    for name in HEALTH_SHOTS:
+    for name in names:
         path = work / f"{name}.png"
         check(path.exists(), f"{name}.png exists")
         if path.exists():
             pictures[name] = read_png(path)
     for name, (w, h, _, _) in pictures.items():
         check((w, h) == (1920, 1080), f"{name}.png is 1920x1080 ({w}x{h})")
-    for a, b in zip(HEALTH_SHOTS, HEALTH_SHOTS[1:]):
+    for a, b in zip(names, names[1:]):
         if a in pictures and b in pictures and pictures[a][:2] == pictures[b][:2]:
             check(pictures[a][3] != pictures[b][3], f"{b}.png differs from {a}.png")
-    for panel in ("menu_panel", "care_panel"):
+    for panel in panels:
         rects = [tuple(float(v) for v in line.split()[2:6]) for line in r.stdout.splitlines()
                  if line.startswith(f"ui {panel} ")]
         check(len(rects) == 1, f"the scene reports where the {panel} is ({rects})")
@@ -486,6 +485,18 @@ def health(godot, project, work):
 
 
 CAGE_SHOTS = ["cages_field", "cages_menu", "cages_full", "cages_shop", "cages_sheet", "cages_night"]
+
+
+def health(godot, project, work):
+    """The sick Digimon's pictures (docs/plano-remake-cuidado-completo.md, task 5)."""
+    sheet_pictures(godot, project, work, "health_shots", HEALTH_SHOTS, ("menu_panel", "care_panel"),
+                   "the sick Digimon's pictures")
+
+
+def legacy(godot, project, work):
+    """An egg's legacy and who hatches with it (docs/desenho-remake-heranca.md)."""
+    sheet_pictures(godot, project, work, "legacy_shots", ["legacy_egg", "legacy_born"], ("menu_panel",),
+                   "the legacy's pictures")
 
 
 def cages(godot, project, work):
@@ -573,7 +584,7 @@ def main():
         print("skipped: no display")
         return 77
     {"farm": farm, "sky": sky, "post": post, "menu": menu, "battle": battle, "hunt": hunt, "shop": shop, "mail": mail,
-     "health": health, "cages": cages,
+     "health": health, "legacy": legacy, "cages": cages,
      "practice": practice}[what](godot, project, work)
     print(f"{what}: " + ("all checks passed" if not failures else f"{failures} check(s) failed"))
     return 1 if failures else 0

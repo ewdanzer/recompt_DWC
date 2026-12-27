@@ -158,7 +158,9 @@ func _next(stage: String) -> void:
 ## The farm scene on the ROM's layers, on a new game's save at `minute`, its Digimon a strong Koromon (the hunt's
 ## partner) copied once for each species of `extra` (their sprite sets extracted first, so the pen draws them at once).
 func _open_farm(name: String, minute: int, extra: Array) -> void:
-	var dir := Files._fresh(name)
+	# a folder for each scene that extends this one: the suite runs them side by side
+	var scene: String = get_script().resource_path.get_file().get_basename()
+	var dir := Files._fresh(name.replace("hunt_shots", scene))
 	_make_farm(dir, minute, extra)
 	_farm = load("res://scenes/farm.tscn").instantiate()
 	_farm.save_dir = dir

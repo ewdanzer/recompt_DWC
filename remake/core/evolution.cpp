@@ -1,6 +1,7 @@
 #include "evolution.hpp"
 
 #include <algorithm>
+#include <iterator>
 #include <limits>
 
 #include "rng.hpp"
@@ -65,6 +66,11 @@ void set_stat(Digimon& d, Category c, int64_t v) {
     }
 }
 
+// The part of its range the stat is at, of kLegacyTop.
+uint32_t legacy_of(int64_t v, const StatRange& r) {
+    return r.max > r.min ? uint32_t((std::clamp<int64_t>(v, r.min, r.max) - r.min) * kLegacyTop / (int64_t(r.max) - r.min)) : 0;
+}
+
 void hatch(Farm& f, uint32_t index, const GrowthData& g, std::vector<Event>& events) {
     Digimon& d = f.digimon[index];
     std::vector<const Species*> babies;  // the Baby I that have somewhere to go, in table order
@@ -84,8 +90,14 @@ void hatch(Farm& f, uint32_t index, const GrowthData& g, std::vector<Event>& eve
     baby.care = born.care;
     baby.generation = d.generation;
     baby.nature = d.nature;  // kept, as on an egg return
+    baby.legacy_sp = d.legacy_sp;
     if (g.rules().loaded)
-        for (Category c : kStats) set_stat(baby, c, g.range(born, c).min);
+        for (size_t k = 0; k < std::size(kStats); k++) {
+            const StatRange r = g.range(born, kStats[k]);
+            int64_t v = r.min + ((int64_t(r.max) - r.min) * d.legacy[k] + 500) / 1000;  // to the nearest
+            if (kStats[k] == Category::Hp) v = std::max<int64_t>(r.min, v - v % 10);
+            set_stat(baby, kStats[k], v);
+        }
     baby.hp = baby.max_hp;
     baby.tp = baby.max_tp;
     baby.satiety = born.care.max_satiety;
@@ -115,7 +127,7 @@ void apply(Farm& f, uint32_t index, const Decision& decision, const GrowthData& 
             d.deadline_override = extension(g, d.stage);
             events.push_back(Event{EventKind::Extended, int32_t(index), f.clock.minutes});
             return;
-        case Decision::Lose: lose(f, index, g.species(), events); return;
+        case Decision::Lose: lose(f, index, g, events); return;
     }
 }
 
@@ -208,6 +220,7 @@ void evolve(Farm& f, uint32_t index, const std::string& to, const GrowthData& g,
     if (target->battle) {
         Rng rng{f.rng};
         d.sp = target->battle->sp_pairs[rng.below(3)];
+        if (d.legacy_sp && d.sp[0] != d.legacy_sp && d.sp[1] != d.legacy_sp) d.sp[d.sp[0] ? 1 : 0] = d.legacy_sp;
     }
     f.guide.see(target->id);
     f.guide.take(from, target->id);
@@ -216,7 +229,8 @@ void evolve(Farm& f, uint32_t index, const std::string& to, const GrowthData& g,
     events.push_back(e);
 }
 
-void lose(Farm& f, uint32_t index, const SpeciesTable& table, std::vector<Event>& events) {
+void lose(Farm& f, uint32_t index, const GrowthData& g, std::vector<Event>& events) {
+    const SpeciesTable& table = g.species();
     Digimon& d = f.digimon[index];
     const uint32_t generation = std::min(d.generation + 1, kMaxGeneration);
     const uint32_t want = std::min(generation, kLastEgg);
@@ -232,6 +246,13 @@ void lose(Farm& f, uint32_t index, const SpeciesTable& table, std::vector<Event>
     fresh.care = egg ? egg->care : d.care;
     fresh.generation = generation;
     fresh.nature = d.nature;  // ov018 makes the new record with the old +0x18 (arm9:0x020618E8's nature argument)
+    const Species* old = table.find(d.species);
+    if (d.stage == 0) fresh.legacy = d.legacy;
+    else if (old && g.rules().loaded)
+        for (size_t k = 0; k < std::size(kStats); k++) fresh.legacy[k] = legacy_of(stat(d, kStats[k]), g.range(*old, kStats[k]));
+    fresh.legacy_sp = d.legacy_sp;
+    for (size_t k = d.sp.size(); k-- > 0;)
+        if (d.sp[k] && d.sp[k] != d.legacy_sp) fresh.legacy_sp = d.sp[k];  // its own first
     const uint32_t day = day_of_year(f.clock);
     fresh.hatch_at = day + 1 == kDaysPerYear ? kDayStart : (day + 1) * kMinutesPerDay + kDayStart;
     d = fresh;

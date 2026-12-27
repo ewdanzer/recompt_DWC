@@ -69,6 +69,8 @@
       "hatch_at": 0,
       "sp": [0, 0],
       "nature": 3,
+      "legacy": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "legacy_sp": 0,
       "resting": false
     }
   ],

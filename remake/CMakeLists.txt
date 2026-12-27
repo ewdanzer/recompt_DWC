@@ -494,6 +494,15 @@ if(YDIE_BUILD_TESTS AND DWC_GODOT)
   if(TARGET remake-extract)
     set_tests_properties(remake_health_shots PROPERTIES ENVIRONMENT "${DWC_REMAKE_ENV}")
   endif()
+  # An egg's legacy and who hatches with it (docs/desenho-remake-heranca.md).
+  add_test(NAME remake_legacy_shots
+           COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/shots.py" legacy "${DWC_GODOT}"
+                   "${DWC_REMAKE_PROJECT}" "${PROJECT_SOURCE_DIR}/build/legacy/shots")
+  set_tests_properties(remake_legacy_shots PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 300
+                       SKIP_RETURN_CODE 77 LABELS display)
+  if(TARGET remake-extract)
+    set_tests_properties(remake_legacy_shots PROPERTIES ENVIRONMENT "${DWC_REMAKE_ENV}")
+  endif()
   add_test(NAME remake_cage_shots
            COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/shots.py" cages "${DWC_GODOT}"
                    "${DWC_REMAKE_PROJECT}" "${PROJECT_SOURCE_DIR}/build/cages/shots")

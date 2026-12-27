@@ -115,7 +115,7 @@ void health_tick(Farm& f, int32_t index, std::vector<Event>& events, const Growt
     judge(f, index, events);
     if (d.near_death && d.dying > kDyingTop && growth) {
         // always an egg: docs/desenho-remake-ciclo-treino.md, "Prazo" (the original loses the young for good)
-        lose(f, uint32_t(index), growth->species(), events);
+        lose(f, uint32_t(index), *growth, events);
         events.back().outcome = 1;
     }
 }

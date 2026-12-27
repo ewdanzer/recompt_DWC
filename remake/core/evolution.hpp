@@ -15,6 +15,7 @@ namespace remake::core {
 
 inline constexpr uint32_t kLastCheck = 21 * 60 + 30;  // no evolution check after 21:30 (ov018:0x0211E698)
 inline constexpr uint32_t kBondToExtend = 50;
+inline constexpr uint32_t kLegacyTop = 250;  // of 1000: the egg gets a quarter of the place in the range (invented)
 inline constexpr uint32_t kMaxGeneration = 100, kLastEgg = 7;
 
 bool meets(const Digimon&, const Requirement&);  // a win rate with no battles is 0
@@ -38,8 +39,9 @@ Decision decide(const Farm&, uint32_t digimon, CheckMode, const GrowthData&);
 // species and the path. Evolved event.
 void evolve(Farm&, uint32_t digimon, const std::string& to, const GrowthData&, std::vector<Event>&);
 // Back to an egg in place: the egg of index min(generation + 1, 7) (else the first egg of the table, else its own
-// species), generation + 1 up to 100, everything else 0, hatching at the next 07:00. Lost event.
-void lose(Farm&, uint32_t digimon, const SpeciesTable&, std::vector<Event>&);
+// species), generation + 1 up to 100, the legacy (docs/desenho-remake-heranca.md) and
+// everything else 0, hatching at the next 07:00. Lost event.
+void lose(Farm&, uint32_t digimon, const GrowthData&, std::vector<Event>&);
 
 // The first minute the deadline check would fire, simulating the ticks from the farm's clock (a minute already past
 // it is the farm's own); nullopt for an egg, an unknown species or no deadline.

@@ -292,17 +292,18 @@ void test_ultimate_without_a_candidate() {
 
 void test_generations() {
     const SpeciesTable t = table();
+    const GrowthData g = growth(t);
     for (uint32_t generation : {99u, 100u}) {
         Farm f = farm_on(t);
         f.digimon[0].generation = generation;
         std::vector<Event> events;
-        lose(f, 0, t, events);
+        lose(f, 0, g, events);
         CHECK(f.digimon[0].species == "digitama_7" && f.digimon[0].generation == 100);
     }
     Farm f = farm_on(t);
     f.digimon[0].generation = 2;  // egg 3 is not in the table: the first egg
     std::vector<Event> events;
-    lose(f, 0, t, events);
+    lose(f, 0, g, events);
     CHECK(f.digimon[0].species == "digitama" && f.digimon[0].generation == 3);
 }
 
@@ -314,8 +315,11 @@ void test_egg() {
     f.digimon[0].fatigue = 40;
     f.digimon[0].nature = 5;
     f.digimon[0].sp = {3, 4};
+    Digimon& poor = f.digimon[0];  // at the bottom of every range: no legacy
+    poor.max_hp = poor.max_tp = poor.attack = poor.defense = poor.wisdom = poor.speed = 0;
+    poor.heat = poor.cold = poor.thunder = poor.light = poor.darkness = 0;
     std::vector<Event> events;
-    lose(f, 0, t, events);
+    lose(f, 0, g, events);
     const Digimon egg = f.digimon[0];
     CHECK(egg.stage == 0 && egg.satiety == 0 && egg.stage_clock == 0 && holy(f.digimon[0]) == 0 && egg.fatigue == 0);
     // the egg keeps the nature (ov018 makes the new record with the old +0x18) and has no SP
@@ -342,7 +346,7 @@ void test_egg() {
     const GrowthData no_paths = growth(t, growth_rules(), R"({"layer": "base", "format": 2, "extractor": 4,
         "evolutions": []})", R"({"layer": "remake", "format": 2, "evolutions": []})");
     Farm stuck = farm_on(t);
-    lose(stuck, 0, t, events);
+    lose(stuck, 0, g, events);
     stuck.clock.minutes = at(0, 21, 59);
     events = stuck.step(1, &no_paths);
     CHECK(of_kind(events, EventKind::Blocked).size() == 1 && stuck.digimon[0].stage == 0);
@@ -385,6 +389,112 @@ void test_sp_on_evolution() {
     CHECK(p.digimon[0].species == "koromon" && (p.digimon[0].sp == std::array<uint32_t, 2>{7, 8}) && p.rng == before);
 }
 
+// The legacy (docs/desenho-remake-heranca.md): a quarter of where each stat was in its range, and a move.
+void test_legacy_stats() {
+    const SpeciesTable t = table();
+    const GrowthData g = growth(t);
+    const auto top = [&](Digimon& d) {  // at the top of every range, or past it
+        d.max_hp = 9000;
+        d.max_tp = d.attack = d.defense = d.wisdom = d.speed = 900;
+        d.heat = d.cold = d.thunder = d.light = d.darkness = 900;
+    };
+    std::vector<Event> events;
+    Farm f = farm_on(t);
+    become(f, t, "koromon");
+    top(f.digimon[0]);
+    const StatRange attack = g.range(*t.find("koromon"), Category::Attack);
+    f.digimon[0].attack = uint32_t(attack.min);
+    f.digimon[0].speed = 0;  // below the range: nothing, not less
+    const uint64_t rng = f.rng;
+    lose(f, 0, g, events);
+    CHECK(f.rng == rng && f.digimon[0].legacy[0] == 250 && f.digimon[0].legacy[10] == 250);
+    CHECK(f.digimon[0].legacy[2] == 0 && f.digimon[0].legacy[5] == 0);
+    lose(f, 0, g, events);  // an egg keeps it
+    CHECK(f.digimon[0].legacy[0] == 250);
+    f.clock.minutes = at(0, 21, 59);
+    f.step(1, &g);
+    const Digimon& born = f.digimon[0];
+    CHECK(born.stage == 1 && born.legacy == (std::array<uint32_t, 11>{}));
+    const auto place = [&](Category c, int64_t part) {
+        const StatRange r = g.range(*t.find(born.species), c);
+        return r.min + ((r.max - r.min) * part + 500) / 1000;  // to the nearest
+    };
+    CHECK(born.max_hp == uint32_t(place(Category::Hp, 250) / 10 * 10) && born.hp == born.max_hp);
+    CHECK(born.max_hp > uint32_t(place(Category::Hp, 0)) && born.tp == born.max_tp);
+    CHECK(born.defense == uint32_t(place(Category::Defense, 250)) && born.attack == uint32_t(place(Category::Attack, 0)));
+    CHECK(born.darkness == place(Category::Darkness, 250));
+    // generation after generation with the best training: never more than a quarter
+    for (int i = 0; i < 5; i++) {
+        top(f.digimon[0]);
+        lose(f, 0, g, events);
+        CHECK(*std::max_element(f.digimon[0].legacy.begin(), f.digimon[0].legacy.end()) == 250);
+        f.clock.minutes = (f.clock.minutes / 1440 + 1) * 1440 - 121;
+        f.step(1, &g);
+        CHECK(f.digimon[0].stage == 1);
+    }
+    Farm unknown = farm_on(t);
+    top(unknown.digimon[0]);
+    unknown.digimon[0].species = "nobody";
+    lose(unknown, 0, g, events);
+    CHECK(unknown.digimon[0].legacy == (std::array<uint32_t, 11>{}));
+}
+
+void test_legacy_move() {
+    std::string error;
+    const SpeciesTable t = or_die(SpeciesTable::load(growth_species_layer(1440, true), error), error, "table");
+    const GrowthData g = growth(t);
+    std::vector<Event> events;
+    Farm f = farm_on(t);
+    f.digimon[0].sp = {7, 2};
+    lose(f, 0, g, events);
+    CHECK(f.digimon[0].legacy_sp == 7 && (f.digimon[0].sp == std::array<uint32_t, 2>{0, 0}));
+    f.clock.minutes = at(0, 21, 59);
+    f.step(1, &g);
+    CHECK(f.digimon[0].stage == 1 && f.digimon[0].legacy_sp == 7);
+    Farm young = f;  // lost before it had a move of its own: the inherited one goes on
+    lose(young, 0, g, events);
+    CHECK(young.digimon[0].legacy_sp == 7);
+    for (const char* to : {"koromon", "tokomon"}) {
+        evolve(f, 0, to, g, events);
+        CHECK(f.digimon[0].sp[0] >= 1 && f.digimon[0].sp[0] <= 3 && f.digimon[0].sp[1] == 7);
+    }
+    const uint32_t own = f.digimon[0].sp[0];
+    lose(f, 0, g, events);
+    CHECK(f.digimon[0].legacy_sp == own);  // its own before the one it had from the egg
+    // drawn anyway: not twice
+    Farm same = farm_on(t);
+    same.digimon[0].legacy_sp = 1;
+    for (uint64_t seed = 1; seed < 20; seed++) {
+        same.rng = seed;
+        evolve(same, 0, "koromon", g, events);
+        const auto& sp = same.digimon[0].sp;
+        CHECK((sp[0] == 1) != (sp[1] == 1));
+    }
+    // its own when the draw left the inherited one first, and the inherited one when it is all there is
+    for (const auto& [sp, left] : {std::pair<std::array<uint32_t, 2>, uint32_t>{{7, 3}, 3}, {{7, 0}, 7}}) {
+        Farm o = farm_on(t);
+        o.digimon[0].legacy_sp = 7;
+        o.digimon[0].sp = sp;
+        lose(o, 0, g, events);
+        CHECK(o.digimon[0].legacy_sp == left);
+    }
+    // a pair with empty places: the inherited one takes the first empty one
+    for (const auto& [pair, expected] : {std::pair<std::string, std::array<uint32_t, 2>>{"[0, 0]", {7, 0}}, {"[5, 0]", {5, 7}}}) {
+        std::string layer = growth_species_layer(1440, true);
+        const std::string pairs = "[[1, 2], [2, 3], [3, 1]]", all = "[" + pair + ", " + pair + ", " + pair + "]";
+        for (size_t i = 0; (i = layer.find(pairs, i)) != std::string::npos;) layer.replace(i, pairs.size(), all);
+        const SpeciesTable holes = or_die(SpeciesTable::load(layer, error), error, "table");
+        const GrowthData gh = growth(holes);
+        Farm o = farm_on(holes);
+        o.digimon[0].legacy_sp = 7;
+        evolve(o, 0, "koromon", gh, events);
+        CHECK(o.digimon[0].sp == expected);
+    }
+    Farm none = farm_on(t);
+    lose(none, 0, g, events);
+    CHECK(none.digimon[0].legacy_sp == 0);
+}
+
 void test_deadline_at() {
     const SpeciesTable t = table();
     const Farm f = farm_on(t);  // 08:40 of day 0, stage clock 13, deadline 1440
@@ -405,7 +515,7 @@ void test_deadline_at() {
     CHECK(evolved.size() == 1 && evolved[0].minutes == when->minutes);
     Farm egg = farm_on(t);
     std::vector<Event> ignored;
-    lose(egg, 0, t, ignored);
+    lose(egg, 0, g, ignored);
     CHECK(!deadline_at(egg, 0, t).has_value());
 }
 
@@ -423,6 +533,8 @@ int main() {
     test_generations();
     test_egg();
     test_sp_on_evolution();
+    test_legacy_stats();
+    test_legacy_move();
     test_deadline_at();
     if (failures) std::fprintf(stderr, "%d check(s) failed\n", failures);
     else std::printf("evolution: all checks passed\n");

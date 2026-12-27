@@ -244,11 +244,35 @@ bool v7_to_v8(json::Value& save, std::string& error) {
     return true;
 }
 
+// v8 -> v9 (docs/desenho-remake-heranca.md, "Save v9"): nobody has a legacy yet.
+bool v8_to_v9(json::Value& save, std::string& error) {
+    const json::Value* old_farm = save.find("farm");
+    const json::Value* old_list = old_farm ? old_farm->find("digimon") : nullptr;
+    if (!old_list || old_list->type() != json::Value::Type::Array) {
+        error = "no farm.digimon list";
+        return false;
+    }
+    json::Value farm = *old_farm;
+    json::Value list = json::Value::array();
+    for (json::Value d : old_list->items()) {
+        if (d.type() == json::Value::Type::Object) {  // else the farm's schema says what is wrong
+            json::Value legacy = json::Value::array();
+            for (size_t k = 0; k < Digimon{}.legacy.size(); k++) legacy.push(int64_t(0));
+            d.set("legacy", legacy);
+            d.set("legacy_sp", int64_t(0));
+        }
+        list.push(d);
+    }
+    farm.set("digimon", list);
+    save.set("farm", farm);
+    return true;
+}
+
 }  // namespace
 
 const Migrations& migrations() {
     static const Migrations chain = {{1, v1_to_v2}, {2, v2_to_v3}, {3, v3_to_v4}, {4, v4_to_v5}, {5, v5_to_v6},
-                                     {6, v6_to_v7}, {7, v7_to_v8}};
+                                     {6, v6_to_v7}, {7, v7_to_v8}, {8, v8_to_v9}};
     return chain;
 }
 

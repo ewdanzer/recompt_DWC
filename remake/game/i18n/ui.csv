@@ -660,3 +660,7 @@ HINT_SLOT_RECOVER,Bring back the save a new game or a deletion took out; the one
 TITLE_CONFIRM_DELETE,Delete save %d? You can recover it on this screen.,Apagar o save %d? Dá para recuperar nesta tela.
 TITLE_CONFIRM_DELETE_OK,Delete,Apagar
 ENTRY_STAGE,A Digimon changed stage,Um Digimon mudou de estágio
+LEGACY,Legacy,Herança
+LEGACY_STATS,+%d %%,+%d %%
+HINT_LEGACY,"What the last one left. It is born about this far into its species' range: %s.","O que o anterior deixou. Ele nasce mais ou menos este tanto adiante na faixa da espécie: %s."
+HINT_LEGACY_MOVE,A move inherited through the egg. It keeps it for life.,Um golpe herdado pelo ovo. Fica com ele a vida toda.

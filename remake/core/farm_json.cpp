@@ -127,6 +127,10 @@ json::Value farm_to_json(const Farm& f) {
         for (const uint32_t n : d.sp) sp.push(int64_t(n));
         e.set("sp", sp);
         e.set("nature", int64_t(d.nature));
+        json::Value legacy = json::Value::array();
+        for (const uint32_t n : d.legacy) legacy.push(int64_t(n));
+        e.set("legacy", legacy);
+        e.set("legacy_sp", int64_t(d.legacy_sp));
         e.set("resting", d.resting);
         e.set("home", d.home);
         for (const auto& [key, field] : kCompany) e.set(key, int64_t(d.*field));
@@ -275,6 +279,9 @@ std::optional<Farm> farm_from_json(const json::Value& v, const SpeciesTable& tab
         d.deadline_extended = b(e, "deadline_extended");
         d.deadline_override = u(e, "deadline_override");
         d.hatch_at = u(e, "hatch_at");
+        const auto& legacy = e.find("legacy")->items();
+        for (size_t k = 0; k < d.legacy.size(); k++) d.legacy[k] = uint32_t(legacy[k].as_int());
+        d.legacy_sp = u(e, "legacy_sp");
         const auto& sp = e.find("sp")->items();
         for (size_t k = 0; k < d.sp.size() && k < sp.size(); k++) d.sp[k] = uint32_t(sp[k].as_int());
         d.nature = u(e, "nature");

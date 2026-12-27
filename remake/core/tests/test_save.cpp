@@ -84,13 +84,14 @@ const std::string kHealthFields = R"(, "stress": 0, "boost": 0, "protein_bites":
 std::string with_bond(std::string fields) {  // v7 calls the renown the bond
     return fields.replace(fields.find("renown"), 6, "bond");
 }
-// v8 (docs/desenho-remake-fazenda.md, "Dados e save"): the Mini Ice was the Waiting Room; homes, cages, counters.
+// v8 (docs/desenho-remake-fazenda.md, "Dados e save") and v9 (nobody has a legacy): the Mini Ice was the Waiting Room; homes, cages, counters.
 std::string with_cages(std::string farm) {
     for (const auto& [from, to] : {std::pair<std::string, std::string>{"mini_ice\", \"level\": 0", "waiting_room\", \"level\": 0, \"placed\": true"},
                                    {"empty_lot\", \"level\": 1", "empty_lot\", \"level\": 1, \"placed\": true"},
                                    {"\"minutes\": 1190", "\"minutes\": 1190, \"cage\": \"waiting_room\""},
                                    {"\"petting\": 0", "\"petting\": 0, \"home\": \"waiting_room\", \"crowded\": 0, \"cramped\": 0, "
-                                                       "\"lonely\": 0, \"company\": 0, \"exposed\": 0"}})
+                                                       "\"lonely\": 0, \"company\": 0, \"exposed\": 0, "
+                                                       "\"legacy\": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], \"legacy_sp\": 0"}})
         farm.replace(farm.find(from), from.size(), to);
     return farm;
 }
@@ -335,7 +336,7 @@ void test_v4_to_v5() {
     CHECK(p.outcome == LoadOutcome::Migrated && p.copy_before_migration == 4);
     CHECK(p.farm.items == (std::map<std::string, uint32_t>{{"shot_a", 20}, {"memory_card_32", 1}, {"normal_meat", 10}}));
     CHECK(p.farm.kit == std::vector<std::string>{"shot_a"});
-    CHECK(kSaveVersion == 8);
+    CHECK(kSaveVersion == 9);
 }
 
 // v6 -> v7 (docs/desenho-remake-cuidado-completo.md, "Dados e save"): the renown is the bond, the stress the fatigue.
@@ -360,6 +361,28 @@ void test_v6_to_v7() {
     expected.digimon[0].bond = 7;
     expected.digimon[0].fatigue = 40;
     CHECK(p.farm == expected && p.farm.digimon[0].stress == 0);  // and nothing else changed
+}
+
+// v8 -> v9 (docs/desenho-remake-heranca.md, "Save v9"), and an egg's legacy through the file.
+void test_v8_to_v9() {
+    const std::string v8 = sealed(good_main(), [](json::Value& v) {
+        v.set("version", int64_t(8));
+        json::Value farm = *v.find("farm");
+        json::Value d = farm.find("digimon")->items()[0];
+        d.erase("legacy");
+        d.erase("legacy_sp");
+        json::Value list = json::Value::array();
+        list.push(d);
+        farm.set("digimon", list);
+        v.set("farm", farm);
+    });
+    const LoadPlan p = plan(v8, good_backup());
+    CHECK(p.outcome == LoadOutcome::Migrated && p.copy_before_migration == 8 && p.farm == slice_farm());
+    Farm left = slice_farm();
+    left.digimon[0].legacy = {250, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
+    left.digimon[0].legacy_sp = 29;
+    const LoadPlan again = plan(write_save(left, 1, kMainAt), good_backup());
+    CHECK(again.outcome == LoadOutcome::Loaded && again.farm == left);
 }
 
 // v7 -> v8 (docs/desenho-remake-fazenda.md, "Dados e save"): two in the field, one resting, a waste; the Mini Ice was the
@@ -501,6 +524,7 @@ int main() {
     test_v4_to_v5();
     test_v6_to_v7();
     test_v7_to_v8();
+    test_v8_to_v9();
     test_items_and_kit();
     test_v3_fields();
     test_broken_main();

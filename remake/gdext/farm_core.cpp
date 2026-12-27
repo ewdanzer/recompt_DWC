@@ -641,6 +641,11 @@ godot::Dictionary FarmCore::snapshot() const {
         godot::Array sp_names;  // "" for no SP and without the battle data
         for (const uint32_t n : d.sp) sp_names.push_back(n && battle_data_ ? str(battle_data_->support_name(n)) : godot::String());
         e["sp_names"] = sp_names;
+        godot::Dictionary legacy;  // an egg's: how far into each range the newborn starts, in %, those of 1 or more
+        for (size_t k = 0; k < d.legacy.size(); k++)
+            if (d.legacy[k] >= 5) legacy[str(core::category_id(kRanged[k]))] = int64_t((d.legacy[k] + 5) / 10);
+        e["legacy"] = legacy;
+        e["legacy_move"] = d.legacy_sp && battle_data_ ? str(battle_data_->support_name(d.legacy_sp)) : godot::String();
         e["nature"] = d.nature;
         e["resting"] = d.resting;
         e["battles"] = d.battles;

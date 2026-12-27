@@ -492,3 +492,70 @@ func test_rookie_at_rank_0_says_it_goes_back_to_an_egg() -> bool:
 	menu.free()
 	core.free()
 	return ok
+
+
+## The legacy (docs/desenho-remake-heranca.md) on an egg, then only the move on who was born.
+func test_the_egg_shows_its_legacy() -> bool:
+	TranslationServer.set_locale("pt")
+	var pair: Array = await _growth_sheet("user://test_status_legacy")
+	var menu: StatusMenu = pair[0]
+	var core: FarmCore = pair[1]
+	var ok: bool = not menu.shown().has("legacy")
+	menu.show_digimon({"species": "digitama", "name": "DIGITAMA", "stage": 0, "is_egg": true,
+		"hatch_at": {"day": 2, "minute_of_day": 420}, "legacy": {"hp": 25, "attack": 8}, "legacy_move": "Guard"}, 1000, 0)
+	ok = ok and menu.shown().get("legacy") == "+3 % · Guard" and not menu.shown().has("satiety")
+	var hint: String = menu._row_of["legacy"].get_meta(&"hint")
+	ok = ok and hint.contains("HP 25 %, Ataque 8 %")
+	var d: Dictionary = core.snapshot()["digimon"][0].duplicate()
+	ok = ok and d["legacy"] == {} and d["legacy_move"] == ""
+	d["legacy_move"] = "Guard"
+	menu.show_digimon(d, 1000, 0)
+	ok = ok and menu.shown().get("legacy") == "Guard" and menu.shown().has("satiety")
+	if not ok:
+		print("legacy: %s / %s" % [menu.shown(), hint])
+	menu.free()
+	core.free()
+	return ok
+
+
+## The legacy of a saved egg, stat by stat, through the core and the bridge; the row keeps the focus while the clock runs,
+## its hint follows the Digimon shown, and when the row goes the focus goes to Close.
+func test_the_legacy_row_keeps_the_focus() -> bool:
+	TranslationServer.set_locale("pt")
+	var dir := "user://test_status_legacy_focus"
+	BattleLayers.core_as(dir, "digitama", 0).free()
+	var path := dir.path_join("farm.json")
+	var text := FileAccess.get_file_as_string(path)
+	text = RegEx.create_from_string('"legacy": \\[[^\\]]*\\]').sub(text,
+			'"legacy": [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 3]')
+	text = text.replace('"legacy_sp": 0', '"legacy_sp": 1')
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(text)
+	f.close()
+	var core := BattleLayers.core_on(BattleLayers.write(dir.path_join("layers")))
+	core.start(dir)
+	var egg: Dictionary = core.snapshot()["digimon"][0]
+	var ok: bool = egg["is_egg"] and egg["legacy_move"] == "SP 1" and egg["legacy"] == {"hp": 1, "tp": 2, "attack": 3,
+			"defense": 4, "wisdom": 5, "speed": 6, "heat": 7, "cold": 8, "thunder": 9, "light": 10}
+	var menu: StatusMenu = load("res://ui/status_menu.tscn").instantiate()
+	_tree().root.add_child(menu)
+	await _tree().process_frame
+	menu.show_digimon(egg, 1000, 0)
+	var row: Control = menu._row_of["legacy"]
+	var hint: Label = menu.get_node("%Hint")
+	row.grab_focus()
+	menu.refresh(egg, 1001, 0)
+	ok = ok and menu.get_viewport().gui_get_focus_owner() == row and hint.text.contains("HP 1 %")
+	var other := egg.duplicate()
+	other["legacy"] = {"hp": 22}
+	menu.refresh(other, 1002, 0)
+	ok = ok and hint.text.contains("HP 22 %") and not hint.text.contains("Ataque")
+	other["legacy"] = {}
+	other["legacy_move"] = ""
+	menu.refresh(other, 1003, 0)
+	ok = ok and not row.visible and menu.get_viewport().gui_get_focus_owner() == menu.get_node("%Close")
+	if not ok:
+		print("legacy focus: %s %s; %s; %s" % [egg.get("legacy"), egg.get("legacy_move"), hint.text, menu.get_viewport().gui_get_focus_owner()])
+	menu.free()
+	core.free()
+	return ok

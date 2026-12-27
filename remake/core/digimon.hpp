@@ -53,6 +53,10 @@ struct Digimon {
     // (+0x18, 0..7), kept through evolution and egg returns; in the infirmary (task 13 of the battle plan).
     std::array<uint32_t, 2> sp{};
     uint32_t nature = 0;
+    // What the last one left (invented: docs/desenho-remake-heranca.md). An egg's: where each stat will start in its range,
+    // in thousandths (HP, TP, attack, defense, wisdom, speed, then the AP). For life: the SP, 0 none.
+    std::array<uint32_t, 11> legacy{};
+    uint32_t legacy_sp = 0;
     bool resting = false;
     bool deadline_extended = false;  // +0x54
     uint32_t deadline_override = 0;  // the extended deadline (0: the species')
