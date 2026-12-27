@@ -11,6 +11,8 @@ extends Control
 
 signal continued
 signal replay_requested
+## The same battle once more, for real (docs/desenho-remake-conforto.md, "Revanche").
+signal rematch_requested
 
 @onready var _title: Label = %Title
 @onready var _note: Label = %Note
@@ -19,6 +21,8 @@ signal replay_requested
 @onready var _honors: Label = %Honors
 @onready var _continue: Button = %Continue
 @onready var _replay: Button = %Replay
+@onready var _rematch: Button = %Rematch
+@onready var _no_rematch: Label = %NoRematch  ## why there is none now
 
 const STATS := [["battles", "RESULT_BATTLES"], ["wins", "RESULT_WINS"], ["bond", "RESULT_BOND"],
 		["fatigue", "RESULT_FATIGUE"]]
@@ -30,14 +34,17 @@ func _ready() -> void:
 		visible = false
 		continued.emit())
 	_replay.pressed.connect(func() -> void: replay_requested.emit())  # the scene hides this screen once it replays
+	_rematch.pressed.connect(func() -> void: rematch_requested.emit())
+	_rematch.focus_neighbor_right = _rematch.get_path_to(_replay)
 	_replay.focus_neighbor_right = _replay.get_path_to(_continue)
 	_continue.focus_neighbor_left = _continue.get_path_to(_replay)
 
 
 ## Shows FarmCore.finish_battle's `result`. `before`: each fighting Digimon's record before the battle (its index ->
 ## the snapshot's entry); `names`: index -> the name shown; `offer`: the offer fought (its name for a title);
-## `replay`: Replay is offered.
-func show_result(result: Dictionary, before: Dictionary, names: Dictionary, offer: Dictionary, replay := false) -> void:
+## `replay`: Replay is offered. `rematch`: {} or {"refusal", "fee"} (BattleScene): Rematch is offered, or why not.
+func show_result(result: Dictionary, before: Dictionary, names: Dictionary, offer: Dictionary, replay := false,
+		rematch := {}) -> void:
 	var won: bool = result.get("won", false)
 	var event: bool = offer.get("event", false)
 	var practice: bool = result.get("practice", false)
@@ -84,6 +91,12 @@ func show_result(result: Dictionary, before: Dictionary, names: Dictionary, offe
 	_continue.text = tr("CONTINUE")
 	_replay.text = tr("REPLAY")
 	_replay.visible = replay
+	var refusal := String(rematch.get("refusal", ""))
+	_rematch.visible = not rematch.is_empty() and refusal.is_empty()
+	_rematch.text = tr("REMATCH_FEE") % int(rematch["fee"]) if int(rematch.get("fee", 0)) > 0 else tr("REMATCH")
+	_replay.focus_neighbor_left = _replay.get_path_to(_rematch if _rematch.visible else _replay)
+	_no_rematch.visible = not refusal.is_empty()
+	_no_rematch.text = tr("NO_REMATCH") % tr(MatchMenu.REFUSALS.get(refusal, "ENTRY_STAGE")) if _no_rematch.visible else ""
 	visible = true
 	_continue.grab_focus()
 
@@ -110,6 +123,8 @@ func show_hunt(result: Dictionary, wild_name: String) -> void:
 	_honors.visible = false
 	_continue.text = tr("CONTINUE")
 	_replay.visible = false
+	_rematch.visible = false
+	_no_rematch.visible = false
 	visible = true
 	_continue.grab_focus()
 
@@ -121,7 +136,8 @@ func shown() -> Dictionary:
 		if not child.is_queued_for_deletion():
 			lines.append(child.text)
 	return {"visible": visible, "title": _title.text, "note": _note.text, "lines": lines, "money": _money.text,
-		"honors": _honors.text, "replay": _replay.visible}
+		"honors": _honors.text, "replay": _replay.visible,
+		"rematch": _rematch.text if _rematch.visible else "", "no_rematch": _no_rematch.text}
 
 
 func _input(event: InputEvent) -> void:

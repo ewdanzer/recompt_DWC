@@ -10,6 +10,8 @@ extends Control
 signal closed
 ## The player chose to go to the title (farm.gd saves first).
 signal leave_asked
+## Another language: who opened this writes its texts again.
+signal language_changed
 
 const PROBLEMS := {"loading": "SOUND_LOADING", "no_rom": "SOUND_NO_ROM", "failed": "SOUND_FAILED",
 		"damaged": "SOUND_DAMAGED", "no_output": "SOUND_NO_OUTPUT"}
@@ -20,6 +22,7 @@ const PROBLEMS := {"loading": "SOUND_LOADING", "no_rom": "SOUND_NO_ROM", "failed
 @onready var _back: Button = %Back
 @onready var _text: Button = %TextSize
 @onready var _colors: CheckButton = %Colors
+@onready var _language: Button = %Language
 @onready var _controls_button: Button = %ControlsButton
 @onready var _controls: ControlsMenu = %Controls
 @onready var _leave: Button = %Leave
@@ -54,6 +57,7 @@ func _ready() -> void:
 	_back.focus_entered.connect(func() -> void: _hint.text = tr("HINT_BACK"))
 	_text.pressed.connect(_step_text.bind(1, true))
 	_text.gui_input.connect(_on_text_input)
+	_language.pressed.connect(_next_language)
 	_colors.text = tr("OPTIONS_COLORS")
 	_colors.toggled.connect(func(on: bool) -> void: Settings.safe_colors = on)
 	_controls_button.text = tr("OPTIONS_CONTROLS")
@@ -61,10 +65,10 @@ func _ready() -> void:
 	_controls.closed.connect(func() -> void: _controls_button.grab_focus())
 	_leave.text = tr("OPTIONS_LEAVE")
 	_leave.pressed.connect(_on_leave)
-	for pair: Array in [[_text, "HINT_TEXT"], [_colors, "HINT_COLORS"], [_controls_button, "HINT_CONTROLS"],
+	for pair: Array in [[_text, "HINT_TEXT"], [_colors, "HINT_COLORS"], [_language, "HINT_LANGUAGE"], [_controls_button, "HINT_CONTROLS"],
 			[_leave, "HINT_LEAVE"]]:
 		(pair[0] as Control).focus_entered.connect(func() -> void: _hint.text = tr(pair[1]))
-	ring.append_array([_mute, _text, _colors, _controls_button, _leave, _back])
+	ring.append_array([_mute, _text, _colors, _language, _controls_button, _leave, _back])
 	_ring = ring
 
 
@@ -78,15 +82,16 @@ func _mark(bus: String, on: bool) -> void:
 		label.remove_theme_color_override("font_color")
 
 
-func open() -> void:
+func open(on_language := false) -> void:
 	visible = true
 	_leave.visible = _core != null
+	_language.visible = _core == null  # the farm's screens are already written
 	var walked := _ring.filter(func(c: Control) -> bool: return c.visible)
 	for i in walked.size():
 		walked[i].focus_neighbor_top = walked[i].get_path_to(walked[i - 1])
 		walked[i].focus_neighbor_bottom = walked[i].get_path_to(walked[(i + 1) % walked.size()])
 	refresh()
-	(_sliders["general"] as Control).grab_focus()
+	(_language if on_language else _sliders["general"] as Control).grab_focus()
 
 
 ## Over `core`'s farm: its clock waits until close.
@@ -116,6 +121,7 @@ func refresh() -> void:
 	_mute.set_pressed_no_signal(Sound.muted)
 	_text.text = "%s: %s" % [tr("OPTIONS_TEXT"), tr("TEXT_SIZE_%d" % Settings.text_size)]
 	_colors.set_pressed_no_signal(Settings.safe_colors)
+	_language.text = "%s: %s" % [tr("OPTIONS_LANGUAGE"), tr("LANGUAGE_NAME")]
 	_problem.text = tr(PROBLEMS[Sound.problem]) if PROBLEMS.has(Sound.problem) else ""
 	_problem.visible = not _problem.text.is_empty()
 
@@ -123,7 +129,7 @@ func refresh() -> void:
 ## The texts on the screen: what the player reads.
 func shown() -> Dictionary:
 	return {"values": _values.values().map(func(l: Label) -> String: return l.text), "muted": _mute.button_pressed,
-		"text": _text.text, "colors": _colors.button_pressed, "leave": _leave.visible, "problem": _problem.text, "hint": _hint.text}
+		"text": _text.text, "colors": _colors.button_pressed, "language": _language.text, "leave": _leave.visible, "problem": _problem.text, "hint": _hint.text}
 
 
 func _on_volume(value: float, bus: String) -> void:
@@ -145,6 +151,14 @@ func _on_text_input(event: InputEvent) -> void:
 			_step_text(way[1])
 			Sound.ui("focus")
 			_text.accept_event()
+
+
+func _next_language() -> void:
+	var now := 1 if TranslationServer.get_locale().begins_with("pt") else 0
+	Settings.language = GameSettings.LANGUAGES[1 - now]
+	Settings.save_settings()
+	Sound.save_settings()
+	language_changed.emit()
 
 
 func _on_leave() -> void:

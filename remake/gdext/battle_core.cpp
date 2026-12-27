@@ -29,15 +29,6 @@ godot::String anim_name(core::Anim a) {
     return "idle";
 }
 
-godot::String strategy_name(core::Strategy s) {
-    switch (s) {
-        case core::Strategy::Normal: return "normal";
-        case core::Strategy::Special: return "special";
-        case core::Strategy::Support: return "support";
-    }
-    return "normal";
-}
-
 godot::String kind_name(core::BattleEventKind k) {
     switch (k) {
         case core::BattleEventKind::Hit: return "hit";
@@ -75,6 +66,15 @@ std::optional<core::OrderKind> kind_of(const godot::String& kind) {
 }
 
 }  // namespace
+
+godot::String strategy_name(core::Strategy s) {
+    switch (s) {
+        case core::Strategy::Normal: return "normal";
+        case core::Strategy::Special: return "special";
+        case core::Strategy::Support: return "support";
+    }
+    return "normal";
+}
 
 bool BattleCore::setup(std::shared_ptr<const core::BattleData> data, const core::Rules& rules,
                        const core::BattleSetup& setup, std::string offer, uint64_t token, std::vector<Label> labels,

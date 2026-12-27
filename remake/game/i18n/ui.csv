@@ -53,7 +53,7 @@ TITLE_QUIT,Quit,Sair
 HINT_CONTINUE,Back to the farm where you left it,Voltar à fazenda de onde parou
 HINT_NEW_GAME,"Start over; a save you have is kept as the backup","Começar de novo; o save atual fica como reserva"
 HINT_QUIT,Close the game,Fechar o jogo
-TITLE_CONFIRM,Start a new game? The current save becomes the backup.,Começar um jogo novo? O save atual vira a reserva.
+TITLE_CONFIRM,Start a new game? The save here can be recovered on the Load screen.,Começar um jogo novo? O save daqui pode ser recuperado na tela Carregar.
 TITLE_CONFIRM_OK,New game,Novo jogo
 TITLE_CONFIRM_CANCEL,Cancel,Cancelar
 SAVE_RESTORED,"Restored the save of Day %d, %02d:%02d","Restaurado o save do Dia %d, %02d:%02d"
@@ -640,6 +640,23 @@ SLOT_BROKEN,Broken save,Save estragado
 SLOT_LINE,"Day %d, %02d:%02d  ·  Digimon: %d  ·  %d bits","Dia %d, %02d:%02d  ·  Digimon: %d  ·  %d bits"
 HINT_SLOT_LOAD,Open this farm,Abrir esta fazenda
 HINT_SLOT_NOTHING,There is nothing to open here,Não há nada para abrir aqui
-HINT_SLOT_TAKEN,There is a save here: it becomes the backup,Há um save aqui: ele vira a reserva
+HINT_SLOT_TAKEN,There is a save here: it can be recovered later,Há um save aqui: dá para recuperar depois
 HINT_SLOT_FREE,Start here,Começar aqui
 CONTROLS_TRIGGER,"The triggers only serve for fighting, targets and items on a hunt","Os gatilhos só servem para lutar, mirar e usar itens na caça"
+REMATCH,Rematch,Revanche
+REMATCH_FEE,Rematch (fee: %d bits),Revanche (inscrição: %d bits)
+NO_REMATCH,No rematch now: %s,Sem revanche agora: %s
+OPTIONS_LANGUAGE,Language,Idioma
+LANGUAGE_NAME,English,Português
+HINT_LANGUAGE,The next language,O próximo idioma
+SLOT_COPY,Copy,Copiar
+SLOT_DELETE,Delete,Apagar
+SLOT_RECOVER,Recover,Recuperar
+SLOT_EMPTY_KEPT,Empty  ·  the last save here can be recovered,Vazio  ·  o último save daqui pode ser recuperado
+SLOT_FAILED,It could not be done: the saves are as shown,Não foi possível: os saves estão como aparecem aqui
+HINT_SLOT_COPY,To the first empty slot,Para o primeiro espaço vazio
+HINT_SLOT_DELETE,Empties the slot; the save can be recovered,Esvazia o espaço; o save pode ser recuperado
+HINT_SLOT_RECOVER,Bring back the save a new game or a deletion took out; the one here takes its place,Trazer de volta o save que um jogo novo ou o apagar tirou; o daqui fica no lugar dele
+TITLE_CONFIRM_DELETE,Delete save %d? You can recover it on this screen.,Apagar o save %d? Dá para recuperar nesta tela.
+TITLE_CONFIRM_DELETE_OK,Delete,Apagar
+ENTRY_STAGE,A Digimon changed stage,Um Digimon mudou de estágio

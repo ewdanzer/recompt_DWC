@@ -61,7 +61,15 @@ public:
     godot::Dictionary start(const godot::String& save_dir);
     godot::Dictionary peek(const godot::String& save_dir);  // start's summary, touching nothing; {"outcome": "new_game"}
     bool save();  // farm.json.tmp, then farm.json -> farm.bak.json, then .tmp -> farm.json; false without a save_dir
-    void start_new_game(const godot::String& save_dir);  // farm.json becomes the backup; the new game; save()
+    // farm.json becomes the backup, and a copy waits (recover_save); the new game; save(). false, with nothing done, when
+    // the save there could not be kept.
+    bool start_new_game(const godot::String& save_dir);
+    // The care of a save's files (invented: docs/desenho-remake-conforto.md, "Apagar, copiar e recuperar"). A save a new
+    // game replaces, or a deleted one, waits in farm.replaced.json (the last; older ones in farm.replaced-<n>.json). Each answers whether it was done;
+    // when it was not, last_error says why.
+    bool delete_save(const godot::String& save_dir);
+    bool copy_save(const godot::String& from, const godot::String& to);  // only to a folder with no save, broken or not
+    bool recover_save(const godot::String& save_dir);  // the waiting one and the save, if any, change places
     godot::String last_error() const { return last_error_; }
     godot::Dictionary snapshot() const;  // OracleBridge's keys ("frame" is -1), the stock and the care fields
     godot::String feed(int digimon);     // "" or the refusal: "no_food", "full", "rotten", "no_such_digimon"
@@ -159,6 +167,11 @@ public:
     // That battle again, with its orders, as a replay: token 0, so finish_battle refuses it ("no_battle") and
     // abandon_battle does nothing; the farm is not paused by it. null without a last battle.
     BattleCore* replay_battle();
+    // That battle once more, for real: the same offer and team with the same strategies, from the farm as it is now
+    // (invented: docs/desenho-remake-conforto.md, "Revanche"). rematch_refusal: can_enter's or can_practice's answer, and
+    // "not_today" for another day's battle; "" when rematch would begin it.
+    godot::String rematch_refusal() const;
+    BattleCore* rematch();
     // "" or "no_such_digimon", "is_egg", "no_infirmary", "resting", "full", "no_data"
     godot::String rest(int digimon);
     godot::String rest_refusal(int digimon) const;  // what rest would answer, without resting (the sheet's button)
@@ -267,7 +280,9 @@ private:
     bool busy() const { return battle_token_ || event_ || hunt_token_; }
     void entered();        // Farm::enter after a farm comes in, with its events
     core::LoadPlan plan(const godot::String& save_dir);  // reads the two files (over 4 MiB: broken, unread)
-    void set_aside(const godot::String& from);           // to farm.broken-<n>.json, the lowest free n from 1
+    godot::String good_file(const godot::String& save_dir);  // the file start would read; "" for none
+    bool keep_replaced(const godot::String& save_dir);      // a copy of good_file to farm.replaced.json
+    godot::String set_aside(const godot::String& from, const godot::String& name = "broken");  // to farm.<name>-<n>.json, the lowest free n from 1; the new path, "" when it failed
     godot::Dictionary summary(const core::LoadPlan&) const;
     bool fail(const std::string& error);  // last_error_, the save_failed signal; false
 
@@ -300,6 +315,7 @@ private:
         std::vector<BattleCore::Label> labels;
         std::string offer, name;
         bool won = false;
+        std::pair<uint32_t, uint32_t> day;  // the year and day it began on
     };
     std::optional<LastBattle> last_battle_;
     struct EventUnderWay {

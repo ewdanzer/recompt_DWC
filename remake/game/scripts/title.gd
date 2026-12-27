@@ -28,6 +28,8 @@ var farm_dir := ""
 var _summaries: Array = []  ## FarmCore.peek's of each slot
 var _new_slot := 1  ## where the confirmed new game goes
 var _picking_new := false  ## the slots are open for a new game
+var _deleting := false  ## the question on the screen is about deleting _new_slot
+var _on_language := false  ## opens on the options' language, just changed
 
 @onready var _name: Label = %Name
 @onready var _warning: Label = %Warning
@@ -62,18 +64,22 @@ func _ready() -> void:
 	_load.pressed.connect(func() -> void:
 		_picking_new = false
 		_slots.open(_summaries, true, _slot_of(farm_dir)))
+	_slots.copy_asked.connect(_on_copy)
+	_slots.delete_asked.connect(_on_delete)
+	_slots.recover_asked.connect(_on_recover)
+	_options.language_changed.connect(_retell)
 	_new_game.pressed.connect(_on_new_game)
 	_slots.chosen.connect(_on_slot)
 	_slots.closed.connect(func() -> void: (_new_game if _picking_new else _load).grab_focus())
 	_options_button.pressed.connect(_options.open)
 	_options.closed.connect(func() -> void: _options_button.grab_focus())
 	_quit.pressed.connect(func() -> void: get_tree().quit())
-	_confirm.dialog_text = tr("TITLE_CONFIRM")
-	_confirm.ok_button_text = tr("TITLE_CONFIRM_OK")
 	_confirm.cancel_button_text = tr("TITLE_CONFIRM_CANCEL")
 	_confirm.confirmed.connect(_on_confirmed)
-	_confirm.canceled.connect(func() -> void: _slots.open(_summaries, false, _new_slot))
+	_confirm.canceled.connect(func() -> void: _slots.open(_summaries, _deleting, _new_slot))
 	refresh()
+	if _on_language:
+		_options.open(true)
 	Sound.prepare()
 	Sound.music("SEQ_N_01")
 
@@ -91,7 +97,8 @@ func refresh() -> void:
 			last = slot
 	summary = _summaries[last - 1]
 	farm_dir = slot_dir(last, save_dir)
-	_load.visible = _summaries.any(func(s: Dictionary) -> bool: return String(s.get("outcome", "new_game")) != "new_game")
+	_load.visible = _summaries.any(func(s: Dictionary) -> bool: 
+		return String(s.get("outcome", "new_game")) != "new_game" or s.get("replaced", false))
 	_continue.visible = has_save()
 	if has_save():
 		var minute := int(summary.get("minute_of_day", 0))
@@ -162,17 +169,76 @@ func _on_slot(slot: int) -> void:
 		_warning.visible = not _warning.text.is_empty()
 		_open_farm()
 		return
+	_ask(slot, false)
+
+
+## The question before a new game over a save, or before deleting one.
+func _ask(slot: int, deleting: bool) -> void:
 	_new_slot = slot
+	_deleting = deleting
+	_confirm.dialog_text = tr("TITLE_CONFIRM_DELETE") % slot if deleting else tr("TITLE_CONFIRM")
+	_confirm.ok_button_text = tr("TITLE_CONFIRM_DELETE_OK" if deleting else "TITLE_CONFIRM_OK")
+	_confirm.title = _confirm.ok_button_text
 	_confirm.popup_centered()
 	_confirm.get_cancel_button().grab_focus()
 
 
+func _on_copy(slot: int) -> void:
+	var to := SlotsMenu.free_slot(_summaries)
+	if to > 0:
+		_care(func(core: FarmCore) -> bool: return core.copy_save(slot_dir(slot, save_dir), slot_dir(to, save_dir)), to)
+
+
+func _on_delete(slot: int) -> void:
+	_ask(slot, true)
+
+
+func _on_recover(slot: int) -> void:
+	_care(func(core: FarmCore) -> bool: return core.recover_save(slot_dir(slot, save_dir)), slot)
+
+
+## Does `what` to the saves' files and shows the slots as they are now, on `slot`; a failure on the warning's line.
+func _care(what: Callable, slot: int) -> void:
+	var core := FarmCore.new()
+	var done: bool = what.call(core)
+	if not done:
+		push_warning("title: %s" % core.last_error())
+	core.free()
+	refresh()
+	_slots.open(_summaries, true, slot)
+	if not done:
+		_slots.say(tr("SLOT_FAILED"))
+
+
+## The texts are written once, as the screen opens: another language is another title, on the same line of the options.
+func _retell() -> void:
+	var fresh: Title = load("res://scenes/title.tscn").instantiate()
+	fresh.open_farm = open_farm
+	fresh._on_language = true
+	var tree := get_tree()
+	var current := tree.current_scene == self
+	get_parent().add_child(fresh)
+	if current:
+		tree.current_scene = fresh
+	queue_free()
+
+
 ## New game over a save: the save becomes the backup, the new game's farm is saved, and the farm loads it.
 func _on_confirmed() -> void:
+	if _deleting:
+		_care(func(core: FarmCore) -> bool: return core.delete_save(slot_dir(_new_slot, save_dir)), _new_slot)
+		return
 	var core := FarmCore.new()
 	farm_dir = slot_dir(_new_slot, save_dir)
-	core.start_new_game(farm_dir)
+	var started := core.start_new_game(farm_dir)
+	if not started:
+		push_warning("title: %s" % core.last_error())
 	core.free()
+	if not started:  # the save there could not be kept: it stays as it is
+		refresh()
+		_slots.open(_summaries, false, _new_slot)
+		_slots.say(tr("SLOT_FAILED"))
+		return
 	_warning.visible = false
 	_open_farm()
 

@@ -18,17 +18,25 @@ jogo não mudam.
 - **Texto** a 100, 115 ou 130 %; um painel maior que a tela encolhe inteiro. **Cores para daltônicos** (Okabe e Ito) em
   barras, estados, elementos dos golpes e radar, que ganha o número do estágio.
 
+- **Apagar, copiar e recuperar saves** (em Carregar, à direita de um espaço). O que um jogo novo ou o apagar tira fica em
+  `farm.replaced.json`, e os mais antigos em `farm.replaced-<n>.json`.
+- **Revanche** no resultado da luta (`FarmCore.rematch`); quando não dá, a tela diz por quê. Depois de cair, o Digimon está à
+  beira da morte e não pode lutar: na prática ela serve mais a quem venceu.
+- **Idioma** nas Opções do título.
+- As dicas abertas mudam na hora ao trocar de teclado para controle. A hora guardada no save é UTC (nos antigos, a local).
+
 Tudo fica em `user://settings.cfg`, ao lado do som. Um arquivo estragado vale o padrão. Os testes e as imagens não leem o
 arquivo do jogador; `--settings ARQUIVO` indica outro.
 
 ## Como é conferido
 
-- `remake_godot`: `test_clock`, `test_settings`, `test_controls_menu`, `test_slots`, `test_text_and_colors`, `test_title`.
+- `remake_godot`: `test_clock`, `test_save_care`, `test_battle_core`, `test_battle_scene`, `test_settings`, `test_controls_menu`, `test_slots`, `test_text_and_colors`, `test_title`.
 - `remake_comfort_acceptance` (com janela): só com o controle, muda a velocidade, pula, aumenta o texto, troca o botão da
-  loja e o usa, volta ao título, começa no espaço 2, fecha e continua de lá. Imagens em `build/dev/remake/comfort-acceptance/`.
+  loja e o usa, volta ao título, começa no espaço 2, fecha e continua de lá;
+  depois copia e apaga um save e muda o idioma. Imagens em `build/dev/remake/comfort-acceptance/`.
 - Imagens das outras telas com texto maior: `godot --path remake/game res://tests/<battle|hunt|shop|cage>_shots.tscn --
   --render-1080p --shots-dir DIR --settings ARQUIVO`.
 
 ## Ficou de fora
 
-Apagar e copiar saves, idioma nas Opções, remapear o analógico, revanche imediata, cursor que lembra a posição.
+Remapear o analógico, cursor que lembra a posição.

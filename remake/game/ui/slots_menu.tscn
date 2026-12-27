@@ -22,16 +22,16 @@ color = Color(0.05, 0.07, 0.12, 1)
 
 [node name="Panel" type="PanelContainer" parent="."]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(1000, 0)
+custom_minimum_size = Vector2(1300, 0)
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -500.0
+offset_left = -650.0
 offset_top = -240.0
-offset_right = 500.0
+offset_right = 650.0
 offset_bottom = 240.0
 grow_horizontal = 2
 grow_vertical = 2
@@ -45,23 +45,92 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"Title"
 
-[node name="Slot1" type="Button" parent="Panel/Column"]
+[node name="Row1" type="HBoxContainer" parent="Panel/Column"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Slot1" type="Button" parent="Panel/Column/Row1"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 72)
 layout_mode = 2
+size_flags_horizontal = 3
 alignment = 0
 
-[node name="Slot2" type="Button" parent="Panel/Column"]
+[node name="Copy1" type="Button" parent="Panel/Column/Row1"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+
+[node name="Delete1" type="Button" parent="Panel/Column/Row1"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+
+[node name="Recover1" type="Button" parent="Panel/Column/Row1"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+
+[node name="Row2" type="HBoxContainer" parent="Panel/Column"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Slot2" type="Button" parent="Panel/Column/Row2"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 72)
 layout_mode = 2
+size_flags_horizontal = 3
 alignment = 0
 
-[node name="Slot3" type="Button" parent="Panel/Column"]
+[node name="Copy2" type="Button" parent="Panel/Column/Row2"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+
+[node name="Delete2" type="Button" parent="Panel/Column/Row2"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+
+[node name="Recover2" type="Button" parent="Panel/Column/Row2"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+
+[node name="Row3" type="HBoxContainer" parent="Panel/Column"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Slot3" type="Button" parent="Panel/Column/Row3"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 72)
 layout_mode = 2
+size_flags_horizontal = 3
 alignment = 0
+
+[node name="Copy3" type="Button" parent="Panel/Column/Row3"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+
+[node name="Delete3" type="Button" parent="Panel/Column/Row3"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+
+[node name="Recover3" type="Button" parent="Panel/Column/Row3"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
 
 [node name="Hint" type="Label" parent="Panel/Column"]
 unique_name_in_owner = true

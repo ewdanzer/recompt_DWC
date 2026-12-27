@@ -65,7 +65,28 @@ da seção do som; o que falta ou é estranho no arquivo vale o padrão.
 - Cores: a paleta segura troca as barras de HP e TP, os estados, os elementos dos golpes e os estágios no radar. No radar,
   cada ponto ganha também o número do estágio.
 
+## Apagar, copiar e recuperar
+
+- Em **Carregar**, ao lado de cada espaço: copiar, apagar e recuperar.
+- Toda cópia é lida de volta antes de se tirar algo do lugar. Se não der para guardar o save antigo (disco cheio), nada muda e
+  o jogo novo não começa.
+- **Copiar** vai para o primeiro espaço vazio; nunca escreve sobre um save, nem sobre um estragado.
+- **Apagar** pergunta antes. O save apagado, ou aquele sobre o qual começou um jogo novo, vai para `farm.replaced.json` na
+  pasta do espaço. A reserva não basta: o primeiro salvamento do jogo novo a substituiria.
+- **Recuperar** traz esse save de volta; se há outro no espaço, os dois trocam de lugar. Um mais antigo que perca a vez fica
+  em `farm.replaced-<n>.json`: nada some com um só toque.
+
+## Revanche
+
+No resultado de uma luta livre, de título ou de treino: a mesma oferta, a mesma equipe e as mesmas estratégias, com a fazenda
+como está agora (HP, dinheiro, hora). Sem ela, a tela diz o motivo. Não vale para eventos nem desafios das cartas, nem quando o
+dia virou: as equipes livres são outras.
+
+## Idioma
+
+Nas Opções do título, inglês ou português. Só é guardado quando escolhido; antes disso vale o do sistema. Na fazenda a linha
+não aparece, porque as telas dela já estão escritas.
+
 ## Fora
 
-Revanche imediata e cursor que lembra a posição (seguem no roteiro), idioma nas Opções, apagar ou copiar saves, remapear o
-analógico.
+Cursor que lembra a posição, remapear o analógico.

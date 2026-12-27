@@ -5,6 +5,7 @@ extends SceneTree
 ##     larger text, safe colours, and the shop on another button, which then opens it; back to the title, a new game in
 ##     the second slot; the window is closed.
 ##   --run second: Continue opens the second slot, with everything as it was set.
+##   --run third: on the title, the second save is copied to the third slot, which is deleted; then the language.
 ## Writes <run>.json and pictures in the folder given.
 
 const TIMEOUT_MS := 30000
@@ -17,8 +18,8 @@ func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	_run = _arg(args, "--run")
 	_out = _arg(args, "--out")
-	if _run not in ["first", "second"] or _out.is_empty() or _arg(args, "--save-dir").is_empty():
-		printerr("comfort acceptance: --save-dir DIR, --run first|second and --out DIR are required")
+	if _run not in ["first", "second", "third"] or _out.is_empty() or _arg(args, "--save-dir").is_empty():
+		printerr("comfort acceptance: --save-dir DIR, --run first|second|third and --out DIR are required")
 		quit(2)
 		return
 	TranslationServer.set_locale("pt")
@@ -28,7 +29,7 @@ func _initialize() -> void:
 	root.add_child(title)
 	current_scene = title
 	await process_frame
-	var m: Dictionary = (await _first(title)) if _run == "first" else (await _second(title))
+	var m: Dictionary = (await _first(title)) if _run == "first" else (await _second(title)) if _run == "second" else (await _third(title))
 	var file := FileAccess.open(_out.path_join(_run + ".json"), FileAccess.WRITE)
 	file.store_string(JSON.stringify(m, "  "))
 	file.close()
@@ -135,6 +136,41 @@ func _second(title: Title) -> Dictionary:
 	m["speed"] = farm.clock_bar.shown()["speed"]
 	await _tap(JOY_BUTTON_LEFT_STICK)
 	m["new_button"] = farm.shop_menu.visible
+	return m
+
+
+func _third(title: Title) -> Dictionary:
+	var m := {}
+	await _tap(JOY_BUTTON_DPAD_DOWN)
+	await _tap(JOY_BUTTON_A)
+	var slots: SlotsMenu = title.get_node("%Slots")
+	m["before"] = slots.shown()
+	await _tap(JOY_BUTTON_DPAD_RIGHT)
+	await _picture("slots_care")
+	await _tap(JOY_BUTTON_A)
+	m["copied"] = [slots.shown(), FileAccess.file_exists(title.save_dir.path_join("slot_3/farm.json"))]
+	await _tap(JOY_BUTTON_DPAD_RIGHT)
+	await _tap(JOY_BUTTON_A)
+	var confirm: ConfirmationDialog = title.get_node("%Confirm")
+	m["asked"] = confirm.visible
+	await _picture("slots_delete")
+	for way: JoyButton in [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
+		if confirm.get_cancel_button().has_focus():
+			await _tap(way)
+	await _tap(JOY_BUTTON_A)
+	m["deleted"] = [slots.shown(), FileAccess.file_exists(title.save_dir.path_join("slot_3/farm.json"))]
+	await _picture("slots_deleted")
+	await _tap(JOY_BUTTON_B)
+	await _tap(JOY_BUTTON_DPAD_DOWN)
+	await _tap(JOY_BUTTON_DPAD_DOWN)
+	await _tap(JOY_BUTTON_A)
+	for i in 6:
+		await _tap(JOY_BUTTON_DPAD_DOWN)
+	await _tap(JOY_BUTTON_A)
+	await process_frame
+	var english := current_scene as Title
+	m["language"] = [english.get_node("%Options").shown()["language"], english.get_node("%NewGame").text]
+	await _picture("options_english")
 	return m
 
 

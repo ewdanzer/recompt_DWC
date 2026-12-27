@@ -211,3 +211,59 @@ func test_a_practice_time_up() -> bool:
 		print("practice time up: %s" % [s])
 	panel.free()
 	return ok
+
+
+## Rematch on the result (docs/desenho-remake-conforto.md, "Revanche"): a new battle on the same scene, and its result.
+func test_a_rematch_from_the_result() -> bool:
+	TranslationServer.set_locale("pt")
+	var core := Hunt.core_with(Files._fresh("scene_rematch"), 2)
+	var offers := core.offers()
+	var battle := core.begin_practice(PackedInt32Array([0]), PackedInt32Array([1]), PackedStringArray(),
+		PackedStringArray(), 0)
+	var scene: BattleScene = load("res://scenes/battle.tscn").instantiate()
+	_tree().root.add_child(scene)
+	await _tree().process_frame
+	scene.set_process(false)
+	scene.start(core, battle, offers[offers.size() - 1])
+	scene.get_node("%Skip").pressed.emit()
+	var panel: BattleResult = scene.get_node("%Result")
+	var refusal := core.rematch_refusal()
+	var r: Dictionary = scene.shown()["result"]
+	var ok: bool = refusal == "unwell" and r["rematch"] == "" and String(r["no_rematch"]).contains("ferido")
+	scene.rematch()  # refused: the result stays
+	ok = ok and panel.visible and scene.battle.is_over()
+	scene.free()
+	core.free()
+	core = Layers.core_as(Files._fresh("scene_rematch_won"), "koromon", 2, STRONG)
+	scene = load("res://scenes/battle.tscn").instantiate()
+	_tree().root.add_child(scene)
+	await _tree().process_frame
+	scene.set_process(false)
+	var id := ""
+	for o: Dictionary in core.offers():
+		if String(o["id"]).begins_with("free:") and o["refusal"] == "":
+			id = o["id"]
+			break
+	scene.start(core, core.begin_battle(id, PackedInt32Array([0]), PackedStringArray()), _offer(core, id))
+	scene.get_node("%Skip").pressed.emit()
+	r = scene.shown()["result"]
+	ok = ok and r["rematch"] == "Revanche" and r["no_rematch"] == ""
+	scene.get_node("%Result/%Replay").pressed.emit()  # after a replay it is still there
+	scene.get_node("%Skip").pressed.emit()
+	scene.get_node("%Result/%Rematch").pressed.emit()
+	var s := scene.shown()
+	ok = ok and not s["result"]["visible"] and not s["over"] and not s["replay"] and core.paused
+	ok = ok and s["fighters"] == s["sprites"] and s["log"].is_empty()
+	scene.get_node("%Skip").pressed.emit()
+	r = scene.shown()["result"]
+	ok = ok and r["visible"] and String(r["lines"][0]).contains("Batalhas +1") and not core.paused
+	ok = ok and int(core.snapshot()["digimon"][0]["battles"]) == 2
+	if not ok:
+		print("rematch: %s %s / %s" % [refusal, r, s])
+	scene.free()
+	core.free()
+	return ok
+
+
+const STRONG := {'"hp": 320,': '"hp": 9999,', '"max_hp": 320,': '"max_hp": 9999,', '"attack": 10,': '"attack": 400,',
+	'"defense": 11,': '"defense": 400,', '"speed": 11,': '"speed": 400,'}

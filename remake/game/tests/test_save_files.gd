@@ -207,7 +207,7 @@ func test_peek_copies_nothing() -> bool:
 	var backup := _save_text("peek_src", 2)
 	var dir := _fresh("peek")
 	var core := FarmCore.new()
-	var ok: bool = core.peek(dir) == {"outcome": "new_game"}
+	var ok: bool = core.peek(dir) == {"outcome": "new_game", "replaced": false}
 	_write(dir.path_join("farm.json"), "nonsense")
 	_write(dir.path_join("farm.bak.json"), backup)
 	var p: Dictionary = core.peek(dir)

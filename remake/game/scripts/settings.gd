@@ -8,6 +8,7 @@ extends Node
 signal changed
 
 const SPEEDS := [0.5, 1.0, 2.0, 4.0]
+const LANGUAGES := ["en", "pt"]
 const TEXT_SCALES := [1.0, 1.15, 1.3]
 const SCREEN := Vector2(1920, 1080)  ## the size the screens are drawn for (project.godot)
 const MARGIN := 20.0  ## what a panel that shrinks leaves free around it
@@ -75,9 +76,21 @@ var safe_colors := false:
 	set(value):
 		safe_colors = value
 		_touch()
+## One of LANGUAGES, or "" for the system's (never chosen).
+var language := "":
+	set(value):
+		language = value if value in LANGUAGES else ""
+		if not language.is_empty():
+			TranslationServer.set_locale(language)
+		_touch()
 ## The last thing pressed was the controller's: the hints name its buttons.
-var uses_pad := false
+var uses_pad := false:
+	set(value):
+		if value != uses_pad:
+			uses_pad = value
+			_say_again()
 
+var _said := {}  ## each text of say -> its key
 var _dirty := false
 var _defaults := {}  ## action -> its events in the project
 var _loading := false
@@ -130,6 +143,8 @@ func load_settings() -> void:
 	text_size = size if size is int else 0
 	var safe: Variant = file.get_value("comfort", "safe_colors", false)
 	safe_colors = safe is bool and safe
+	var kept_language: Variant = file.get_value("comfort", "language", "")
+	language = kept_language if kept_language is String else ""
 	_put_defaults()
 	for action: String in ACTIONS:
 		for pad: bool in [false, true]:
@@ -155,6 +170,8 @@ func save_settings() -> void:
 	file.set_value("comfort", "clock_speed", clock_speed)
 	file.set_value("comfort", "text_size", text_size)
 	file.set_value("comfort", "safe_colors", safe_colors)
+	if not language.is_empty():
+		file.set_value("comfort", "language", language)
 	if file.has_section("controls"):
 		file.erase_section("controls")
 	for action: String in ACTIONS:
@@ -231,7 +248,23 @@ func say(key: String) -> String:
 			if events.is_empty():
 				events = _events(action, not uses_pad)
 			text = text.replace(mark, _name_of(events[0]) if not events.is_empty() else "—")
+	_said[text] = key
 	return text
+
+
+## The device changed: what say wrote on the open screens is said again, for the other one.
+func _say_again() -> void:
+	if not is_inside_tree() or _said.is_empty():
+		return
+	var was := _said
+	_said = {}
+	for node: Control in get_tree().root.find_children("*", "Control", true, false):
+		if was.has(node.tooltip_text):
+			node.tooltip_text = say(was[node.tooltip_text])
+		if (node is Label or node is Button) and was.has(node.text):
+			node.text = say(was[node.text])
+	for text: String in was:
+		_said[text] = was[text]
 
 
 ## True for what assign may take: a key, a button or a trigger pulled.

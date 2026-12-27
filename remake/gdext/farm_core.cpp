@@ -58,6 +58,8 @@ std::optional<std::string> read_save_file(const godot::String& path, bool& too_b
     return std::string(reinterpret_cast<const char*>(bytes.ptr()), size_t(bytes.size()));
 }
 
+constexpr const char* kReplaced = "farm.replaced.json";
+
 // Moves `from` to `to`, putting aside whatever `to` was (rename does not replace a file everywhere).
 godot::Error replace_file(const godot::String& from, const godot::String& to) {
     if (godot::FileAccess::file_exists(to)) godot::DirAccess::remove_absolute(to);
@@ -335,13 +337,13 @@ core::LoadPlan FarmCore::plan(const godot::String& save_dir) {
     return p;
 }
 
-void FarmCore::set_aside(const godot::String& from) {
+godot::String FarmCore::set_aside(const godot::String& from, const godot::String& name) {
     for (int n = 1;; n++) {
-        const godot::String to = from.get_base_dir().path_join("farm.broken-" + godot::String::num_int64(n) + ".json");
+        const godot::String to = from.get_base_dir().path_join("farm." + name + "-" + godot::String::num_int64(n) + ".json");
         if (godot::FileAccess::file_exists(to) || godot::DirAccess::dir_exists_absolute(to)) continue;
-        if (godot::DirAccess::rename_absolute(from, to) != godot::OK)
-            last_error_ = "could not set aside " + from + " as " + to;
-        return;
+        if (godot::DirAccess::rename_absolute(from, to) == godot::OK) return to;
+        last_error_ = "could not set aside " + from + " as " + to;
+        return "";
     }
 }
 
@@ -380,12 +382,16 @@ godot::Dictionary FarmCore::start(const godot::String& save_dir) {
 
 godot::Dictionary FarmCore::peek(const godot::String& save_dir) {
     const core::LoadPlan p = plan(save_dir);
+    const bool replaced = godot::FileAccess::file_exists(save_dir.path_join(kReplaced));
     if (p.outcome == core::LoadOutcome::NewGame) {
         godot::Dictionary out;
         out["outcome"] = outcome_name(p.outcome);
+        out["replaced"] = replaced;
         return out;
     }
-    return summary(p);
+    godot::Dictionary out = summary(p);
+    out["replaced"] = replaced;
+    return out;
 }
 
 bool FarmCore::fail(const std::string& error) {
@@ -397,7 +403,7 @@ bool FarmCore::fail(const std::string& error) {
 bool FarmCore::save() {
     if (!started_ || save_dir_.is_empty()) return false;
     godot::DirAccess::make_dir_recursive_absolute(save_dir_);  // a failure shows when the .tmp is written
-    const godot::String saved_at = godot::Time::get_singleton()->get_datetime_string_from_system();
+    const godot::String saved_at = godot::Time::get_singleton()->get_datetime_string_from_system(true);  // UTC
     // an event under way is not saved: the farm of before it (invented: docs/desenho-remake-campeonato.md)
     const core::Farm& farm = event_ ? event_->before : farm_;
     const std::string text = core::write_save(farm, table().data_version(), utf8(saved_at));
@@ -417,8 +423,116 @@ bool FarmCore::save() {
     return true;
 }
 
-void FarmCore::start_new_game(const godot::String& save_dir) {
+godot::String FarmCore::good_file(const godot::String& save_dir) {
+    const core::LoadPlan p = plan(save_dir);
+    if (p.outcome == core::LoadOutcome::NewGame || p.outcome == core::LoadOutcome::BothBroken) return "";
+    return save_dir.path_join(p.outcome == core::LoadOutcome::RestoredBackup ? "farm.bak.json" : "farm.json");
+}
+
+// A copy of `from` as `to` + ".tmp", read back: a full disk may show only there (DirAccess.copy does not say). "" when it
+// is not whole.
+static godot::String copy_beside(const godot::String& from, const godot::String& to) {
+    const godot::String tmp = to + godot::String(".tmp");
+    const godot::PackedByteArray bytes = godot::FileAccess::get_file_as_bytes(from);
+    bool stored = false;
+    if (const godot::Ref<godot::FileAccess> f = godot::FileAccess::open(tmp, godot::FileAccess::WRITE); f.is_valid()) {
+        stored = f->store_buffer(bytes);
+        f->flush();
+        stored = stored && f->get_error() == godot::OK;
+    }  // closed here
+    if (stored && !bytes.is_empty() && godot::FileAccess::get_file_as_bytes(tmp) == bytes) return tmp;
+    godot::DirAccess::remove_absolute(tmp);
+    return "";
+}
+
+static bool copy_over(const godot::String& from, const godot::String& to) {
+    const godot::String tmp = copy_beside(from, to);
+    return !tmp.is_empty() && replace_file(tmp, to) == godot::OK;
+}
+
+bool FarmCore::keep_replaced(const godot::String& save_dir) {
+    const godot::String good = good_file(save_dir);
+    if (good.is_empty()) {
+        last_error_ = "no save in " + save_dir;
+        return false;
+    }
+    const godot::String waiting = save_dir.path_join(kReplaced);
+    const godot::String copy = copy_beside(good, waiting);
+    if (copy.is_empty()) {
+        last_error_ = "could not copy " + good;
+        return false;
+    }
+    if (godot::FileAccess::file_exists(waiting) && set_aside(waiting, "replaced").is_empty()) return false;  // never lost
+    if (godot::DirAccess::rename_absolute(copy, waiting) == godot::OK) return true;
+    last_error_ = "could not rename " + copy;
+    return false;
+}
+
+bool FarmCore::delete_save(const godot::String& save_dir) {
+    if (!keep_replaced(save_dir)) return false;
+    if (plan(save_dir).keep_main) set_aside(save_dir.path_join("farm.json"));
+    for (const char* name : {"farm.bak.json", "farm.json"}) {  // the save last: a failure before it leaves it
+        const godot::String file = save_dir.path_join(name);
+        if (godot::FileAccess::file_exists(file) && godot::DirAccess::remove_absolute(file) != godot::OK) {
+            last_error_ = "could not remove " + file;
+            return false;
+        }
+    }
+    return true;
+}
+
+bool FarmCore::copy_save(const godot::String& from, const godot::String& to) {
+    const godot::String good = good_file(from);
+    if (good.is_empty() || plan(to).outcome != core::LoadOutcome::NewGame) {
+        last_error_ = good.is_empty() ? "no save in " + from : "there is a save in " + to;
+        return false;
+    }
+    godot::DirAccess::make_dir_recursive_absolute(to);
+    if (copy_over(good, to.path_join("farm.json"))) return true;
+    last_error_ = "could not copy " + good;
+    return false;
+}
+
+// At every step each save is whole in some file of the folder, so that whatever stops it loses neither.
+bool FarmCore::recover_save(const godot::String& save_dir) {
+    const godot::String waiting = save_dir.path_join(kReplaced);
     const godot::String main = save_dir.path_join("farm.json");
+    if (!godot::FileAccess::file_exists(waiting)) {
+        last_error_ = "nothing to recover in " + save_dir;
+        return false;
+    }
+    const godot::String good = good_file(save_dir);
+    const godot::String back = copy_beside(waiting, main);
+    const godot::String kept = good.is_empty() || back.is_empty() ? godot::String() : copy_beside(good, waiting);
+    if (back.is_empty() || (!good.is_empty() && kept.is_empty())) {
+        if (!back.is_empty()) godot::DirAccess::remove_absolute(back);
+        last_error_ = "could not copy the saves in " + save_dir;
+        return false;
+    }
+    godot::String older = waiting;  // the one that comes back, until it is in its place
+    if (!good.is_empty()) {
+        older = set_aside(waiting, "replaced");
+        if (older.is_empty()) return false;
+        if (godot::DirAccess::rename_absolute(kept, waiting) != godot::OK) {
+            godot::DirAccess::rename_absolute(older, waiting);
+            last_error_ = "could not rename " + kept;
+            return false;
+        }
+    }
+    if (plan(save_dir).keep_main) set_aside(main);
+    if (replace_file(back, main) != godot::OK) {
+        last_error_ = "could not rename " + back;
+        return false;
+    }
+    godot::DirAccess::remove_absolute(older);
+    const godot::String backup = save_dir.path_join("farm.bak.json");  // the other save's
+    if (!good.is_empty() && godot::FileAccess::file_exists(backup)) godot::DirAccess::remove_absolute(backup);
+    return true;
+}
+
+bool FarmCore::start_new_game(const godot::String& save_dir) {
+    const godot::String main = save_dir.path_join("farm.json");
+    if (!good_file(save_dir).is_empty() && !keep_replaced(save_dir)) return false;  // the saves to come would push it out of the backup
     if (plan(save_dir).keep_main)
         set_aside(main);  // broken: it must not take the place of a good backup
     else if (godot::FileAccess::file_exists(main) && replace_file(main, save_dir.path_join("farm.bak.json")) != godot::OK)
@@ -426,6 +540,7 @@ void FarmCore::start_new_game(const godot::String& save_dir) {
     start_new();
     save_dir_ = save_dir;
     save();
+    return true;
 }
 
 godot::Dictionary FarmCore::snapshot() const {
@@ -900,7 +1015,7 @@ godot::Dictionary FarmCore::finish_practice(BattleCore* battle, godot::Dictionar
     out["rank"] = farm_.rank;
     // rever: kept as any battle's (invented: docs/desenho-remake-ordens.md, "Rever"); the menu names it
     last_battle_ = LastBattle{battle->data(), setup, battle->given_orders(), battle->labels(), battle->offer(), "",
-                              result.player_won};
+                              result.player_won, {}};
     for (const core::Event& e : r.events) {
         godot::Dictionary one;
         one["kind"] = event_name(e.kind);
@@ -990,6 +1105,7 @@ godot::Dictionary FarmCore::finish_battle(BattleCore* battle) {
     for (const core::Offer& o : core::offers(farm_, *battle_data_))
         if (o.id == battle->offer()) offer = o;
     const std::vector<std::string> before = species_now();
+    const std::pair<uint32_t, uint32_t> day{farm_.clock.year, farm_.clock.days};
     std::vector<core::Digimon> after_rewards;  // what the battle did, before a deadline in its minutes changes it
     core::CommandResult r =
         growth_ ? core::finish(farm_, *battle_data_, *growth_, battle->offer(), battle->battle_setup(), result,
@@ -1027,7 +1143,7 @@ godot::Dictionary FarmCore::finish_battle(BattleCore* battle) {
     out["qualified"] = qualified_name(r.events);
     // rever: the last battle finished, kept for this session (invented: docs/desenho-remake-ordens.md, "Rever")
     last_battle_ = LastBattle{battle->data(), battle->battle_setup(), battle->given_orders(), battle->labels(),
-                              battle->offer(), offer ? offer->name : battle->offer(), result.player_won};
+                              battle->offer(), offer ? offer->name : battle->offer(), result.player_won, day};
     for (const core::Event& e : r.events) {
         godot::Dictionary one;
         one["kind"] = event_name(e.kind);
@@ -1161,7 +1277,7 @@ godot::Dictionary FarmCore::finish_round(BattleCore* battle) {
     out["fighters"] = fighters;
     // rever: each round is the last battle (invented: docs/desenho-remake-campeonato.md)
     last_battle_ = LastBattle{battle->data(), battle->battle_setup(), battle->given_orders(), battle->labels(),
-                              battle->offer(), data ? data->name : battle->offer(), result.player_won};
+                              battle->offer(), data ? data->name : battle->offer(), result.player_won, {}};
     emit_events(r.events, before);
     if (!event_->run.over) {
         event_->next = core::prepare_round(farm_, *event_->data, event_->run);  // the next opponent, drawn now
@@ -1329,6 +1445,41 @@ BattleCore* FarmCore::replay_battle() {
     return battle;
 }
 
+// The player's side of the last battle or both of a practice's, as the commands that begin one take them.
+static godot::PackedInt32Array team_of(const std::vector<core::Combatant>& side) {
+    godot::PackedInt32Array out;
+    for (const core::Combatant& c : side) out.push_back(c.digimon);
+    return out;
+}
+static godot::PackedStringArray strategies_in(const std::vector<core::Combatant>& side) {
+    godot::PackedStringArray out;
+    for (const core::Combatant& c : side) out.push_back(strategy_name(c.strategy));
+    return out;
+}
+
+godot::String FarmCore::rematch_refusal() const {
+    if (!last_battle_) return entry_refusal_name(core::EntryRefusal::NoSuchOffer);
+    const core::BattleSetup& s = last_battle_->setup;
+    if (last_battle_->offer == core::kPracticeOffer) return can_practice(team_of(s.sides[0]), team_of(s.sides[1]), int(s.field));
+    // the free teams keep their ids from one day to the next, with others in them
+    if (last_battle_->day != std::pair<uint32_t, uint32_t>{farm_.clock.year, farm_.clock.days})
+        return entry_refusal_name(core::EntryRefusal::NotToday);
+    return can_enter(str(last_battle_->offer), team_of(s.sides[0]));
+}
+
+BattleCore* FarmCore::rematch() {
+    const godot::String refusal = rematch_refusal();
+    if (!refusal.is_empty()) {
+        last_error_ = refusal;
+        return nullptr;
+    }
+    const core::BattleSetup& s = last_battle_->setup;
+    if (last_battle_->offer == core::kPracticeOffer)
+        return begin_practice(team_of(s.sides[0]), team_of(s.sides[1]), strategies_in(s.sides[0]), strategies_in(s.sides[1]),
+                              int(s.field));
+    return begin_battle(str(last_battle_->offer), team_of(s.sides[0]), strategies_in(s.sides[0]));
+}
+
 godot::String FarmCore::rest_refusal(int digimon) const {
     if (!started_ || digimon < 0) return refusal_name(core::Refusal::NoSuchDigimon);
     if (!growth_) return "no_data";
@@ -1432,12 +1583,12 @@ godot::Dictionary FarmCore::care_options(int digimon) const {
 
 // What Skip stops at (invented: docs/desenho-remake-conforto.md): all but what the player has just asked for, a
 // Digimon that still has food in it, and one more mess on a farm that already has some.
-static bool stops_skip(const core::Event& e, const core::Farm& farm) {
+static bool stops_skip(const core::Event& e, const core::Farm& farm, bool clean_before) {
     switch (e.kind) {
         case core::EventKind::Ate:
         case core::EventKind::Cleaned: return false;
         case core::EventKind::Hungry: return farm.digimon.at(size_t(e.digimon)).satiety <= kSkipSatiety;
-        case core::EventKind::Soiled: return farm.waste.size() <= 1;
+        case core::EventKind::Soiled: return clean_before;
         default: return true;
     }
 }
@@ -1480,8 +1631,9 @@ void FarmCore::advance(double delta) {
     const core::Event* stop = nullptr;
     if (skipping_) {
         for (uint32_t i = 0; i < uint32_t(whole) && !stop; i++) {
+            const bool clean_before = farm_.waste.empty();
             events = play(1);
-            const auto it = std::find_if(events.begin(), events.end(), [&](const core::Event& e) { return stops_skip(e, farm_); });
+            const auto it = std::find_if(events.begin(), events.end(), [&](const core::Event& e) { return stops_skip(e, farm_, clean_before); });
             if (it != events.end()) stop = &*it;
             else if (!events.empty()) emit_events(events, before);
         }
@@ -2117,6 +2269,9 @@ void FarmCore::_bind_methods() {
     ClassDB::bind_method(D_METHOD("peek", "save_dir"), &FarmCore::peek);
     ClassDB::bind_method(D_METHOD("save"), &FarmCore::save);
     ClassDB::bind_method(D_METHOD("start_new_game", "save_dir"), &FarmCore::start_new_game);
+    ClassDB::bind_method(D_METHOD("delete_save", "save_dir"), &FarmCore::delete_save);
+    ClassDB::bind_method(D_METHOD("copy_save", "from", "to"), &FarmCore::copy_save);
+    ClassDB::bind_method(D_METHOD("recover_save", "save_dir"), &FarmCore::recover_save);
     ClassDB::bind_method(D_METHOD("last_error"), &FarmCore::last_error);
     ClassDB::bind_method(D_METHOD("snapshot"), &FarmCore::snapshot);
     ClassDB::bind_method(D_METHOD("feed", "digimon"), &FarmCore::feed);
@@ -2143,6 +2298,8 @@ void FarmCore::_bind_methods() {
     ClassDB::bind_method(D_METHOD("abandon_battle", "battle"), &FarmCore::abandon_battle);
     ClassDB::bind_method(D_METHOD("last_battle"), &FarmCore::last_battle);
     ClassDB::bind_method(D_METHOD("replay_battle"), &FarmCore::replay_battle);
+    ClassDB::bind_method(D_METHOD("rematch_refusal"), &FarmCore::rematch_refusal);
+    ClassDB::bind_method(D_METHOD("rematch"), &FarmCore::rematch);
     ClassDB::bind_method(D_METHOD("begin_event", "offer", "team", "strategies"), &FarmCore::begin_event);
     ClassDB::bind_method(D_METHOD("finish_round", "battle"), &FarmCore::finish_round);
     ClassDB::bind_method(D_METHOD("next_round"), &FarmCore::next_round);

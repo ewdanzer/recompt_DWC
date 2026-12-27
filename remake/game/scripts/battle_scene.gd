@@ -82,6 +82,7 @@ func _ready() -> void:
 	_orders.pressed.connect(open_orders)
 	_result_panel.continued.connect(func() -> void: finished.emit(_result))
 	_result_panel.replay_requested.connect(replay)
+	_result_panel.rematch_requested.connect(rematch)
 	_pause.pressed.connect(toggle_pause)
 	_back.pressed.connect(leave_replay)
 	_menu.order_chosen.connect(func(kind: String, fighter: int, target: int) -> void: give_order(kind, fighter, target))
@@ -144,6 +145,34 @@ func replay() -> void:
 	_farm_was_paused = _core.paused  # as from the match menu (farm.gd), the farm waits while the battle is replayed
 	_core.paused = true
 	_attach(again)
+
+
+## Rematch on the result screen: FarmCore.rematch, a new battle of the same offer with the same team and strategies.
+func rematch() -> void:
+	if not _can_replay() or not _result_panel.visible:
+		return
+	var again := _core.rematch()
+	if again == null:
+		_show_result()  # with why not
+		return
+	_result_panel.visible = false
+	_detach()
+	_replay_from = ""
+	_result = {}
+	_before.clear()
+	_team_names.clear()
+	round_starting.emit(again)
+	start(_core, again, _offer)
+
+
+## What the result screen says of a rematch: {} for none to speak of, or {"refusal", "fee"}.
+func _rematch_state() -> Dictionary:
+	if not _can_replay() or _offer.get("event", false):
+		return {}
+	var refusal := _core.rematch_refusal()
+	if refusal == "no_such_offer":  # a letter's challenge: once
+		return {}
+	return {"refusal": refusal, "fee": int(_offer.get("fee", 0))}
 
 
 ## A replay's Pause and Resume.
@@ -498,7 +527,7 @@ func _show_result() -> void:
 	var names := {}
 	for f: Dictionary in _result.get("fighters", []):
 		names[int(f["digimon"])] = _team_names.get(int(f["digimon"]), "?")
-	_result_panel.show_result(_result, _before, names, _offer, _can_replay())
+	_result_panel.show_result(_result, _before, names, _offer, _can_replay(), _rematch_state())
 
 
 ## This battle can be replayed: the farm took its end (finish_battle refused nothing), so it is the farm's last one.

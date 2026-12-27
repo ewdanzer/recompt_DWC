@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""The comfort end to end (docs/plano-remake-conforto.md, task 7): Godot with a window, twice, from the title screen
+"""The comfort end to end (docs/plano-remake-conforto.md, task 7): Godot with a window, three times, from the title screen
 (res://tests/comfort_acceptance.gd), with the controller only and the saves and settings in a folder of this test's own:
 the clock's speed and Skip, the options over the farm, a button changed and used, the title and a new game in the second
-slot; then everything as it was left.
+slot; then everything as it was left; then a save copied and deleted, and the language.
 Checks that, that Godot logged no error, and that the player's own saves and settings were left as they were.
     comfort_acceptance.py <godot> <project folder> <work folder>
 Exit 77 without a display.
@@ -36,8 +36,10 @@ def main():
     save.mkdir(parents=True)
     first = battle_acceptance.run(godot, project, work, save, "first", "comfort_acceptance")
     second = battle_acceptance.run(godot, project, work, save, "second", "comfort_acceptance") if first else None
-    if first and second:
+    third = battle_acceptance.run(godot, project, work, save, "third", "comfort_acceptance") if second else None
+    if first and second and third:
         story(first, second, save)
+        care(third)
     check(player_files() == before, "the player's saves and settings were not touched")
     print("comfort: " + ("all checks passed" if not shots.failures else f"{shots.failures} check(s) failed"))
     return 1 if shots.failures else 0
@@ -61,6 +63,16 @@ def story(m, again, save):
     check(again.get("settings") == [4, 2, True], f"opened again: the settings ({again.get('settings')})")
     check(again.get("dir") == str(save / "slot_2") and again.get("speed") == "4×" and again.get("new_button") is True,
           f"Continue opens the last saved, at 4x, the shop on L3 ({again})")
+
+
+def care(m):
+    copied, there = m.get("copied", [{}, False])
+    check(m.get("before", {}).get("care") == ["Copiar", "Apagar"], f"what a slot can do ({m.get('before')})")
+    check(there is True and "Digimon: 1" in copied.get("lines", ["", "", ""])[2], f"the copy in the third slot ({copied})")
+    check(m.get("asked") is True, "deleting asks first")
+    deleted, still = m.get("deleted", [{}, True])
+    check(still is False and deleted.get("care") == ["Recuperar"], f"deleted, and it can be recovered ({deleted})")
+    check(m.get("language") == ["Language: English", "New game"], f"the title in English ({m.get('language')})")
 
 
 if __name__ == "__main__":

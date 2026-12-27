@@ -367,3 +367,55 @@ func test_abandoned_battle_is_not_the_last() -> bool:
 	won.free()
 	core.free()
 	return ok
+
+
+## Rematch (docs/desenho-remake-conforto.md, "Revanche"): the same offer, team and strategies, from the farm as it is now.
+func test_a_rematch_is_a_new_battle_of_the_same_offer() -> bool:
+	var core := _koromon("rematch", {'"hp": 320,': '"hp": 9999,', '"max_hp": 320,': '"max_hp": 9999,',
+		'"attack": 10,': '"attack": 400,', '"defense": 11,': '"defense": 400,', '"speed": 11,': '"speed": 400,'})
+	var ok := core.rematch_refusal() == "no_such_offer" and core.rematch() == null
+	var free_offer := ""
+	for o: Dictionary in core.offers():
+		if String(o["id"]).begins_with("free:") and o["refusal"] == "":
+			free_offer = o["id"]
+			break
+	var first := core.begin_battle(free_offer, PackedInt32Array([0]), PackedStringArray(["special"]))
+	ok = ok and first != null
+	core.finish_battle(first)
+	var battles := int(core.snapshot()["digimon"][0]["battles"])
+	ok = ok and core.rematch_refusal() == core.can_enter(free_offer, PackedInt32Array([0]))
+	var again := core.rematch()
+	if again == null:
+		print("rematch refused: %s %s" % [core.last_error(), core.snapshot()["digimon"][0]])
+		return false
+	ok = ok and not again.is_replay() and core.paused
+	ok = ok and again.snapshot()["fighters"][0]["strategy"] == "special" and core.rematch() == null  # one at a time
+	core.finish_battle(again)
+	ok = ok and int(core.snapshot()["digimon"][0]["battles"]) == battles + 1 and core.last_battle()["offer"] == free_offer
+	first.free()
+	again.free()
+	core.free()
+	return ok
+
+
+## The free teams keep their ids from one day to the next, with other fighters.
+func test_no_rematch_on_another_day() -> bool:
+	var core := _koromon("rematch_day")
+	var free_offer := ""
+	for o: Dictionary in core.offers():
+		if String(o["id"]).begins_with("free:") and o["refusal"] == "":
+			free_offer = o["id"]
+			break
+	var battle := core.begin_battle(free_offer, PackedInt32Array([0]), PackedStringArray())
+	core.finish_battle(battle)
+	battle.free()
+	core.paused = false
+	core.minutes_per_second = 600.0
+	var day := int(core.snapshot()["days"])
+	for i in 200:
+		core.advance(0.1)
+		if int(core.snapshot()["days"]) != day:
+			break
+	var ok := core.rematch_refusal() == "not_today" and core.rematch() == null
+	core.free()
+	return ok

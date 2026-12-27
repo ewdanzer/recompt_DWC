@@ -228,3 +228,57 @@ func test_the_options_over_the_farm_and_the_way_out() -> bool:
 		_tree().current_scene = before
 	Files._fresh("clock_leave")
 	return ok
+
+
+## Two messes in the minute that ends a clean floor are news all the same (a farm that was dirty already is not).
+func test_skip_stops_when_two_make_a_mess_in_one_minute() -> bool:
+	var dir := Files._fresh("clock_two")
+	var core := _twins(dir)
+	var told := []
+	core.skip_ended.connect(func(kind: String, _d: int) -> void: told.append(kind))
+	for stop in 30:
+		core.skip()
+		for i in 1000:
+			core.advance(0.1)
+			if not core.skipping():
+				break
+		if _messes(core) > 0:
+			break
+	var ok: bool = told.size() > 0 and told[-1] == "soiled" and _messes(core) == 2
+	if not ok:
+		print("two messes: %s %s" % [told, _messes(core)])
+	core.free()
+	Files._remove_tree(dir)
+	return ok
+
+
+## A farm with the same Digimon twice: they do everything in the same minute.
+func _twins(dir: String) -> FarmCore:
+	var save: Dictionary = JSON.parse_string(Files._save_text("clock_twins", 0))
+	var list: Array = save["farm"]["digimon"]
+	list.append(list[0].duplicate(true))
+	var whole := RegEx.create_from_string("(\\d)\\.0\\b")  # GDScript's JSON has only floats, the save only whole numbers
+	Files._write(dir.path_join("farm.json"), whole.sub(JSON.stringify(save), "$1", true))
+	var core := FarmCore.new()
+	core.start(dir)
+	core.minutes_per_second = 60.0
+	return core
+
+
+func _messes(core: FarmCore) -> int:
+	return int(core.snapshot()["digimon"][0]["waste"])  # its home's, whoever made them: the two share it
+
+
+func test_the_way_out_stays_on_the_farm_when_it_cannot_save() -> bool:
+	var dir := Files._fresh("clock_no_leave")
+	var farm := await _open_farm("core", dir)
+	DirAccess.make_dir_recursive_absolute(dir.path_join("farm.json.tmp"))  # what save() writes first
+	var before := _tree().current_scene
+	await _press("ui_cancel")
+	farm.options_menu.get_node("%Leave").pressed.emit()
+	await _tree().process_frame
+	var ok: bool = is_instance_valid(farm) and farm.is_processing() and _tree().current_scene == before
+	ok = ok and not farm.options_menu.visible and not farm.core.paused
+	_close_farm(farm)
+	Files._remove_tree(dir)
+	return ok

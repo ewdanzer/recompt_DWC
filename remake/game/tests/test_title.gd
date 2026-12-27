@@ -144,3 +144,28 @@ func test_unknown_species_shows_a_silhouette_and_its_id() -> bool:
 	ok = ok and sheet.shown()["name"] == "ghostmon"
 	sheet.free()
 	return ok
+
+
+## The options' language (docs/desenho-remake-conforto.md, "Idioma"): the title is written again, on the same line.
+func test_the_language_changes_on_the_title() -> bool:
+	var dir := _fresh("language")
+	TranslationServer.set_locale("en")
+	var title := await _title(dir)
+	title.get_node("%OptionsButton").pressed.emit()
+	var ok: bool = title.get_node("%Options").shown()["language"] == "Language: English"
+	title.get_node("%Options").get_node("%Language").pressed.emit()
+	await _tree().process_frame
+	await _tree().process_frame
+	ok = ok and not is_instance_valid(title) and TranslationServer.get_locale().begins_with("pt") and Settings.language == "pt"
+	var fresh: Title = null
+	for node in _tree().root.get_children():
+		if node is Title:
+			fresh = node
+	ok = ok and fresh != null and not fresh.open_farm and fresh.get_node("%Options").visible
+	ok = ok and fresh.get_node("%Options").get_node("%Language").has_focus() and fresh.get_node("%NewGame").text == "Novo jogo"
+	ok = ok and fresh.get_node("%Options").shown()["language"] == "Idioma: Português"
+	Settings.language = ""
+	TranslationServer.set_locale("pt")
+	_done(fresh)
+	_remove_tree(dir)
+	return ok

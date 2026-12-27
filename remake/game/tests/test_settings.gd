@@ -177,3 +177,50 @@ func test_confirm_never_shares_a_button_in_a_battle() -> bool:
 	var s := _fresh()
 	var ok := s.assign("battle_speed", button(JOY_BUTTON_A)) == "" and s.shown("ui_accept", true) != "A"
 	return _done(ok and s.conflicts().is_empty())
+
+
+func test_the_language_is_kept_only_when_chosen() -> bool:
+	var before := Settings.settings_path
+	var locale := TranslationServer.get_locale()
+	var path := "user://test_settings_language.cfg"
+	DirAccess.remove_absolute(path)
+	Settings.settings_path = path
+	TranslationServer.set_locale("pt")
+	Settings.load_settings()
+	Settings.text_size = 1
+	Settings.save_settings()
+	var ok := Settings.language == "" and TranslationServer.get_locale() == "pt" \
+			and not FileAccess.get_file_as_string(path).contains("language")
+	Settings.language = "en"
+	Settings.save_settings()
+	TranslationServer.set_locale("pt")
+	Settings.load_settings()
+	ok = ok and Settings.language == "en" and TranslationServer.get_locale() == "en"
+	var file := ConfigFile.new()
+	file.set_value("comfort", "language", "xx")
+	file.save(path)
+	Settings.load_settings()
+	ok = ok and Settings.language == ""
+	DirAccess.remove_absolute(path)
+	Settings.settings_path = before
+	Settings.load_settings()
+	TranslationServer.set_locale(locale)
+	return ok
+
+
+## A hint already on the screen names the other device's button as soon as that one is used.
+func test_an_open_hint_follows_the_device() -> bool:
+	var was := Settings.uses_pad
+	Settings.uses_pad = false
+	var label := Label.new()
+	label.text = Settings.say("HINT_SHOP")
+	label.tooltip_text = label.text
+	(Engine.get_main_loop() as SceneTree).root.add_child(label)
+	var keys := label.text
+	Settings.uses_pad = true
+	var ok := label.text != keys and label.text == Settings.say("HINT_SHOP") and label.tooltip_text == label.text
+	Settings.uses_pad = false
+	ok = ok and label.text == keys
+	label.free()
+	Settings.uses_pad = was
+	return ok

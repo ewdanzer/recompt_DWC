@@ -22,6 +22,8 @@
 
 namespace remake {
 
+godot::String strategy_name(core::Strategy);  // normal, special, support: begin_battle's names
+
 class BattleCore : public godot::Node {
     GDCLASS(BattleCore, godot::Node)
 
