@@ -224,3 +224,71 @@ func test_an_open_hint_follows_the_device() -> bool:
 	label.free()
 	Settings.uses_pad = was
 	return ok
+
+
+static func stick(axis: JoyAxis, way: float) -> InputEventJoypadMotion:
+	var e := InputEventJoypadMotion.new()
+	e.axis = axis
+	e.axis_value = way
+	return e
+
+
+## Which stick walks, on a hunt and in the menus; the directional always does.
+func test_the_stick_that_walks() -> bool:
+	var s := _fresh()
+	var ok := true
+	for step: Array in [["left", true, false], ["right", false, true], ["both", true, true], ["strange", true, false]]:
+		s.stick = step[0]
+		for prefix: String in ["hunt_", "ui_"]:
+			for way: Array in [["left", 0, -1.0], ["right", 0, 1.0], ["up", 1, -1.0], ["down", 1, 1.0]]:
+				var action: String = prefix + way[0]
+				ok = ok and stick(way[1], way[2]).is_action(action, true) == step[1] \
+						and stick(way[1] + 2, way[2]).is_action(action, true) == step[2]
+			ok = ok and button(JOY_BUTTON_DPAD_LEFT).is_action(prefix + "left")
+	s.stick = "right"
+	ok = ok and s.shown("hunt_left", true) == tr("KEY_NAME_STICK_RIGHT") + " / ←"
+	s.stick = "both"
+	ok = ok and s.shown("hunt_left", true) == tr("KEY_NAME_STICKS") + " / ←"
+	return _done(ok and s.conflicts().is_empty())
+
+
+func test_the_sticks_slack() -> bool:
+	var s := _fresh()
+	var ok := is_equal_approx(InputMap.action_get_deadzone("hunt_left"), 0.2)
+	s.stick_slack = 2
+	ok = ok and is_equal_approx(InputMap.action_get_deadzone("hunt_left"), 0.5) \
+			and is_equal_approx(InputMap.action_get_deadzone("ui_left"), 0.5)
+	s.stick_slack = 9
+	return _done(ok and s.stick_slack == 2)
+
+
+func test_the_stick_is_kept_and_restored() -> bool:
+	var s := _fresh()
+	s.stick = "right"
+	s.stick_slack = 1
+	s.save_settings()
+	var text := FileAccess.get_file_as_string(PATH)
+	s.restore_controls()
+	var ok := s.stick == "left" and s.stick_slack == 0 and stick(JOY_AXIS_LEFT_X, -1.0).is_action("ui_left", true)
+	s.load_settings()
+	ok = ok and s.stick == "right" and s.stick_slack == 1 and not "hunt_left_pad" in text \
+			and stick(JOY_AXIS_RIGHT_X, -1.0).is_action("hunt_left", true) \
+			and not stick(JOY_AXIS_LEFT_X, -1.0).is_action("hunt_left", true)
+	for strange in ["stick=3\nstick_slack=\"x\"", "stick=\"middle\"\nstick_slack=-4"]:
+		s = _fresh("[controls]\n" + strange + "\n")
+		ok = ok and s.stick == "left" and s.stick_slack == 0
+	return _done(ok)
+
+
+## A worn stick at rest, off its centre, is forgotten when it no longer walks.
+func test_a_stick_switched_off_does_not_push() -> bool:
+	var s := _fresh()
+	s.stick_slack = 1
+	Input.parse_input_event(stick(JOY_AXIS_LEFT_X, -0.3))
+	Input.flush_buffered_events()
+	s.stick = "right"
+	s.stick_slack = 0
+	var ok := Input.get_vector("hunt_left", "hunt_right", "hunt_up", "hunt_down") == Vector2.ZERO
+	Input.parse_input_event(stick(JOY_AXIS_LEFT_X, 0.0))
+	Input.flush_buffered_events()
+	return _done(ok)

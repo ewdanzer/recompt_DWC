@@ -226,16 +226,16 @@ func _machine_good(m: Dictionary) -> Dictionary:
 func _input(event: InputEvent) -> void:
 	if not visible:
 		return
-	var way := int(event.is_action("ui_right")) - int(event.is_action("ui_left"))
+	var way := int(event.is_action_pressed("ui_right", true)) - int(event.is_action_pressed("ui_left", true))
 	if event.is_action_pressed("ui_cancel"):
 		close()
 	elif event.is_action_pressed("sheet_next") or event.is_action_pressed("sheet_prev"):
 		var ids := TABS.keys()
 		var step := 1 if event.is_action_pressed("sheet_next") else -1
 		show_tab(ids[posmod(ids.find(_tab) + step, ids.size())])
-	elif way != 0:
+	elif event.is_action("ui_right") or event.is_action("ui_left"):  # a stick's: both, whatever its way
 		# the stick sends an event for each move past the dead zone, and a key held its echoes: one step a press
-		if not event.is_pressed():
+		if way == 0:
 			_held_way = 0
 		elif _held_way != way:
 			_held_way = way

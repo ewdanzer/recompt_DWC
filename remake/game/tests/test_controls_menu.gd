@@ -98,3 +98,95 @@ func test_giving_up_and_refusals_change_nothing() -> bool:
 	ok = ok and menu.shown()["sheet_next"][0] == "E" and String(menu.shown()["hint"]).begins_with("Essa faz sempre")
 	_done(menu)
 	return ok
+
+
+func test_the_stick_is_chosen() -> bool:
+	var menu := await _menu()
+	menu._stick.grab_focus()
+	var ok: bool = menu.shown()["stick"] == "Esquerdo" and menu.shown()["slack"] == "Normal"
+	await _button(JOY_BUTTON_A)
+	ok = ok and menu.shown()["stick"] == "Direito" and Settings.stick == "right" \
+			and menu.shown()["hunt_left"][1] == "Analógico dir. / ←"
+	await _button(JOY_BUTTON_DPAD_LEFT)
+	ok = ok and menu.shown()["stick"] == "Esquerdo" and menu._stick.has_focus()
+	await _button(JOY_BUTTON_DPAD_DOWN)
+	ok = ok and menu._slack.has_focus()
+	await _button(JOY_BUTTON_DPAD_RIGHT)
+	ok = ok and menu.shown()["slack"] == "Grande" and Settings.stick_slack == 1
+	await _button(JOY_BUTTON_DPAD_DOWN)
+	ok = ok and menu.get_node("%Restore").has_focus()
+	await _button(JOY_BUTTON_A)
+	ok = ok and menu.shown()["slack"] == "Normal"
+	menu.wait_for("hunt_left", true)
+	await _tree().process_frame
+	await _button(JOY_BUTTON_X)
+	ok = ok and "Analógico" in menu.shown()["hint"]
+	_done(menu)
+	return ok
+
+
+func _tilt(values: Array) -> void:
+	for value: float in values:
+		var e := InputEventJoypadMotion.new()
+		e.axis = JOY_AXIS_LEFT_X
+		e.axis_value = value
+		_tree().root.push_input(e)
+		await _tree().process_frame
+
+
+## A stick tells every bit it moves: one tilt is one step, here and on the options' text size.
+func test_a_tilt_is_one_step() -> bool:
+	var menu := await _menu()
+	menu._slack.grab_focus()
+	await _tilt([0.3, 0.6, 0.8, 1.0, 0.7, 0.1])
+	var ok: bool = menu.shown()["slack"] == "Grande" and menu._slack.has_focus()
+	await _tilt([0.6, 1.0, 0.0])
+	ok = ok and menu.shown()["slack"] == "Máxima"
+	await _tilt([-0.6, -1.0, 0.0])
+	ok = ok and menu.shown()["slack"] == "Grande"
+	menu.close()
+	var text: Button = menu.owner.get_node("%TextSize")
+	text.grab_focus()
+	await _tilt([0.6, 0.8, 1.0, 0.0])
+	ok = ok and Settings.text_size == 1 and text.has_focus()
+	Settings.text_size = 0
+	_done(menu)
+	return ok
+
+
+func test_a_key_held_keeps_the_focus() -> bool:
+	var menu := await _menu()
+	menu._slack.grab_focus()
+	for echo: bool in [false, true, true]:
+		var e := InputEventKey.new()
+		e.keycode = KEY_LEFT
+		e.pressed = true
+		e.echo = echo
+		_tree().root.push_input(e)
+		await _tree().process_frame
+	var ok: bool = menu._slack.has_focus() and menu.shown()["slack"] == "Máxima"
+	_done(menu)
+	return ok
+
+
+## Let go while a cell waits for a button; and another controller at rest beside the one in use.
+func test_a_tilt_begins_again() -> bool:
+	var menu := await _menu()
+	await _tilt([1.0])
+	menu.wait_for("open_shop", true)
+	await _tree().process_frame
+	await _tilt([0.0])
+	menu._give_up()
+	menu._slack.grab_focus()
+	await _tilt([1.0])
+	var ok: bool = menu.shown()["slack"] == "Grande"
+	var other := InputEventJoypadMotion.new()
+	other.device = 1
+	other.axis = JOY_AXIS_LEFT_X
+	other.axis_value = 0.02
+	_tree().root.push_input(other)
+	await _tilt([0.9])
+	ok = ok and menu.shown()["slack"] == "Grande"
+	await _tilt([0.0])
+	_done(menu)
+	return ok

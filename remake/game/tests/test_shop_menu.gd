@@ -215,3 +215,23 @@ func test_opened_again() -> bool:
 	full.free()
 	eaten.free()
 	return ok
+
+
+## A tilt of the stick that walks changes the quantity by one, whatever it tells on the way.
+func test_the_stick_changes_the_quantity() -> bool:
+	var core := _core("stick")
+	var menu := await _menu(core)
+	var ok := true
+	for step: Array in [["left", 0], ["right", 2]]:
+		Settings.stick = step[0]
+		for tilt: Array in [[[0.3, 0.6, 1.0, 0.0], 2], [[-0.3, -0.7, -1.0, 0.0], 1]]:
+			for value: float in tilt[0]:
+				var event := InputEventJoypadMotion.new()
+				event.axis = step[1]
+				event.axis_value = value
+				menu.get_viewport().push_input(event)
+			ok = _check(menu.shown()["quantity"] == tilt[1], [step, tilt, menu.shown()["quantity"]]) and ok
+	Settings.load_settings()
+	menu.free()
+	core.free()
+	return ok

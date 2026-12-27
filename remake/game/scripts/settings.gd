@@ -52,6 +52,10 @@ const WALK_BUTTONS := [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_D
 const HELD := ["hunt_act", "hunt_target", "hunt_use", "hunt_kit"]
 const TRIGGERS := [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]
 
+## The sticks that may walk, and how far one moves before the hunt sees it (docs/desenho-remake-analogico.md).
+const STICKS := ["left", "right", "both"]
+const STICK_SLACKS := [0.2, 0.35, 0.5]
+
 const KEY_NAMES := {KEY_LEFT: "←", KEY_RIGHT: "→", KEY_UP: "↑", KEY_DOWN: "↓", KEY_ESCAPE: "Esc", KEY_ENTER: "Enter",
 	KEY_COMMA: ",", KEY_PERIOD: ".", KEY_SEMICOLON: ";", KEY_SLASH: "/", KEY_MINUS: "-", KEY_EQUAL: "="}
 const BUTTON_NAMES := {JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y",
@@ -83,6 +87,18 @@ var language := "":
 		if not language.is_empty():
 			TranslationServer.set_locale(language)
 		_touch()
+## One of STICKS: what walks on a hunt and in the menus, beside the directional.
+var stick := "left":
+	set(value):
+		stick = value if value in STICKS else "left"
+		_put_stick()
+		_touch()
+## An index of STICK_SLACKS, for the hunt; the menus' own is the engine's.
+var stick_slack := 0:
+	set(value):
+		stick_slack = clampi(value, 0, STICK_SLACKS.size() - 1)
+		_put_stick()
+		_touch()
 ## The last thing pressed was the controller's: the hints name its buttons.
 var uses_pad := false:
 	set(value):
@@ -90,6 +106,8 @@ var uses_pad := false:
 			uses_pad = value
 			_say_again()
 
+var _tilts := {}  ## [device, axis] of a stick -> -1, 0 or 1: the way it is tilted
+var _tilted_now := false  ## the event being told is a tilt that begins
 var _said := {}  ## each text of say -> its key
 var _dirty := false
 var _defaults := {}  ## action -> its events in the project
@@ -153,6 +171,10 @@ func load_settings() -> void:
 			var events := _read_events(action, kept, pad) if kept is Array else ([] as Array[InputEvent])
 			if not events.is_empty():
 				_replace(action, pad, events)
+	var kept_stick: Variant = file.get_value("controls", "stick", "left")
+	stick = kept_stick if kept_stick is String else "left"
+	var slack: Variant = file.get_value("controls", "stick_slack", 0)
+	stick_slack = slack if slack is int else 0
 	if not conflicts().is_empty():  # a file edited by hand: two actions on one key
 		_put_defaults()
 	_loading = false
@@ -174,8 +196,14 @@ func save_settings() -> void:
 		file.set_value("comfort", "language", language)
 	if file.has_section("controls"):
 		file.erase_section("controls")
+	if stick != "left":
+		file.set_value("controls", "stick", stick)
+	if stick_slack != 0:
+		file.set_value("controls", "stick_slack", stick_slack)
 	for action: String in ACTIONS:
 		for pad: bool in [false, true]:
+			if pad and _walks(action):
+				continue  # the stick's, above
 			var now := _codes(_events(action, pad))
 			if now != _codes(_of_kind(_defaults[action], pad)):
 				file.set_value("controls", action + ("_pad" if pad else "_key"), now)
@@ -188,10 +216,28 @@ func _exit_tree() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadMotion:
+		var way := int(event.axis_value > 0.5) - int(event.axis_value < -0.5)
+		_tilted_now = way != 0 and way != _tilts.get([event.device, event.axis], 0)
+		_tilts[[event.device, event.axis]] = way
 	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.5):
 		uses_pad = true
 	elif event is InputEventKey or event is InputEventMouseButton:
 		uses_pad = false
+
+
+## -1 or 1 when `event`, told to `line`, asks for what is before or after with left or right, else 0. A stick tells every
+## bit it moves: a tilt is one step. The line keeps the event, so that the focus stays.
+func step_of(event: InputEvent, line: Control) -> int:
+	var way := int(event.is_action_pressed("ui_right", true)) - int(event.is_action_pressed("ui_left", true))
+	if way != 0:
+		line.accept_event()
+	return way if not event.is_echo() and (not event is InputEventJoypadMotion or _tilted_now) else 0
+
+
+## For who keeps the events to itself for a while: how the sticks were is not known any more.
+func forget_tilts() -> void:
+	_tilts.clear()
 
 
 # The text and the colours -------------------------------------------------------------------------------------------
@@ -235,6 +281,8 @@ static func _fit(panel: Control) -> void:
 ## The keys of `action`, or its controller's buttons: "E / Q"; "—" for none.
 func shown(action: String, pad: bool) -> String:
 	var names := _events(action, pad).map(_name_of)
+	if names.size() > 1 and names[0] == names[1]:  # both sticks
+		names.remove_at(0)
 	return " / ".join(PackedStringArray(names)) if not names.is_empty() else "—"
 
 
@@ -326,6 +374,10 @@ static func _walks(action: String) -> bool:
 
 
 func restore_controls() -> void:
+	_loading = true
+	stick = "left"
+	stick_slack = 0
+	_loading = false
 	_put_defaults()
 	_touch()
 
@@ -378,6 +430,22 @@ func _put_defaults() -> void:
 		InputMap.action_erase_events(action)
 		for e: InputEvent in _defaults[action]:
 			InputMap.action_add_event(action, e)
+	_put_stick()
+
+
+## The chosen stick on what walks, before the directional.
+func _put_stick() -> void:
+	var axes: Array = {"left": [0], "right": [2], "both": [0, 2]}[stick]
+	for prefix: String in ["hunt_", "ui_"]:
+		for way: Array in [["left", "%d-"], ["right", "%d"], ["up", "%d-"], ["down", "%d"]]:
+			var action: String = prefix + way[0]
+			var events: Array = axes.map(func(axis: int) -> InputEvent:
+				return _from_code("a" + way[1] % (axis + int(way[0] in ["up", "down"]))))
+			events.append_array(_events(action, true).filter(func(e: InputEvent) -> bool: return not e is InputEventJoypadMotion))
+			_replace(action, true, events)
+			Input.action_release(action)  # what a stick at rest off its centre still said
+	for way: String in ["left", "right", "up", "down"]:
+		InputMap.action_set_deadzone("hunt_" + way, STICK_SLACKS[stick_slack])
 
 
 static func _replace(action: String, pad: bool, events: Array) -> void:
@@ -466,4 +534,6 @@ func _name_of(event: InputEvent) -> String:
 		return BUTTON_NAMES.get(int(event.button_index), "?")
 	if event.axis in TRIGGERS:
 		return "L2" if event.axis == JOY_AXIS_TRIGGER_LEFT else "R2"
-	return tr("KEY_NAME_STICK")
+	if stick == "both":
+		return tr("KEY_NAME_STICKS")
+	return tr("KEY_NAME_STICK_RIGHT" if event.axis in [JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y] else "KEY_NAME_STICK")

@@ -848,4 +848,6 @@ O foco começa no botão Fechar.
    - treinador da rotina (feito: docs/notes/treinador.md). O que entrou: a máquina que treina, de uma a três vezes por dia, cada
      Digimon no cercado escolhido na ficha, também enquanto você caça; e o save v12. O desenho é
      docs/desenho-remake-treinador.md;
+   - escolher o analógico (feito: docs/desenho-remake-analogico.md). O que entrou: qual analógico anda (esquerdo, direito ou
+     os dois) e a folga dele, na página Controles; e uma inclinação vale um passo nas linhas de escolha;
    - Windows, e a web se o M0 aprovar.

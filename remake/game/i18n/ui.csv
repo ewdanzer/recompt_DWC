@@ -566,6 +566,20 @@ SOUND_DAMAGED,Some sounds are damaged. They will be taken from your ROM again th
 SOUND_NO_OUTPUT,No sound: this computer has no audio output.,Sem som: este computador não tem saída de áudio.
 KEY_NAME_SPACE,Space,Espaço
 KEY_NAME_STICK,Stick,Analógico
+KEY_NAME_STICK_RIGHT,Right stick,Analógico dir.
+KEY_NAME_STICKS,Sticks,Analógicos
+CONTROLS_STICK,The controller's sticks,Analógico do controle
+STICK_WALKS,Which one walks,Quem anda
+STICK_SLACK,How far it moves before anything happens,Folga
+STICK_LEFT,Left,Esquerdo
+STICK_RIGHT,Right,Direito
+STICK_BOTH,Both,Os dois
+STICK_SLACK_0,Normal,Normal
+STICK_SLACK_1,Large,Grande
+STICK_SLACK_2,Largest,Máxima
+HINT_STICK,"On a hunt and in the menus. The directional always walks.","Na caça e nos menus. O direcional anda sempre."
+HINT_SLACK,"For a stick that walks by itself: a larger slack ignores the small moves on a hunt.","Para um analógico que anda sozinho: uma folga maior ignora os movimentos pequenos na caça."
+CONTROLS_WALK_FIXED,"The directional always walks; the stick is chosen at the end of the list","O direcional anda sempre; o Analógico se escolhe no fim da lista"
 CLOCK_TIME,Day %d · %02d:%02d,Dia %d · %02d:%02d
 CLOCK_HELD,Paused,Parado
 CLOCK_SKIPPING,Skipping,Pulando

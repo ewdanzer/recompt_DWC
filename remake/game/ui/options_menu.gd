@@ -146,11 +146,10 @@ func _step_text(step: int, around := false) -> void:
 
 
 func _on_text_input(event: InputEvent) -> void:
-	for way: Array in [["ui_left", -1], ["ui_right", 1]]:
-		if event.is_action_pressed(way[0]):
-			_step_text(way[1])
-			Sound.ui("focus")
-			_text.accept_event()
+	var step := Settings.step_of(event, _text)
+	if step != 0:
+		_step_text(step)
+		Sound.ui("focus")
 
 
 func _next_language() -> void:
