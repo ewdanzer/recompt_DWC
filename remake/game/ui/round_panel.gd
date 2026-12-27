@@ -52,7 +52,7 @@ func show_round(result: Dictionary, state: Dictionary) -> void:
 	_next_foe.text = tr("ROUND_NEXT_FOE") % String(next.get("name", "?"))
 	if not species.is_empty():
 		_next_foe.text += " (%s)" % ", ".join(species)
-	_hint.text = tr("HINT_ROUND")
+	_hint.text = Settings.say("HINT_ROUND")
 	_next.text = tr("ROUND_NEXT")
 	_give_up.text = tr("ROUND_GIVE_UP")
 	visible = true

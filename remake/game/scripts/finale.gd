@@ -49,7 +49,7 @@ func start(team: Array) -> void:
 		_team.add_child(card)
 	_title.text = tr("FINALE_CONGRATULATIONS")
 	_champions.text = tr("FINALE_CHAMPIONS")
-	_hint.text = tr("FINALE_SKIP")
+	_hint.text = Settings.say("FINALE_SKIP")
 	_lines = credit_lines(FileAccess.get_file_as_string(CREDITS_PATH), TranslationServer.get_locale())
 	_build_credits()
 	_show("congratulations")

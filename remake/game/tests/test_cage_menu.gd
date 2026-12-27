@@ -193,3 +193,17 @@ func test_farm_opens_the_cages() -> bool:
 	menu.close()
 	farm.free()
 	return ok
+
+
+## The button that opens it may be the one that confirms: inside, it only confirms.
+func test_the_opening_button_does_not_close_it() -> bool:
+	var menu: CageMenu = load("res://ui/cage_menu.tscn").instantiate()
+	_tree().root.add_child(menu)
+	menu.visible = true
+	var event := InputEventAction.new()
+	event.action = "open_cages"
+	event.pressed = true
+	menu._input(event)
+	var ok := menu.visible
+	menu.free()
+	return ok

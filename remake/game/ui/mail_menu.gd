@@ -44,6 +44,7 @@ func open(core: FarmCore, index := -1) -> void:
 	_was_paused = core.paused
 	core.paused = true
 	visible = true
+	%Hint.text = Settings.say("HINT_MAIL")
 	_message.text = ""
 	_list = core.mail()
 	var at := index

@@ -24,6 +24,8 @@ namespace remake {
 namespace {
 
 constexpr double kMaxMinutesPerFrame = 60.0;
+constexpr uint32_t kSkipSatiety = 2;  // below 3 it starves (record +0x18C): Skip stops for this or less
+constexpr double kSkipMinutesPerSecond = 240.0;  // a day in under 4 s (invented: docs/desenho-remake-conforto.md)
 constexpr uint64_t kMaxSaveBytes = 4u << 20;  // a save over 4 MiB is broken and never read
 
 std::string utf8(const godot::String& s) {
@@ -349,6 +351,10 @@ godot::Dictionary FarmCore::summary(const core::LoadPlan& p) const {
     out["saved_at"] = godot::String::utf8(p.saved_at.c_str());
     out["day"] = int64_t(p.farm.clock.minutes / 1440 + 1);  // FarmDirector.day_index + 1
     out["minute_of_day"] = int64_t(core::minute_of_day(p.farm.clock));
+    out["money"] = int64_t(p.farm.money);
+    godot::PackedStringArray species;
+    for (const core::Digimon& d : p.farm.digimon) species.push_back(str(d.species));
+    out["species"] = species;
     return out;
 }
 
@@ -413,7 +419,9 @@ bool FarmCore::save() {
 
 void FarmCore::start_new_game(const godot::String& save_dir) {
     const godot::String main = save_dir.path_join("farm.json");
-    if (godot::FileAccess::file_exists(main) && replace_file(main, save_dir.path_join("farm.bak.json")) != godot::OK)
+    if (plan(save_dir).keep_main)
+        set_aside(main);  // broken: it must not take the place of a good backup
+    else if (godot::FileAccess::file_exists(main) && replace_file(main, save_dir.path_join("farm.bak.json")) != godot::OK)
         last_error_ = "could not make " + main + " the backup";
     start_new();
     save_dir_ = save_dir;
@@ -1422,24 +1430,75 @@ godot::Dictionary FarmCore::care_options(int digimon) const {
     return out;
 }
 
+// What Skip stops at (invented: docs/desenho-remake-conforto.md): all but what the player has just asked for, a
+// Digimon that still has food in it, and one more mess on a farm that already has some.
+static bool stops_skip(const core::Event& e, const core::Farm& farm) {
+    switch (e.kind) {
+        case core::EventKind::Ate:
+        case core::EventKind::Cleaned: return false;
+        case core::EventKind::Hungry: return farm.digimon.at(size_t(e.digimon)).satiety <= kSkipSatiety;
+        case core::EventKind::Soiled: return farm.waste.size() <= 1;
+        default: return true;
+    }
+}
+
+void FarmCore::set_time_scale(double value) {
+    time_scale_ = std::isfinite(value) ? std::clamp(value, 0.0, 8.0) : 0.0;
+}
+
+bool FarmCore::skip() {
+    if (!started_ || paused_) return false;
+    skipping_ = true;
+    return true;
+}
+
+void FarmCore::stop_skip() {
+    if (!skipping_) return;
+    skipping_ = false;
+    pending_ = 0.0;
+    emit_signal("skip_ended", "", -1);
+}
+
 void FarmCore::advance(double delta) {
-    if (!started_ || paused_) return;
+    if (!started_ || paused_) {
+        stop_skip();
+        return;
+    }
     // A frame plays at most kMaxMinutesPerFrame; what a long frame (a stall, the computer asleep) brings past that is
     // dropped, so the farm never fast-forwards to catch up.
-    if (std::isfinite(delta) && delta > 0.0) pending_ = std::min(pending_ + delta * minutes_per_second_, kMaxMinutesPerFrame);
+    if (std::isfinite(delta) && delta > 0.0) pending_ = std::min(pending_ + delta * (skipping_ ? kSkipMinutesPerSecond : minutes_per_second_ * time_scale_),
+                            kMaxMinutesPerFrame);
     const double whole = std::floor(pending_);
     if (whole < 1.0) return;
     pending_ -= whole;
     const std::vector<std::string> before = species_now();
     const core::GrowthData* growth = growth_ ? &*growth_ : nullptr;
-    const std::vector<core::Event> events =
-        mail_data_ ? core::play(farm_, uint32_t(whole), growth, *mail_data_, battle_or_none())
-                   : farm_.step(uint32_t(whole), growth);
+    const auto play = [&](uint32_t minutes) {
+        return mail_data_ ? core::play(farm_, minutes, growth, *mail_data_, battle_or_none()) : farm_.step(minutes, growth);
+    };
+    std::vector<core::Event> events;
+    const core::Event* stop = nullptr;
+    if (skipping_) {
+        for (uint32_t i = 0; i < uint32_t(whole) && !stop; i++) {
+            events = play(1);
+            const auto it = std::find_if(events.begin(), events.end(), [&](const core::Event& e) { return stops_skip(e, farm_); });
+            if (it != events.end()) stop = &*it;
+            else if (!events.empty()) emit_events(events, before);
+        }
+        if (!stop) events.clear();
+    } else {
+        events = play(uint32_t(whole));
+    }
+    if (stop) {
+        skipping_ = false;
+        pending_ = 0.0;
+    }
     emit_events(events, before);
     // The autosave: once a day, at its start.
     if (std::any_of(events.begin(), events.end(), [](const core::Event& e) { return e.kind == core::EventKind::DayStarted; }))
         save();
     emit_signal("snapshot_updated", snapshot());
+    if (stop) emit_signal("skip_ended", event_name(stop->kind), stop->digimon);
 }
 
 void FarmCore::_process(double delta) {
@@ -2046,6 +2105,11 @@ void FarmCore::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_species_json"), &FarmCore::get_species_json);
     ClassDB::bind_method(D_METHOD("set_minutes_per_second", "value"), &FarmCore::set_minutes_per_second);
     ClassDB::bind_method(D_METHOD("get_minutes_per_second"), &FarmCore::get_minutes_per_second);
+    ClassDB::bind_method(D_METHOD("set_time_scale", "value"), &FarmCore::set_time_scale);
+    ClassDB::bind_method(D_METHOD("get_time_scale"), &FarmCore::get_time_scale);
+    ClassDB::bind_method(D_METHOD("skip"), &FarmCore::skip);
+    ClassDB::bind_method(D_METHOD("stop_skip"), &FarmCore::stop_skip);
+    ClassDB::bind_method(D_METHOD("skipping"), &FarmCore::skipping);
     ClassDB::bind_method(D_METHOD("set_paused", "value"), &FarmCore::set_paused);
     ClassDB::bind_method(D_METHOD("get_paused"), &FarmCore::get_paused);
     ClassDB::bind_method(D_METHOD("start_new"), &FarmCore::start_new);
@@ -2118,7 +2182,9 @@ void FarmCore::_bind_methods() {
     ClassDB::bind_method(D_METHOD("drop_letter", "index"), &FarmCore::drop_letter);
     ADD_PROPERTY(PropertyInfo(Variant::STRING, "species_json"), "set_species_json", "get_species_json");
     ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "minutes_per_second"), "set_minutes_per_second", "get_minutes_per_second");
+    ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "time_scale"), "set_time_scale", "get_time_scale");
     ADD_PROPERTY(PropertyInfo(Variant::BOOL, "paused"), "set_paused", "get_paused");
+    ADD_SIGNAL(godot::MethodInfo("skip_ended", PropertyInfo(Variant::STRING, "kind"), PropertyInfo(Variant::INT, "digimon")));
     ADD_SIGNAL(godot::MethodInfo("snapshot_updated", PropertyInfo(Variant::DICTIONARY, "snapshot")));
     ADD_SIGNAL(godot::MethodInfo("event", PropertyInfo(Variant::STRING, "kind"), PropertyInfo(Variant::INT, "digimon")));
     ADD_SIGNAL(godot::MethodInfo("letter", PropertyInfo(Variant::STRING, "sender")));

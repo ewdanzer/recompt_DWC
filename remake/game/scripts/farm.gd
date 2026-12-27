@@ -29,6 +29,8 @@ const OVERVIEW_M := 26.5  ## from the field's middle to the camera that shows al
 @onready var shop_menu: ShopMenu = $Hud/ShopMenu
 @onready var cage_menu: CageMenu = $Hud/CageMenu
 @onready var mail_menu: MailMenu = $Hud/MailMenu
+@onready var options_menu: OptionsMenu = $Hud/OptionsMenu
+@onready var clock_bar: ClockBar = $Hud/ClockBar
 
 ## Where the farm comes from: "core" (the remake's rules, the default), "oracle" (the recompiled game: --oracle) or
 ## "offline" (the core standing still, for pictures: --offline). Empty: from the command line.
@@ -42,6 +44,10 @@ var hunt_scene: HuntScene
 var save_dir := ""
 ## The warning the title screen showed about the save; the real load's shows on the farm only when it differs.
 var shown_warning := ""
+## The player's pause: the clock stands until they ask again. It is not kept.
+var held := false
+
+const BUTTON_WIDTH := 184.0
 
 
 func _ready() -> void:
@@ -63,6 +69,15 @@ func _ready() -> void:
 	$Hud/ShopButton.pressed.connect(open_shop)
 	$Hud/MailButton.pressed.connect(open_mail)
 	$Hud/CagesButton.pressed.connect(open_cages)
+	$Hud/OptionsButton.pressed.connect(open_options)
+	for button: Node in $Hud.get_children():
+		if button is Button:
+			button.minimum_size_changed.connect(_lay_buttons)
+	options_menu.leave_asked.connect(leave)
+	clock_bar.slower.connect(change_speed.bind(-1))
+	clock_bar.faster.connect(change_speed.bind(1))
+	clock_bar.hold.connect(hold)
+	clock_bar.skip.connect(skip)
 	mail_menu.challenge_accepted.connect(_on_challenge_accepted)
 	match_menu.battle_started.connect(_on_battle_started)
 	match_menu.replay_started.connect(_on_replay_started)
@@ -88,6 +103,7 @@ func _ready() -> void:
 			_show_whole_farm()
 		status_menu.core = core
 		core.snapshot_updated.connect(_count_letters)
+		core.skip_ended.connect(_on_skip_ended)
 		var warning := Title.warning_text(director.connect_core(core, save_dir))
 		_count_letters(core.snapshot())
 		if not warning.is_empty() and warning != shown_warning:
@@ -115,6 +131,8 @@ func _ready() -> void:
 	$Hud/ShopButton.visible = source != "oracle"
 	$Hud/CagesButton.visible = source != "oracle"
 	$Hud/MailButton.visible = source != "oracle"
+	$Hud/OptionsButton.visible = source != "oracle"
+	clock_bar.visible = source == "core"
 
 
 ## The camera back along its view until all the cages (FarmPlots) are in the picture, with the sharp band as wide. The
@@ -188,6 +206,87 @@ func open_mail(index := -1) -> void:
 	mail_menu.open(core, index)
 
 
+## The row of buttons, from the right corner: each as wide as its text asks, at least BUTTON_WIDTH.
+func _lay_buttons() -> void:
+	var right := -36.0
+	for name: String in ["StatusButton", "FightButton", "HuntButton", "ShopButton", "MailButton", "CagesButton", "OptionsButton"]:
+		var button: Button = $Hud.get_node(name)
+		if not button.visible:
+			continue
+		var width := maxf(BUTTON_WIDTH, button.get_combined_minimum_size().x)
+		button.offset_right = right
+		button.offset_left = right - width
+		right -= width + 16.0
+
+
+## Opens the options over the farm; its clock waits meanwhile.
+func open_options() -> void:
+	if source == "oracle" or _menu_open():
+		return
+	options_menu.open_over(core)
+
+
+## Saves the farm and goes back to the title screen. When it cannot save it stays, and the farm says why.
+func leave() -> void:
+	if not save_dir.is_empty() and not core.save():
+		return
+	set_process(false)  # or it would ask for its own song once more, over the title's
+	var tree := get_tree()
+	var title: Node = load("res://scenes/title.tscn").instantiate()
+	tree.root.add_child(title)
+	tree.current_scene = title
+	queue_free()
+
+
+## The clock's speed, one step of GameSettings.SPEEDS; it also ends the player's pause.
+func change_speed(step: int) -> void:
+	if source != "core" or _menu_open():
+		return
+	held = false
+	core.stop_skip()
+	var i := GameSettings.SPEEDS.find(Settings.clock_speed)
+	Settings.clock_speed = GameSettings.SPEEDS[clampi(i + step, 0, GameSettings.SPEEDS.size() - 1)]
+	Settings.save_settings()
+	Sound.ui("focus")
+
+
+func hold() -> void:
+	if source != "core" or _menu_open():
+		return
+	core.stop_skip()
+	held = not held
+	Sound.ui("focus")
+
+
+## Runs the clock fast until something happens; asked again, it stops there.
+func skip() -> void:
+	if source != "core" or _menu_open():
+		return
+	if core.skipping():
+		core.stop_skip()
+	else:
+		core.skip()
+	Sound.ui("confirm")
+
+
+## Why Skip stopped, when nothing else on the screen says it.
+func _on_skip_ended(kind: String, digimon: int) -> void:
+	var list: Array = director.last_snapshot.get("digimon", [])
+	if kind in ["hungry", "soiled", "woke"] and digimon >= 0 and digimon < list.size():
+		director.show_notice(tr("SKIP_" + kind.to_upper()) % GrowthText.display_name(String(list[digimon].get("name", ""))))
+
+
+## The speed the farm runs at now. With a menu open, at most 1: there one reads and chooses.
+func _run_clock() -> void:
+	if source != "core":
+		return
+	core.time_scale = 0.0 if held else minf(Settings.clock_speed, 1.0) if _menu_open() else Settings.clock_speed
+	if _menu_open():
+		core.stop_skip()
+	clock_bar.show_clock(FarmDirector.day_index(director.last_snapshot) + 1, director.minute_of_day, core.time_scale, held,
+			core.skipping())
+
+
 func _count_letters(s: Dictionary) -> void:
 	var count := int(s.get("mail", {}).get("count", 0))
 	$Hud/MailButton.text = tr("MAIL_BUTTON") if count == 0 else tr("MAIL_BUTTON_N") % count
@@ -202,6 +301,7 @@ func _on_challenge_accepted(offer: Dictionary) -> void:
 ## A letter that opens by itself (the President's) does so once nothing else is on the screen.
 func _process(_delta: float) -> void:
 	_play_song()
+	_run_clock()
 	if source != "core" or _menu_open():
 		return
 	var due := core.mail_due()
@@ -221,7 +321,7 @@ func _play_song() -> void:
 ## A menu over the farm, or a battle or a hunt in its place: one at a time.
 func _menu_open() -> bool:
 	return status_menu.visible or match_menu.visible or gate_menu.visible or shop_menu.visible \
-			or mail_menu.visible or cage_menu.visible or battle_scene != null or hunt_scene != null
+			or mail_menu.visible or cage_menu.visible or options_menu.visible or battle_scene != null or hunt_scene != null
 
 
 ## The sprite sets of `entries` ({species, sprite_base}) that no art pack draws and the cache lacks, extracted now when
@@ -329,6 +429,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("open_mail"):
 		open_mail()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("clock_slower") or event.is_action_pressed("clock_faster"):
+		change_speed(1 if event.is_action_pressed("clock_faster") else -1)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("clock_pause"):
+		hold()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("clock_skip"):
+		skip()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("ui_cancel"):
+		open_options()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var hit := director.sprite_at(event.position)

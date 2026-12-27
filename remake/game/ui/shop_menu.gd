@@ -65,6 +65,7 @@ func open(core: FarmCore) -> void:
 	_was_paused = core.paused
 	core.paused = true
 	visible = true
+	%Hint.text = Settings.say("HINT_SHOP")
 	show_tab("care")
 
 

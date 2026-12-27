@@ -37,8 +37,6 @@ const GROWTH_KINDS := ["home", "deadline", "affinity", "ap", "generation", "stre
 ## The deadline row's label and hint by what the deadline brings (FarmCore's "deadline_outcome").
 const DEADLINE_ROW := {"evolve": ["EVOLVES", "HINT_EVOLVES"], "lose": ["DEADLINE_LOSE", "HINT_DEADLINE_LOSE"],
 		"extend": ["DEADLINE_EXTEND", "HINT_DEADLINE_EXTEND"], "blocked": ["DEADLINE_BLOCKED", "HINT_DEADLINE_BLOCKED"]}
-const STATE_COLORS := {"STATE_HEALTHY": Color(0.55, 0.9, 0.6), "STATE_INJURED": Color(1, 0.75, 0.35),
-		"STATE_SICK": Color(0.85, 0.7, 1), "STATE_NEAR_DEATH": Color(1, 0.45, 0.45)}
 const AFFINITY_SCALE := 20  ## the affinity bars are full at this value, or at the largest one when it is higher
 
 @onready var _panel: PanelContainer = %Panel
@@ -197,7 +195,7 @@ func _fill_values(d: Dictionary) -> void:
 		_values[stat].text = _ranged(int(d.get(stat, 0)), ranges.get(stat))
 	var state := condition(d)
 	_values["state"].text = _state_text(d, state)
-	_values["state"].add_theme_color_override("font_color", STATE_COLORS[state])
+	_values["state"].add_theme_color_override("font_color", Settings.color(state.to_lower()))
 	_values["waste"].text = str(int(d["waste"])) if d.has("waste") else "—"
 	if int(d.get("dirt", 0)) > int(d.get("waste", 0)):
 		_values["waste"].text = tr("WASTE_ROTTEN") % int(d["waste"])
@@ -244,7 +242,7 @@ func _fill_home(d: Dictionary) -> void:
 	elif at.get("liked", false):
 		text += " · " + tr("CAGE_LIKED")
 	_values["home"].text = text
-	_values["home"].modulate = STATE_COLORS["STATE_INJURED"] if not troubles.is_empty() else Color.WHITE
+	_values["home"].modulate = Settings.color("state_injured") if not troubles.is_empty() else Color.WHITE
 	_row_of["home"].set_meta(&"hint", hint)
 
 

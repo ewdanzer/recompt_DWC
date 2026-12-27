@@ -3,7 +3,8 @@ extends Control
 ## The title screen, the main scene: the project's name, Continue (with the save's day and time), New game and Quit,
 ## and a line about what happened to the save (docs/desenho-remake-especies-save.md, "Tela de título").
 ## Controller, keyboard and mouse: up and down walk the buttons (each shows a hint), ui_accept presses one. New game
-## over a save asks first, and keeps that save as the backup. In the browser there is no Quit. Options opens over it.
+## over a save asks first, and keeps that save as the backup. There are three saves (SlotsMenu): Continue opens the last
+## saved, Load any, and New game asks where once there is one. In the browser there is no Quit. Options opens over it.
 ## User argument: --save-dir DIR (the save's folder instead of user://save, for the tests).
 
 ## Emitted when Continue or New game leads to the farm (before the scene changes).
@@ -11,19 +12,28 @@ signal farm_requested
 
 const FARM := "res://scenes/farm.tscn"
 
-## The save's folder: farm.json, farm.bak.json and the copies set aside.
+## The saves' folder, which is the first save's own: farm.json, farm.bak.json and the copies set aside. The others are
+## folders in it (slot_dir).
 static var save_dir := "user://save"
 ## In the browser (OS.has_feature("web")): no Quit. The tests set it.
 static var web := false
 
 ## False in the tests: the title then only touches the save, and does not open the farm.
 var open_farm := true
-## FarmCore.peek's answer for save_dir.
+## FarmCore.peek's answer for the save of Continue; without any, the first slot's.
 var summary := {}
+## The folder of the save the farm opens.
+var farm_dir := ""
+
+var _summaries: Array = []  ## FarmCore.peek's of each slot
+var _new_slot := 1  ## where the confirmed new game goes
+var _picking_new := false  ## the slots are open for a new game
 
 @onready var _name: Label = %Name
 @onready var _warning: Label = %Warning
 @onready var _continue: Button = %Continue
+@onready var _load: Button = %Load
+@onready var _slots: SlotsMenu = %Slots
 @onready var _new_game: Button = %NewGame
 @onready var _options_button: Button = %OptionsButton
 @onready var _options: OptionsMenu = %Options
@@ -40,15 +50,21 @@ func _ready() -> void:
 	if OS.has_feature("web"):
 		web = true
 	_name.text = String(ProjectSettings.get_setting("application/config/name", ""))
+	_load.text = tr("TITLE_LOAD")
 	_new_game.text = tr("TITLE_NEW_GAME")
 	_options_button.text = tr("TITLE_OPTIONS")
 	_quit.text = tr("TITLE_QUIT")
-	for pair in [[_continue, "HINT_CONTINUE"], [_new_game, "HINT_NEW_GAME"],
+	for pair in [[_continue, "HINT_CONTINUE"], [_load, "HINT_LOAD"], [_new_game, "HINT_NEW_GAME"],
 			[_options_button, "HINT_OPTIONS"], [_quit, "HINT_QUIT"]]:
 		var hint: String = pair[1]
 		pair[0].focus_entered.connect(func() -> void: _hint.text = tr(hint))
 	_continue.pressed.connect(_open_farm)
+	_load.pressed.connect(func() -> void:
+		_picking_new = false
+		_slots.open(_summaries, true, _slot_of(farm_dir)))
 	_new_game.pressed.connect(_on_new_game)
+	_slots.chosen.connect(_on_slot)
+	_slots.closed.connect(func() -> void: (_new_game if _picking_new else _load).grab_focus())
 	_options_button.pressed.connect(_options.open)
 	_options.closed.connect(func() -> void: _options_button.grab_focus())
 	_quit.pressed.connect(func() -> void: get_tree().quit())
@@ -56,7 +72,7 @@ func _ready() -> void:
 	_confirm.ok_button_text = tr("TITLE_CONFIRM_OK")
 	_confirm.cancel_button_text = tr("TITLE_CONFIRM_CANCEL")
 	_confirm.confirmed.connect(_on_confirmed)
-	_confirm.canceled.connect(func() -> void: _new_game.grab_focus())
+	_confirm.canceled.connect(func() -> void: _slots.open(_summaries, false, _new_slot))
 	refresh()
 	Sound.prepare()
 	Sound.music("SEQ_N_01")
@@ -65,8 +81,17 @@ func _ready() -> void:
 ## Reads the save again (peek: nothing is copied or changed) and lays the screen out for it.
 func refresh() -> void:
 	var core := FarmCore.new()
-	summary = core.peek(save_dir)
+	_summaries = range(1, SlotsMenu.COUNT + 1).map(func(slot: int) -> Dictionary: return core.peek(slot_dir(slot, save_dir)))
 	core.free()
+	var last := 1
+	for slot in range(2, SlotsMenu.COUNT + 1):  # saved_at is an ISO date: the later one is the greater text
+		var s: Dictionary = _summaries[slot - 1]
+		var best: Dictionary = _summaries[last - 1]
+		if SlotsMenu.holds(s) and (not SlotsMenu.holds(best) or String(s["saved_at"]) > String(best["saved_at"])):
+			last = slot
+	summary = _summaries[last - 1]
+	farm_dir = slot_dir(last, save_dir)
+	_load.visible = _summaries.any(func(s: Dictionary) -> bool: return String(s.get("outcome", "new_game")) != "new_game")
 	_continue.visible = has_save()
 	if has_save():
 		var minute := int(summary.get("minute_of_day", 0))
@@ -77,7 +102,7 @@ func refresh() -> void:
 	_warning.visible = not warning.is_empty()
 	# Up and down walk the shown buttons round.
 	var shown: Array[Button] = []
-	for button: Button in [_continue, _new_game, _options_button, _quit]:
+	for button: Button in [_continue, _load, _new_game, _options_button, _quit]:
 		if button.visible:
 			shown.append(button)
 	for i in shown.size():
@@ -88,7 +113,19 @@ func refresh() -> void:
 
 ## True when there is a save to go back to (the main one, migrated or edited, or the backup).
 func has_save() -> bool:
-	return String(summary.get("outcome", "new_game")) not in ["new_game", "both_broken"]
+	return SlotsMenu.holds(summary)
+
+
+## The folder of slot 1 to 3 among the saves of `root`: the first is `root` itself, where the only save used to be.
+static func slot_dir(slot: int, root: String) -> String:
+	return root if slot == 1 else root.path_join("slot_%d" % slot)
+
+
+func _slot_of(dir: String) -> int:
+	for slot in range(1, SlotsMenu.COUNT + 1):
+		if slot_dir(slot, save_dir) == dir:
+			return slot
+	return 1
 
 
 ## The line about the save for a FarmCore.start or peek answer; "" when there is nothing to say.
@@ -106,8 +143,26 @@ static func warning_text(answer: Dictionary) -> String:
 
 func _on_new_game() -> void:
 	if not has_save():
+		farm_dir = save_dir
 		_open_farm()  # nothing to keep (a broken save is set aside by the farm's start)
 		return
+	_picking_new = true
+	var free := 1
+	for slot in range(SlotsMenu.COUNT, 0, -1):
+		if not SlotsMenu.holds(_summaries[slot - 1]):
+			free = slot
+	_slots.open(_summaries, false, free)
+
+
+## A slot chosen, to load or for the new game: over a save it asks first.
+func _on_slot(slot: int) -> void:
+	if _slots.is_loading() or not SlotsMenu.holds(_summaries[slot - 1]):
+		farm_dir = slot_dir(slot, save_dir)
+		_warning.text = warning_text(_summaries[slot - 1])
+		_warning.visible = not _warning.text.is_empty()
+		_open_farm()
+		return
+	_new_slot = slot
 	_confirm.popup_centered()
 	_confirm.get_cancel_button().grab_focus()
 
@@ -115,8 +170,10 @@ func _on_new_game() -> void:
 ## New game over a save: the save becomes the backup, the new game's farm is saved, and the farm loads it.
 func _on_confirmed() -> void:
 	var core := FarmCore.new()
-	core.start_new_game(save_dir)
+	farm_dir = slot_dir(_new_slot, save_dir)
+	core.start_new_game(farm_dir)
 	core.free()
+	_warning.visible = false
 	_open_farm()
 
 
@@ -125,7 +182,7 @@ func _open_farm() -> void:
 	if not open_farm:
 		return
 	var farm: Node = load(FARM).instantiate()
-	farm.save_dir = save_dir
+	farm.save_dir = farm_dir
 	farm.shown_warning = _warning.text if _warning.visible else ""
 	var tree := get_tree()
 	tree.root.add_child(farm)

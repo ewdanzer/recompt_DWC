@@ -1,10 +1,15 @@
 class_name OptionsMenu
 extends Control
-## The options, over the title (docs/desenho-remake-som.md): the volumes, the mute and, when there is no sound, why.
-## Controller, keyboard and mouse: up and down walk the lines, left and right change a volume, ui_accept turns the mute;
+## The options, over the title or the farm (docs/desenho-remake-som.md, docs/desenho-remake-conforto.md): the volumes,
+## the mute and, when there is no sound, why; the size of the text, the safe colours, the controls' page; and, on the
+## farm, the way back to the title.
+## Controller, keyboard and mouse: up and down walk the lines, left and right change a volume or the text, ui_accept
+## turns what turns;
 ## ui_cancel or Back closes, and what changed is kept.
 
 signal closed
+## The player chose to go to the title (farm.gd saves first).
+signal leave_asked
 
 const PROBLEMS := {"loading": "SOUND_LOADING", "no_rom": "SOUND_NO_ROM", "failed": "SOUND_FAILED",
 		"damaged": "SOUND_DAMAGED", "no_output": "SOUND_NO_OUTPUT"}
@@ -13,9 +18,19 @@ const PROBLEMS := {"loading": "SOUND_LOADING", "no_rom": "SOUND_NO_ROM", "failed
 @onready var _hint: Label = %Hint
 @onready var _mute: CheckButton = %Mute
 @onready var _back: Button = %Back
+@onready var _text: Button = %TextSize
+@onready var _colors: CheckButton = %Colors
+@onready var _controls_button: Button = %ControlsButton
+@onready var _controls: ControlsMenu = %Controls
+@onready var _leave: Button = %Leave
 @onready var _sliders := {"general": %General, "music": %Music, "effects": %Effects}
 @onready var _labels := {"general": %GeneralLabel, "music": %MusicLabel, "effects": %EffectsLabel}
 @onready var _values := {"general": %GeneralValue, "music": %MusicValue, "effects": %EffectsValue}
+
+
+var _core: FarmCore  ## the farm behind it; null over the title
+var _was_paused := false
+var _ring: Array[Control] = []  ## the lines, from top to bottom
 
 
 func _ready() -> void:
@@ -34,13 +49,23 @@ func _ready() -> void:
 		_mark(bus, false)
 		ring.append(slider)
 	_mute.toggled.connect(func(on: bool) -> void: Sound.muted = on)
-	_mute.focus_entered.connect(func() -> void: _hint.text = tr("HINT_MUTE"))
+	_mute.focus_entered.connect(func() -> void: _hint.text = Settings.say("HINT_MUTE"))
 	_back.pressed.connect(close)
 	_back.focus_entered.connect(func() -> void: _hint.text = tr("HINT_BACK"))
-	ring.append_array([_mute, _back])
-	for i in ring.size():
-		ring[i].focus_neighbor_top = ring[i].get_path_to(ring[i - 1])
-		ring[i].focus_neighbor_bottom = ring[i].get_path_to(ring[(i + 1) % ring.size()])
+	_text.pressed.connect(_step_text.bind(1, true))
+	_text.gui_input.connect(_on_text_input)
+	_colors.text = tr("OPTIONS_COLORS")
+	_colors.toggled.connect(func(on: bool) -> void: Settings.safe_colors = on)
+	_controls_button.text = tr("OPTIONS_CONTROLS")
+	_controls_button.pressed.connect(_controls.open)
+	_controls.closed.connect(func() -> void: _controls_button.grab_focus())
+	_leave.text = tr("OPTIONS_LEAVE")
+	_leave.pressed.connect(_on_leave)
+	for pair: Array in [[_text, "HINT_TEXT"], [_colors, "HINT_COLORS"], [_controls_button, "HINT_CONTROLS"],
+			[_leave, "HINT_LEAVE"]]:
+		(pair[0] as Control).focus_entered.connect(func() -> void: _hint.text = tr(pair[1]))
+	ring.append_array([_mute, _text, _colors, _controls_button, _leave, _back])
+	_ring = ring
 
 
 ## The line in focus, by an arrow and its colour: a slider alone hardly shows it.
@@ -55,15 +80,31 @@ func _mark(bus: String, on: bool) -> void:
 
 func open() -> void:
 	visible = true
+	_leave.visible = _core != null
+	var walked := _ring.filter(func(c: Control) -> bool: return c.visible)
+	for i in walked.size():
+		walked[i].focus_neighbor_top = walked[i].get_path_to(walked[i - 1])
+		walked[i].focus_neighbor_bottom = walked[i].get_path_to(walked[(i + 1) % walked.size()])
 	refresh()
 	(_sliders["general"] as Control).grab_focus()
+
+
+## Over `core`'s farm: its clock waits until close.
+func open_over(core: FarmCore) -> void:
+	_core = core
+	_was_paused = core.paused
+	core.paused = true
+	open()
 
 
 func close() -> void:
 	if not visible:
 		return
 	visible = false
+	if _core != null:
+		_core.paused = _was_paused
 	Sound.save_settings()
+	Settings.save_settings()
 	closed.emit()
 
 
@@ -73,6 +114,8 @@ func refresh() -> void:
 		(_sliders[bus] as HSlider).set_value_no_signal(roundf(Sound.volume(bus) * 100.0))
 		(_values[bus] as Label).text = "%d %%" % roundi(Sound.volume(bus) * 100.0)
 	_mute.set_pressed_no_signal(Sound.muted)
+	_text.text = "%s: %s" % [tr("OPTIONS_TEXT"), tr("TEXT_SIZE_%d" % Settings.text_size)]
+	_colors.set_pressed_no_signal(Settings.safe_colors)
 	_problem.text = tr(PROBLEMS[Sound.problem]) if PROBLEMS.has(Sound.problem) else ""
 	_problem.visible = not _problem.text.is_empty()
 
@@ -80,7 +123,7 @@ func refresh() -> void:
 ## The texts on the screen: what the player reads.
 func shown() -> Dictionary:
 	return {"values": _values.values().map(func(l: Label) -> String: return l.text), "muted": _mute.button_pressed,
-		"problem": _problem.text, "hint": _hint.text}
+		"text": _text.text, "colors": _colors.button_pressed, "leave": _leave.visible, "problem": _problem.text, "hint": _hint.text}
 
 
 func _on_volume(value: float, bus: String) -> void:
@@ -89,12 +132,32 @@ func _on_volume(value: float, bus: String) -> void:
 	refresh()
 
 
+## The next size (`around`: from the last to the first), or the one before.
+func _step_text(step: int, around := false) -> void:
+	var sizes := GameSettings.TEXT_SCALES.size()
+	Settings.text_size = posmod(Settings.text_size + step, sizes) if around else Settings.text_size + step
+	refresh()
+
+
+func _on_text_input(event: InputEvent) -> void:
+	for way: Array in [["ui_left", -1], ["ui_right", 1]]:
+		if event.is_action_pressed(way[0]):
+			_step_text(way[1])
+			Sound.ui("focus")
+			_text.accept_event()
+
+
+func _on_leave() -> void:
+	close()
+	leave_asked.emit()
+
+
 func _process(_delta: float) -> void:
 	if visible:
 		refresh()
 
 
 func _input(event: InputEvent) -> void:
-	if visible and event.is_action_pressed("ui_cancel"):
+	if visible and not _controls.visible and event.is_action_pressed("ui_cancel"):
 		close()
 		get_viewport().set_input_as_handled()

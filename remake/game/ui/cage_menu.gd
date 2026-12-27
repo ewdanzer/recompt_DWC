@@ -4,7 +4,7 @@ extends Control
 ## what the chosen one is, the farm's Digimon (choosing one moves it there) and storing it or putting it on the farm.
 ## The farm's clock waits while it is open.
 ## Controller and keyboard: up and down walk the cages, right goes to the Digimon and the buttons, left back to the
-## cages, A (ui_accept) does what the button says, B (ui_cancel) or open_cages closes. With the mouse, a cage is chosen
+## cages, A (ui_accept) does what the button says, B (ui_cancel) closes. With the mouse, a cage is chosen
 ## as the pointer passes.
 
 signal closed
@@ -106,7 +106,7 @@ func place_or_store() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if visible and (event.is_action_pressed("ui_cancel") or event.is_action_pressed("open_cages")):
+	if visible and event.is_action_pressed("ui_cancel"):
 		close()
 		get_viewport().set_input_as_handled()
 

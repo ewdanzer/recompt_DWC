@@ -323,7 +323,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if hunt == null or not _ended.is_empty() or _fight != null:
 		return
 	if _menu.visible:
-		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("hunt_menu"):
+		if event.is_action_pressed("ui_cancel") \
+				or (event.is_action_pressed("hunt_menu") and not event.is_action_pressed("ui_accept")):
 			answer_menu(false)
 			get_viewport().set_input_as_handled()
 		return
@@ -1079,6 +1080,7 @@ func _update_hud() -> void:
 		_action_label.visible = not String(act[1]).is_empty()
 		_info.text = "\n".join(_info_lines())
 		_info.visible = not _info.text.is_empty()
+	$Hud/Kit/KitHint.text = Settings.say("HINT_HUNT_ITEM")
 	for i in _kit.size():
 		var item: Label = _kit_slots.get_child(i)
 		item.text = "%s%s × %d" % ["▶ " if i == _kit_slot else "", String(_kit[i]["name"]), int(_kit[i]["held"])]
@@ -1099,9 +1101,9 @@ func _update_hud() -> void:
 	elif _fuse > 0.0:
 		_hint.text = tr("HUNT_FUSE")
 	elif act[0] == "fight":
-		_hint.text = tr("HINT_HUNT_FIGHT")
+		_hint.text = Settings.say("HINT_HUNT_FIGHT")
 	elif act[0] == "scan":
-		_hint.text = tr("HINT_HUNT_SCAN")
+		_hint.text = Settings.say("HINT_HUNT_SCAN")
 	else:
 		_hint.text = tr("HINT_HUNT_WALK")
 

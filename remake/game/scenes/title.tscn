@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/title.gd" id="1"]
 [ext_resource type="PackedScene" path="res://ui/options_menu.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://ui/slots_menu.tscn" id="3"]
 
 [node name="Title" type="Control"]
 layout_mode = 3
@@ -30,9 +31,9 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -360.0
-offset_top = -240.0
+offset_top = -280.0
 offset_right = 360.0
-offset_bottom = 240.0
+offset_bottom = 280.0
 grow_horizontal = 2
 grow_vertical = 2
 
@@ -64,6 +65,11 @@ custom_minimum_size = Vector2(0, 64)
 layout_mode = 2
 text = "TITLE_CONTINUE"
 
+[node name="Load" type="Button" parent="Panel/Column/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+
 [node name="NewGame" type="Button" parent="Panel/Column/Buttons"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 64)
@@ -93,6 +99,11 @@ autowrap_mode = 3
 unique_name_in_owner = true
 
 [node name="Options" parent="." instance=ExtResource("2")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+
+[node name="Slots" parent="." instance=ExtResource("3")]
 unique_name_in_owner = true
 visible = false
 layout_mode = 1

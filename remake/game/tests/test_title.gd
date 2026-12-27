@@ -91,12 +91,13 @@ func test_new_game_over_a_save_asks_first() -> bool:
 	title.farm_requested.connect(func() -> void: opened.append(true))
 	var confirm: ConfirmationDialog = title.get_node("%Confirm")
 	title.get_node("%NewGame").pressed.emit()
+	title.get_node("%Slots").choose(1)
 	var ok: bool = confirm.visible and opened.is_empty()
 	confirm.get_cancel_button().pressed.emit()
 	await _tree().process_frame  # the dialog hides itself deferred
 	ok = ok and not confirm.visible and opened.is_empty() and Files._read(dir.path_join("farm.json")) == old
 	ok = ok and not FileAccess.file_exists(dir.path_join("farm.bak.json"))
-	title.get_node("%NewGame").pressed.emit()
+	title.get_node("%Slots").choose(1)
 	confirm.get_ok_button().pressed.emit()
 	var saved: Variant = JSON.parse_string(Files._read(dir.path_join("farm.json")))
 	ok = ok and opened.size() == 1 and Files._read(dir.path_join("farm.bak.json")) == old

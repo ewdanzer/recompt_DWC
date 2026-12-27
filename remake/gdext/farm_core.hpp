@@ -43,13 +43,21 @@ public:
     godot::String get_species_json() const { return species_json_; }
     void set_minutes_per_second(double value) { minutes_per_second_ = value > 0.0 ? value : 0.0; }
     double get_minutes_per_second() const { return minutes_per_second_; }
+    // The player's speed over minutes_per_second (0 to 8; 0 stops the farm). The hunt's own clock does not follow it.
+    void set_time_scale(double value);
+    double get_time_scale() const { return time_scale_; }
+    // Runs fast, whatever time_scale says, to the exact minute of the next thing worth a look (stops_skip), and tells
+    // it in skip_ended(kind, digimon). Pausing the farm or stop_skip() ends it with the kind "". False when it cannot.
+    bool skip();
+    void stop_skip();
+    bool skipping() const { return skipping_; }
     void set_paused(bool value) { paused_ = value; }
     bool get_paused() const { return paused_; }
 
     void start_new();                    // the new game's farm (remake/data/remake/new_game.json), no save
     // The load table over save_dir's farm.json and farm.bak.json; sets aside what it is told to, then plays. Returns
     // {"outcome": "new_game"|"loaded"|"loaded_edited"|"migrated"|"restored_backup"|"both_broken", "saved_at",
-    // "day" (from 1), "minute_of_day"}. From then on save() and the autosave write to save_dir.
+    // "day" (from 1), "minute_of_day", "money", "species" (the Digimon's IDs)}. From then on save() and the autosave write to save_dir.
     godot::Dictionary start(const godot::String& save_dir);
     godot::Dictionary peek(const godot::String& save_dir);  // start's summary, touching nothing; {"outcome": "new_game"}
     bool save();  // farm.json.tmp, then farm.json -> farm.bak.json, then .tmp -> farm.json; false without a save_dir
@@ -310,6 +318,8 @@ private:
     godot::String last_error_;
     godot::String save_dir_;  // "" when the farm does not save (tests, --offline)
     double minutes_per_second_ = 4.8;  // 12.5 frames a minute at 60 frames a second, as the original
+    double time_scale_ = 1.0;
+    bool skipping_ = false;
     bool paused_ = false;
     bool started_ = false;
     double pending_ = 0.0;  // minutes due and not played yet (the fraction); at most 60

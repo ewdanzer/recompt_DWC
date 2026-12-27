@@ -573,6 +573,12 @@ if(YDIE_BUILD_TESTS AND DWC_GODOT)
                    "${DWC_REMAKE_PROJECT}" "${CMAKE_BINARY_DIR}/remake/cage-acceptance")
   set_tests_properties(remake_cage_acceptance PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 300
                        RUN_SERIAL ON SKIP_RETURN_CODE 77 LABELS display)
+  # The clock, the controls, the saves, the text and the colours end to end (docs/plano-remake-conforto.md, task 7).
+  add_test(NAME remake_comfort_acceptance
+           COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/comfort_acceptance.py" "${DWC_GODOT}"
+                   "${DWC_REMAKE_PROJECT}" "${CMAKE_BINARY_DIR}/remake/comfort-acceptance")
+  set_tests_properties(remake_comfort_acceptance PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 240
+                       RUN_SERIAL ON SKIP_RETURN_CODE 77 LABELS display)
   # The sound end to end on the ROM's own sounds, without playing it aloud (docs/plano-remake-som.md, task 7).
   if(TARGET remake-extract)
     add_test(NAME remake_sound_acceptance

@@ -1,0 +1,179 @@
+extends RefCounted
+## The player's comfort settings (GameSettings, the autoload Settings; docs/desenho-remake-conforto.md): what is kept,
+## a strange file, and the controls. The file is this test's own; the autoload is left as it was.
+
+const PATH := "user://test_settings.cfg"
+
+
+func _fresh(text := "") -> GameSettings:
+	if FileAccess.file_exists(PATH):
+		DirAccess.remove_absolute(PATH)
+	if not text.is_empty():
+		var f := FileAccess.open(PATH, FileAccess.WRITE)
+		f.store_string(text)
+		f.close()
+	Settings.settings_path = PATH
+	Settings.load_settings()
+	return Settings
+
+
+func _done(ok: bool) -> bool:
+	if FileAccess.file_exists(PATH):
+		DirAccess.remove_absolute(PATH)
+	Settings.settings_path = ""
+	Settings.load_settings()
+	Settings.uses_pad = false
+	return ok
+
+
+static func key(code: Key) -> InputEventKey:
+	var e := InputEventKey.new()
+	e.keycode = code
+	e.pressed = true
+	return e
+
+
+static func button(index: JoyButton) -> InputEventJoypadButton:
+	var e := InputEventJoypadButton.new()
+	e.button_index = index
+	e.pressed = true
+	return e
+
+
+func test_the_tests_do_not_read_the_players_file() -> bool:
+	return Settings.settings_path == "" and GameSettings.default_path() == ""
+
+
+func test_the_defaults_share_no_key() -> bool:
+	var s := _fresh()
+	if not s.conflicts().is_empty():
+		print(s.conflicts())
+	return _done(s.conflicts().is_empty() and s.clock_speed == 1.0 and s.text_size == 0 and not s.safe_colors)
+
+
+func test_a_key_goes_to_an_action() -> bool:
+	var s := _fresh()
+	var ok := s.assign("open_shop", key(KEY_B)) == "" and s.shown("open_shop", false) == "B" \
+			and s.shown("open_shop", true) == "Start"
+	ok = ok and key(KEY_B).is_action("open_shop") and not key(KEY_L).is_action("open_shop")
+	ok = ok and s.assign("ui_cancel", key(KEY_BACKSPACE)) == "" and key(KEY_ESCAPE).is_action("ui_cancel")
+	ok = ok and s.assign("hunt_left", key(KEY_J)) == "" and key(KEY_LEFT).is_action("hunt_left")
+	s.restore_controls()
+	return _done(ok and s.shown("open_shop", false) == "L" and not key(KEY_J).is_action("hunt_left"))
+
+
+func test_a_key_in_use_is_swapped_on_the_same_screen_only() -> bool:
+	var s := _fresh()
+	var ok := s.assign("open_shop", key(KEY_F)) == ""  # open_match's
+	ok = ok and s.shown("open_shop", false) == "F" and s.shown("open_match", false) == "L"
+	ok = ok and s.shown("hunt_use", false) == "F"  # another screen
+	ok = ok and s.assign("hunt_kit", key(KEY_Q)) == "" and s.shown("hunt_target", false) == "R / E"
+	ok = ok and s.assign("ui_accept", button(JOY_BUTTON_B)) == "" and s.shown("ui_cancel", true) == "A" \
+			and s.shown("hunt_act", true) == "B / R2"  # going back works in the hunt too
+	return _done(ok and s.conflicts().is_empty())
+
+
+func test_what_walks_and_goes_back_is_fixed() -> bool:
+	var s := _fresh()
+	var ok := s.assign("open_shop", key(KEY_ESCAPE)) == "fixed" and s.assign("sheet_next", key(KEY_LEFT)) == "fixed" \
+			and s.assign("hunt_use", button(JOY_BUTTON_DPAD_UP)) == "fixed" \
+			and s.assign("hunt_left", button(JOY_BUTTON_X)) == "fixed"
+	ok = ok and s.assign("clock_skip", button(JOY_BUTTON_RIGHT_STICK)) == "" \
+			and s.assign("clock_skip", button(JOY_BUTTON_DPAD_UP)) == ""  # the farm does not walk
+	return _done(ok and s.conflicts().is_empty())
+
+
+## Every key on every action, one after the other: never two on a screen, never an action with none.
+func test_no_order_of_changes_leaves_an_action_without_a_key() -> bool:
+	var s := _fresh()
+	var had := {}
+	for action: String in GameSettings.ACTIONS:
+		had[action] = s.shown(action, true) != "—"
+	var ok := true
+	for action: String in GameSettings.ACTIONS:
+		for code in [KEY_E, KEY_Q, KEY_SPACE, KEY_F, KEY_TAB, KEY_R, KEY_M]:
+			s.assign(action, key(code))
+		for index in [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_Y, JOY_BUTTON_LEFT_SHOULDER]:
+			s.assign(action, button(index))
+		ok = ok and s.conflicts().is_empty()
+	for action: String in GameSettings.ACTIONS:
+		ok = ok and s.shown(action, false) != "—" and (s.shown(action, true) != "—" or not had[action])
+	return _done(ok)
+
+
+func test_it_is_kept_beside_the_sound() -> bool:
+	var s := _fresh("[sound]\ngeneral=0.4\n")
+	s.clock_speed = 4.0
+	s.text_size = 2
+	s.safe_colors = true
+	s.assign("open_shop", key(KEY_B))
+	s.assign("hunt_act", button(JOY_BUTTON_X))
+	s.save_settings()
+	var sound := SoundPlayer.new()
+	sound.settings_path = PATH
+	(Engine.get_main_loop() as SceneTree).root.add_child(sound)
+	sound.set_volume("music", 0.5)
+	sound.save_settings()
+	var ok := is_equal_approx(sound.volume("general"), 0.4)
+	sound.free()
+	Sound.load_settings()
+	s.restore_controls()
+	s.load_settings()
+	ok = ok and s.clock_speed == 4.0 and s.text_size == 2 and s.safe_colors and s.shown("open_shop", false) == "B" \
+			and s.shown("hunt_act", true) == "X" and s.shown("hunt_use", true) != "X"
+	return _done(ok)
+
+
+func test_a_strange_file_is_the_default() -> bool:
+	var ok := true
+	for text in ["[comfort]\nclock_speed=\"x\"\ntext_size=99\nsafe_colors=3\n", "[comfort]\nclock_speed=1e9\ntext_size=-4\n",
+			"[controls]\nui_accept_key=[]\nui_accept_pad=[\"b99\", \"a77\", 5]\nui_cancel_pad=\"b1\"\nopen_shop_key=[-1, \"b2\", null]\n",
+			"[controls]\nopen_shop_key=[70]\n", "[controls]\nui_cancel_pad=[\"b0\"]\n"]:
+		var s := _fresh(text)
+		ok = ok and s.clock_speed == 1.0 and s.text_size in [0, 2] and s.shown("ui_accept", true) == "A" \
+				and s.shown("ui_cancel", true) == "B" and s.shown("open_shop", false) == "L" and s.conflicts().is_empty()
+	return _done(ok)
+
+
+func test_the_hints_name_the_button_of_now() -> bool:
+	var s := _fresh()
+	var locale := TranslationServer.get_locale()
+	TranslationServer.set_locale("en")
+	var ok := s.say("HINT_KIT") == "Enter: put in or take out of the kit. Esc: back."
+	s._input(button(JOY_BUTTON_X))
+	ok = ok and s.say("HINT_KIT") == "A: put in or take out of the kit. B: back."
+	s.assign("ui_accept", button(JOY_BUTTON_X))
+	ok = ok and s.say("HINT_KIT") == "X: put in or take out of the kit. B: back."
+	s._input(key(KEY_A))
+	ok = ok and s.say("HINT_KIT").begins_with("Enter:")
+	TranslationServer.set_locale(locale)
+	return _done(ok)
+
+
+static func trigger(axis: JoyAxis) -> InputEventJoypadMotion:
+	var e := InputEventJoypadMotion.new()
+	e.axis = axis
+	e.axis_value = 1.0
+	return e
+
+
+## A trigger says "pressed" again at every bit it moves: only what the hunt reads as held may have it.
+func test_a_trigger_only_goes_to_what_is_held() -> bool:
+	var s := _fresh()
+	var ok := true
+	for action: String in GameSettings.ACTIONS:
+		var held: bool = action in ["hunt_act", "hunt_target", "hunt_use", "hunt_kit"]
+		ok = ok and s.assign(action, trigger(JOY_AXIS_TRIGGER_LEFT)) == ("" if held else "trigger")
+	s.restore_controls()
+	ok = ok and s.assign("hunt_act", trigger(JOY_AXIS_TRIGGER_RIGHT)) == ""
+	s.assign("hunt_act", button(JOY_BUTTON_B))  # ui_cancel's: it must not get the trigger in exchange
+	ok = ok and not s.shown("ui_cancel", true).contains("R2") and s.shown("ui_cancel", true) != "—"
+	_fresh("[controls]\nui_cancel_pad=[\"a5\"]\n")
+	ok = ok and s.shown("ui_cancel", true) == "B"
+	return _done(ok)
+
+
+func test_confirm_never_shares_a_button_in_a_battle() -> bool:
+	var s := _fresh()
+	var ok := s.assign("battle_speed", button(JOY_BUTTON_A)) == "" and s.shown("ui_accept", true) != "A"
+	return _done(ok and s.conflicts().is_empty())

@@ -249,14 +249,14 @@ ROUND_WON,"Round won! TP came back a little, and HP fills up for the next battle
 ROUND_NEXT_FOE,Next opponent: %s,Próximo adversário: %s
 ROUND_NEXT,Next round,Próxima rodada
 ROUND_GIVE_UP,Give up,Desistir
-HINT_ROUND,"A: the next round. Giving up ends the event, without the prize","A: a próxima rodada. Desistir encerra o evento, sem o prêmio"
+HINT_ROUND,"{ui_accept}: the next round. Giving up ends the event, without the prize","{ui_accept}: a próxima rodada. Desistir encerra o evento, sem o prêmio"
 RESULT_ELIMINATED,Eliminated,Eliminado
 RESULT_QUALIFIED_PRELIMINARIES,Qualified for the preliminaries!,Classificado para as eliminatórias!
 RESULT_QUALIFIED_CHAMPIONSHIP,Qualified for the championship!,Classificado para o campeonato!
 RESULT_CHAMPION,Digimon Champion!,Campeão Digimon!
 FINALE_CONGRATULATIONS,Congratulations!,Parabéns!
 FINALE_CHAMPIONS,The champions of the Digimon World Championship,Os campeões do Digimon World Championship
-FINALE_SKIP,A: skip,A: pular
+FINALE_SKIP,{ui_accept}: skip,{ui_accept}: pular
 SHEET_COUNT,%d of %d,%d de %d
 HUNT_BUTTON,Hunt,Caçar
 GATE_TITLE,Gates,Portões
@@ -274,10 +274,10 @@ HUNT_NO_MONEY,Not enough bits,Bits insuficientes
 HUNT_NO_PARTNER,None of your Digimon can fight now,Nenhum dos seus Digimon pode lutar agora
 GATE_PARTNER,Partner: %s,Parceiro: %s
 GATE_NO_PARTNER,Partner: none,Parceiro: nenhum
-HINT_GATE_PARTNER,A: the next partner.,A: troca o parceiro.
+HINT_GATE_PARTNER,{ui_accept}: the next partner.,{ui_accept}: troca o parceiro.
 HUNT_TOO_LATE,No time to hunt today,Não dá tempo de caçar hoje
 HUNT_BUSY,A battle or a hunt is under way,Já há uma luta ou uma caça em andamento
-HINT_GATE,A: enter the gate.,A: entra no portão.
+HINT_GATE,{ui_accept}: enter the gate.,{ui_accept}: entra no portão.
 YES,Yes,Sim
 NO,No,Não
 HUNT_END_ASK,End the hunt?,Encerrar a caça?
@@ -295,8 +295,8 @@ HUNT_PARTNER_REST,Your partner needs to rest,Seu parceiro precisa descansar
 HUNT_PARTNER_TP,TP %d/%d,TP %d/%d
 HUNT_DOWN,Down,Caído
 HINT_HUNT_WALK,Walk up to a wild Digimon.,Ande até um Digimon selvagem.
-HINT_HUNT_FIGHT,A: fight it. L/R change the target.,A: lutar. L/R trocam de alvo.
-HINT_HUNT_SCAN,A: scan it to the card.,A: escanear para o cartão.
+HINT_HUNT_FIGHT,{hunt_act}: fight it. {hunt_target}: another target.,{hunt_act}: lutar. {hunt_target}: outro alvo.
+HINT_HUNT_SCAN,{hunt_act}: scan it to the card.,{hunt_act}: escanear para o cartão.
 HINT_HUNT_SCANNING,Scanning...,Escaneando...
 HUNT_END_TITLE,The card,O cartão
 HUNT_END_KEEP,Keep,Manter
@@ -306,7 +306,7 @@ HUNT_END_CAPACITY,Farm: %d/%d G,Fazenda: %d/%d G
 HUNT_END_TOO_MANY,Let Digimon go until they fit,Solte Digimon até caber
 HUNT_END_EMPTY,No Digimon caught,Nenhum Digimon capturado
 HUNT_END_MINUTES,%d min of hunting,%d min de caça
-HINT_HUNT_END,A: keep or let go. Back goes home.,A: manter ou soltar. Voltar leva à fazenda.
+HINT_HUNT_END,{ui_accept}: keep or let go. Back goes home.,{ui_accept}: manter ou soltar. Voltar leva à fazenda.
 MATCH_PRACTICE,Practice Battle,Luta de treino
 MATCH_PRACTICE_LINE,Your Digimon in two teams · no prize,Os seus em dois times · sem prêmio
 PRACTICE_BLUE,Blue,Azul
@@ -315,8 +315,8 @@ PRACTICE_OUT,Out,Fora
 PRACTICE_TEAMS,Blue: %s · Red: %s,Azul: %s · Vermelho: %s
 PRACTICE_NO_TEAM,Each team needs a Digimon that can fight,Cada time precisa de um Digimon que possa lutar
 ENTRY_NO_SUCH_FIELD,No such field,Esse campo não existe
-HINT_PRACTICE_TEAM,"A: Blue, Red or out · you lead Blue","A: Azul, Vermelho ou fora · você comanda o Azul"
-HINT_PRACTICE_FIELD,"A: next field · ▲ favored, ▼ hindered","A: próximo campo · ▲ favorece, ▼ atrapalha"
+HINT_PRACTICE_TEAM,"{ui_accept}: Blue, Red or out · you lead Blue","{ui_accept}: Azul, Vermelho ou fora · você comanda o Azul"
+HINT_PRACTICE_FIELD,"{ui_accept}: next field · ▲ favored, ▼ hindered","{ui_accept}: próximo campo · ▲ favorece, ▼ atrapalha"
 RESULT_BLUE_WINS,Blue wins!,Azul venceu!
 RESULT_RED_WINS,Red wins!,Vermelho venceu!
 SHOP_BUTTON,Shop,Loja
@@ -344,13 +344,13 @@ SHOP_FULL,You can't carry any more of this item,Você não pode carregar mais de
 SHOP_ALREADY,You already have this,Você já tem este item
 SHOP_BOUGHT,Bought: %d × %s,Comprado: %d × %s
 SHOP_BUY,Buy,Comprar
-HINT_SHOP,A: buy. Left/right: quantity. L/R: tabs. B: close.,A: comprar. Esquerda/direita: quantidade. L/R: abas. B: fechar.
+HINT_SHOP,{ui_accept}: buy. Left/right: quantity. {sheet_prev}/{sheet_next}: tabs. {ui_cancel}: close.,{ui_accept}: comprar. Esquerda/direita: quantidade. {sheet_prev}/{sheet_next}: abas. {ui_cancel}: fechar.
 KIT_BUTTON,Kit %d/%d,Kit %d/%d
 KIT_TITLE,Hunt kit,Kit da caça
 KIT_NONE,No items: buy some in the shop's Hunt tab,Sem itens: compre na aba Caça da loja
 KIT_FULL,The kit has %d slots,O kit tem %d espaços
-HINT_KIT,A: put in or take out of the kit. B: back.,A: pôr no kit ou tirar. B: voltar.
-HINT_GATE_KIT,A: choose the items to carry.,A: escolher os itens que vão junto.
+HINT_KIT,{ui_accept}: put in or take out of the kit. {ui_cancel}: back.,{ui_accept}: pôr no kit ou tirar. {ui_cancel}: voltar.
+HINT_GATE_KIT,{ui_accept}: choose the items to carry.,{ui_accept}: escolher os itens que vão junto.
 ITEM_FOOD,Feeds a Digimon on the farm.,Alimenta um Digimon na fazenda.
 ITEM_PROTEIN,Feeds a Digimon and makes it stronger at the start of its next battle that day.,Alimenta um Digimon e o deixa mais forte no começo da próxima luta do dia.
 ITEM_BANDAGE,Treats an injury.,Trata um ferimento.
@@ -430,7 +430,7 @@ HUNT_STATUS_SLEEP,Asleep,Dormindo
 HUNT_STATUS_STUN,Paralyzed,Paralisado
 HUNT_STATUS_BLIND,Blind,Cego
 HUNT_STATUS_POISON,Poisoned,Envenenado
-HINT_HUNT_ITEM,X: use the item. Y: next.,X: usar o item. Y: próximo.
+HINT_HUNT_ITEM,{hunt_use}: use the item. {hunt_kit}: next.,{hunt_use}: usar o item. {hunt_kit}: próximo.
 INFO_STAGE,Stage: %s,Estágio: %s
 INFO_FAMILY,Family: %s,Família: %s
 INFO_ATTRIBUTE,Attribute: %s,Atributo: %s
@@ -466,7 +466,7 @@ MAIL_TAKEN,You got %d bits,Você recebeu %d bits
 MAIL_SOLD,%s sold for %d bits,%s vendido por %d bits
 MAIL_GONE,This letter is no longer valid,Esta carta não vale mais
 MAIL_LAST_DIGIMON,It is your only Digimon,É o seu único Digimon
-HINT_MAIL,"▲▼ letter · A answer · B close. Plain letters already read go away on closing.","▲▼ carta · A responder · B fechar. As comuns já lidas somem ao fechar."
+HINT_MAIL,"▲▼ letter · {ui_accept} answer · {ui_cancel} close. Plain letters already read go away on closing.","▲▼ carta · {ui_accept} responder · {ui_cancel} fechar. As comuns já lidas somem ao fechar."
 NOTICE_LETTER,A letter has arrived,Chegou uma carta
 NOTICE_LETTER_FROM,A letter from %s,Carta de %s
 LETTER_82,"A Digimon is hungry. Open its sheet and give it food; the shop sells more. Hungry for days, it can end up near death.","Um Digimon está com fome. Abra a ficha e dê comida; a loja vende mais. Com fome por dias, ele fica à beira da morte."
@@ -551,16 +551,95 @@ SHOP_CAGE_PLACED,Bought: %s. It is already on the farm.,Comprado: %s. Já está 
 SHOP_CAGE_STORED,Bought: %s. No space on the farm: it is stored (see Cages).,Comprado: %s. Sem espaço na fazenda: está guardado (veja Cercados).
 SHOP_CAGE_UPGRADED,%s is now at level %d,%s está no nível %d
 TITLE_OPTIONS,Options,Opções
-HINT_OPTIONS,The volumes of the sound,Os volumes do som
+HINT_OPTIONS,"Sound, text, colours and controls","Som, texto, cores e controles"
 OPTIONS_TITLE,Options,Opções
 OPTIONS_GENERAL,Volume,Volume
 OPTIONS_MUSIC,Music,Música
 OPTIONS_EFFECTS,Effects,Efeitos
 OPTIONS_MUTE,Mute,Sem som
 HINT_VOLUME,Left and right change it,Esquerda e direita mudam
-HINT_MUTE,The M key does this anywhere in the game,A tecla M faz isto em qualquer parte do jogo
+HINT_MUTE,{sound_mute} does this anywhere in the game,{sound_mute} faz isto em qualquer parte do jogo
 SOUND_LOADING,The sound is being taken from your ROM.,O som está sendo tirado da sua ROM.
 SOUND_NO_ROM,"No sound: it comes from your ROM, which was not found.","Sem som: ele vem da sua ROM, que não foi encontrada."
 SOUND_FAILED,No sound: it could not be taken from your ROM.,Sem som: não foi possível tirá-lo da sua ROM.
 SOUND_DAMAGED,Some sounds are damaged. They will be taken from your ROM again the next time you open the game.,Há sons estragados. Eles serão tirados da sua ROM de novo na próxima vez que você abrir o jogo.
 SOUND_NO_OUTPUT,No sound: this computer has no audio output.,Sem som: este computador não tem saída de áudio.
+KEY_NAME_SPACE,Space,Espaço
+KEY_NAME_STICK,Stick,Analógico
+CLOCK_TIME,Day %d · %02d:%02d,Dia %d · %02d:%02d
+CLOCK_HELD,Paused,Parado
+CLOCK_SKIPPING,Skipping,Pulando
+HINT_CLOCK_SLOWER,Slower ({clock_slower}),Mais devagar ({clock_slower})
+HINT_CLOCK_FASTER,Faster ({clock_faster}),Mais rápido ({clock_faster})
+HINT_CLOCK_HOLD,Stop or start the clock ({clock_pause}),Parar ou soltar o relógio ({clock_pause})
+HINT_CLOCK_SKIP,Skip until something happens ({clock_skip}),Pular até acontecer algo ({clock_skip})
+SKIP_HUNGRY,%s is hungry,%s está com fome
+SKIP_SOILED,%s made a mess: clean it up,%s fez sujeira: limpe
+SKIP_WOKE,%s has rested enough,%s já descansou
+OPTIONS_BUTTON,Options,Opções
+OPTIONS_LEAVE,Save and go to the title,Salvar e ir para o título
+HINT_LEAVE,"The farm is saved first","A fazenda é salva antes"
+OPTIONS_TEXT,Text size,Tamanho do texto
+TEXT_SIZE_0,Normal,Normal
+TEXT_SIZE_1,Large,Grande
+TEXT_SIZE_2,Larger,Maior
+HINT_TEXT,The letters of every screen,As letras de todas as telas
+OPTIONS_COLORS,Colours for the colour-blind,Cores para daltônicos
+HINT_COLORS,"Bars, states, elements and the radar in colours everyone can tell apart","Barras, estados, elementos e radar em cores que todos distinguem"
+OPTIONS_CONTROLS,Controls,Controles
+HINT_CONTROLS,Which key or button does each thing,Que tecla ou botão faz cada coisa
+CONTROLS_KEYBOARD,Keyboard,Teclado
+CONTROLS_PAD,Controller,Controle
+CONTROLS_MENUS,Everywhere and in the menus,Em toda parte e nos menus
+CONTROLS_FARM,On the farm,Na fazenda
+CONTROLS_BATTLE,In a battle,Na luta
+CONTROLS_HUNT,On a hunt,Na caça
+CONTROLS_RESTORE,Restore the defaults,Restaurar o padrão
+CONTROLS_RESTORED,Everything is back to the default,Tudo voltou ao padrão
+CONTROLS_PRESS,Press one…,Aperte…
+CONTROLS_GAVE_UP,Nothing changed,Nada mudou
+CONTROLS_FIXED,That one always does the same thing: choose another,Essa faz sempre a mesma coisa: escolha outra
+CONTROLS_TAKEN,Another action would be left with none: choose another,Outra ação ficaria sem nenhuma: escolha outra
+CONTROLS_DONE,%s: %s,%s: %s
+HINT_CONTROLS_CELL,"{ui_accept}: change it. If another action on the same screen uses the new one, the two swap.","{ui_accept}: trocar. Se outra ação da mesma tela usa a nova, as duas trocam entre si."
+HINT_CONTROLS_WAIT_KEY,Press the new key. Esc gives up.,Aperte a nova tecla. Esc desiste.
+HINT_CONTROLS_WAIT_PAD,Press the new button on the controller. Esc or 10 seconds give up.,Aperte o novo botão no controle. Esc ou 10 segundos desistem.
+HINT_CONTROLS_RESTORE,Every key and button as the game came,Todas as teclas e botões como o jogo veio
+ACTION_UI_ACCEPT,Confirm,Confirmar
+ACTION_UI_CANCEL,Go back,Voltar
+ACTION_SHEET_PREV,Previous tab or Digimon,Aba ou Digimon anterior
+ACTION_SHEET_NEXT,Next tab or Digimon,Próxima aba ou Digimon
+ACTION_SOUND_MUTE,Mute,Sem som
+ACTION_OPEN_STATUS,Digimon's sheet,Ficha do Digimon
+ACTION_OPEN_MATCH,Battles,Lutas
+ACTION_OPEN_HUNT,Hunt,Caça
+ACTION_OPEN_SHOP,Shop,Loja
+ACTION_OPEN_MAIL,Letters,Cartas
+ACTION_OPEN_CAGES,Cages,Cercados
+ACTION_CLOCK_SLOWER,Slower clock,Relógio mais devagar
+ACTION_CLOCK_FASTER,Faster clock,Relógio mais rápido
+ACTION_CLOCK_PAUSE,Stop the clock,Parar o relógio
+ACTION_CLOCK_SKIP,Skip to what happens next,Pular até acontecer algo
+ACTION_BATTLE_ORDERS,Orders,Ordens
+ACTION_BATTLE_SPEED,Speed of the battle,Velocidade da luta
+ACTION_HUNT_UP,Walk up,Andar para cima
+ACTION_HUNT_DOWN,Walk down,Andar para baixo
+ACTION_HUNT_LEFT,Walk left,Andar para a esquerda
+ACTION_HUNT_RIGHT,Walk right,Andar para a direita
+ACTION_HUNT_ACT,Fight or scan,Lutar ou escanear
+ACTION_HUNT_TARGET,Another target,Outro alvo
+ACTION_HUNT_USE,Use the item,Usar o item
+ACTION_HUNT_KIT,Next item,Próximo item
+ACTION_HUNT_MENU,Leave the hunt,Sair da caça
+TITLE_LOAD,Load,Carregar
+HINT_LOAD,Open any of the three saves,Abrir qualquer um dos três saves
+SLOTS_LOAD,Load a save,Carregar um save
+SLOTS_NEW,Where to start the new game,Onde começar o jogo novo
+SLOT_EMPTY,Empty,Vazio
+SLOT_BROKEN,Broken save,Save estragado
+SLOT_LINE,"Day %d, %02d:%02d  ·  Digimon: %d  ·  %d bits","Dia %d, %02d:%02d  ·  Digimon: %d  ·  %d bits"
+HINT_SLOT_LOAD,Open this farm,Abrir esta fazenda
+HINT_SLOT_NOTHING,There is nothing to open here,Não há nada para abrir aqui
+HINT_SLOT_TAKEN,There is a save here: it becomes the backup,Há um save aqui: ele vira a reserva
+HINT_SLOT_FREE,Start here,Começar aqui
+CONTROLS_TRIGGER,"The triggers only serve for fighting, targets and items on a hunt","Os gatilhos só servem para lutar, mirar e usar itens na caça"

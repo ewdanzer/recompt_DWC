@@ -21,7 +21,7 @@ const BUSES := {"general": "Master", "music": "Music", "effects": "Effects"}
 const WALKS := ["ui_up", "ui_down", "ui_left", "ui_right", "ui_focus_next", "ui_focus_prev"]
 
 ## Where the volumes are kept. Tests point it at a file of their own.
-var settings_path := "user://settings.cfg"
+var settings_path := GameSettings.default_path()
 ## Why there is no sound: "loading", "no_rom", "failed", "damaged" (some of them), "no_output"; "" when there is.
 var problem := ""
 var muted := false:
@@ -271,7 +271,7 @@ func load_settings() -> void:
 
 ## Keeps the volumes when they changed, with whatever else is in the file.
 func save_settings() -> void:
-	if not _dirty:
+	if not _dirty or settings_path.is_empty():
 		return
 	var file := ConfigFile.new()
 	if FileAccess.file_exists(settings_path) and file.parse(FileAccess.get_file_as_string(settings_path)) != OK:

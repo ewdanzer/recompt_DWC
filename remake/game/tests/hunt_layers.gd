@@ -37,7 +37,7 @@ static func _list(count: int, entries: Array) -> Dictionary:
 
 static func _gate(k: int, name: String, terrain: String, fee: int, unlock: Dictionary, day: Array,
 		night: Array) -> Dictionary:
-	return {"id": "gate_%d" % k, "index": k, "name": name, "description": "The %s." % name, "terrain": terrain,
+	return {"id": "gate_%d" % k, "index": k, "name": name, "description": "The\\n%s." % name, "terrain": terrain,
 		"fee": fee, "icon": k, "unlock": unlock, "lists": {"day": day, "night": night}}
 
 

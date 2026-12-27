@@ -29,8 +29,7 @@ const LOG_LINES := 5
 const NUMBER_SECONDS := 0.9
 const BURST_SECONDS := 0.7
 const BALLOON_SECONDS := 1.5
-const ELEMENT_COLORS := {"none": Color(1.0, 0.95, 0.8), "heat": Color(1.0, 0.45, 0.15), "cold": Color(0.55, 0.85, 1.0),
-		"thunder": Color(1.0, 0.92, 0.3), "light": Color(1.0, 1.0, 0.85), "darkness": Color(0.6, 0.35, 0.9)}
+const ELEMENTS := ["none", "heat", "cold", "thunder", "light", "darkness"]  ## Settings.color has each one's
 
 ## The battle being shown (a child of the scene once started; the scene plays it, not its own _process).
 var battle: BattleCore
@@ -514,7 +513,7 @@ func _number(fighter: int, amount: int, critical: bool) -> void:
 	label.text = str(amount) if amount > 0 else tr("LOG_MISS")
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
-	label.font_size = 64 if critical else 44
+	label.font_size = Settings.font(64 if critical else 44)
 	label.outline_size = 12
 	label.modulate = Color(1.0, 0.85, 0.3) if critical else Color(1, 1, 1)
 	label.pixel_size = 0.004
@@ -532,7 +531,7 @@ func _balloon(fighter: int, text: String) -> void:
 	balloon.add_theme_stylebox_override("panel", _pill(Color(0.05, 0.06, 0.1, 0.88)))
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_size_override("font_size", 30)
+	label.add_theme_font_size_override("font_size", Settings.font(30))
 	label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.55))
 	balloon.add_child(label)
 	_bars.add_child(balloon)
@@ -587,7 +586,7 @@ func _burst(fighter: int, element: String) -> void:
 	mesh.height = 0.08
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = ELEMENT_COLORS.get(element, ELEMENT_COLORS["none"])
+	material.albedo_color = Settings.color(element if element in ELEMENTS else "none")
 	material.emission_enabled = true
 	material.emission = material.albedo_color
 	mesh.material = material
@@ -692,7 +691,7 @@ func _bar_box() -> Control:
 	var box := VBoxContainer.new()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_theme_constant_override("separation", 2)
-	for color in [Color(0.35, 0.85, 0.4), Color(0.35, 0.6, 1.0)]:
+	for color: Color in [Settings.color("hp"), Settings.color("tp")]:
 		var bar := ProgressBar.new()
 		bar.show_percentage = false
 		bar.custom_minimum_size = Vector2(120, 10)

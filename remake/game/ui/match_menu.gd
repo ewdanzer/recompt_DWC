@@ -77,7 +77,7 @@ func _ready() -> void:
 	_replay.focus_entered.connect(func() -> void: _hint.text = tr("HINT_REPLAY_LAST"))
 	_replay.focus_neighbor_right = _replay.get_path_to(_back)
 	_field_button.pressed.connect(cycle_field)
-	_field_button.focus_entered.connect(func() -> void: _hint.text = tr("HINT_PRACTICE_FIELD"))
+	_field_button.focus_entered.connect(func() -> void: _hint.text = Settings.say("HINT_PRACTICE_FIELD"))
 	_field_button.mouse_entered.connect(_field_button.grab_focus)
 
 
@@ -386,7 +386,7 @@ func _build_members() -> void:
 		if _page == "practice":  # the team button: out, Blue, Red ("Name ▲ · Vermelho" fits, the strategies in line)
 			member.custom_minimum_size = Vector2(440, 0)
 			member.pressed.connect(func() -> void: cycle_team(i))
-			member.focus_entered.connect(func() -> void: _hint.text = tr("HINT_PRACTICE_TEAM"))
+			member.focus_entered.connect(func() -> void: _hint.text = Settings.say("HINT_PRACTICE_TEAM"))
 		else:
 			member.toggle_mode = true
 			member.text = _names[i]

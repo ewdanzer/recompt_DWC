@@ -57,12 +57,12 @@ func _ready() -> void:
 	_back.focus_entered.connect(func() -> void: _hint.text = tr("HINT_MATCH_BACK"))
 	_enter.focus_entered.connect(func() -> void: _hint.text = _enter.tooltip_text)
 	_partner_button.pressed.connect(next_partner)
-	_partner_button.focus_entered.connect(func() -> void: _hint.text = tr("HINT_GATE_PARTNER"))
+	_partner_button.focus_entered.connect(func() -> void: _hint.text = Settings.say("HINT_GATE_PARTNER"))
 	_partner_button.focus_neighbor_right = _partner_button.get_path_to(_enter)
 	_partner_button.focus_neighbor_left = _partner_button.get_path_to(_kit_button)
 	_kit_button.focus_neighbor_right = _kit_button.get_path_to(_partner_button)
 	_kit_button.pressed.connect(open_kit)
-	_kit_button.focus_entered.connect(func() -> void: _hint.text = tr("HINT_GATE_KIT"))
+	_kit_button.focus_entered.connect(func() -> void: _hint.text = Settings.say("HINT_GATE_KIT"))
 	_kit_back.pressed.connect(close_kit)
 	_enter.focus_neighbor_left = _enter.get_path_to(_partner_button)
 	_enter.focus_neighbor_right = _enter.get_path_to(_back)
@@ -128,7 +128,7 @@ func open_kit() -> void:
 		for side in ["left", "right"]:  # stays on the page
 			ring[i].set("focus_neighbor_" + side, ring[i].get_path_to(ring[i]))
 	_show_kit()
-	_kit_hint.text = tr("KIT_NONE") if _kit_buttons.is_empty() else tr("HINT_KIT")
+	_kit_hint.text = tr("KIT_NONE") if _kit_buttons.is_empty() else Settings.say("HINT_KIT")
 	ring[0].grab_focus()
 	_fit_kit.call_deferred()
 
@@ -145,7 +145,7 @@ func toggle_item(id: String) -> void:
 		ids.append(id)
 	_core.set_kit(PackedStringArray(ids))
 	_show_kit()
-	_kit_hint.text = tr("HINT_KIT")
+	_kit_hint.text = Settings.say("HINT_KIT")
 
 
 ## Back to the gates.
@@ -248,18 +248,18 @@ func _show(g: Dictionary) -> void:
 	_terrain.visible = true
 	_light.text = tr("GATE_NIGHT") if bool(g["night"]) else tr("GATE_DAY")
 	_light.visible = true
-	_description.text = String(g["description"])
+	_description.text = String(g["description"]).replace("\\n", " ")  # the original's line breaks
 	_fee.text = _fee_text(int(g["fee"]))
 	var minutes := int(g.get("minutes", 0))
 	_time.text = tr("GATE_TIME") % [minutes / 60, minutes % 60]
 	_set_refusal(_core.can_hunt(String(g["id"]), _partner_index()) if _core != null else "no_data", g)
-	_hint.text = _refusal.text if not _refusal.text.is_empty() else tr("HINT_GATE")
+	_hint.text = _refusal.text if not _refusal.text.is_empty() else Settings.say("HINT_GATE")
 
 
 func _set_refusal(refusal: String, g: Dictionary) -> void:
 	_refusal.text = "" if refusal.is_empty() else (_reason(g) if refusal == "closed" else tr(REFUSALS.get(refusal, refusal)))
 	_enter.disabled = not refusal.is_empty()
-	_enter.tooltip_text = _refusal.text if not refusal.is_empty() else tr("HINT_GATE")
+	_enter.tooltip_text = _refusal.text if not refusal.is_empty() else Settings.say("HINT_GATE")
 
 
 ## What opens a closed gate ("Rank 2 needed", "Win: Bloom Cup"); "" when it is open.

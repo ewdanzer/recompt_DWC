@@ -168,7 +168,7 @@ func _refresh() -> void:
 	_capacity_text.modulate = WARNING if not _fits() else Color.WHITE
 	_back.disabled = not _fits()
 	_hint.text = "" if _fits() else tr("HUNT_END_TOO_MANY")
-	_back.tooltip_text = tr("HINT_HUNT_END")
+	_back.tooltip_text = Settings.say("HINT_HUNT_END")
 
 
 ## The species' first cell, as a small picture: a pack, else the ROM cache; none without either.
