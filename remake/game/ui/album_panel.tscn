@@ -45,6 +45,22 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"Title"
 
+[node name="Find" type="HBoxContainer" parent="Panel/Column"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Filter" type="Button" parent="Panel/Column/Find"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Search" type="LineEdit" parent="Panel/Column/Find"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+max_length = 30
+clear_button_enabled = true
+
 [node name="Stage" type="Button" parent="Panel/Column"]
 unique_name_in_owner = true
 layout_mode = 2

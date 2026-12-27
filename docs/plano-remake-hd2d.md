@@ -858,4 +858,6 @@ O foco começa no botão Fechar.
      `tools/package_remake.sh`, e a tela que pede a ROM no primeiro uso. O desenho é docs/desenho-remake-pacote-linux.md;
    - o menu dos pacotes de arte (feito: docs/notes/pacotes.md): instalar um `.zip`, ligar, desligar e ordenar, nas opções do título. O
      desenho é docs/desenho-remake-menu-pacotes.md;
+   - achar uma espécie no Database (feito: docs/notes/database.md): buscar pelo nome, e mostrar só as vistas ou as que têm caminhos
+     por percorrer;
    - Windows, e a web se o M0 aprovar.

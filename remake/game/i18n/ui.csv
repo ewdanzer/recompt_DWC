@@ -782,3 +782,10 @@ PACK_EXISTS,That pack is already installed. Delete its folder first to put anoth
 PACK_DISK,It could not be kept: is the disk full?,Não deu para guardar: o disco está cheio?
 PACK_INCOMPLETE,"A file of that pack is missing or damaged. Download it again.","Falta um arquivo desse pacote, ou ele está estragado. Baixe-o de novo."
 PACK_INSTALLING,Installing…,Instalando…
+ALBUM_FILTER_ALL,Show: all,Mostrar: todas
+ALBUM_FILTER_SEEN,Show: seen,Mostrar: vistas
+ALBUM_FILTER_LEFT,Show: with paths left,Mostrar: com caminhos por percorrer
+HINT_ALBUM_FILTER,Confirm: another selection.,Confirmar: outra seleção.
+ALBUM_SEARCH,Search by name,Buscar pelo nome
+HINT_ALBUM_SEARCH,"Finds the ones seen, in every stage.","Acha as vistas, em todos os estágios."
+ALBUM_FOUND,Found: %d,Achadas: %d

@@ -201,3 +201,143 @@ func test_the_way_back_stays_short() -> bool:
 	guide.free()
 	core.free()
 	return ok
+
+
+func _type(text: String) -> void:
+	for letter in text:
+		var event := InputEventKey.new()
+		event.unicode = letter.unicode_at(0)
+		event.keycode = OS.find_keycode_from_string(letter.to_upper())
+		event.pressed = true
+		_tree().root.push_input(event)
+	await _tree().process_frame
+
+
+func _names(album: AlbumPanel) -> Array:
+	return album.shown()["cells"].map(func(c: Dictionary) -> String: return c["name"])
+
+
+func test_the_selections() -> bool:
+	var core := Layers.core_as(Files._fresh("album_filter"), "koromon", 2)
+	var album := await _album(core)
+	var title: String = album.shown()["title"]
+	var filter: Button = album.get_node("%Filter")
+	(album.get_node("%Stage") as Button).grab_focus()
+	await _press(JOY_BUTTON_DPAD_UP)
+	var ok := _check(filter.has_focus() and "todas" in filter.text, filter.text)
+	for want: Callable in [func(e: Dictionary) -> bool: return e["seen"],
+			func(e: Dictionary) -> bool: return e["seen"] and int(e["taken"]) < int(e["paths"])]:
+		await _press(JOY_BUTTON_A)
+		var there := core.album().filter(want)
+		var stages := {}
+		for e: Dictionary in there:
+			stages[int(e["stage"])] = true
+		ok = _check(not there.is_empty() and album._stages.size() == stages.size(), [filter.text, album._stages]) and ok
+		for i in stages.size():
+			ok = _check(not album._page.is_empty() and album._page.all(want), filter.text) and ok
+			album.turn(1)
+	ok = _check(album.shown()["title"] == title, "the title counts them all") and ok
+	await _press(JOY_BUTTON_A)
+	ok = _check("todas" in filter.text and album._through() == core.album(), [filter.text, _names(album), album._stages]) and ok
+	album.get_parent().free()
+	core.free()
+	return ok
+
+
+## As the hardware tells it: Input knows what is held, which push_input leaves out.
+func _real(event: InputEvent) -> void:
+	for pressed in [true, false]:
+		var e := event.duplicate()
+		e.pressed = pressed
+		Input.parse_input_event(e)
+		Input.flush_buffered_events()
+		await _tree().process_frame
+
+
+func _pad(button: JoyButton) -> void:
+	var event := InputEventJoypadButton.new()
+	event.button_index = button
+	await _real(event)
+
+
+func _key(code: Key) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.physical_keycode = code
+	if code >= KEY_A and code <= KEY_Z:
+		event.unicode = code + 32
+	await _real(event)
+
+
+func _write_keys(text: String) -> void:
+	for letter in text:
+		await _key(OS.find_keycode_from_string(letter.to_upper()))
+
+
+func test_the_search() -> bool:
+	var core := Layers.core_as(Files._fresh("album_search"), "koromon", 2)
+	var album := await _album(core)
+	var search: LineEdit = album.get_node("%Search")
+	(album.get_node("%Filter") as Button).grab_focus()
+	await _pad(JOY_BUTTON_DPAD_RIGHT)
+	await _pad(JOY_BUTTON_A)
+	var ok := _check(search.has_focus() and search.is_editing(), "A begins")
+	await _write_keys("mon")
+	var known := core.album().filter(func(e: Dictionary) -> bool: return e["seen"])
+	ok = _check(search.text == "mon" and _names(album).size() == known.size(), [search.text, _names(album)]) and ok
+	ok = _check(not _names(album).has("???") and str(known.size()) in album.shown()["stage"], album.shown()["stage"]) and ok
+	await _write_keys("zz")
+	ok = _check(_names(album).is_empty() and search.has_focus(), _names(album)) and ok
+	await _pad(JOY_BUTTON_B)
+	ok = _check(album.visible and search.text.is_empty() and _names(album).has("???"), "cleared") and ok
+	await _write_keys("botam")
+	await _key(KEY_ENTER)
+	ok = _check(album.visible and _names(album) == ["Botamon"] and (album.get_node("%Grid").get_child(0) as Button).has_focus(), _names(album)) and ok
+	await _pad(JOY_BUTTON_B)
+	await _pad(JOY_BUTTON_B)
+	ok = _check(not album.visible, "closed") and ok
+	album.get_parent().free()
+	core.free()
+	return ok
+
+
+## The arrows bring the focus and the letters write, without a mute or a menu on the way; the mouse does not take it.
+func test_the_keyboard_writes_at_once() -> bool:
+	var core := Layers.core_as(Files._fresh("album_keys"), "koromon", 2)
+	var album := await _album(core)
+	var search: LineEdit = album.get_node("%Search")
+	var muted := Sound.muted
+	(album.get_node("%Filter") as Button).grab_focus()
+	await _key(KEY_RIGHT)
+	await _write_keys("mo")
+	var ok := _check(search.text == "mo" and Sound.muted == muted, [search.text, Sound.muted])
+	(album.get_node("%Grid").get_child(0) as Button).mouse_entered.emit()
+	ok = _check(search.has_focus() and search.is_editing(), "mouse") and ok
+	Sound.muted = muted
+	album.get_parent().free()
+	core.free()
+	return ok
+
+
+## Cancel on a letter, or on Backspace: in the field each is itself; Escape still clears.
+func test_cancel_on_a_key_one_writes_with() -> bool:
+	var core := Layers.core_as(Files._fresh("album_cancel"), "koromon", 2)
+	var album := await _album(core)
+	var search: LineEdit = album.get_node("%Search")
+	var ok := true
+	for code: Key in [KEY_O, KEY_BACKSPACE]:
+		var event := InputEventKey.new()
+		event.keycode = code
+		ok = _check(Settings.assign("ui_cancel", event) == "", code) and ok
+		search.grab_focus()
+		search.edit()
+		await _write_keys("mo")
+		ok = _check(album.visible and search.text == "mo", [code, search.text]) and ok
+		await _key(KEY_BACKSPACE)
+		ok = _check(search.text == "m", [code, search.text]) and ok
+		await _key(KEY_ESCAPE)
+		ok = _check(album.visible and search.text.is_empty(), "escape") and ok
+	Settings.restore_controls()
+	album.get_parent().free()
+	core.free()
+	return ok

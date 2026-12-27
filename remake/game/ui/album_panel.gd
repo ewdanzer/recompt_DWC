@@ -4,15 +4,18 @@ extends Control
 ## the picture and the name of those this farm has seen; under the grid, what is known of the chosen one. Choosing a seen
 ## one shows its paths on the guide. The farm waits meanwhile.
 ## Controller, keyboard and mouse: left and right on the top line turn the page; below, the four directions walk the
-## grid; ui_cancel or Back closes.
+## grid; above, which ones are shown, and a search by name; ui_cancel or Back closes.
 
 signal closed
 signal chosen(species: String)
 
 const COLUMNS := 8
+const FILTERS := ["ALL", "SEEN", "LEFT"]
 
 @onready var _title: Label = %Title
 @onready var _stage: Button = %Stage
+@onready var _filter: Button = %Filter
+@onready var _search: LineEdit = %Search
 @onready var _grid: GridContainer = %Grid
 @onready var _detail: Label = %Detail
 @onready var _hint: Label = %Hint
@@ -22,7 +25,9 @@ var _core: FarmCore
 var _was_paused := false
 var _list: Array = []  ## FarmCore.album()
 var _stages: Array[int] = []  ## those the list has
+var _show_only := 0  ## in FILTERS
 var _at := 0  ## the page, in _stages
+var _stage_chosen := 0  ## the last one the player was on: a search or a selection may hide it meanwhile
 var _page: Array = []  ## the entries of the page
 var _art: ArtPacks
 var _pictures := {}  ## species id -> Texture2D or null, those read so far
@@ -44,8 +49,23 @@ func _ready() -> void:
 		if step != 0:
 			Sound.ui("focus")
 			turn(step))
-	_stage.focus_neighbor_top = _stage.get_path_to(_back)
-	_back.focus_neighbor_bottom = _back.get_path_to(_stage)
+	_filter.pressed.connect(func() -> void:
+		_show_only = (_show_only + 1) % FILTERS.size()
+		_sift())
+	_filter.focus_entered.connect(_say.bind("HINT_ALBUM_FILTER"))
+	_search.focus_entered.connect(_say.bind("HINT_ALBUM_SEARCH"))
+	_search.gui_input.connect(_on_search_input)
+	_search.text_changed.connect(func(_text: String) -> void: _sift())
+	_search.text_submitted.connect(func(_text: String) -> void:
+		if not _page.is_empty():
+			(_grid.get_child(0) as Button).grab_focus())
+	for top: Control in [_filter, _search]:
+		top.focus_neighbor_top = top.get_path_to(_back)
+		top.focus_neighbor_bottom = top.get_path_to(_stage)
+		top.focus_neighbor_left = top.get_path_to(_search if top == _filter else _filter)
+		top.focus_neighbor_right = top.focus_neighbor_left
+	_stage.focus_neighbor_top = _stage.get_path_to(_filter)
+	_back.focus_neighbor_bottom = _back.get_path_to(_filter)
 
 
 ## The album of `core`'s farm, on the page and the cell of `species` when it is there.
@@ -61,15 +81,15 @@ func open(core: FarmCore, species := "") -> void:
 	_back.text = tr("BACK")
 	var seen := _list.filter(func(e: Dictionary) -> bool: return e["seen"]).size()
 	_title.text = tr("ALBUM_TITLE") % [seen, _list.size()]
-	_stages.clear()
-	_at = 0
-	for e: Dictionary in _list:
-		if not _stages.has(int(e["stage"])):
-			_stages.append(int(e["stage"]))
-	_stages.sort()
+	_search.placeholder_text = tr("ALBUM_SEARCH")
+	_search.text = ""
+	_show_only = 0
+	_stage_chosen = 0
+	_sift()
 	for e: Dictionary in _list:
 		if e["species"] == species:
-			_at = _stages.find(int(e["stage"]))
+			_stage_chosen = int(e["stage"])
+			_at = _stages.find(_stage_chosen)
 	visible = true
 	set_process(true)
 	_show()
@@ -86,10 +106,32 @@ func close() -> void:
 		closed.emit()
 
 
+## The pages of what the selection and the search let through, on the stage that was open when it still has any.
+func _sift() -> void:
+	_filter.text = tr("ALBUM_FILTER_" + FILTERS[_show_only])
+	_stages.clear()
+	for e in _through():
+		if not _stages.has(int(e["stage"])):
+			_stages.append(int(e["stage"]))
+	_stages.sort()
+	_at = maxi(_stages.find(_stage_chosen), 0)
+	_show()
+
+
+func _through() -> Array:
+	var name := _search.text.strip_edges().to_lower()
+	return _list.filter(func(e: Dictionary) -> bool:
+		if not e["seen"]:
+			return _show_only == 0 and name.is_empty()
+		return (_show_only < 2 or int(e["taken"]) < int(e["paths"])) \
+				and (name.is_empty() or name in GrowthText.display_name(String(e["name"])).to_lower()))
+
+
 func turn(step: int) -> void:
-	if _stages.is_empty():
+	if _stage.disabled:
 		return
 	_at = posmod(_at + step, _stages.size())
+	_stage_chosen = _stages[_at]
 	_show()
 
 
@@ -102,9 +144,46 @@ func shown() -> Dictionary:
 
 
 func _input(event: InputEvent) -> void:
-	if visible and event.is_action_pressed("ui_cancel"):
-		close()
+	if visible and _writes(event):
 		get_viewport().set_input_as_handled()
+	elif visible and event.is_action_pressed("ui_cancel"):
+		if _search.text.is_empty():
+			close()
+		else:
+			_search.text = ""
+			_sift()
+			_search.grab_focus()
+		get_viewport().set_input_as_handled()
+
+
+## The field has the focus but does not write yet: Confirm begins, and so does a letter, which it then takes.
+func _on_search_input(event: InputEvent) -> void:
+	if _search.is_editing() or not event.is_pressed():
+		return
+	if event.is_action("ui_accept"):
+		_search.edit()
+		_search.accept_event()
+	elif event is InputEventKey and event.unicode >= 32 and not (event.ctrl_pressed or event.alt_pressed or event.meta_pressed):
+		_search.edit()
+
+
+## A key that is Cancel (the player may choose it) and also writes: in the field it writes. True when it did.
+func _writes(event: InputEvent) -> bool:
+	if not (event is InputEventKey and event.pressed and _search.is_editing() and event.is_action("ui_cancel")) \
+			or event.keycode == KEY_ESCAPE:
+		return false
+	if event.keycode == KEY_BACKSPACE:
+		if _search.has_selection():
+			_search.delete_text(_search.get_selection_from_column(), _search.get_selection_to_column())
+			_search.deselect()
+		else:
+			_search.delete_char_at_caret()
+	elif event.unicode >= 32 and event.unicode != 127:
+		_search.insert_text_at_caret(char(event.unicode))
+	else:
+		return false
+	_sift()
+	return true
 
 
 func _process(_delta: float) -> void:
@@ -142,13 +221,21 @@ func _show() -> void:
 	_page.clear()
 	_detail.text = ""
 	(_grid.get_parent() as ScrollContainer).scroll_vertical = 0
-	_stage.disabled = _stages.is_empty()
-	if _stages.is_empty():
+	var searched := not _search.text.strip_edges().is_empty()
+	_stage.disabled = searched or _stages.is_empty()
+	_page = _through()
+	if searched:
+		_stage.text = tr("ALBUM_FOUND") % _page.size()
+	elif _stages.is_empty():
 		_stage.text = "—"
+	else:
+		_page = _page.filter(func(e: Dictionary) -> bool: return int(e["stage"]) == _stages[_at])
+		var seen := _page.filter(func(e: Dictionary) -> bool: return e["seen"]).size()
+		_stage.text = tr("ALBUM_STAGE") % [tr("STAGE_%d" % _stages[_at]), seen, _page.size()]
+	if _page.is_empty():
+		_stage.focus_neighbor_bottom = _stage.get_path_to(_back)
+		_back.focus_neighbor_top = _back.get_path_to(_stage)
 		return
-	_page = _list.filter(func(e: Dictionary) -> bool: return int(e["stage"]) == _stages[_at])
-	var seen := _page.filter(func(e: Dictionary) -> bool: return e["seen"]).size()
-	_stage.text = tr("ALBUM_STAGE") % [tr("STAGE_%d" % _stages[_at]), seen, _page.size()]
 	var cells: Array[Button] = []
 	for e: Dictionary in _page:
 		var cell := _cell(e)
@@ -200,7 +287,9 @@ func _cell(e: Dictionary) -> Button:
 	cell.focus_entered.connect(func() -> void:
 		_hint.text = tr("HINT_CARD_SEEN" if e["seen"] else "HINT_CARD_UNSEEN")
 		_detail.text = _about(e))
-	cell.mouse_entered.connect(cell.grab_focus)
+	cell.mouse_entered.connect(func() -> void:
+		if not _search.is_editing():  # one is writing, with the grid below
+			cell.grab_focus())
 	cell.pressed.connect(func() -> void:
 		if e["seen"] and _leave():
 			chosen.emit(String(e["species"])))

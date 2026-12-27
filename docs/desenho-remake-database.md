@@ -20,6 +20,18 @@ No guia de evolução, botão **Database**, ao lado de Fusões. Uma página por 
 embaixo, a grade com imagem e nome; no pé, os dados da escolhida. Escolher uma vista abre os caminhos dela no guia, e Voltar
 retorna de lá à espécie de onde o guia partiu. A fazenda espera com a tela aberta.
 
+## Achar uma espécie
+
+Uma linha acima dos estágios, com dois campos:
+
+- **Mostrar**: todas, só as vistas, ou as que têm caminhos por percorrer (vistas, com algum caminho que esta fazenda ainda não
+  seguiu). Confirmar troca. Os estágios sem nenhuma saem da volta das páginas.
+- **Busca** por um pedaço do nome, em todos os estágios de uma vez, com o Mostrar por cima. Só acha as vistas: uma busca que
+  mostrasse "???" contaria o que o Database esconde. No controle, Confirmar começa a escrever (o teclado é o do sistema, como o do
+  Steam Deck). Cancelar com algo escrito limpa a busca; de novo, fecha.
+
+O título continua contando a fazenda toda, e os dois campos voltam ao começo quando o Database abre de novo.
+
 ## Caminhos considerados
 
 | Caminho | Contra | Decisão |
@@ -30,4 +42,4 @@ retorna de lá à espécie de onde o guia partiu. A fazenda espera com a tela ab
 
 ## Fora
 
-As descrições do original; busca por nome; onde cada espécie vive; prêmios.
+As descrições do original; onde cada espécie vive; prêmios.
