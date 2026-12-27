@@ -25,6 +25,8 @@ const PROBLEMS := {"loading": "SOUND_LOADING", "no_rom": "SOUND_NO_ROM", "failed
 @onready var _language: Button = %Language
 @onready var _controls_button: Button = %ControlsButton
 @onready var _controls: ControlsMenu = %Controls
+@onready var _packs_button: Button = %PacksButton
+@onready var _packs: PacksPanel = %Packs
 @onready var _leave: Button = %Leave
 @onready var _sliders := {"general": %General, "music": %Music, "effects": %Effects}
 @onready var _labels := {"general": %GeneralLabel, "music": %MusicLabel, "effects": %EffectsLabel}
@@ -63,12 +65,16 @@ func _ready() -> void:
 	_controls_button.text = tr("OPTIONS_CONTROLS")
 	_controls_button.pressed.connect(_controls.open)
 	_controls.closed.connect(func() -> void: _controls_button.grab_focus())
+	_packs_button.text = tr("OPTIONS_PACKS")
+	_packs_button.pressed.connect(_packs.open)
+	_packs.closed.connect(func() -> void: _packs_button.grab_focus())
 	_leave.text = tr("OPTIONS_LEAVE")
 	_leave.pressed.connect(_on_leave)
 	for pair: Array in [[_text, "HINT_TEXT"], [_colors, "HINT_COLORS"], [_language, "HINT_LANGUAGE"], [_controls_button, "HINT_CONTROLS"],
+			[_packs_button, "HINT_PACKS"],
 			[_leave, "HINT_LEAVE"]]:
 		(pair[0] as Control).focus_entered.connect(func() -> void: _hint.text = tr(pair[1]))
-	ring.append_array([_mute, _text, _colors, _language, _controls_button, _leave, _back])
+	ring.append_array([_mute, _text, _colors, _language, _controls_button, _packs_button, _leave, _back])
 	_ring = ring
 
 
@@ -86,6 +92,7 @@ func open(on_language := false) -> void:
 	visible = true
 	_leave.visible = _core != null
 	_language.visible = _core == null  # the farm's screens are already written
+	_packs_button.visible = _core == null  # and its Digimon already drawn
 	var walked := _ring.filter(func(c: Control) -> bool: return c.visible)
 	for i in walked.size():
 		walked[i].focus_neighbor_top = walked[i].get_path_to(walked[i - 1])
@@ -171,6 +178,6 @@ func _process(_delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if visible and not _controls.visible and event.is_action_pressed("ui_cancel"):
+	if visible and not _controls.visible and not _packs.visible and event.is_action_pressed("ui_cancel"):
 		close()
 		get_viewport().set_input_as_handled()

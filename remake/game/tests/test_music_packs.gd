@@ -91,6 +91,15 @@ func test_the_game_plays_the_packs_song() -> bool:
 	sound.use_bank(AudioBank.open(audio))
 	sound.arena_music(0)
 	var ok := sound.music_stream() is AudioStreamOggVorbis and sound.playing_music() == "SEQ_N_01"
+	var before := sound.music_stream()
+	sound.packs_changed()  # nothing did
+	ok = ok and sound.music_stream() == before
+	ArtPacks.set_on("a", false)
+	sound.packs_changed()
+	ok = ok and sound.music_stream() is AudioStreamWAV and sound.playing_music() == "SEQ_N_01"
+	ArtPacks.set_on("a", true)
+	sound.packs_changed()
+	ok = ok and sound.music_stream() is AudioStreamOggVorbis
 	sound.music("SEQ_N_04")
 	ok = ok and sound.music_stream() is AudioStreamWAV
 	sound.free()

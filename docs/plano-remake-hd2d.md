@@ -856,4 +856,6 @@ O foco começa no botão Fechar.
      estágio, pelo guia de evolução. O desenho é docs/desenho-remake-database.md;
    - o jogo empacotado para Linux (feito: docs/notes/pacote-linux.md). O que entrou: a pasta que se abre sem o editor, feita por
      `tools/package_remake.sh`, e a tela que pede a ROM no primeiro uso. O desenho é docs/desenho-remake-pacote-linux.md;
+   - o menu dos pacotes de arte (feito: docs/notes/pacotes.md): instalar um `.zip`, ligar, desligar e ordenar, nas opções do título. O
+     desenho é docs/desenho-remake-menu-pacotes.md;
    - Windows, e a web se o M0 aprovar.

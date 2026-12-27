@@ -105,6 +105,19 @@ func use_bank(bank: AudioBank) -> void:
 	_play_wanted()
 
 
+## The player changed the packs: the song that plays comes in again when another file is its now.
+func packs_changed() -> void:
+	if _bank == null:
+		return
+	var had := _packs.with_song(_playing)
+	_packs = ArtPacks.new()
+	_packs.scan()
+	if _packs.with_song(_playing) != had:
+		_playing = ""
+		_old_id = ""
+		_play_wanted()
+
+
 ## The song `id` from now on ("" for silence). The one that already plays goes on.
 func music(id: String) -> void:
 	_ask(id)

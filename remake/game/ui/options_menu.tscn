@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://ui/options_menu.gd" id="1"]
 [ext_resource type="PackedScene" path="res://ui/controls_menu.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://ui/packs_panel.tscn" id="3"]
 
 [node name="OptionsMenu" type="Control"]
 layout_mode = 3
@@ -131,6 +132,11 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 56)
 layout_mode = 2
 
+[node name="PacksButton" type="Button" parent="Panel/Column"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+
 [node name="Leave" type="Button" parent="Panel/Column"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 56)
@@ -155,6 +161,11 @@ theme_type_variation = &"Hint"
 autowrap_mode = 3
 
 [node name="Controls" parent="." instance=ExtResource("2")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+
+[node name="Packs" parent="." instance=ExtResource("3")]
 unique_name_in_owner = true
 visible = false
 layout_mode = 1

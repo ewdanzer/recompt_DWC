@@ -1,7 +1,7 @@
 class_name ArtPacks
 extends RefCounted
 ## Art packs (remake/packs/README.md): folders in packs_dir, each with pack.json and species/<id>/albedo.png and
-## anim.json. A species' art comes, in this order, from the first pack (folders in name order) that lists it and
+## anim.json. A species' art comes, in this order, from the first pack (the player's order, PacksPanel) that lists it and
 ## whose files pass the checks, from the local upscale of the ROM cache (sheet_hd.png), then from the original sheet
 ## (sheet.png). A pack may also bring songs (music). Packs come from strangers: only their PNG, JSON and Ogg files
 ## are read, after PackReader (the core's checks) and the size limits below; never Godot resources or scripts.
@@ -13,34 +13,208 @@ const MAX_TEXT_BYTES := 1 << 20  ## pack.json and anim.json (the core's kMaxPack
 const MAX_IMAGE_BYTES := 64 << 20  ## an albedo.png or sheet file
 const MAX_SONG_BYTES := 64 << 20  ## a song's .ogg
 
-## The packs found by scan(), in folder-name order: {"folder", "name", "version", "author", "license",
+const MAX_PACK_BYTES := 1 << 30  ## all the files of a pack in a .zip
+## In packs_dir: {"order": folders, "off": folders}. A folder it does not name is on, after the others, by name.
+const ORDER_FILE := ".packs.json"
+const _INSTALLING := ".installing"
+
+## Every folder of packs_dir, in the player's order: what `packs` has of it, or its "error"; "folder" and "on".
+var found: Array[Dictionary] = []
+## The packs that are on, found by scan(), in the player's order: {"folder", "name", "version", "author", "license",
 ## "species": PackedStringArray, "music": PackedStringArray}.
 var packs: Array[Dictionary] = []
 ## Why a pack, or a species' art in a pack, was skipped: "<folder>: pack.json: ..." or "<folder>: <id>: ...".
 var problems := PackedStringArray()
 
 
-## Reads every pack.json in packs_dir (a missing folder has no packs). Folders that start with "." are left alone.
+## Reads the pack.json of every pack in packs_dir (a missing folder has no packs). Folders that start with "." are left alone.
 func scan() -> void:
 	packs.clear()
+	found.clear()
 	problems.clear()
 	if not DirAccess.dir_exists_absolute(packs_dir):
 		return
-	var folders := DirAccess.get_directories_at(packs_dir)
-	folders.sort()
-	for folder in folders:
-		if folder.begins_with("."):
-			continue
+	var off := _kept("off")
+	for folder in folders():
 		var read := _read(packs_dir.path_join(folder).path_join("pack.json"), MAX_TEXT_BYTES)
-		if read.has("error"):
-			problems.append("%s: pack.json: %s" % [folder, read["error"]])
-			continue
-		var manifest := PackReader.read_manifest(read["bytes"])
-		if manifest.has("error"):
-			problems.append("%s: %s" % [folder, manifest["error"]])
-			continue
-		manifest["folder"] = folder
-		packs.append(manifest)
+		var pack := {"error": "pack.json: " + read["error"]} if read.has("error") else PackReader.read_manifest(read["bytes"])
+		pack["folder"] = folder
+		pack["on"] = not off.has(folder)
+		found.append(pack)
+		if pack["on"]:
+			if pack.has("error"):
+				problems.append("%s: %s" % [folder, pack["error"]])
+			else:
+				packs.append(pack)
+
+
+## The packs' folders, in the player's order.
+static func folders() -> PackedStringArray:
+	var there := DirAccess.get_directories_at(packs_dir) if DirAccess.dir_exists_absolute(packs_dir) else PackedStringArray()
+	there.sort()
+	var out := PackedStringArray()
+	for folder in _kept("order") + there:
+		if there.has(folder) and not out.has(folder) and not folder.begins_with("."):
+			out.append(folder)
+	return out
+
+
+static func set_on(folder: String, on: bool) -> bool:
+	var off := _kept("off")
+	if on and off.has(folder):
+		off.remove_at(off.find(folder))
+	elif not on and not off.has(folder):
+		off.append(folder)
+	return _keep(folders(), off)
+
+
+## Before (-1) or after (1) its neighbour; false at the end of the list, or when it cannot be kept.
+static func move(folder: String, way: int) -> bool:
+	var order := folders()
+	var at := order.find(folder)
+	if at < 0 or at + way < 0 or at + way >= order.size():
+		return false
+	order[at] = order[at + way]
+	order[at + way] = folder
+	return _keep(order, _kept("off"))
+
+
+static func _kept(key: String) -> PackedStringArray:
+	var read := _read(packs_dir.path_join(ORDER_FILE), MAX_TEXT_BYTES)
+	var json := JSON.new()
+	var out := PackedStringArray()
+	if read.has("error") or json.parse((read["bytes"] as PackedByteArray).get_string_from_utf8()) != OK or not json.data is Dictionary:
+		return out
+	var list: Variant = json.data.get(key)
+	for folder: Variant in (list if list is Array else []):
+		if folder is String:
+			out.append(folder)
+	return out
+
+
+static func _keep(order: PackedStringArray, off: PackedStringArray) -> bool:
+	var there := Array(off).filter(func(folder: String) -> bool: return order.has(folder))
+	var path := packs_dir.path_join(ORDER_FILE)  # whole or not at all: a broken one would turn every pack on
+	return _write(path + ".tmp", JSON.stringify({"order": order, "off": there}, "  ").to_utf8_buffer()) \
+			and DirAccess.rename_absolute(path + ".tmp", path) == OK
+
+
+static func _write(path: String, bytes: PackedByteArray) -> bool:
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null or not file.store_buffer(bytes):
+		return false
+	file.flush()
+	return file.get_error() == OK
+
+
+## Installs the pack in the .zip at `path`, before the others: its pack.json, at the root or in one folder, and only the
+## files that it lists. "" when done, else why not: "not_pack", "broken" (its pack.json), "incomplete" (a file
+## it lists is missing or damaged), "large", "exists" or "disk". `installed` is its folder then.
+static var installed := ""
+
+
+static func install(path: String) -> String:
+	var sizes := zip_sizes(path)
+	var manifests := sizes.keys().filter(func(f: String) -> bool:
+		return f.get_file() == "pack.json" and f.count("/") <= 1 and not f.begins_with("__MACOSX/"))
+	var zip := ZIPReader.new()
+	if manifests.size() != 1 or zip.open(path) != OK:
+		return "not_pack"
+	if sizes[manifests[0]] > MAX_TEXT_BYTES:
+		return "large"
+	var root: String = manifests[0].get_base_dir()
+	var folder := (path.get_file().get_basename() if root.is_empty() else root).validate_filename().left(60).lstrip(". ").strip_edges()
+	if folder.is_empty():
+		folder = "pack"
+	for there in folders():
+		if there.to_lower() == folder.to_lower():
+			return "exists"
+	var manifest := PackReader.read_manifest(zip.read_file(manifests[0]))
+	if manifest.has("error"):
+		return "broken"
+	var limits := {"pack.json": MAX_TEXT_BYTES}
+	for id: String in manifest["species"]:
+		limits["species/%s/albedo.png" % id] = MAX_IMAGE_BYTES
+		limits["species/%s/anim.json" % id] = MAX_TEXT_BYTES
+	for id: String in manifest["music"]:
+		limits["music/%s.ogg" % id] = MAX_SONG_BYTES
+	var total := 0
+	for file: String in limits:
+		var size: int = sizes.get(root.path_join(file), 0)
+		total += size
+		if not sizes.has(root.path_join(file)):
+			return "incomplete"
+		if size > limits[file] or total > MAX_PACK_BYTES:
+			return "large"
+	var work := packs_dir.path_join(_INSTALLING)
+	_remove_work(work)
+	for file: String in limits:
+		var bytes := zip.read_file(root.path_join(file))
+		var whole: bool = bytes.size() == sizes[root.path_join(file)] and not bytes.is_empty()
+		if not whole or not _write(work.path_join(file), bytes):
+			_remove_work(work)
+			return "disk" if whole else "incomplete"
+	var order := folders()
+	if DirAccess.rename_absolute(work, packs_dir.path_join(folder)) != OK:
+		_remove_work(work)
+		return "disk"
+	order.insert(0, folder)
+	var off := _kept("off")
+	while off.has(folder):  # one deleted while it was off
+		off.remove_at(off.find(folder))
+	_keep(order, off)
+	installed = folder
+	return ""
+
+
+## What an installation left halfway; only the folder that install makes, and a link is removed, never followed.
+static func _remove_work(path: String) -> void:
+	if not path.begins_with(packs_dir.path_join(_INSTALLING)) or not DirAccess.dir_exists_absolute(path):
+		return
+	var dir := DirAccess.open(path.get_base_dir())
+	if not dir.is_link(path.get_file()):
+		dir = DirAccess.open(path)
+		dir.include_hidden = true
+		for sub in dir.get_directories():
+			_remove_work(path.path_join(sub))
+		for file in dir.get_files():
+			dir.remove(file)
+	DirAccess.remove_absolute(path)
+
+
+## The files of a .zip -> the bytes each one takes unpacked, as its directory says ({} for what is not a .zip, or one of
+## the 64-bit kind): ZIPReader takes that much memory without telling before.
+static func zip_sizes(path: String) -> Dictionary:
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null or file.get_length() < 22:
+		return {}
+	var tail_size := mini(file.get_length(), 22 + 0xFFFF)
+	file.seek(file.get_length() - tail_size)
+	var tail := file.get_buffer(tail_size)
+	var end := tail.size() - 22
+	while end >= 0 and tail.decode_u32(end) != 0x06054B50:
+		end -= 1
+	if end < 0 or end + 22 + tail.decode_u16(end + 20) != tail.size():
+		return {}
+	var size := tail.decode_u32(end + 12)
+	# ZIPReader finds the directory by its end, this by its beginning: when the two are not the same one, it is a trick
+	if size > MAX_IMAGE_BYTES or tail.decode_u32(end + 16) + size != file.get_length() - tail_size + end:
+		return {}
+	if end >= 20 and tail.decode_u32(end - 20) == 0x07064B50:
+		return {}
+	file.seek(tail.decode_u32(end + 16))
+	var list := file.get_buffer(size)
+	var out := {}
+	var at := 0
+	while at + 46 <= list.size() and list.decode_u32(at) == 0x02014B50:
+		var name_end := at + 46 + list.decode_u16(at + 28)
+		var name := list.slice(at + 46, name_end).get_string_from_utf8()
+		if out.has(name):
+			return {}  # which of the two would be read?
+		out[name] = list.decode_u32(at + 24)
+		at = name_end + list.decode_u16(at + 30) + list.decode_u16(at + 32)
+	return out if at == list.size() else {}
 
 
 ## A species' art from the packs: {"source": "pack", "pack": its name, "folder", "image": Image, "anim"}, or {} when
@@ -60,6 +234,12 @@ func from_packs(species_id: String) -> Dictionary:
 		art["folder"] = pack["folder"]
 		return art
 	return {}
+
+
+## The folders of the packs that have the song `id`.
+func with_song(id: String) -> Array:
+	return packs.filter(func(p: Dictionary) -> bool: return (p["music"] as PackedStringArray).has(id)).map(
+			func(p: Dictionary) -> String: return p["folder"])
 
 
 ## The song `id` ("SEQ_N_01") from the first pack that has one that opens, repeating whole; null when none does, and a

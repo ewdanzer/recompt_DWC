@@ -4,7 +4,13 @@ Um pacote troca a arte de um Digimon, dá arte a um Digimon que a ROM não tem o
 espécie (`botamon`, `koromon`, `oremon_224`…; regra dos IDs em `docs/notes/especies-save.md`). Nenhum pacote entra
 no git.
 
-## Onde colocar
+## Instalar
+
+No título, *Opções → Pacotes de arte*: **Instalar .zip** (ou arraste o `.zip` para a janela), ligar e desligar com Confirmar, e
+mudar a ordem com esquerda e direita. Vale o de cima. O `.zip` tem o `pack.json` na raiz ou dentro de uma única pasta; dele só
+saem o `pack.json` e os arquivos que ele lista. Para remover um pacote, apague a pasta dele.
+
+## Onde ficam
 
 Cada pacote é uma pasta dentro de `packs/`, na pasta de dados do jogo:
 
@@ -13,7 +19,8 @@ Cada pacote é uma pasta dentro de `packs/`, na pasta de dados do jogo:
 | Linux | `~/.local/share/godot/app_userdata/DWC Remake/packs/` |
 | Windows | `%APPDATA%\Godot\app_userdata\DWC Remake\packs\` |
 
-- As pastas são lidas quando a fazenda abre. Depois de trocar um pacote, reabra o jogo.
+- As pastas são lidas quando a fazenda abre.
+- A ordem e os desligados ficam em `packs/.packs.json`. Sem esse arquivo, vale a ordem alfabética das pastas.
 - Pastas cujo nome começa com `.` e arquivos soltos em `packs/` são ignorados.
 
 ## Estrutura
@@ -76,7 +83,7 @@ lidos.
 ## Música
 
 Cada ID de `music` tem um arquivo `music/<ID>.ogg` (Ogg Vorbis, até 64 MiB), que toca no lugar da música da ROM e repete
-inteiro. Vale o primeiro pacote, pela ordem das pastas, cujo arquivo abre; se nenhum abre, toca a da ROM.
+inteiro. Vale o primeiro pacote, na ordem da lista, cujo arquivo abre; se nenhum abre, toca a da ROM.
 
 | ID | Onde |
 |---|---|
@@ -94,8 +101,7 @@ inteiro. Vale o primeiro pacote, pela ordem das pastas, cujo arquivo abre; se ne
 
 Para cada Digimon, nesta ordem:
 
-1. O primeiro pacote, em ordem alfabética do nome da pasta, que lista a espécie e cujos arquivos passam nas
-   verificações. Para dar prioridade a um pacote, renomeie a pasta (por exemplo, `00_meu_pacote`).
+1. O primeiro pacote ligado, na ordem da lista, que tem a espécie e cujos arquivos passam nas verificações.
 2. A ampliação local do sprite da ROM (xBRZ 4×, feita no primeiro uso).
 3. O sprite original da ROM, sem ampliação, quando falta a ampliada.
 4. Uma silhueta escura.

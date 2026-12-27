@@ -30,7 +30,6 @@ var _checking := false  ## the thread runs RomCache.use_rom, else a batch of spr
 var _missing: PackedStringArray = []
 var _leave := false  ## Play now was pressed
 var _choosing := false  ## the file dialog is open (the system's own is not `visible`)
-var _pad := false  ## a controller was the last used: the system's dialog may not know it, Godot's does
 
 
 func _ready() -> void:
@@ -38,7 +37,7 @@ func _ready() -> void:
 	set_process(false)
 	_choose.pressed.connect(func() -> void:
 		_choosing = true
-		_dialog.use_native_dialog = not _pad
+		_dialog.use_native_dialog = not Settings.uses_pad  # the system's may not know a controller
 		_dialog.popup_centered_ratio(0.7))
 	_play.pressed.connect(func() -> void:
 		_leave = true
@@ -109,8 +108,6 @@ func shown() -> Dictionary:
 
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventJoypadButton or event is InputEventKey or event is InputEventMouseButton:
-		_pad = event is InputEventJoypadButton
 	if visible and not _choosing and event.is_action_pressed("ui_cancel"):
 		close()
 		get_viewport().set_input_as_handled()

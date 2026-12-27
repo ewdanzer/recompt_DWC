@@ -19,9 +19,11 @@ func _fresh(name: String) -> String:
 func _remove_tree(path: String) -> void:
 	if not path.begins_with(ROOT) or not DirAccess.dir_exists_absolute(path):
 		return
-	for sub in DirAccess.get_directories_at(path):
+	var dir := DirAccess.open(path)
+	dir.include_hidden = true  # the packs' order
+	for sub in dir.get_directories():
 		_remove_tree(path.path_join(sub))
-	for file in DirAccess.get_files_at(path):
+	for file in dir.get_files():
 		DirAccess.remove_absolute(path.path_join(file))
 	DirAccess.remove_absolute(path)
 

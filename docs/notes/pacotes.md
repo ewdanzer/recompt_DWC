@@ -30,6 +30,8 @@ Item 3 da fila pós-fatia de `docs/plano-remake-hd2d.md`. O formato, para quem f
   - `anim.json` válido e quebrado: quadro para célula inexistente, listas vazias, escala fora de 1–16, campo a mais;
   - células que cabem ou saem da imagem, lado acima de 8192, cabeçalho PNG válido e quebrado.
 - `ctest --preset dev -R remake_core_species`: espécie nova sem `sprite_base` carrega; sem `name`, não.
+- `test_packs_panel.gd` (no `remake_godot`): a ordem, os desligados, um `.zip` instalado, os que não servem (dois pacotes, `pack.json`
+  quebrado, ID com `..`, arquivo grande demais) e a tela com o controle.
 - `test_art_packs.gd` (no `remake_godot`), com pacotes e cache desenhados pelo próprio teste:
   - o leitor devolve inteiros e recusa células fora da imagem;
   - pastas em ordem alfabética; `.ocultas`, arquivos soltos, pasta sem `pack.json` e JSON quebrado;
@@ -42,7 +44,8 @@ Item 3 da fila pós-fatia de `docs/plano-remake-hd2d.md`. O formato, para quem f
 
 ## Decisões
 
-- Pacotes só em pastas, sem `.zip`. Sem menu de pacotes: a ordem é a do nome da pasta, e vale o primeiro.
+- O jogo lê pacotes só de pastas; o menu (docs/desenho-remake-menu-pacotes.md) instala um `.zip` numa pasta e guarda a ordem e os
+  desligados em `packs/.packs.json`.
 - O `pack.json` não aceita campos fora da lista; um campo novo virá com o formato 2.
 - `normal.png` e `emissive.png` ficam reservados: o `AnimatedSprite3D` não usa mapa de normais, e relevo e brilho
   precisam de shader próprio.
@@ -53,7 +56,7 @@ Item 3 da fila pós-fatia de `docs/plano-remake-hd2d.md`. O formato, para quem f
 
 - Ferramentas para criar pacotes em `remake/packs/tools/`, como um verificador de pacote fora do jogo.
 - Relevo e brilho dos pacotes.
-- Escolher ou desligar pacotes por um menu, e `.zip`.
+- Remover um pacote pelo jogo, e ver a arte antes de ligar.
 - Pacotes no navegador: a versão web do remake ainda não existe.
 
 ## Para conferir com os olhos

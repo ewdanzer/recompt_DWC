@@ -763,3 +763,22 @@ ROM_DISK,The file could not be kept: is the disk full?,Não deu para guardar o a
 ROM_WRONG,"That is not Digimon World Championship (USA), or the copy is damaged.","Esse não é o Digimon World Championship (USA), ou a cópia está danificada."
 ROM_NO_EXTRACTOR,"A part of the game is missing (remake-extract). Unpack the whole folder again.","Falta uma parte do jogo (remake-extract). Descompacte a pasta inteira de novo."
 ROM_FAILED,The data could not be taken from the file. Is the disk full?,Não deu para tirar os dados do arquivo. O disco está cheio?
+OPTIONS_PACKS,Art packs…,Pacotes de arte…
+HINT_PACKS,"Other pictures for the Digimon and other songs, made by players.","Outros desenhos para os Digimon e outras músicas, feitos por jogadores."
+PACKS_TITLE,Art packs,Pacotes de arte
+PACKS_INSTALL,Install .zip,Instalar .zip
+PACKS_FOLDER,Open the folder,Abrir a pasta
+PACKS_NONE,"No pack yet. Install a .zip, or drop it on this window.","Nenhum pacote ainda. Instale um .zip ou arraste-o para esta janela."
+HINT_PACKS_INSTALL,"Chooses a pack's .zip. You can also drop it on this window.","Escolhe o .zip de um pacote. Também dá para arrastá-lo para esta janela."
+HINT_PACKS_FOLDER,"Where the packs are: to remove one, delete its folder.","Onde os pacotes ficam: para remover um, apague a pasta dele."
+HINT_PACK_LINE,"Confirm: on or off. ← →: up or down the list; the pack above wins. The Digimon change on the next farm.","Confirmar: liga ou desliga. ← →: sobe ou desce; vale o de cima. Os Digimon mudam na próxima fazenda."
+PACK_LINE,"%s %s, by %s (Digimon: %d, songs: %d)","%s %s, de %s (Digimon: %d, músicas: %d)"
+PACK_LINE_BROKEN,%s (cannot be read),%s (não dá para ler)
+PACK_INSTALLED,Installed: %s,Instalado: %s
+PACK_NOT_PACK,That .zip does not have one pack inside.,Esse .zip não tem um pacote dentro (só um).
+PACK_BROKEN,The pack.json in that .zip is damaged or not from this game.,O pack.json desse .zip está estragado ou não é deste jogo.
+PACK_LARGE,A file in that .zip is too large.,Um arquivo desse .zip é grande demais.
+PACK_EXISTS,That pack is already installed. Delete its folder first to put another in its place.,Esse pacote já está instalado. Apague a pasta dele antes de pôr outro no lugar.
+PACK_DISK,It could not be kept: is the disk full?,Não deu para guardar: o disco está cheio?
+PACK_INCOMPLETE,"A file of that pack is missing or damaged. Download it again.","Falta um arquivo desse pacote, ou ele está estragado. Baixe-o de novo."
+PACK_INSTALLING,Installing…,Instalando…
