@@ -80,6 +80,7 @@ func _ready() -> void:
 	clock_bar.skip.connect(skip)
 	mail_menu.challenge_accepted.connect(_on_challenge_accepted)
 	mail_menu.sold.connect(_on_digimon_sold)
+	status_menu.digimon_joined.connect(gate_menu.digimon_joined)
 	match_menu.battle_started.connect(_on_battle_started)
 	match_menu.replay_started.connect(_on_replay_started)
 	match_menu.rivals_read.connect(_extract_missing)

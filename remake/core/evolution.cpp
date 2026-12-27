@@ -197,7 +197,22 @@ Decision decide(const Farm& f, uint32_t index, CheckMode mode, const GrowthData&
     return {Decision::Lose, ""};
 }
 
-void evolve(Farm& f, uint32_t index, const std::string& to, const GrowthData& g, std::vector<Event>& events) {
+void take_best(Digimon& d, const Digimon& other, const GrowthData& g) {
+    const Species* mine = g.species_for(d.species, d.stage);
+    const Species* theirs = g.species_for(other.species, other.stage);
+    if (g.rules().loaded && mine && theirs)
+        for (Category c : kStats) {
+            const StatRange a = g.range(*theirs, c), b = g.range(*mine, c);
+            if (a.max <= a.min) continue;
+            const int64_t place = std::clamp<int64_t>(stat(other, c), a.min, a.max) - a.min;
+            const int64_t v = b.min + place * (int64_t(b.max) - b.min) / (int64_t(a.max) - a.min);
+            if (v > stat(d, c)) set_stat(d, c, v);
+        }
+    d.hp = d.max_hp;
+    d.tp = d.max_tp;
+}
+
+void evolve(Farm& f, uint32_t index, const std::string& to, const GrowthData& g, std::vector<Event>& events, bool fused) {
     Digimon& d = f.digimon[index];
     const Species* target = g.species().find(to);
     if (!target) return;
@@ -239,7 +254,7 @@ void evolve(Farm& f, uint32_t index, const std::string& to, const GrowthData& g,
         if (d.legacy_sp && d.sp[0] != d.legacy_sp && d.sp[1] != d.legacy_sp) d.sp[d.sp[0] ? 1 : 0] = d.legacy_sp;
     }
     f.guide.see(target->id);
-    f.guide.take(from, target->id);
+    if (!fused) f.guide.take(from, target->id);
     Event e{EventKind::Evolved, int32_t(index), f.clock.minutes};
     e.species = target->id;
     events.push_back(e);

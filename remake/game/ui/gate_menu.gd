@@ -186,6 +186,15 @@ func enter() -> void:
 	hunt_started.emit(hunt, gate)
 
 
+## Digimon `index` became one with the one now at `into` (a fusion): a partner goes on in the new form.
+func digimon_joined(index: int, into: int) -> void:
+	var was := _partner_index() == index
+	digimon_left(index)
+	for i in _partners.size():
+		if was and int(_partners[i]["index"]) == into:
+			_partner = i
+
+
 ## Digimon `index` was sold: the partner stays the same one, now one place before when it came after; the first again
 ## when it was the one sold.
 func digimon_left(index: int) -> void:

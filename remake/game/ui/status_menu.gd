@@ -9,6 +9,7 @@ extends Control
 ## the buttons; ui_cancel (B/Circle, Esc, right click) or open_status again closes it (an open panel first).
 
 signal closed
+signal digimon_joined(index: int, into: int)  ## GuidePanel.fused: its place in the farm before that, and the other's now
 
 ## Rows of the left column: key of the label, key of the hint, how the value is shown.
 const ROWS := [
@@ -103,6 +104,10 @@ func _ready() -> void:
 	_rest.pressed.connect(_rest_or_wake)
 	_training.closed.connect(_panel_closed)
 	_guide_panel.closed.connect(_panel_closed)
+	_guide_panel.fused.connect(func(index: int, gone: int) -> void:
+		digimon_index = index
+		digimon_joined.emit(gone, index)
+		_panel_closed())
 	_care_panel.closed.connect(_panel_closed)
 	_link_focus()
 

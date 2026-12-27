@@ -1,0 +1,21 @@
+{
+  "layer": "remake",
+  "format": 1,
+  "fusions": [
+    {"a": "piyomon", "b": "palmon", "to": "cockatrimon"},
+    {"a": "angemon", "b": "tailmon", "to": "holyangemon"},
+    {"a": "devimon", "b": "bakemon", "to": "fantomon"},
+    {"a": "airdramon", "b": "coredramon_ten", "to": "wingdramon"},
+    {"a": "tyranomon", "b": "guardromon", "to": "metaltyranomon"},
+    {"a": "clockmon", "b": "thanderballmon", "to": "andromon"},
+    {"a": "numemon", "b": "togemon", "to": "monzaemon"},
+    {"a": "angewomon", "b": "ladydevimon", "to": "dianamon"},
+    {"a": "metalgreymon_va", "b": "weregarurumon_va", "to": "victorygreymon"},
+    {"a": "wingdramon", "b": "groundramon", "to": "slayerdramon"},
+    {"a": "cyberdramon", "b": "holyangemon", "to": "imperialdramon_pm"},
+    {"a": "andromon", "b": "metaltyranomon", "to": "mugendramon"},
+    {"a": "atlurkabuterimon", "b": "oukuwamon", "to": "heraklekabuterimon"},
+    {"a": "skullgreymon", "b": "mammon", "to": "skullmammon"},
+    {"a": "fantomon", "b": "ladydevimon", "to": "piemon"}
+  ]
+}

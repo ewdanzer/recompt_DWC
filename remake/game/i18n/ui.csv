@@ -720,3 +720,21 @@ PLAN_STRESSED,Stressed: the sessions wait until it calms down.,Estressado: as se
 PLAN_STORED,"Its plan is at %s, which is put away. Choose another here.","O plano dele é em %s, que está guardado. Escolha outro aqui."
 PLAN_CANNOT_TRAIN,It cannot train now: the sessions wait.,Agora ele não pode treinar: as sessões esperam.
 NOTICE_ROUTINE_TRAINED,The Trainer held the day's session,O Treinador deu a sessão do dia
+FUSIONS,Fusions,Fusões
+HINT_FUSIONS,Two Digimon that become one of the next stage.,Dois Digimon que viram um só do próximo estágio.
+FUSE,Fuse,Fundir
+FUSION_SURE,Fuse for good?,Fundir mesmo?
+HINT_FUSE,The two become one. There is no way back.,Os dois viram um só. Não tem volta.
+HINT_FUSION_SURE,"The one that joins leaves the farm. Once more to do it.","Quem se junta sai da fazenda. Aperte de novo para fundir."
+HINT_FUSION_LINE,Left and right: another of yours. The one that stays keeps its cage and its nature.,Esquerda e direita: outro dos seus. Quem fica mantém o cercado e a natureza.
+FUSION_KEEP,Stays: %s,Fica: %s
+FUSION_JOIN,Joins it: %s,Junta-se: %s
+FUSION_LINE,%s · bond %d,%s · vínculo %d
+FUSION_READY,Ready. The new one takes the best of both.,Prontos. O novo leva o melhor dos dois.
+FUSION_MISSING,You have no %s,Falta um %s
+FUSION_BOTH_MISSING,You have neither of the two,Você não tem nenhum dos dois
+FUSION_UNWELL,"Injured, sick or in the infirmary: they cannot fuse","Ferido, doente ou na enfermaria: não podem se fundir"
+FUSION_LOW_BOND,Both need a bond of 50 or more,Os dois precisam de vínculo 50 ou mais
+FUSION_RANK,Your rank does not allow this stage yet,Seu rank ainda não permite esse estágio
+FUSION_NO_ROOM,The new form does not fit on the farm,A forma nova não cabe na fazenda
+FUSION_BUSY,"Not now, with something else under way",Agora não: há outra coisa em andamento

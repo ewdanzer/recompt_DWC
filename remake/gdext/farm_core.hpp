@@ -20,6 +20,7 @@
 #include "events.hpp"
 #include "farm.hpp"
 #include "farm_json.hpp"
+#include "fusion.hpp"
 #include "growth_data.hpp"
 #include "hunt_core.hpp"
 #include "hunt_data.hpp"
@@ -229,6 +230,13 @@ public:
     // refusal, rounds: the minutes of the day of the next level's rounds (the top level's own)}; empty without the shop's
     // data. improve_routine buys the next level: "", "no_data", "busy", "no_such_machine", or the refusal.
     godot::Array routine() const;
+    // The fusions (core/fusion.hpp), each {a, b: species ids, a_name, b_name, to, name, sprite_base, seen: whether the
+    // farm has seen the form}. can_fuse: "", "no_data", "busy", "no_such_digimon", "no_pair", "unwell", "low_bond",
+    // "rank_too_low", "no_room". fuse: {"refusal", "digimon": where the one that stays is now}; done, the farm is saved.
+    void set_fusions_json(const godot::String& path);
+    godot::Array fusions() const;
+    godot::String can_fuse(int keep, int join) const;
+    godot::Dictionary fuse(int keep, int join);
     // The trainer's plan of a Digimon (docs/desenho-remake-treinador.md): {"facility": the cage's id or "", "refusal":
     // why the next session would pass over it ("", "no_plan", "starving", "stressed", "tired", "cannot_train"), "rounds": the
     // sessions' minutes of the day, none without the trainer}. set_training_plan: "" takes the plan away.
@@ -315,6 +323,8 @@ private:
     std::optional<core::SpeciesTable> table_;
     std::optional<std::string> evolutions_text_, facilities_text_, rules_text_;  // nullopt: not given or missing
     std::optional<core::GrowthData> growth_;
+    std::optional<std::string> fusions_text_;  // a test's; else the compiled-in ones
+    std::vector<core::Fusion> fusions_;        // with growth_
     std::optional<std::string> battle_text_, titles_text_;
     std::shared_ptr<const core::BattleData> battle_data_;  // shared with the battles under way
     std::string battle_error_;      // why there is no battle data

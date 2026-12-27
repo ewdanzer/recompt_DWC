@@ -1,6 +1,7 @@
-[gd_scene format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://ui/guide_panel.gd" id="1"]
+[ext_resource type="PackedScene" path="res://ui/fusion_panel.tscn" id="2"]
 
 [node name="GuidePanel" type="Control"]
 layout_mode = 3
@@ -78,9 +79,20 @@ autowrap_mode = 3
 
 [node name="Footer" type="HBoxContainer" parent="Panel/Column"]
 layout_mode = 2
+theme_override_constants/separation = 14
 alignment = 2
+
+[node name="Fusions" type="Button" parent="Panel/Column/Footer"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "FUSIONS"
 
 [node name="Back" type="Button" parent="Panel/Column/Footer"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "BACK"
+
+[node name="FusionPanel" parent="." instance=ExtResource("2")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1

@@ -37,7 +37,11 @@ Decision decide(const Farm&, uint32_t digimon, CheckMode, const GrowthData&);
 // and TP keep their fraction; satiety stays up to the new maximum; the stage and waste clocks, battles, wins, care
 // mistakes and the extension start over; the next hunger drop is kHungerAfterMeal away. The guide records the
 // species and the path. Evolved event.
-void evolve(Farm&, uint32_t digimon, const std::string& to, const GrowthData&, std::vector<Event>&);
+// `fused` (fusion.hpp): no path was walked, the guide records only the species.
+void evolve(Farm&, uint32_t digimon, const std::string& to, const GrowthData&, std::vector<Event>&, bool fused = false);
+// Raises each stat and AP of `d` to the place `other`'s has in its own species' range, when that is better, and fills
+// its HP and TP (fusion.hpp).
+void take_best(Digimon& d, const Digimon& other, const GrowthData&);
 // Back to an egg in place: the egg of index min(generation + 1, 7) (else the first egg of the table, else its own
 // species), generation + 1 up to 100, the legacy (docs/desenho-remake-heranca.md) and
 // everything else 0, hatching at the next 07:00. Lost event.

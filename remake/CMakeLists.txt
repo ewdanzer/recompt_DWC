@@ -83,6 +83,7 @@ add_library(remake_core STATIC
   core/evolution.cpp
   core/personality.cpp
   core/routine.cpp
+  core/fusion.cpp
   core/guide.cpp
   core/schema.cpp
   core/species.cpp
@@ -163,6 +164,9 @@ if(YDIE_BUILD_TESTS)
   add_executable(test_routine core/tests/test_routine.cpp)
   target_link_libraries(test_routine PRIVATE remake_core)
   add_test(NAME remake_core_routine COMMAND test_routine)
+  add_executable(test_fusion core/tests/test_fusion.cpp)
+  target_link_libraries(test_fusion PRIVATE remake_core)
+  add_test(NAME remake_core_fusion COMMAND test_fusion)
   add_executable(test_evolution core/tests/test_evolution.cpp)
   target_link_libraries(test_evolution PRIVATE remake_core)
   add_test(NAME remake_core_evolution COMMAND test_evolution)
@@ -280,6 +284,12 @@ if(YDIE_BUILD_TESTS)
                      $<TARGET_FILE:battle_oracle> "${CMAKE_BINARY_DIR}/remake/extract-test/a")
     set_tests_properties(remake_battle_rewards PROPERTIES FIXTURES_REQUIRED "remake_slice_save;remake_base_layer"
                          TIMEOUT 900 LABELS long SKIP_RETURN_CODE 77)
+    # The remake's fusions name species of the ROM (docs/desenho-remake-fusao.md).
+    add_test(NAME remake_fusions_data
+             COMMAND ${DWC_PYTHON3} -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/fusions_data.py"
+                     "${CMAKE_CURRENT_SOURCE_DIR}/data/remake/fusions.json"
+                     "${CMAKE_BINARY_DIR}/remake/extract-test/a/data/species.json")
+    set_tests_properties(remake_fusions_data PROPERTIES FIXTURES_REQUIRED remake_base_layer TIMEOUT 30)
     # The original's shop on the port against the core on the same ROM's layer (docs/plano-remake-loja.md, task 9).
     add_test(NAME remake_shop_facts
              COMMAND ${DWC_PYTHON3} -I "${CMAKE_CURRENT_SOURCE_DIR}/tools/shop_probe.py"

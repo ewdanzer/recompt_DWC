@@ -10,6 +10,8 @@ extends Control
 ## Controller, keyboard and mouse: left and right walk the cards, down goes to Back; ui_accept or a click chooses.
 
 signal closed
+## Two Digimon became one: where it is now, and where the other was.
+signal fused(index: int, gone: int)
 
 const CARD_WIDTH := 276
 ## The line under the title by what the deadline brings (FarmCore.guide's "deadline_outcome").
@@ -23,6 +25,8 @@ const DEADLINE_TEXT := {"evolve": "GUIDE_DEADLINE", "lose": "GUIDE_DEADLINE_LOSE
 @onready var _empty: Label = %Empty
 @onready var _hint: Label = %Hint
 @onready var _back: Button = %Back
+@onready var _fusions: Button = %Fusions
+@onready var _fusion_panel: FusionPanel = %FusionPanel
 
 var _core: FarmCore
 var _digimon := 0
@@ -36,6 +40,18 @@ var _silhouette_texture: Texture2D
 func _ready() -> void:
 	visible = false
 	_back.pressed.connect(back)
+	_fusions.focus_neighbor_right = _fusions.get_path_to(_back)
+	_back.focus_neighbor_left = _back.get_path_to(_fusions)
+	_fusions.focus_entered.connect(func() -> void: _hint.text = tr("HINT_FUSIONS"))
+	_fusions.pressed.connect(func() -> void:
+		_panel.visible = false  # nothing of it shows around the other
+		_fusion_panel.open(_core, _digimon))
+	_fusion_panel.closed.connect(func() -> void:
+		_panel.visible = true
+		_fusions.grab_focus())
+	_fusion_panel.fused.connect(func(index: int, gone: int) -> void:
+		visible = false
+		fused.emit(index, gone))
 	_back.focus_entered.connect(func() -> void: _hint.text = tr("HINT_GUIDE_BACK"))
 
 
@@ -44,7 +60,10 @@ func open(core: FarmCore, digimon_index: int, species := "") -> void:
 	_core = core
 	_digimon = digimon_index
 	_back.text = tr("BACK")
+	_fusions.text = tr("FUSIONS")
+	_fusions.visible = not core.fusions().is_empty()
 	_stack = PackedStringArray([species if not species.is_empty() else String(core.guide(digimon_index, "")["species"])])
+	_panel.visible = true
 	visible = true
 	_show()
 
@@ -101,7 +120,7 @@ func close() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if visible and event.is_action_pressed("ui_cancel"):
+	if visible and not _fusion_panel.visible and event.is_action_pressed("ui_cancel"):
 		back()
 		get_viewport().set_input_as_handled()
 
@@ -135,6 +154,7 @@ func _show() -> void:
 		nodes[i].focus_neighbor_bottom = nodes[i].get_path_to(_back)
 	if not nodes.is_empty():
 		_back.focus_neighbor_top = _back.get_path_to(nodes[0])
+		_fusions.focus_neighbor_top = _fusions.get_path_to(nodes[0])
 		nodes[0].grab_focus()
 	else:
 		_back.grab_focus()

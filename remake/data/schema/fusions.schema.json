@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "remake/schema/fusions",
+  "title": "The fusions",
+  "description": "Which two species become one (docs/desenho-remake-fusao.md). Invented: the original has none. Both of one stage, the form of the next; a pair whose species the table lacks is left out.",
+  "type": "object",
+  "required": ["layer", "format", "fusions"],
+  "additionalProperties": false,
+  "properties": {
+    "layer": {"const": "remake"},
+    "format": {"const": 1},
+    "fusions": {"type": "array", "maxItems": 1000, "items": {"$ref": "#/$defs/fusion"}}
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+    "fusion": {
+      "type": "object",
+      "required": ["a", "b", "to"],
+      "additionalProperties": false,
+      "properties": {
+        "a": {"$ref": "#/$defs/id"},
+        "b": {"$ref": "#/$defs/id"},
+        "to": {"$ref": "#/$defs/id"}
+      }
+    }
+  }
+}

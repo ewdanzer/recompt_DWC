@@ -257,6 +257,14 @@ void FarmCore::reload_growth() {
     std::string error;
     growth_ = core::GrowthData::load(*evolutions_text_, *facilities_text_, *rules_text_, table(), error);
     if (!growth_) last_error_ = str(error);
+    const auto fusions = fusions_text_ ? core::load_fusions(*fusions_text_, table(), error) : core::load_fusions(table(), error);
+    if (!fusions) last_error_ = str(error);
+    fusions_ = fusions.value_or(std::vector<core::Fusion>{});
+}
+
+void FarmCore::set_fusions_json(const godot::String& path) {
+    fusions_text_ = read_text(path);
+    reload_growth();
 }
 
 void FarmCore::entered() {
@@ -2286,6 +2294,60 @@ godot::String FarmCore::improve_routine(const godot::String& id) {
     return "no_such_machine";
 }
 
+godot::Array FarmCore::fusions() const {
+    godot::Array out;
+    const auto name = [&](const std::string& id) {
+        const core::Species* s = growth_->species().find(id);
+        return s ? str(s->name) : str(id);
+    };
+    if (!growth_) return out;
+    for (const core::Fusion& f : fusions_) {
+        godot::Dictionary one;
+        const core::Species* to = growth_->species().find(f.to);
+        one["a"] = str(f.a);
+        one["b"] = str(f.b);
+        one["a_name"] = name(f.a);
+        one["b_name"] = name(f.b);
+        one["to"] = str(f.to);
+        one["name"] = name(f.to);
+        one["sprite_base"] = to ? str(to->sprite_base) : godot::String();
+        one["seen"] = std::find(farm_.guide.seen.begin(), farm_.guide.seen.end(), f.to) != farm_.guide.seen.end();
+        out.push_back(one);
+    }
+    return out;
+}
+
+godot::String FarmCore::can_fuse(int keep, int join) const {
+    if (!started_ || !growth_) return "no_data";
+    if (busy()) return "busy";
+    if (keep < 0 || join < 0) return "no_such_digimon";
+    switch (core::can_fuse(farm_, uint32_t(keep), uint32_t(join), fusions_, *growth_)) {
+        case core::FusionRefusal::None: return "";
+        case core::FusionRefusal::NoSuchDigimon: return "no_such_digimon";
+        case core::FusionRefusal::NoPair: return "no_pair";
+        case core::FusionRefusal::Unwell: return "unwell";
+        case core::FusionRefusal::LowBond: return "low_bond";
+        case core::FusionRefusal::RankTooLow: return "rank_too_low";
+        case core::FusionRefusal::NoRoom: return "no_room";
+    }
+    return "no_pair";
+}
+
+godot::Dictionary FarmCore::fuse(int keep, int join) {
+    godot::Dictionary out;
+    out["digimon"] = -1;
+    out["refusal"] = can_fuse(keep, join);
+    if (out["refusal"] != godot::Variant("")) return out;
+    std::vector<std::string> before = species_now();
+    before.erase(before.begin() + join);
+    const core::FusionResult r = core::fuse(farm_, uint32_t(keep), uint32_t(join), fusions_, *growth_);
+    out["digimon"] = int64_t(r.digimon);
+    save();
+    emit_events(r.events, before);
+    emit_signal("snapshot_updated", snapshot());
+    return out;
+}
+
 godot::Dictionary FarmCore::training_plan(int digimon) const {
     godot::Dictionary out;
     const core::PlanRefusal why = started_ && growth_ && digimon >= 0
@@ -2537,6 +2599,10 @@ void FarmCore::_bind_methods() {
     ClassDB::bind_method(D_METHOD("buy_cage", "id"), &FarmCore::buy_cage);
     ClassDB::bind_method(D_METHOD("upgrade_cage", "id"), &FarmCore::upgrade_cage);
     ClassDB::bind_method(D_METHOD("routine"), &FarmCore::routine);
+    ClassDB::bind_method(D_METHOD("set_fusions_json", "path"), &FarmCore::set_fusions_json);
+    ClassDB::bind_method(D_METHOD("fusions"), &FarmCore::fusions);
+    ClassDB::bind_method(D_METHOD("can_fuse", "keep", "join"), &FarmCore::can_fuse);
+    ClassDB::bind_method(D_METHOD("fuse", "keep", "join"), &FarmCore::fuse);
     ClassDB::bind_method(D_METHOD("training_plan", "digimon"), &FarmCore::training_plan);
     ClassDB::bind_method(D_METHOD("set_training_plan", "digimon", "facility"), &FarmCore::set_training_plan);
     ClassDB::bind_method(D_METHOD("improve_routine", "id"), &FarmCore::improve_routine);
