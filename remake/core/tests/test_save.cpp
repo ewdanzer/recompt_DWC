@@ -91,7 +91,7 @@ std::string with_cages(std::string farm) {
                                    {"\"minutes\": 1190", "\"minutes\": 1190, \"cage\": \"waiting_room\""},
                                    {"\"petting\": 0", "\"petting\": 0, \"home\": \"waiting_room\", \"crowded\": 0, \"cramped\": 0, "
                                                        "\"lonely\": 0, \"company\": 0, \"exposed\": 0, "
-                                                       "\"legacy\": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], \"legacy_sp\": 0"}})
+                                                       "\"legacy\": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], \"legacy_sp\": 0, \"fierce\": 0, \"gentle\": 0"}})
         farm.replace(farm.find(from), from.size(), to);
     return farm;
 }
@@ -336,7 +336,7 @@ void test_v4_to_v5() {
     CHECK(p.outcome == LoadOutcome::Migrated && p.copy_before_migration == 4);
     CHECK(p.farm.items == (std::map<std::string, uint32_t>{{"shot_a", 20}, {"memory_card_32", 1}, {"normal_meat", 10}}));
     CHECK(p.farm.kit == std::vector<std::string>{"shot_a"});
-    CHECK(kSaveVersion == 9);
+    CHECK(kSaveVersion == 10);
 }
 
 // v6 -> v7 (docs/desenho-remake-cuidado-completo.md, "Dados e save"): the renown is the bond, the stress the fatigue.
@@ -361,6 +361,28 @@ void test_v6_to_v7() {
     expected.digimon[0].bond = 7;
     expected.digimon[0].fatigue = 40;
     CHECK(p.farm == expected && p.farm.digimon[0].stress == 0);  // and nothing else changed
+}
+
+// v9 -> v10 (docs/desenho-remake-personalidade.md, "Save v10"), and a personality through the file.
+void test_v9_to_v10() {
+    const std::string v9 = sealed(good_main(), [](json::Value& v) {
+        v.set("version", int64_t(9));
+        json::Value farm = *v.find("farm");
+        json::Value d = farm.find("digimon")->items()[0];
+        d.erase("fierce");
+        d.erase("gentle");
+        json::Value list = json::Value::array();
+        list.push(d);
+        farm.set("digimon", list);
+        v.set("farm", farm);
+    });
+    const LoadPlan p = plan(v9, good_backup());
+    CHECK(p.outcome == LoadOutcome::Migrated && p.copy_before_migration == 9 && p.farm == slice_farm());
+    Farm moody = slice_farm();
+    moody.digimon[0].fierce = 100;
+    moody.digimon[0].gentle = 41;
+    const LoadPlan again = plan(write_save(moody, 1, kMainAt), good_backup());
+    CHECK(again.outcome == LoadOutcome::Loaded && again.farm == moody);
 }
 
 // v8 -> v9 (docs/desenho-remake-heranca.md, "Save v9"), and an egg's legacy through the file.
@@ -525,6 +547,7 @@ int main() {
     test_v6_to_v7();
     test_v7_to_v8();
     test_v8_to_v9();
+    test_v9_to_v10();
     test_items_and_kit();
     test_v3_fields();
     test_broken_main();

@@ -71,6 +71,8 @@
       "nature": 3,
       "legacy": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
       "legacy_sp": 0,
+      "fierce": 0,
+      "gentle": 0,
       "resting": false
     }
   ],

@@ -131,6 +131,8 @@ json::Value farm_to_json(const Farm& f) {
         for (const uint32_t n : d.legacy) legacy.push(int64_t(n));
         e.set("legacy", legacy);
         e.set("legacy_sp", int64_t(d.legacy_sp));
+        e.set("fierce", int64_t(d.fierce));
+        e.set("gentle", int64_t(d.gentle));
         e.set("resting", d.resting);
         e.set("home", d.home);
         for (const auto& [key, field] : kCompany) e.set(key, int64_t(d.*field));
@@ -282,6 +284,8 @@ std::optional<Farm> farm_from_json(const json::Value& v, const SpeciesTable& tab
         const auto& legacy = e.find("legacy")->items();
         for (size_t k = 0; k < d.legacy.size(); k++) d.legacy[k] = uint32_t(legacy[k].as_int());
         d.legacy_sp = u(e, "legacy_sp");
+        d.fierce = u(e, "fierce");
+        d.gentle = u(e, "gentle");
         const auto& sp = e.find("sp")->items();
         for (size_t k = 0; k < d.sp.size() && k < sp.size(); k++) d.sp[k] = uint32_t(sp[k].as_int());
         d.nature = u(e, "nature");

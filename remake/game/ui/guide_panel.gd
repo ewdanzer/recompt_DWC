@@ -151,6 +151,8 @@ func _card(path: Dictionary, index: int) -> PanelContainer:
 		chips.append(tr("DEFAULT_PATH"))
 	if path["taken"]:
 		chips.append(tr("TAKEN_PATH"))
+	if path.get("pulled", false):
+		chips.append(tr("PULLED_PATH"))
 	if path["needs_rank"] != null:
 		chips.append(tr("NEEDS_RANK") % int(path["needs_rank"]))
 	_shown.append({"name": name, "seen": seen, "lines": Array(lines), "chips": Array(chips)})

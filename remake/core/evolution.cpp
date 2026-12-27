@@ -4,6 +4,7 @@
 #include <iterator>
 #include <limits>
 
+#include "personality.hpp"
 #include "rng.hpp"
 
 namespace remake::core {
@@ -150,6 +151,13 @@ Decision decide(const Farm& f, uint32_t index, CheckMode mode, const GrowthData&
     if (index >= f.digimon.size()) return {};
     const Digimon& d = f.digimon[index];
     if (d.stage == 0) return {};
+    const Rules& rules = g.rules();
+    const Rank* rank = rules.loaded && !rules.ranks.empty()
+                           ? &rules.ranks[std::min<size_t>(f.rank, rules.ranks.size() - 1)] : nullptr;
+    const auto fits = [&](const Species& to) {
+        const Species* own = g.species_for(d.species, d.stage);
+        return !rank || capacity_taken(f, g) - (own ? own->size : 0) + to.size <= rank->capacity;
+    };
     const Evolution* winner = nullptr;
     const Species* target = nullptr;
     for (const Evolution* e : g.candidates(d.species)) {
@@ -163,18 +171,24 @@ Decision decide(const Farm& f, uint32_t index, CheckMode mode, const GrowthData&
             break;
         }
     }
-    const Rules& rules = g.rules();
+    const auto reachable = [&](const Species& to) { return (!rank || to.stage <= rank->max_stage) && fits(to); };
+    // no path met at its full price that it can take now: where its personality pulls it, for less (personality.hpp)
+    if (leaning(d) && !(winner && !winner->is_default && reachable(*target)))
+        for (const Evolution* e : g.candidates(d.species)) {
+            const Species* s = g.species().find(e->to);
+            if (s && pulled(d, *e, *s) && reachable(*s) &&
+                std::all_of(e->requirements.begin(), e->requirements.end(),
+                            [&](const Requirement& r) { return meets(d, eased(r)); }))
+                return {Decision::Evolve, s->id};
+        }
     const bool can_extend = !d.deadline_extended && extension(g, d.stage) > deadline_of(d, g.species());
     if (winner) {
-        if (rules.loaded && !rules.ranks.empty()) {
-            const Rank& rank = rules.ranks[std::min<size_t>(f.rank, rules.ranks.size() - 1)];
-            if (target->stage > rank.max_stage) {
+        if (rank) {
+            if (target->stage > rank->max_stage) {
                 if (can_extend && (mode == CheckMode::Early || d.bond >= kBondToExtend)) return {Decision::Extend, ""};
                 return {mode == CheckMode::Deadline ? Decision::Lose : Decision::None, ""};
             }
-            const Species* own = g.species_for(d.species, d.stage);
-            const uint64_t taken = capacity_taken(f, g) - (own ? own->size : 0) + target->size;
-            if (taken > rank.capacity) return {Decision::Blocked, target->id};
+            if (!fits(*target)) return {Decision::Blocked, target->id};
         }
         return {Decision::Evolve, target->id};
     }
@@ -207,6 +221,8 @@ void evolve(Farm& f, uint32_t index, const std::string& to, const GrowthData& g,
     d.unknown_species = false;
     d.satiety = std::min(d.satiety, target->care.max_satiety);
     d.stage_clock = d.since_waste = d.battles = d.wins = d.care_mistakes = 0;
+    d.fierce /= 2;
+    d.gentle /= 2;
     d.deadline_extended = false;
     d.deadline_override = 0;
     d.next_hunger = kHungerAfterMeal;

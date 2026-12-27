@@ -137,15 +137,15 @@ func test_leftover_tmp_is_not_read() -> bool:
 
 
 func test_newer_save_is_set_aside_before_any_write() -> bool:
-	var text := _save_text("newer", 2).replace('"version": 9', '"version": 10')
+	var text := _save_text("newer", 2).replace('"version": 10', '"version": 11')
 	var dir := _fresh("newer")
 	_write(dir.path_join("farm.json"), text)
 	var core := FarmCore.new()
 	var r: Dictionary = core.start(dir)
 	var aside := dir.path_join("farm.broken-1.json")
-	var ok: bool = text.contains('"version": 10') and r.get("outcome", "") == "both_broken" and _read(aside) == text
+	var ok: bool = text.contains('"version": 11') and r.get("outcome", "") == "both_broken" and _read(aside) == text
 	ok = ok and core.save() and _read(aside) == text
-	ok = ok and _read(dir.path_join("farm.json")).contains('"version": 9')
+	ok = ok and _read(dir.path_join("farm.json")).contains('"version": 10')
 	core.free()
 	return ok
 
@@ -279,7 +279,7 @@ func test_v1_save_opens_as_v3() -> bool:
 	var wrote := core.save()
 	ok = ok and wrote
 	var saved: Variant = JSON.parse_string(_read(dir.path_join("farm.json")))
-	ok = ok and saved is Dictionary and int(saved["version"]) == 9
+	ok = ok and saved is Dictionary and int(saved["version"]) == 10
 	ok = ok and _read(dir.path_join("farm.v1.json")) == V1_SAVE and _read(dir.path_join("farm.bak.json")) == V1_SAVE
 	var again := FarmCore.new()
 	var second := again.start(dir)
@@ -293,7 +293,7 @@ func test_v1_save_opens_as_v3() -> bool:
 
 
 ## A v2 save opens as v3 the same way: "migrated", farm.v2.json is the v2 file, fatigue stays, the new game's SP and
-## nature; the first save writes version 9 and leaves farm.v2.json as it was.
+## nature; the first save writes version 10 and leaves farm.v2.json as it was.
 func test_v2_save_opens_as_v3() -> bool:
 	var dir := _fresh("v2")
 	_write(dir.path_join("farm.json"), V2_SAVE)
@@ -305,7 +305,7 @@ func test_v2_save_opens_as_v3() -> bool:
 	ok = ok and d["affinity"]["holy"] == 4 and d["satiety"] == 4
 	ok = ok and core.save()
 	var saved: Variant = JSON.parse_string(_read(dir.path_join("farm.json")))
-	ok = ok and saved is Dictionary and int(saved["version"]) == 9
+	ok = ok and saved is Dictionary and int(saved["version"]) == 10
 	ok = ok and saved["farm"]["titles_won"] == [] and int(saved["farm"]["digimon"][0]["fatigue"]) == 37
 	ok = ok and int(saved["farm"]["classification"]) == 0  # and on to v4 (docs/desenho-remake-campeonato.md)
 	ok = ok and saved["farm"]["kit"] == ["shot_a"]  # and v5 (docs/desenho-remake-loja.md)

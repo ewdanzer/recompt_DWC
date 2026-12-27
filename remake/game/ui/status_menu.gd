@@ -22,6 +22,7 @@ const ROWS := [
 	["WISDOM", "HINT_WISDOM", "wisdom"],
 	["SPEED", "HINT_SPEED", "speed"],
 	["STATE", "HINT_STATE", "state"],
+	["PERSONALITY", "HINT_PERSONALITY", "personality"],
 	["EVOLVES", "HINT_EVOLVES", "deadline"],
 	["HATCHES", "HINT_HATCHES", "hatch"],
 	["LEGACY", "HINT_LEGACY", "legacy"],
@@ -34,7 +35,7 @@ const SIDE_ROWS := [
 	["BOND", "HINT_BOND", "bond"],
 	["BATTLES", "HINT_BATTLES", "battles"],
 ]
-const GROWTH_KINDS := ["home", "deadline", "affinity", "ap", "generation", "stress", "fatigue", "bond", "battles"]
+const GROWTH_KINDS := ["home", "personality", "deadline", "affinity", "ap", "generation", "stress", "fatigue", "bond", "battles"]
 ## The deadline row's label and hint by what the deadline brings (FarmCore's "deadline_outcome").
 const DEADLINE_ROW := {"evolve": ["EVOLVES", "HINT_EVOLVES"], "lose": ["DEADLINE_LOSE", "HINT_DEADLINE_LOSE"],
 		"extend": ["DEADLINE_EXTEND", "HINT_DEADLINE_EXTEND"], "blocked": ["DEADLINE_BLOCKED", "HINT_DEADLINE_BLOCKED"]}
@@ -209,6 +210,7 @@ func _fill_values(d: Dictionary) -> void:
 	if not d.has("affinity"):
 		return
 	_fill_home(d)
+	_fill_personality(d)
 	var deadline: Variant = d.get("deadline")
 	var row: Array = DEADLINE_ROW.get(String(d.get("deadline_outcome", "evolve")), DEADLINE_ROW["evolve"])
 	_labels["deadline"].text = tr(row[0])
@@ -234,6 +236,23 @@ func _fill_values(d: Dictionary) -> void:
 	_values["battles"].text = tr("BATTLES_VALUE") % [int(d.get("wins", 0)), int(d.get("battles", 0))]
 
 
+## How fierce and how gentle it is (docs/desenho-remake-personalidade.md); the hint says where that pulls it.
+func _fill_personality(d: Dictionary) -> void:
+	_values["personality"].text = tr("PERSONALITY_VALUE") % [int(d.get("fierce", 0)), int(d.get("gentle", 0))]
+	var leaning := String(d.get("leaning", ""))
+	var hint := tr("HINT_PERSONALITY")
+	if not leaning.is_empty():
+		hint += " " + tr("PERSONALITY_PULLS") % GrowthText.category(leaning)
+	_set_row_hint("personality", hint)
+
+
+## A row's hint that depends on the Digimon; the one on screen follows it.
+func _set_row_hint(kind: String, hint: String) -> void:
+	_row_of[kind].set_meta(&"hint", hint)
+	if _row_of[kind].has_focus():
+		_hint.text = hint
+
+
 ## What the last one left (docs/desenho-remake-heranca.md): the egg's stats, on average, and the move, which stays for life.
 func _fill_legacy(d: Dictionary, egg: bool) -> void:
 	var legacy: Dictionary = d.get("legacy", {}) if egg else {}
@@ -252,9 +271,7 @@ func _fill_legacy(d: Dictionary, egg: bool) -> void:
 	if not move.is_empty():
 		parts.append(move)
 	_values["legacy"].text = " · ".join(parts)
-	_row_of["legacy"].set_meta(&"hint", hint)
-	if _row_of["legacy"].has_focus():
-		_hint.text = hint
+	_set_row_hint("legacy", hint)
 
 
 ## Where it lives, how many are there and the worst that troubles it; the hint explains each trouble. While it rests the

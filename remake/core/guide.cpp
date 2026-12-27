@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "evolution.hpp"
+#include "personality.hpp"
 
 namespace remake::core {
 
@@ -69,13 +70,17 @@ GuideView guide_view(const Farm& f, std::optional<uint32_t> digimon, std::string
                 p.needs_rank = need;
             }
         }
-        for (const Requirement& r : e->requirements) {
+        p.pulled = target && values.species == species && pulled(values, *e, *target);
+        for (const Requirement& full : e->requirements) {
+            const bool in_full = meets(values, full);
+            const Requirement r = p.pulled && (p.seen || !in_full) ? eased(full) : full;
             RequirementView line;
             line.kind = r.kind;
             line.what = r.what;
             line.current = current_value(values, r);
             line.met = meets(values, r);
-            if (p.taken || line.met) line.value = r.value;
+            // an unseen form keeps the eased number to itself: it would tell its attribute
+            if (p.taken || (line.met && (p.seen || in_full))) line.value = r.value;
             p.requirements.push_back(line);
         }
         v.paths.push_back(std::move(p));

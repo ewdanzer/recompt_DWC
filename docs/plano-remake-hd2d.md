@@ -838,4 +838,7 @@ O foco começa no botão Fechar.
    - herança no renascimento (feito: docs/notes/heranca.md). O que entrou: o ovo herda um quarto da posição de cada atributo
      na faixa e um golpe de apoio, que fica a vida toda; a linha na ficha; e o save v9. O desenho e o plano são
      docs/desenho-remake-heranca.md;
+   - personalidade que puxa a evolução (feito: docs/notes/personalidade.md). O que entrou: bravo e manso, movidos pelas lutas,
+     pelo treino cansado, pelo carinho e pelo tratamento; os caminhos do atributo que combina ficam mais fáceis;
+     a linha na ficha e o aviso no guia; e o save v10. O desenho e o plano são docs/desenho-remake-personalidade.md;
    - Windows, e a web se o M0 aprovar.

@@ -664,3 +664,8 @@ LEGACY,Legacy,Herança
 LEGACY_STATS,+%d %%,+%d %%
 HINT_LEGACY,"What the last one left. It is born about this far into its species' range: %s.","O que o anterior deixou. Ele nasce mais ou menos este tanto adiante na faixa da espécie: %s."
 HINT_LEGACY_MOVE,A move inherited through the egg. It keeps it for life.,Um golpe herdado pelo ovo. Fica com ele a vida toda.
+PERSONALITY,Personality,Personalidade
+PERSONALITY_VALUE,Fierce %d · Gentle %d,Bravo %d · Manso %d
+HINT_PERSONALITY,Battles and training while tired make it fierce; petting and treatment make it gentle.,Lutas e treino com cansaço o deixam bravo; carinho e tratamento o deixam manso.
+PERSONALITY_PULLS,Now it is drawn to the paths of the attribute %s and needs less for them.,Agora ele puxa para os caminhos do atributo %s e precisa de menos para eles.
+PULLED_PATH,suits it,combina com ele

@@ -57,6 +57,7 @@ struct Digimon {
     // in thousandths (HP, TP, attack, defense, wisdom, speed, then the AP). For life: the SP, 0 none.
     std::array<uint32_t, 11> legacy{};
     uint32_t legacy_sp = 0;
+    uint32_t fierce = 0, gentle = 0;  // 0 to 100 (personality.hpp)
     bool resting = false;
     bool deadline_extended = false;  // +0x54
     uint32_t deadline_override = 0;  // the extended deadline (0: the species')

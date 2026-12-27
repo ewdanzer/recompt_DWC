@@ -5,6 +5,7 @@
 #include <limits>
 
 #include "rng.hpp"
+#include "personality.hpp"
 
 namespace remake::core {
 
@@ -148,6 +149,7 @@ int32_t apply_effect(Digimon& d, EffectKind kind, int32_t amount) {
 CommandResult Farm::train(uint32_t index, std::string_view facility, const GrowthData& growth) {
     const Checked c = check(*this, index, facility, growth);
     if (c.refusal != Refusal::None) return {c.refusal, {}};
+    if (digimon[index].fatigue >= kTiredFrom) grow_fierce(digimon[index], kFierceTired);
     Rng rng{this->rng};
     const uint32_t roll = rng.below(100);
     int32_t outcome = -1;

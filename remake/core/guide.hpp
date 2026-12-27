@@ -26,6 +26,7 @@ struct PathView {
     std::string to;
     bool seen = false;      // the target's name and sprite show; else a silhouette and "???"
     bool is_default = false;
+    bool pulled = false;    // its personality eases it: the requirements are the eased ones
     bool taken = false;     // some Digimon of this farm walked it
     std::optional<uint32_t> needs_rank;  // the lowest rank whose stage reaches the target, when the farm's does not
     std::vector<RequirementView> requirements;

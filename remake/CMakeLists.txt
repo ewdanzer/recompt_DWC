@@ -80,6 +80,7 @@ add_library(remake_core STATIC
   core/mail.cpp
   core/training.cpp
   core/evolution.cpp
+  core/personality.cpp
   core/guide.cpp
   core/schema.cpp
   core/species.cpp
@@ -151,6 +152,9 @@ if(YDIE_BUILD_TESTS)
   add_executable(test_training core/tests/test_training.cpp)
   target_link_libraries(test_training PRIVATE remake_core)
   add_test(NAME remake_core_training COMMAND test_training)
+  add_executable(test_personality core/tests/test_personality.cpp)
+  target_link_libraries(test_personality PRIVATE remake_core)
+  add_test(NAME remake_core_personality COMMAND test_personality)
   add_executable(test_evolution core/tests/test_evolution.cpp)
   target_link_libraries(test_evolution PRIVATE remake_core)
   add_test(NAME remake_core_evolution COMMAND test_evolution)

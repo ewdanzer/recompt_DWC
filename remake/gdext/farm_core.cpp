@@ -9,6 +9,7 @@
 #include "guide.hpp"
 #include "health.hpp"
 #include "hunt.hpp"
+#include "personality.hpp"
 #include "practice.hpp"
 #include "titles.hpp"
 #include "training.hpp"
@@ -647,6 +648,10 @@ godot::Dictionary FarmCore::snapshot() const {
         e["legacy"] = legacy;
         e["legacy_move"] = d.legacy_sp && battle_data_ ? str(battle_data_->support_name(d.legacy_sp)) : godot::String();
         e["nature"] = d.nature;
+        e["fierce"] = d.fierce;
+        e["gentle"] = d.gentle;
+        const std::optional<core::Attribute> lean = core::leaning(d);  // the attribute it is pulled to, "" for none
+        e["leaning"] = lean ? str(core::kAttributeIds[size_t(*lean)]) : godot::String();
         e["resting"] = d.resting;
         e["battles"] = d.battles;
         e["wins"] = d.wins;
@@ -796,6 +801,7 @@ godot::Dictionary FarmCore::guide(int digimon, const godot::String& species) con
         card["seen"] = p.seen;
         card["is_default"] = p.is_default;
         card["taken"] = p.taken;
+        card["pulled"] = p.pulled && p.seen;  // an unseen form keeps its attribute to itself
         card["needs_rank"] = p.needs_rank ? godot::Variant(int64_t(*p.needs_rank)) : godot::Variant();
         godot::Array lines;
         for (const core::RequirementView& r : p.requirements) {

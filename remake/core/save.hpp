@@ -19,7 +19,7 @@
 
 namespace remake::core {
 
-inline constexpr int64_t kSaveVersion = 9;
+inline constexpr int64_t kSaveVersion = 10;
 
 // One step turns a save of version v (the key) into v + 1; false and `error` when it cannot. The chain sets
 // "version" after each step.

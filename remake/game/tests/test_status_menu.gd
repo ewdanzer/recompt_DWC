@@ -559,3 +559,44 @@ func test_the_legacy_row_keeps_the_focus() -> bool:
 	menu.free()
 	core.free()
 	return ok
+
+
+## The personality (docs/desenho-remake-personalidade.md): the row on the sheet and, in the guide, the path it pulls to.
+func test_personality_on_the_sheet_and_in_the_guide() -> bool:
+	TranslationServer.set_locale("pt")
+	var dir := "user://test_status_personality"
+	var core := BattleLayers.core_as(dir, "botamon", 1, {'"fierce": 0': '"fierce": 48', '"gentle": 0': '"gentle": 12',
+			'"seen": [': '"seen": [\n"pagumon",', '"dark": 0': '"dark": 15'})
+	var menu: StatusMenu = load("res://ui/status_menu.tscn").instantiate()
+	_tree().root.add_child(menu)
+	await _tree().process_frame
+	menu.core = core
+	var d: Dictionary = core.snapshot()["digimon"][0]
+	menu.show_digimon(d, 420, 0)
+	var ok: bool = d["leaning"] == "virus" and menu.shown().get("personality") == "Bravo 48 · Manso 12"
+	menu._row_of["personality"].grab_focus()
+	ok = ok and menu.get_node("%Hint").text.contains("Vírus")
+	var plain := d.duplicate()
+	plain["leaning"] = ""
+	menu.refresh(plain, 421, 0)
+	ok = ok and not menu.get_node("%Hint").text.contains("Vírus")
+	var paths: Array = core.guide(0, "")["paths"]
+	var pulled := paths.filter(func(p: Dictionary) -> bool: return p["pulled"])
+	ok = ok and pulled.size() == 1 and pulled[0]["to"] == "pagumon" and pulled[0]["requirements"][0]["value"] == 15
+	menu.open_guide()
+	var chips := {}
+	for card in menu.get_node("%GuidePanel").cards():
+		chips[card["name"]] = card["chips"]
+	ok = ok and chips.get("Pagumon", []).has("combina com ele")
+	for name in chips:
+		ok = ok and (name == "Pagumon" or not chips[name].has("combina com ele"))
+	var hidden := BattleLayers.core_as("user://test_status_personality_unseen", "botamon", 1, {'"fierce": 0': '"fierce": 48',
+			'"dark": 0': '"dark": 15'})
+	for path in hidden.guide(0, "")["paths"]:
+		ok = ok and not path["pulled"] and (path["to"] != "pagumon" or path["requirements"][0]["value"] == null)
+	hidden.free()
+	if not ok:
+		print("personality: %s; %s; %s; %s" % [d.get("leaning"), menu.shown(), chips, paths])
+	menu.free()
+	core.free()
+	return ok

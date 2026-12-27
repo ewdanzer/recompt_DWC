@@ -4,6 +4,7 @@
 #include <array>
 
 #include "evolution.hpp"
+#include "personality.hpp"
 #include "rng.hpp"
 
 namespace remake::core {
@@ -99,6 +100,7 @@ void health_tick(Farm& f, int32_t index, std::vector<Event>& events, const Growt
     if (d.petting > 0 && --d.petting % kPetEvery == 0) {
         lower(d.stress, 1);
         raise(d.bond, 1);
+        if (d.petting == 0) grow_gentle(d, kGentlePet);
     }
     if (d.stress >= kTop && !d.sick) {
         d.sick = true;
@@ -171,6 +173,7 @@ CommandResult Farm::cure(uint32_t index, Cure what) {
     (bandage ? d.fatigue : d.stress) = 0;
     d.untreated = 0;
     raise(d.bond, kCureBond);
+    grow_gentle(d, kGentleCure);
     judge(*this, int32_t(index), out.events);
     return out;
 }

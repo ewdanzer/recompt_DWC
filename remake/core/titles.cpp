@@ -6,6 +6,7 @@
 
 #include "events.hpp"
 #include "evolution.hpp"
+#include "personality.hpp"
 
 namespace remake::core {
 
@@ -376,6 +377,7 @@ void apply_side(Farm& f, uint32_t kind, int32_t round, const std::vector<Fighter
         d.tp = uint32_t(std::clamp<int64_t>(p.tp, 0, d.max_tp));
         d.battles = std::min(d.battles + 1, kCounterTop);
         d.boost = d.protein_bites = 0;  // ov019:0x02115C90
+        grow_fierce(d, won ? kFierceWin : kFierceLoss);
         if (p.fell || p.hp < 1) {
             d.hp = 1;
             d.fatigue = std::min(d.fatigue + kFatiguePerFall, kFatigueTop);
