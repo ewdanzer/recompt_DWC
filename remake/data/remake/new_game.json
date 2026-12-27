@@ -58,6 +58,12 @@
       "starving": 0,
       "dying": 0,
       "petting": 0,
+      "home": "waiting_room",
+      "crowded": 0,
+      "cramped": 0,
+      "lonely": 0,
+      "company": 0,
+      "exposed": 0,
       "deadline_extended": false,
       "deadline_override": 0,
       "hatch_at": 0,
@@ -68,11 +74,10 @@
   ],
   "waste": [],
   "facilities": [
-    {"id": "mini_ice", "level": 0},
-    {"id": "empty_lot", "level": 0},
-    {"id": "playground", "level": 0},
-    {"id": "mini_infirmary", "level": 0},
-    {"id": "mini_mountain", "level": 0}
+    {"id": "waiting_room", "level": 0, "placed": true},
+    {"id": "empty_lot", "level": 0, "placed": true},
+    {"id": "playground", "level": 0, "placed": true},
+    {"id": "mini_infirmary", "level": 0, "placed": true}
   ],
   "rank": 0,
   "classification": 0,

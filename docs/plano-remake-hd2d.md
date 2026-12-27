@@ -824,6 +824,8 @@ O foco começa no botão Fechar.
      original; doença, ferimento e beira da morte com o prazo na ficha; o painel Cuidar (curativo, remédio, proteína e
      carinho); comida que estraga; os três itens na loja; a carta da doença; e o save v7. O desenho é
      docs/desenho-remake-cuidado-completo.md e o plano, docs/plano-remake-cuidado-completo.md;
-   - fazenda que cresce: instalações e cercados comprados na loja (a próxima), com o que depende deles: contágio, lotação e
-     reações da natureza;
+   - fazenda que cresce (feito: docs/notes/fazenda.md). O que entrou: os cercados comprados e melhorados na loja; o
+     terreno que cresce com o rank; a casa de cada Digimon; lotação, aperto, solidão, companhia, contágio e reações da
+     natureza; os cercados desenhados no campo; e o save v8. O desenho é docs/desenho-remake-fazenda.md e o plano,
+     docs/plano-remake-fazenda.md;
    - Windows, e a web se o M0 aprovar.

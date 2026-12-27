@@ -202,11 +202,53 @@ bool v6_to_v7(json::Value& save, std::string& error) {
     return true;
 }
 
+// v7 -> v8 (docs/desenho-remake-fazenda.md, "Dados e save"): the kinds 35 and 36 had the wrong names (the Waiting Room and
+// the lid, which is no cage); every cage is on the plot and every Digimon in the Waiting Room.
+bool v7_to_v8(json::Value& save, std::string& error) {
+    const json::Value* old_farm = save.find("farm");
+    if (!old_farm || old_farm->type() != json::Value::Type::Object) {
+        error = "no farm";
+        return false;
+    }
+    json::Value farm = *old_farm;
+    const auto each = [&](const char* key, const auto& change) {
+        const json::Value* old = farm.find(key);
+        if (!old || old->type() != json::Value::Type::Array) return;  // the farm's schema says what is wrong
+        json::Value list = json::Value::array();
+        for (json::Value v : old->items())
+            if (v.type() != json::Value::Type::Object || change(v)) list.push(v);
+        farm.set(key, list);
+    };
+    const auto add = [](json::Value& v, const char* key, json::Value value) {
+        if (!v.find(key)) v.set(key, std::move(value));
+    };
+    const std::string room(kWaitingRoom);
+    each("facilities", [&](json::Value& v) {
+        const json::Value* id = v.find("id");
+        const std::string name = id && id->type() == json::Value::Type::String ? id->as_string() : "";
+        if (name == "mini_mountain") return false;
+        if (name == "mini_ice") v.set("id", room);
+        add(v, "placed", true);
+        return true;
+    });
+    each("waste", [&](json::Value& v) {
+        add(v, "cage", room);
+        return true;
+    });
+    each("digimon", [&](json::Value& v) {
+        add(v, "home", room);
+        for (const char* key : {"crowded", "cramped", "lonely", "company", "exposed"}) add(v, key, int64_t(0));
+        return true;
+    });
+    save.set("farm", farm);
+    return true;
+}
+
 }  // namespace
 
 const Migrations& migrations() {
     static const Migrations chain = {{1, v1_to_v2}, {2, v2_to_v3}, {3, v3_to_v4}, {4, v4_to_v5}, {5, v5_to_v6},
-                                     {6, v6_to_v7}};
+                                     {6, v6_to_v7}, {7, v7_to_v8}};
     return chain;
 }
 

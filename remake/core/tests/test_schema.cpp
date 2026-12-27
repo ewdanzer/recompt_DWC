@@ -201,7 +201,7 @@ void test_facilities() {
          "effects": [{"kind": "satiety", "amount": -1}, {"kind": "hp", "amount": -120},
                      {"kind": "fatigue", "amount": 1}, {"kind": "battles", "amount": 1}],
          "timed": [{"every": 2, "kind": "hp", "amount": 8}]},
-        {"id": "mini_ice", "index": 35, "name": "Mini Ice", "outcomes": [], "effects": []}]})"));
+        {"id": "waiting_room", "index": 35, "name": "Waiting Room", "outcomes": [], "effects": []}]})"));
     if (!ok.empty()) std::fprintf(stderr, "%s\n", describe(ok).c_str());
     CHECK(ok.empty());
     const auto luck = s->validate(j(R"({"layer": "base", "format": 1, "facilities": [{"id": "a", "index": 0,

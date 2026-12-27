@@ -7,12 +7,14 @@ extends Node3D
 ## and the ground under it on screen, in pixels),
 ## --open-status (the Digimon's sheet open), --open-training and --open-guide (the sheet with that panel over it),
 ## --open-match (the day's battles), --open-hunt (the hunt's gates), --open-shop, --open-mail,
+## --open-cages,
 ## --report-ui (prints "ui status_panel <x> <y> <w> <h>", in pixels),
 ## --render-1080p (the content rendered at exactly 1920x1080, see render_at_1080p) and --save-dir DIR (load and save
 ## the farm there; without it, and without the title screen's, the farm starts new and does not save).
 
 const FIELD := Vector2(24.0, 16.0)
 const POST_SPACING := 2.0
+const OVERVIEW_M := 26.5  ## from the field's middle to the camera that shows all of it
 
 @onready var digimon: DigimonSprite = $Digimon
 @onready var director: FarmDirector = $FarmDirector
@@ -25,6 +27,7 @@ const POST_SPACING := 2.0
 @onready var match_menu: MatchMenu = $Hud/MatchMenu
 @onready var gate_menu: GateMenu = $Hud/GateMenu
 @onready var shop_menu: ShopMenu = $Hud/ShopMenu
+@onready var cage_menu: CageMenu = $Hud/CageMenu
 @onready var mail_menu: MailMenu = $Hud/MailMenu
 
 ## Where the farm comes from: "core" (the remake's rules, the default), "oracle" (the recompiled game: --oracle) or
@@ -59,6 +62,7 @@ func _ready() -> void:
 	$Hud/HuntButton.pressed.connect(open_hunt)
 	$Hud/ShopButton.pressed.connect(open_shop)
 	$Hud/MailButton.pressed.connect(open_mail)
+	$Hud/CagesButton.pressed.connect(open_cages)
 	mail_menu.challenge_accepted.connect(_on_challenge_accepted)
 	match_menu.battle_started.connect(_on_battle_started)
 	match_menu.replay_started.connect(_on_replay_started)
@@ -79,6 +83,8 @@ func _ready() -> void:
 	else:
 		core.paused = source == "offline"
 		director.wander = source != "offline"
+		if source == "core":
+			_show_whole_farm()
 		status_menu.core = core
 		core.snapshot_updated.connect(_count_letters)
 		var warning := Title.warning_text(director.connect_core(core, save_dir))
@@ -97,6 +103,8 @@ func _ready() -> void:
 		open_hunt()
 	if "--open-shop" in args:
 		open_shop()
+	if "--open-cages" in args:
+		open_cages()
 	if "--open-mail" in args:
 		open_mail()
 	if "--report-ui" in args:
@@ -104,7 +112,21 @@ func _ready() -> void:
 	$Hud/FightButton.visible = source != "oracle"
 	$Hud/HuntButton.visible = source != "oracle"
 	$Hud/ShopButton.visible = source != "oracle"
+	$Hud/CagesButton.visible = source != "oracle"
 	$Hud/MailButton.visible = source != "oracle"
+
+
+## The camera back along its view until all the cages (FarmPlots) are in the picture, with the sharp band as wide. The
+## pictures without the game (--offline) and the recompiled game's farm, of one place, keep the scene's.
+func _show_whole_farm() -> void:
+	camera.position = camera.basis.z * OVERVIEW_M
+	var post: MeshInstance3D = $Camera/PostFx
+	var blur: ShaderMaterial = post.get_surface_override_material(0).duplicate()
+	blur.set_shader_parameter("focus_distance", OVERVIEW_M)
+	blur.set_shader_parameter("focus_band", 0.6)
+	blur.set_shader_parameter("max_blur_px", 3.0)
+	post.set_surface_override_material(0, blur)
+	$DirtPatch.visible = false
 
 
 ## Renders the window's content at exactly 1920x1080, whatever size the window got (the screen may be too small for
@@ -151,6 +173,13 @@ func open_shop() -> void:
 	shop_menu.open(core)
 
 
+## Opens the cages (the remake's rules only); the farm's clock waits meanwhile.
+func open_cages() -> void:
+	if source == "oracle" or _menu_open():
+		return
+	cage_menu.open(core)
+
+
 ## Opens the letters (the remake's rules only) at letter `index`, or at the first unread one; the clock waits meanwhile.
 func open_mail(index := -1) -> void:
 	if source == "oracle" or _menu_open():
@@ -181,7 +210,7 @@ func _process(_delta: float) -> void:
 ## A menu over the farm, or a battle or a hunt in its place: one at a time.
 func _menu_open() -> bool:
 	return status_menu.visible or match_menu.visible or gate_menu.visible or shop_menu.visible \
-			or mail_menu.visible or battle_scene != null or hunt_scene != null
+			or mail_menu.visible or cage_menu.visible or battle_scene != null or hunt_scene != null
 
 
 ## The sprite sets of `entries` ({species, sprite_base}) that no art pack draws and the cache lacks, extracted now when
@@ -282,6 +311,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("open_shop"):
 		open_shop()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("open_cages"):
+		open_cages()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("open_mail"):
 		open_mail()

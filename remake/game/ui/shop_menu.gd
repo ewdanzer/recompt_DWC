@@ -1,7 +1,7 @@
 class_name ShopMenu
 extends Control
-## The shop (docs/desenho-remake-loja.md, "A loja"; docs/plano-remake-loja.md, task 5): three tabs (Care, Hunt,
-## Upgrades) with the goods of FarmCore.shop by shelf, the chosen one's text and quantity on the right, and Buy
+## The shop (docs/desenho-remake-loja.md, "A loja"; docs/plano-remake-loja.md, task 5): four tabs (Care, Hunt,
+## Upgrades, Farm) with the goods of FarmCore.shop by shelf and FarmCore.cages, to buy or upgrade, the chosen one's text and quantity on the right, and Buy
 ## (FarmCore.buy). A thing not on sale yet is dim and says what opens it. The farm's clock waits while the shop is open.
 ## Controller and keyboard: up and down walk the list, left and right change the quantity (held, it runs), A (ui_accept)
 ## buys, L1/R1 (sheet_prev, sheet_next) change the tab, B (ui_cancel) closes. With the mouse, a row is chosen as the
@@ -9,7 +9,9 @@ extends Control
 
 signal closed
 
-const TABS := {"care": ["care"], "hunt": ["shots", "bombs", "wires", "baits", "mines", "traps", "cards"], "upgrades": ["analyzers", "radars"]}
+const TABS := {"care": ["care"], "hunt": ["shots", "bombs", "wires", "baits", "mines", "traps", "cards"], "upgrades": ["analyzers", "radars"],
+		"farm": ["cages", "cage_upgrades"]}
+const TOP_CAGE_LEVEL := 2  ## as the core's kTopCageLevel
 const RUN_AFTER := 0.4  ## seconds a direction is held before the quantity runs
 const RUN_EVERY := 0.05
 const REFUSALS := {"no_data": "SHOP_NONE", "busy": "HUNT_BUSY", "no_such_item": "SHOP_NONE", "full": "SHOP_FULL",
@@ -32,7 +34,7 @@ const REFUSALS := {"no_data": "SHOP_NONE", "busy": "HUNT_BUSY", "no_such_item": 
 var _core: FarmCore
 var _was_paused := false
 var _tab := "care"
-var _list: Array = []  ## FarmCore.shop() now
+var _list: Array = []  ## FarmCore.shop() now, and the cages as goods (_cage_good)
 var _selected := ""
 var _quantity := 0
 var _buttons: Array[Button] = []
@@ -149,7 +151,17 @@ func buy() -> void:
 		_refusal.text = _why_not(g)
 		return
 	var bought := _quantity
-	var refusal := _core.buy(_selected, bought)
+	var refusal := ""
+	var cage: Dictionary = g.get("cage", {})
+	if cage.is_empty():
+		refusal = _core.buy(_selected, bought)
+	elif cage["owned"]:
+		refusal = _core.upgrade_cage(String(cage["id"]))
+	else:
+		refusal = _core.buy_cage(String(cage["id"]))
+	if refusal.is_empty() and not cage.is_empty():
+		_cage_done(cage)
+		return
 	_read()
 	for button in _buttons:
 		_write_row(button, _good(String(button.get_meta("row")["id"])))
@@ -159,6 +171,34 @@ func buy() -> void:
 		_refusal.text = tr("SHOP_BOUGHT") % [bought, String(g["name"])]
 	else:
 		_refusal.text = tr(REFUSALS.get(refusal, refusal))
+
+
+## A cage bought moves to the owned ones' shelf: the tab is built again, on the same cage.
+func _cage_done(before: Dictionary) -> void:
+	show_tab(_tab)
+	select(_selected_id(before))
+	var now: Dictionary = _good(_selected_id(before)).get("cage", {})
+	if before["owned"]:
+		_refusal.text = tr("SHOP_CAGE_UPGRADED") % [String(before["name"]), int(now.get("level", 0))]
+	else:
+		_refusal.text = tr("SHOP_CAGE_PLACED" if now.get("placed", false) else "SHOP_CAGE_STORED") % String(before["name"])
+
+
+static func _selected_id(cage: Dictionary) -> String:
+	return "cage:" + String(cage["id"])
+
+
+## A row of FarmCore.cages() as a good: to buy, or its next level; {} for one the shop does not sell.
+static func _cage_good(c: Dictionary) -> Dictionary:
+	var owned: bool = c["owned"]
+	var refusal := String(c["upgrade_refusal"] if owned else c["buy_refusal"])
+	if refusal in ["fixed", "no_such_cage", "no_data"]:
+		return {}
+	var locked := refusal == "rank_too_low" or refusal == "not_on_sale"
+	return {"id": _selected_id(c), "name": c["name"], "shelf": "cage_upgrades" if owned else "cages",
+		"price": c["upgrade"] if owned else c["price"], "held": c["level"], "max": TOP_CAGE_LEVEL if owned else 1,
+		"most": 1 if refusal.is_empty() else 0, "on_sale": not locked, "unlock": "rank" if owned else c["unlock"],
+		"value": c["upgrade_rank"] if owned else c["value"], "title_name": c["title_name"], "cage": c}
 
 
 func _input(event: InputEvent) -> void:
@@ -198,6 +238,10 @@ func _process(delta: float) -> void:
 
 func _read() -> void:
 	_list = _core.shop()
+	for c: Dictionary in _core.cages()["list"]:
+		var good := _cage_good(c)
+		if not good.is_empty():
+			_list.append(good)
 	_money.text = tr("SHOP_MONEY") % _core.money()
 
 
@@ -231,6 +275,9 @@ func _write_row(button: Button, g: Dictionary) -> void:
 	if one and int(g["held"]) > 0:
 		line = String(g["name"])
 	button.text = line + ("" if tail.is_empty() else " · " + tail)
+	if g["shelf"] == "cage_upgrades":
+		line = String(g["name"]) if _top_level(g) else line
+		button.text = "%s · %s" % [line, tr("CAGE_LEVEL") % [int(g["held"]), int(g["max"])]]
 	if not reason.is_empty():
 		button.text = "%s\n%s" % [button.text, reason]
 	button.modulate.a = 1.0 if reason.is_empty() else 0.55
@@ -251,11 +298,15 @@ func _show(g: Dictionary) -> void:
 		return
 	_name.text = String(g["name"])
 	_held.text = tr("SHOP_HELD") % [int(g["held"]), int(g["max"])]
-	_description.text = tr("ITEM_" + String(g["id"]).to_upper())
+	if g.has("cage"):
+		_held.text = tr("CAGE_LEVEL") % [int(g["held"]), int(g["max"])] if g["cage"]["owned"] else tr("SHOP_CAGE_NEW")
+		_description.text = GrowthText.cage(g["cage"])
+	else:
+		_description.text = tr("ITEM_" + String(g["id"]).to_upper())
 	var most := int(g["most"]) if bool(g["on_sale"]) else 0
 	_quantity = clampi(_quantity, mini(1, most), most)
 	_total.text = tr("SHOP_TOTAL") % [int(g["price"]), _quantity, int(g["price"]) * _quantity] if most > 0 \
-			else tr("SHOP_PRICE") % int(g["price"])
+			else ("" if _top_level(g) else tr("SHOP_PRICE") % int(g["price"]))
 	_less.disabled = _quantity <= 1
 	_more.disabled = _quantity >= most
 	_buy.disabled = most == 0
@@ -269,9 +320,15 @@ func _why_not(g: Dictionary) -> String:
 		return reason
 	if int(g["most"]) > 0:
 		return ""
+	if _top_level(g):
+		return tr("SHOP_CAGE_TOP")
 	if int(g["held"]) >= int(g["max"]):
 		return tr("SHOP_ALREADY") if int(g["max"]) == 1 else tr("SHOP_FULL")
 	return tr("HUNT_NO_MONEY")
+
+
+static func _top_level(g: Dictionary) -> bool:
+	return g["shelf"] == "cage_upgrades" and int(g["held"]) >= int(g["max"])
 
 
 ## What puts it on sale ("Rank 2 needed", "Win: Bloom Cup"), as the closed gates say; "" when it is.

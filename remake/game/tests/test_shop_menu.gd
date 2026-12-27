@@ -168,7 +168,7 @@ func test_controller_only() -> bool:
 	ok = _check(core.money() == 9980 and menu.shown()["selected"] == "shot_b", menu.shown()) and ok
 	await _press(menu, JOY_BUTTON_LEFT_SHOULDER)
 	await _press(menu, JOY_BUTTON_LEFT_SHOULDER)
-	ok = _check(menu.shown()["tab"] == "upgrades", menu.shown()) and ok
+	ok = _check(menu.shown()["tab"] == "farm", menu.shown()) and ok
 	await _press(menu, JOY_BUTTON_B)
 	ok = _check(not menu.visible and closed[0] == 1, closed) and ok
 	menu.free()

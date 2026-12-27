@@ -644,11 +644,11 @@ Também não é sujeira: `estado + 0x1B96` (16 bits) conta minutos reais de jogo
   (`remake_recovery_oracle`).
 - O TP não volta de dia; a noite o enche: máximo 200 e TP 0 ficam em 0 por 48 minutos e amanhecem em 200
   (`tp_regen`).
-- Nem o dia nem a noite curam o ferimento (`+0x13C`) ou mudam a chance dele (`+0x48`): em duas noites, na Mini Ice e na
+- Nem o dia nem a noite curam o ferimento (`+0x13C`) ou mudam a chance dele (`+0x48`): em duas noites, na Waiting Room e na
   Mini Infirmary, os dois ficaram como estavam. Só a digivolução, que refaz a ficha, os zerou.
 
-**Enfermaria** (`infirmary`). O cercado onde o Digimon vive é o tipo de cercado em `+0x14` da ficha (35 é a Mini Ice
-da fatia). A base o lê quando monta o objeto do Digimon (`ov018:0x02118CB8`: o primeiro cercado da fazenda com esse
+**Enfermaria** (`infirmary`). O cercado onde o Digimon vive é o tipo de cercado em `+0x14` da ficha (35 é a Waiting
+Room). A base o lê quando monta o objeto do Digimon (`ov018:0x02118CB8`: o primeiro cercado da fazenda com esse
 tipo; sem nenhum, o padrão) e registra os efeitos com tempo do cercado:
 - Na lista de efeitos de um cercado (`arm9:0x020C9888`, "Treino"), o tipo 6 ocupa quatro palavras, `(6, período,
   efeito, quantidade)`. Ele não age ao pousar (`ov018:0x0211C0EC` devolve 4) e fica no objeto (`+0x234` quantos e
@@ -662,7 +662,7 @@ tipo; sem nenhum, o padrão) e registra os efeitos com tempo do cercado:
   2 × 30) e o TP fica em 0. No dia seguinte ele continua lá: o jogo não o tira.
 - A noite (`arm9:0x020843CC`, a mesma função que a base roda ao abrir depois de uma luta, com as unidades dela: "Os
   minutos da luta") soma 540 aos tiques `+0x194` e `+0x1A4` e, só nos cercados dos tipos 15, 18 e 28 (Mini
-  Infirmary, Hot Springs e o 28), chama `ov018:0x0211EA08` com 540 / 2 = 270: cada efeito com tempo age 270 / período
+  Infirmary, Hot Springs e Infirmary), chama `ov018:0x0211EA08` com 540 / 2 = 270: cada efeito com tempo age 270 / período
   vezes (135 para o HP +8 da Mini Infirmary). Os tipos 24 e 25, que também têm efeito com tempo de HP, não ganham nada à
   noite. Depois vem o `máximo / 30` (`ov018:0x021245A0`). No `remake_recovery_oracle`: de 404 a 1 484 e a 1 584. A
   medida antiga, de 318 a 1 514, contava dois passos do dia seguinte.
@@ -715,6 +715,52 @@ escrevendo na ficha com o jogo rodando. O que a sonda viu está em `care_probe.p
 - Cada 4 mordidas dão também HP + máximo / 100 (`ov018:0x0211FECC`).
 - O estoque `estado + 0x10CC` é, nesta ordem, comida, proteína, **remédio** e **curativo**. Na barra de baixo da base:
   comida (65), proteína (91), limpeza (118), curativo (144) e remédio (171), com y = 183.
+
+### Cercados e fazenda (`ov015`, `ov017`, `ov018`)
+
+Pesquisado em 2026-12-27, lendo o código e escrevendo na ficha e nos cercados com o jogo rodando
+(`care_probe.py --only cages`).
+
+**Os tipos.** `arm9:0x020C92C0`, `0x28` bytes por tipo, de 0 a 36: `+0x00` o tamanho, `+0x08` e `+0x0C` as ações de quem
+está à toa, `+0x14` as famílias que gostam dele e `+0x18` as que não gostam (só uma animação), `+0x20` o texto do nome e
+`+0x24` o da descrição. O nome **não** é sempre o texto 494 + tipo: a partir do 27 a ordem muda (27 Mini Playground, 28
+Infirmary, 29 Mini Flower Garden, 30 Mini Gym, 31 Mini Volcano, 32 Mini Mountain, 33 Mini Beach, 34 Cave, 35 Waiting
+Room, 36 Lid). O 35 é onde todo Digimon começa; o 36 só tapa um buraco do terreno.
+
+**O cercado** (16 de 100 bytes em `*(estado + 0x84)`): `+0x04` tipo (−1 vazio), byte `+0x08` tamanho, byte `+0x09`
+**lotação**, `+0x30` a lista de Digimon, `+0x40` a comida, `+0x50` a sujeira, byte `+0x60` a célula, byte `+0x61` o nível.
+`arm9:0x0204F4C0` [A] faz a lotação: 2 por célula do formato, o byte de `arm9:0x0209FEA4` + tamanho (1 bit por célula).
+
+**O terreno** (`ov015`): 2 × 10 células, as 4 primeiras sempre da Waiting Room. O rank dá quantas valem (`arm9:0x020E3230`,
+`0x24` bytes por rank, `+0x10`): 14, 14, 16, 16, 18, 18 e 20 do rank 6 em diante. Cada cercado comprado entra uma vez. Quem
+vive num tipo que não está no terreno vai para a Waiting Room.
+
+**Comprar e melhorar** (`ov017`): registros do grupo 3 da loja (`número` = tipo). Quantos em `+0x34 + 2·tipo` do tamer e o
+nível em `+0x7E + 2·tipo`. `+0x2C` do registro é o preço e `+0x30` a base da melhoria (P): o nível 1 custa P e o 2, 2P −
+P/2. Dá para melhorar enquanto o nível é menor que o `+0x14` do rank menos 1 (`arm9:0x0208AC78`): nível 1 a partir do rank
+6, nível 2 a partir do 8.
+
+**A cada tique** (`ov018:0x0211C560`), com `n` Digimon no cercado e `c` de lotação:
+- **lotação**: com `n > c`, `+0x1AC` conta; passou de 180, volta a 0 e o estresse sobe `n − c`. Sem isso, o contador desce.
+- **aperto**: estágio 5 ou 6 num cercado de lotação menor que 3: `+0x1BC` passa de 180, estresse +1. Fora dele, desce.
+- **solidão**: natureza 7 (medrosa) sem companhia: `+0x1B0` passa de 180, estresse +1. Com companhia, desce.
+- **companhia**: com `n ≥ 2`, `+0x1B4` conta e, a cada 60, o jogo recontra os doentes do cercado (`objeto + 0x414`). Passou
+  de 720, volta a 0 e o vínculo sobe, para cada companheiro, a soma até ele: 3 da mesma espécie, 2 das mesmas famílias, 0
+  de natureza oposta (0–1, 2–3, 4–5, 6–7) ou família oposta (os bits 1–0x10, 2–4, 8–0x20 e 0x40–0x80 da
+  máscara), 1 o resto.
+- **contágio**: são, com `m` doentes no cercado, `+0x1B8` conta; passou de 240, volta a 0 e um sorteio de 0 a 99 abaixo de
+  20·m põe o estresse em 100. Sem doentes, desce.
+
+**Na noite e na volta de uma luta** (`arm9:0x020843CC`, `u` unidades): o contágio soma `u` e, passando de 240, a chance é
+20·(m + 4·quociente − 1) %: uma noite ao lado de um doente contagia sempre. A companhia soma `u` e dá o vínculo vezes
+12·quociente.
+
+**À toa** (`ov018:0x0211F080` sorteia uma de quatro reações; tabelas em `ov018:0x0212FF10`): num cercado de que a família
+gosta, estresse −1 (5 em 390 tiques); natureza 1 +1 (cerca de 7), natureza 3 −1 (11), natureza 7 +1 (18, com a solidão).
+Natureza 0 num cercado neutro: nada.
+
+**Zoo e Ranch** (24 e 25): alimentam e limpam sozinhos (as descrições dizem; à noite o contador de sujeira volta a 0). Hot
+Springs, Zoo e Ranch têm efeitos com tempo, como as enfermarias.
 
 ### Evolução (`ov018`)
 
@@ -803,9 +849,8 @@ ferido, doente nem à beira da morte, entra no estado 11 (`ov018:0x02121C14`), u
 o HP atual precisa passar do máximo ÷ 10 (`ov018:0x02120E80`). Isso foi lido no
 código; arrastar o Digimon de uma jaula a outra pela sonda ainda não deu certo.
 
-- A jaula (`objeto + 0x120`) tem um tipo (`+0x04`, de 0 a 36; o nome do tipo `k` é o texto 494 + `k` de
-  `txt_list_txt.dat`, de Empty Lot a Mini Mountain) e um nível de melhoria (byte `+0x61`). A fazenda da fatia tem
-  Mini Ice (35, a do Botamon), Empty Lot (0), Playground (1), Mini Infirmary (15) e Mini Mountain (36). A tabela `arm9:0x020C9888` dá, por tipo, 4 ponteiros:
+- A jaula (`objeto + 0x120`) tem um tipo (`+0x04`, de 0 a 36; os nomes em "Cercados e fazenda") e um nível de melhoria (byte `+0x61`). A fazenda da fatia tem
+  Waiting Room (35, a do Botamon), Empty Lot (0), Playground (1), Mini Infirmary (15) e Lid (36). A tabela `arm9:0x020C9888` dá, por tipo, 4 ponteiros:
   três resultados com peso e uma lista de efeitos. A jaula do Botamon da fatia é do tipo 35, sem treino.
 - `arm9:0x0204F410` sorteia o resultado: canal do sorteio = tipo + 3, valor módulo 100, contra os pesos acumulados
   (quase sempre 70, 20 e 10; acima da soma, o treino falha, texto 5). Cada resultado é uma lista de pares (categoria,
@@ -953,7 +998,7 @@ jogador/máximo:adversário/máximo` (o lado do jogador é o time 0, `+0x160`):
 
 **Depois da luta** (`ov019:0x02115C90`), para cada Digimon do lado do jogador (`*0x02112D5C`: 1 o time 0, 2 o time 1,
 0 os dois):
-- `+0x14` = 35 (o tipo de cercado do Digimon, "Enfermaria": ele volta à Mini Ice da fatia); lutas `+0x24` + 1, até
+- `+0x14` = 35 (o tipo de cercado do Digimon, "Enfermaria": ele volta à Waiting Room); lutas `+0x24` + 1, até
   999; zera o byte `+0x4C` e o u16 `+0x4E`;
 - HP ≤ 0: o HP vai a 1 e a chance de ferimento `+0x48` sobe 10;
 - vitória (`+0x5ED4` = 4 é vitória do time 0): vitórias `+0x28` + 1, até 999, e a fama ("Títulos e campeonato");

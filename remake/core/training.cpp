@@ -102,7 +102,7 @@ struct Checked {
 Checked check(const Farm& farm, uint32_t index, std::string_view facility, const GrowthData& growth) {
     if (index >= farm.digimon.size()) return {Refusal::NoSuchDigimon};
     const auto cage = std::find_if(farm.facilities.begin(), farm.facilities.end(),
-                                   [&](const Facility& f) { return f.id == facility; });
+                                   [&](const Facility& f) { return f.placed && f.id == facility; });
     if (cage == farm.facilities.end()) return {Refusal::NoSuchFacility};
     const Digimon& d = farm.digimon[index];
     if (d.stage == 0) return {Refusal::IsEgg};

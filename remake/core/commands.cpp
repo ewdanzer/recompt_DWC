@@ -34,13 +34,12 @@ CommandResult Farm::feed_protein(uint32_t index) {
 
 CommandResult Farm::clean(uint32_t index) {
     if (index >= digimon.size()) return CommandResult{Refusal::NoSuchDigimon, {}};
-    const auto mine = [&](const Waste& w) { return w.digimon == int32_t(index); };
+    // the whole cage at once: invented, docs/desenho-remake-fazenda.md, "Regras"
+    const std::string home = digimon[index].home;
     if (dirt_of(*this, index) == 0) return CommandResult{Refusal::NothingToClean, {}};
-    if (Digimon& d = digimon[index]; rotten(d)) {  // the same tool takes it (ov018)
-        d.food_on_floor = d.protein_on_floor = d.food_age = d.meal_timer = 0;
-        d.eating = false;
-    }
-    waste.erase(std::remove_if(waste.begin(), waste.end(), mine), waste.end());
+    for (Digimon& d : digimon)
+        if (d.home == home && rotten(d)) drop_food(d);  // the same tool takes the food gone bad (ov018)
+    std::erase_if(waste, [&](const Waste& w) { return w.cage == home; });
     return CommandResult{Refusal::None, {Event{EventKind::Cleaned, int32_t(index), clock.minutes}}};
 }
 

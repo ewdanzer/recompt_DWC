@@ -64,6 +64,7 @@ add_library(remake_core STATIC
   core/commands.cpp
   core/care.cpp
   core/health.cpp
+  core/cages.cpp
   core/farm.cpp
   core/json.cpp
   core/growth_data.cpp
@@ -132,6 +133,9 @@ if(YDIE_BUILD_TESTS)
   add_executable(test_events core/tests/test_events.cpp)
   target_link_libraries(test_events PRIVATE remake_core)
   add_test(NAME remake_core_events COMMAND test_events)
+  add_executable(test_cages core/tests/test_cages.cpp)
+  target_link_libraries(test_cages PRIVATE remake_core)
+  add_test(NAME remake_core_cages COMMAND test_cages)
   add_executable(test_shop core/tests/test_shop.cpp)
   target_link_libraries(test_shop PRIVATE remake_core)
   add_test(NAME remake_core_shop COMMAND test_shop)
@@ -466,6 +470,14 @@ if(YDIE_BUILD_TESTS AND DWC_GODOT)
   if(TARGET remake-extract)
     set_tests_properties(remake_health_shots PROPERTIES ENVIRONMENT "${DWC_REMAKE_ENV}")
   endif()
+  add_test(NAME remake_cage_shots
+           COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/shots.py" cages "${DWC_GODOT}"
+                   "${DWC_REMAKE_PROJECT}" "${PROJECT_SOURCE_DIR}/build/cages/shots")
+  set_tests_properties(remake_cage_shots PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 300
+                       SKIP_RETURN_CODE 77 LABELS display)
+  if(TARGET remake-extract)
+    set_tests_properties(remake_cage_shots PROPERTIES ENVIRONMENT "${DWC_REMAKE_ENV}")
+  endif()
   # The vertical slice end to end, with the recompiled game behind the bridge.
   add_test(NAME remake_slice_acceptance
            COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/slice_acceptance.py" "${DWC_GODOT}"
@@ -531,6 +543,11 @@ if(YDIE_BUILD_TESTS AND DWC_GODOT)
            COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/health_acceptance.py" "${DWC_GODOT}"
                    "${DWC_REMAKE_PROJECT}" "${CMAKE_BINARY_DIR}/remake/health-acceptance")
   set_tests_properties(remake_health_acceptance PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 300
+                       RUN_SERIAL ON SKIP_RETURN_CODE 77 LABELS display)
+  add_test(NAME remake_cage_acceptance
+           COMMAND "${DWC_PYTHON3}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tests/cage_acceptance.py" "${DWC_GODOT}"
+                   "${DWC_REMAKE_PROJECT}" "${CMAKE_BINARY_DIR}/remake/cage-acceptance")
+  set_tests_properties(remake_cage_acceptance PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 300
                        RUN_SERIAL ON SKIP_RETURN_CODE 77 LABELS display)
   # Frame times on this machine's GPU (60 fps budget); run alone (RUN_SERIAL), it measures the machine.
   add_test(NAME remake_perf

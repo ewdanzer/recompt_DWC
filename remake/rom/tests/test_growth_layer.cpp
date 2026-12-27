@@ -88,7 +88,13 @@ int main(int argc, char** argv) {
     CHECK(facilities.size() == 37);
     if (facilities.size() == 37) {
         CHECK(facilities[0].name == "Empty Lot" && facilities[1].name == "Playground" &&
-              facilities[15].name == "Mini Infirmary" && facilities[35].name == "Mini Ice");
+              facilities[15].name == "Mini Infirmary" && facilities[35].name == "Waiting Room");
+        // the names of arm9:0x020C92C0, not the texts in order; the capacities; who likes it
+        CHECK(facilities[27].name == "Mini Playground" && facilities[28].name == "Infirmary" &&
+              facilities[36].name == "Lid");
+        CHECK(facilities[35].capacity == 8 && facilities[0].capacity == 2 && facilities[2].capacity == 10 &&
+              facilities[1].capacity == 6 && facilities[6].capacity == 8 && facilities[28].capacity == 4);
+        CHECK(facilities[1].likes == 1 && facilities[34].likes == 0x81 && facilities[35].likes == 0);
         const FacilityKind& lot = facilities[0];
         CHECK(lot.outcomes.size() == 3);
         if (lot.outcomes.size() == 3) {
@@ -114,7 +120,10 @@ int main(int argc, char** argv) {
     const Rules rules = read_rules(rom, species);
     CHECK((rules.stat_table[0] == std::array<uint32_t, 7>{200, 10, 10, 10, 10, 10, 10}));
     CHECK(rules.stat_table[24][0] == 6200);
-    CHECK(rules.ranks[0] == std::make_pair(3u, 64u) && rules.ranks[7] == std::make_pair(6u, 192u));
+    CHECK(rules.ranks[0].max_stage == 3 && rules.ranks[0].capacity == 64 && rules.ranks[0].cells == 14 &&
+          rules.ranks[0].cage_levels == 1);
+    CHECK(rules.ranks[7].max_stage == 6 && rules.ranks[7].capacity == 192 && rules.ranks[7].cage_levels == 2);
+    CHECK(rules.ranks[9].capacity == 200 && rules.ranks[9].cells == 20 && rules.ranks[9].cage_levels == 3);
     CHECK(rules.extension_by_stage[1] == 5760 && rules.extension_by_stage[6] == 0);
     // modifier columns: summer, winter, level1, level2, jitter; rows 0..21 categories, 22 + kind the effects
     CHECK(rules.modifiers[Holy][0] == 2 && rules.modifiers[Holy][4] == 4);

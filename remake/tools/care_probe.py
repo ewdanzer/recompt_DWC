@@ -34,6 +34,12 @@ WASTE_SLOTS, WASTE_SLOT_SIZE, WASTE_KIND = 41, 24, 0x23
 STRESS, BOND, FATIGUE, HP, MAX_HP = 0x1C, 0x20, 0x48, 0x58, 0x60
 INJURED, SICK, NEAR_DEATH, UNTREATED, DYING = 0x13C, 0x140, 0x144, 0x188, 0x190
 BANDAGE_TOOL, MEDICINE_TOOL = (144, 183), (171, 183)
+# cages (docs/rom-facts.md, "Cercados e fazenda"): of the record, of the base's state, of a cage, of the object of those
+# who live in it, and of a kind's entry
+NATURE, CROWDED, ALONE, CRAMPED = 0x18, 0x1AC, 0x1B0, 0x1BC
+CAGES, CAGE_SIZE, CAGE_OBJECT, EXCESS = 0x84, 0x08, 0x38, 0x410  # CAGE_SIZE: the second byte is its capacity
+STAGE = 0x0C  # of the species entry
+CAGE_KINDS, CAGE_KIND_SIZE, LIKES, FAMILIES = 0x020C92C0, 0x28, 0x14, 0x18  # FAMILIES: of the species entry
 SPECIES_TABLE, SPECIES_SIZE = 0x020C1978, 0x84  # arm9: the species table (docs/rom-facts.md, "Registro da espécie")
 
 
@@ -464,7 +470,55 @@ def exp_health(args, c):
         b.close()
 
 
-EXPERIMENTS = {"health": exp_health,
+def until_reset(b, offset, start, limit=2000):
+    """Writes a cage counter near its end and plays until it goes back to 0; the stress and bond gained."""
+    b.write(STRESS, 10)
+    b.write(BOND, 10)
+    b.write(offset, start)
+    b.run_until(lambda: b.field(offset) < start, limit, step=5)
+    return b.field(offset), b.field(STRESS) - 10, b.field(BOND) - 10
+
+
+def exp_cages(args, c):
+    """Who lives with whom (docs/rom-facts.md, "Cercados e fazenda"): overcrowding, cramped, alone, and a liked cage."""
+    b = Base(args)
+    try:
+        cage = b.g.u32(b.state + CAGES)  # the first: the Waiting Room, with the slice's one Digimon
+        living = b.g.u32(cage + CAGE_OBJECT)
+        b.write(NATURE, 0)
+        b.g.write(living + EXCESS, 2)
+        at, stress, _ = until_reset(b, CROWDED, 176)
+        c.check("2 more than fit: stress +2 past 180 ticks", at <= 5 and stress == 2, f"+0x1AC {at}, stress +{stress}")
+        b.g.write(living + EXCESS, 0xFFFFFFF9)  # 1 - 8
+        b.write(CROWDED, 50)
+        b.g.run(100)
+        c.check("with room the counter falls", b.field(CROWDED) < 50, f"+0x1AC {b.field(CROWDED)}")
+        b.write(NATURE, 7)
+        at, stress, _ = until_reset(b, ALONE, 176)
+        c.check("a coward alone: stress +1 past 180 ticks", at <= 5 and stress >= 1, f"+0x1B0 {at}, stress +{stress}")
+        b.write(NATURE, 0)
+        size = b.g.u32(cage + CAGE_SIZE)
+        stage = b.species_field(STAGE, 4)
+        b.g.write(cage + CAGE_SIZE, (size & 0xFFFF00FF) | 0x0200)
+        b.write_species_field(STAGE, 4, 5)
+        at, stress, _ = until_reset(b, CRAMPED, 176)
+        c.check("an Ultimate where only 2 fit: stress +1 past 180 ticks", at <= 5 and stress == 1,
+                f"+0x1BC {at}, stress +{stress}")
+        b.g.write(cage + CAGE_SIZE, size)
+        b.write_species_field(STAGE, 4, stage)
+        for kind in range(37):
+            b.g.write(CAGE_KINDS + CAGE_KIND_SIZE * kind + LIKES, 0xFF)
+        b.write_species_field(FAMILIES, 4, 0xFF)
+        b.write(STRESS, 50)
+        ticks = b.field(HUNGER_CLOCK)
+        b.run_until(lambda: b.field(STRESS) < 50, 4000)
+        c.check("a cage its family likes takes stress away", b.field(STRESS) < 50,
+                f"stress {b.field(STRESS)} after {b.field(HUNGER_CLOCK) - ticks} ticks")
+    finally:
+        b.close()
+
+
+EXPERIMENTS = {"health": exp_health, "cages": exp_cages,
                "counters": exp_counters, "day": exp_day, "feed": exp_feed, "leftover": exp_leftover,
                "clean": exp_clean, "phase": exp_phase, "night": exp_night,
                "species_max_satiety": exp_species_max_satiety, "species_life": exp_species_life,

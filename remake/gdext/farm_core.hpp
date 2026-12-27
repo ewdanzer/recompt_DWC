@@ -79,7 +79,7 @@ public:
     // "is_default", "taken", "needs_rank" (or null), "requirements": [{"kind", "what", "value" (or null), "current",
     // "met"}]}]}.
     godot::Dictionary guide(int digimon, const godot::String& species) const;
-    // The farm's facilities in its order: [{"id", "name" (the id when the base layer does not know it), "level",
+    // The farm's facilities on the plot in its order: [{"id", "name" (the id when the base layer does not know it), "level",
     // "trains"}].
     godot::Array facilities() const;
 
@@ -183,6 +183,20 @@ public:
     // "held", "max", "most" (that can be bought now), "on_sale", "unlock", "value", "title_name"}] (gates()'s last
     // three).
     godot::Array shop() const;
+    // The cages (docs/desenho-remake-fazenda.md; core: cages.hpp): {"cells" (of the plot, the Waiting Room's left out; -1
+    // no limit), "used", "list": [{"id", "name", "owned", "level", "placed", "price", "upgrade" (the next level's price),
+    // "upgrade_rank" (-1: none), "buy_refusal", "upgrade_refusal", "place_refusal", "unlock", "value", "title_name",
+    // "cells", "capacity", "likes" and "trains" (category ids), "timed": [{"kind", "amount", "every"}], "keeper" (feeds
+    // and cleans), "living"}]}: the farm's in its order, then the ones it lacks in the shop's.
+    godot::Dictionary cages() const;
+    // The refusal: "no_data", "busy", "no_such_cage", "no_such_digimon", "not_on_sale", "owned", "not_owned", "no_money",
+    // "rank_too_low", "top_level", "no_space", "fixed", "already"; "" when done, and then the farm is saved. A cage bought
+    // goes on the plot when it fits.
+    godot::String buy_cage(const godot::String& id);
+    godot::String upgrade_cage(const godot::String& id);
+    godot::String place_cage(const godot::String& id);
+    godot::String store_cage(const godot::String& id);
+    godot::String move_home(int digimon, const godot::String& id);
     int64_t money() const { return int64_t(farm_.money); }
     // The refusal: "no_data", "busy" (a battle, an event or a hunt under way), "no_such_item", "not_on_sale",
     // "bad_quantity", "full", "no_money"; "" when bought, and then the farm is saved.
@@ -266,6 +280,9 @@ private:
     std::shared_ptr<const core::ShopData> shop_data_;  // shared with the hunt under way
     std::optional<core::MailData> mail_data_;
     godot::Dictionary kit_row(const core::ItemDef&) const;
+    godot::Dictionary cage_row(const core::FacilityKind*, const std::string& id) const;
+    template <typename Command>
+    godot::String cage_command(bool with_shop, const Command&);
     uint64_t hunt_token_ = 0;  // the hunt under way (0: none)
     uint64_t next_hunt_token_ = 1;
     struct LastBattle {

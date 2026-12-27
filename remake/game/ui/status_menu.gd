@@ -16,6 +16,7 @@ const ROWS := [
 	["TP", "HINT_TP", "bar_tp"],
 	["SATIETY", "HINT_SATIETY", "satiety"],
 	["WASTE", "HINT_WASTE", "waste"],
+	["HOME", "HINT_HOME", "home"],
 	["ATTACK", "HINT_ATTACK", "attack"],
 	["DEFENSE", "HINT_DEFENSE", "defense"],
 	["WISDOM", "HINT_WISDOM", "wisdom"],
@@ -32,7 +33,7 @@ const SIDE_ROWS := [
 	["BOND", "HINT_BOND", "bond"],
 	["BATTLES", "HINT_BATTLES", "battles"],
 ]
-const GROWTH_KINDS := ["deadline", "affinity", "ap", "generation", "stress", "fatigue", "bond", "battles"]
+const GROWTH_KINDS := ["home", "deadline", "affinity", "ap", "generation", "stress", "fatigue", "bond", "battles"]
 ## The deadline row's label and hint by what the deadline brings (FarmCore's "deadline_outcome").
 const DEADLINE_ROW := {"evolve": ["EVOLVES", "HINT_EVOLVES"], "lose": ["DEADLINE_LOSE", "HINT_DEADLINE_LOSE"],
 		"extend": ["DEADLINE_EXTEND", "HINT_DEADLINE_EXTEND"], "blocked": ["DEADLINE_BLOCKED", "HINT_DEADLINE_BLOCKED"]}
@@ -198,10 +199,11 @@ func _fill_values(d: Dictionary) -> void:
 	_values["state"].text = _state_text(d, state)
 	_values["state"].add_theme_color_override("font_color", STATE_COLORS[state])
 	_values["waste"].text = str(int(d["waste"])) if d.has("waste") else "—"
-	if d.get("rotten", false):
+	if int(d.get("dirt", 0)) > int(d.get("waste", 0)):
 		_values["waste"].text = tr("WASTE_ROTTEN") % int(d["waste"])
 	if not d.has("affinity"):
 		return
+	_fill_home(d)
 	var deadline: Variant = d.get("deadline")
 	var row: Array = DEADLINE_ROW.get(String(d.get("deadline_outcome", "evolve")), DEADLINE_ROW["evolve"])
 	_labels["deadline"].text = tr(row[0])
@@ -225,6 +227,25 @@ func _fill_values(d: Dictionary) -> void:
 	for kind in ["stress", "fatigue", "bond"]:
 		_values[kind].text = str(int(d.get(kind, 0)))
 	_values["battles"].text = tr("BATTLES_VALUE") % [int(d.get("wins", 0)), int(d.get("battles", 0))]
+
+
+## Where it lives, how many are there and the worst that troubles it; the hint explains each trouble. While it rests the
+## count is the infirmary's, so it is left out.
+func _fill_home(d: Dictionary) -> void:
+	var at: Dictionary = d.get("cage", {})
+	var text := String(d.get("home_name", ""))
+	if int(at.get("capacity", 0)) > 0 and not d.get("resting", false):
+		text += " %d/%d" % [int(at["living"]), int(at["capacity"])]
+	var troubles := GrowthText.cage_troubles(at)
+	var hint := tr("HINT_HOME")
+	if not troubles.is_empty():
+		text += " · " + tr(troubles[0])
+		hint = " ".join(Array(troubles).map(func(key: String) -> String: return tr(key + "_WHY")))
+	elif at.get("liked", false):
+		text += " · " + tr("CAGE_LIKED")
+	_values["home"].text = text
+	_values["home"].modulate = STATE_COLORS["STATE_INJURED"] if not troubles.is_empty() else Color.WHITE
+	_row_of["home"].set_meta(&"hint", hint)
 
 
 ## The condition and, on the remake's farm, when it gets worse if nothing is done.
@@ -280,7 +301,7 @@ func _fill_buttons(d: Dictionary) -> void:
 		feed_refusal = "REFUSAL_ROTTEN"
 	_set_button(_feed, feed_refusal, "HINT_FEED")
 	_clean.text = tr("CLEAN")
-	_set_button(_clean, "REFUSAL_NOTHING_TO_CLEAN" if int(d.get("waste", 0)) <= 0 and not d.get("rotten", false) else "", "HINT_CLEAN")
+	_set_button(_clean, "REFUSAL_NOTHING_TO_CLEAN" if int(d.get("dirt", 0)) <= 0 else "", "HINT_CLEAN")
 	# Rest puts it in the farm's infirmary; while it rests the button wakes it (docs/desenho-remake-batalha.md)
 	if d.get("resting", false):
 		_rest.text = tr("WAKE")

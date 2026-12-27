@@ -69,10 +69,12 @@ void test_candidates_in_priority_order() {
           lot->outcomes[0].weight == 70 && lot->outcomes[0].gains[0].category == Category::Defense &&
           lot->outcomes[0].gains[1].amount == -4 && lot->effects.size() == 3 &&
           lot->effects[1].kind == EffectKind::Hp && lot->effects[1].amount == -120);
-    CHECK(g->facility("mini_ice") && g->facility("mini_ice")->outcomes.empty() && g->facility("nothing") == nullptr);
+    CHECK(g->facility("waiting_room") && g->facility("waiting_room")->outcomes.empty() && g->facility("nothing") == nullptr);
+    CHECK(g->facility("waiting_room")->capacity == 8 && g->facility("empty_lot")->capacity == 2);
     CHECK(g->facilities().size() == 2);
     const Rules& r = g->rules();
-    CHECK(r.loaded && r.ranks.size() == 8 && r.ranks[0].max_stage == 3 && r.ranks[0].capacity == 64);
+    CHECK(r.loaded && r.ranks.size() == 10 && r.ranks[0].max_stage == 3 && r.ranks[0].capacity == 64 &&
+          r.ranks[0].cells == 8 && r.ranks[8].cage_levels == 3);
     CHECK(r.extension_by_stage.size() == 7 && r.extension_by_stage[1] == 5760);
     CHECK(r.by_category[size_t(Category::Hp)].summer == 10 && r.by_category[size_t(Category::Holy)].jitter == 4);
     CHECK(r.by_effect[size_t(EffectKind::Hp)].jitter == 50 && r.by_effect[size_t(EffectKind::Fatigue)].winter == 1);
@@ -176,7 +178,7 @@ void test_timed_effects() {
         "{\"every\": 6, \"kind\": \"fatigue\", \"amount\": -1}]");
     const auto g = GrowthData::load(kGrowthEvolutions, kNoRemake, facilities, growth_rules(), table(), error);
     if (!g) std::fprintf(stderr, "%s\n", error.c_str());
-    const FacilityKind* ice = g ? g->facility("mini_ice") : nullptr;
+    const FacilityKind* ice = g ? g->facility("waiting_room") : nullptr;
     CHECK(ice && ice->timed.size() == 2 && ice->timed[0].every == 2 && ice->timed[0].kind == EffectKind::Hp &&
           ice->timed[0].amount == 8 && ice->timed[1].kind == EffectKind::Fatigue && ice->timed[1].amount == -1);
     const FacilityKind* lot = g ? g->facility("empty_lot") : nullptr;

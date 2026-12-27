@@ -25,6 +25,7 @@
         "number": {"$ref": "#/$defs/small"},
         "name": {"type": "string"},
         "price": {"type": "integer", "minimum": 0, "maximum": 10000000},
+        "upgrade": {"description": "a facility's first upgrade (record +0x30)", "type": "integer", "minimum": 0, "maximum": 10000000},
         "start": {"description": "how much of it a new game has", "$ref": "#/$defs/small"},
         "max": {"description": "the most the farm holds", "type": "integer", "minimum": 1, "maximum": 255},
         "unlock": {

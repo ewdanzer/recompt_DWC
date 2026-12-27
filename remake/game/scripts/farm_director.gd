@@ -2,9 +2,9 @@ class_name FarmDirector
 extends Node
 ## Turns the farm's snapshots (FarmCore, or the recompiled game's through OracleBridge) into the scene: which Digimon
 ## stands on the farm, drawn from an art pack, the local upscale or the original sheet (ArtPacks), and the time of day
-## for the light. The Digimon wanders inside the fence; the walk is seeded by its species ID, so the same species
-## always takes the same path. The farm's other Digimon (the hunt brings them: docs/desenho-remake-caca.md) each walk
-## with their own sprite, seeded by "<species>|<index>".
+## for the light. The Digimon wanders inside its cage (FarmPlots; inside the fence on a farm without cages); the walk is
+## seeded by its species ID, so the same species always takes the same path. The farm's other Digimon (the hunt brings
+## them: docs/desenho-remake-caca.md) each walk with their own sprite, seeded by "<species>|<index>".
 
 signal time_changed(minute_of_day: int)
 
@@ -17,6 +17,7 @@ const DEMO_SNAPSHOT := {"minute_of_day": 530, "minutes": 530, "scene": 3, "year"
 			"speed": 11, "injured": false, "sick": false, "near_death": false}]}
 
 @export var digimon: DigimonSprite
+@export var plots: FarmPlots  ## the cages in the field
 @export var status_label: Label
 @export var sheet: StatusMenu  ## kept in step with every snapshot while it is open
 @export var day_label: Label  ## "Day N" for 2 seconds when a day starts on the core's farm
@@ -206,6 +207,8 @@ func _apply(s: Dictionary) -> void:
 	last_snapshot = s
 	_emit_time(force_minute if force_minute >= 0 else int(s.get("minute_of_day", 0)))
 	var list: Array = s.get("digimon", [])
+	if plots:
+		plots.apply(s.get("cages", []))
 	_apply_pen(list)
 	if list.is_empty():
 		current_species = ""
@@ -220,6 +223,7 @@ func _apply(s: Dictionary) -> void:
 	var base := "" if unknown else String(d.get("sprite_base", ""))
 	var shown := "%s|%s|%s" % [id, base, unknown]
 	if shown == _shown or digimon == null:
+		_go_home()
 		return
 	_shown = shown
 	_show_art(id, base)
@@ -228,6 +232,36 @@ func _apply(s: Dictionary) -> void:
 	_rng.seed = str(d.get("species", "")).hash()
 	_target = digimon.position
 	_pause = _rng.randf_range(1.0, 3.0)
+	_go_home()
+
+
+## The cage farm.digimon[index] is in: the infirmary while it rests.
+func _cage_of(index: int) -> String:
+	var list: Array = last_snapshot.get("digimon", [])
+	return String(list[index].get("cage", {}).get("id", "")) if index < list.size() else ""
+
+
+## Puts a Digimon that is, or walks, outside its cage somewhere in it: it moved house, or the plot changed.
+func _go_home() -> void:
+	if plots == null or not wander:
+		return
+	if digimon and plots.outside(_cage_of(0), [digimon.position, _target]):
+		digimon.position = plots.anywhere(_cage_of(0), _rng)
+		_target = digimon.position
+	for k in _pen.size():
+		var p: Dictionary = _pen[k]
+		var sprite: DigimonSprite = p["sprite"]
+		if plots.outside(_cage_of(k + 1), [sprite.position, p["target"]]):
+			sprite.position = plots.anywhere(_cage_of(k + 1), p["rng"])
+			p["target"] = sprite.position
+
+
+## Where a walk goes next: a point of its cage it can reach in a straight line, or of the whole field.
+func _next_point(index: int, rng: RandomNumberGenerator, from: Vector3) -> Vector3:
+	if plots and not plots.area(_cage_of(index)).is_empty():
+		return plots.point(_cage_of(index), rng, from)
+	return Vector3(rng.randf_range(WALK_AREA.position.x, WALK_AREA.end.x), 0.0,
+			rng.randf_range(WALK_AREA.position.y, WALK_AREA.end.y))
 
 
 ## Every Digimon's sprite on the farm, in the farm's order: `digimon` first, then the others.
@@ -466,8 +500,7 @@ func _process(delta: float) -> void:
 	if to.length() <= step:
 		digimon.position = _target
 		_pause = _rng.randf_range(1.0, 3.0)
-		_target = Vector3(_rng.randf_range(WALK_AREA.position.x, WALK_AREA.end.x), 0.0,
-				_rng.randf_range(WALK_AREA.position.y, WALK_AREA.end.y))
+		_target = _next_point(0, _rng, digimon.position)
 		return
 	digimon.position += to.normalized() * step
 	if absf(to.x) > 0.01:
@@ -476,7 +509,8 @@ func _process(delta: float) -> void:
 
 ## The other Digimon's walks, as the first one's: to a drawn point, a pause, the next point. An egg does not walk.
 func _walk_pen(delta: float) -> void:
-	for p in _pen:
+	for k in _pen.size():
+		var p: Dictionary = _pen[k]
 		if p["egg"]:
 			continue
 		if p["pause"] > 0.0:
@@ -489,8 +523,7 @@ func _walk_pen(delta: float) -> void:
 		if to.length() <= step:
 			sprite.position = p["target"]
 			p["pause"] = rng.randf_range(1.0, 3.0)
-			p["target"] = Vector3(rng.randf_range(WALK_AREA.position.x, WALK_AREA.end.x), 0.0,
-					rng.randf_range(WALK_AREA.position.y, WALK_AREA.end.y))
+			p["target"] = _next_point(k + 1, rng, sprite.position)
 			continue
 		sprite.position += to.normalized() * step
 		if absf(to.x) > 0.01:

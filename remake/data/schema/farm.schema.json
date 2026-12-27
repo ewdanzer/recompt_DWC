@@ -79,12 +79,13 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["digimon", "species", "minutes"],
+        "required": ["digimon", "species", "minutes", "cage"],
         "additionalProperties": false,
         "properties": {
           "digimon": {"description": "index in digimon", "$ref": "#/$defs/number"},
           "species": {"$ref": "#/$defs/id"},
-          "minutes": {"$ref": "#/$defs/number"}
+          "minutes": {"$ref": "#/$defs/number"},
+          "cage": {"description": "where it is: a cage on the plot", "$ref": "#/$defs/id"}
         }
       }
     },
@@ -93,9 +94,10 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["id", "level"],
+        "required": ["id", "level", "placed"],
         "additionalProperties": false,
-        "properties": {"id": {"$ref": "#/$defs/id"}, "level": {"type": "integer", "minimum": 0, "maximum": 2}}
+        "properties": {"id": {"$ref": "#/$defs/id"}, "level": {"type": "integer", "minimum": 0, "maximum": 2},
+                       "placed": {"description": "on the plot, not stored", "$ref": "#/$defs/flag"}}
       }
     },
     "rank": {"description": "the tamer's rank: 8 the champion's, 9 every title of a year on top", "type": "integer",
@@ -155,7 +157,7 @@
                    "injured", "sick", "near_death", "affinity", "ap", "generation", "care_mistakes", "battles",
                    "wins", "bond", "fatigue", "deadline_extended", "deadline_override", "hatch_at", "sp", "nature",
                    "resting", "stress", "boost", "protein_bites", "protein_on_floor", "food_age", "since_dirty",
-                   "untreated", "starving", "dying", "petting"],
+                   "untreated", "starving", "dying", "petting", "home", "crowded", "cramped", "lonely", "company", "exposed"],
       "additionalProperties": false,
       "properties": {
         "species": {"$ref": "#/$defs/id"},
@@ -226,6 +228,12 @@
         "starving": {"$ref": "#/$defs/number"},
         "dying": {"$ref": "#/$defs/number"},
         "petting": {"$ref": "#/$defs/number"},
+        "home": {"description": "+0x14: the cage it lives in", "$ref": "#/$defs/id"},
+        "crowded": {"$ref": "#/$defs/number"},
+        "cramped": {"$ref": "#/$defs/number"},
+        "lonely": {"$ref": "#/$defs/number"},
+        "company": {"$ref": "#/$defs/number"},
+        "exposed": {"$ref": "#/$defs/number"},
         "fatigue": {"description": "+0x48: training and lost battles raise it", "type": "integer", "minimum": 0,
                    "maximum": 100},
         "sp": {"description": "+0x134, +0x138: SP n (0 none)", "type": "array", "minItems": 2, "maxItems": 2,

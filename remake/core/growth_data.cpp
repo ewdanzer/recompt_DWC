@@ -17,7 +17,7 @@ constexpr std::array<std::string_view, kCategories> kCategoryIds = {
 constexpr std::array<std::string_view, kEffectKinds> kEffectIds = {"satiety", "hp",     "battles",
                                                                       "stress",  "bond",   "fatigue"};
 constexpr std::array<std::string_view, 7> kStatColumns = {"hp", "tp", "attack", "defense", "wisdom", "speed", "ap"};
-constexpr size_t kStatRows = 25, kRanks = 8, kExtensionEntries = 7, kMaxOutcomes = 3;
+constexpr size_t kStatRows = 25, kRanks = 10, kExtensionEntries = 7, kMaxOutcomes = 3;
 
 int32_t int_of(const json::Value& object, std::string_view key) { return int32_t(object.find(key)->as_int()); }
 
@@ -92,6 +92,10 @@ bool load_facilities(std::vector<FacilityKind>& out, std::string_view text, std:
         k.id = f.find("id")->as_string();
         k.name = f.find("name")->as_string();
         k.index = uint32_t(f.find("index")->as_int());
+        if (const auto* c = f.find("capacity")) k.capacity = uint32_t(c->as_int());
+        if (const auto* likes = f.find("likes"))
+            for (const auto& family : likes->items())
+                k.likes |= 1u << (std::find(kFamilyIds.begin(), kFamilyIds.end(), family.as_string()) - kFamilyIds.begin());
         if (std::any_of(out.begin(), out.end(), [&](const FacilityKind& o) { return o.id == k.id; })) {
             error = "facilities: duplicate id " + k.id;
             return false;
@@ -143,11 +147,15 @@ bool load_rules(Rules& r, std::string_view text, std::string& error) {
             r.stat_table[row][col] = uint32_t(table[row].find(kStatColumns[col])->as_int());
     const auto& ranks = layer->find("ranks")->items();
     if (ranks.size() != kRanks) {
-        error = "rules.ranks: 8 ranks (" + std::to_string(ranks.size()) + ")";
+        error = "rules.ranks: 10 ranks (" + std::to_string(ranks.size()) + ")";
         return false;
     }
-    for (const auto& rank : ranks)
-        r.ranks.push_back({uint32_t(int_of(rank, "max_stage")), uint32_t(int_of(rank, "capacity"))});
+    for (const auto& rank : ranks) {
+        Rank one{uint32_t(int_of(rank, "max_stage")), uint32_t(int_of(rank, "capacity"))};
+        if (rank.find("cells")) one.cells = uint32_t(int_of(rank, "cells"));
+        if (rank.find("cage_levels")) one.cage_levels = uint32_t(int_of(rank, "cage_levels"));
+        r.ranks.push_back(one);
+    }
     const auto& extension = layer->find("extension_by_stage")->items();
     if (extension.size() != kExtensionEntries) {
         error = "rules.extension_by_stage: 7 entries (" + std::to_string(extension.size()) + ")";

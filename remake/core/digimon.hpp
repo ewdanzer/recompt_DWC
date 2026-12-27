@@ -42,6 +42,13 @@ struct Digimon {
     uint32_t starving = 0;         // +0x18C: ticks with satiety below 3
     uint32_t dying = 0;            // +0x190: ticks near death
     uint32_t petting = 0;          // ticks left of the petting under way
+    // Where it lives and who with (cages.hpp; docs/rom-facts.md, "Cercados e fazenda"), in ticks where it counts time.
+    std::string home = "waiting_room";  // +0x14: a cage on the plot
+    uint32_t crowded = 0;          // +0x1AC: with more in the cage than fit
+    uint32_t cramped = 0;          // +0x1BC: too big for its cage
+    uint32_t lonely = 0;           // +0x1B0: a coward with no mate
+    uint32_t company = 0;          // +0x1B4: with a mate
+    uint32_t exposed = 0;          // +0x1B8: healthy beside a sick one
     // The battle (docs/rom-facts.md, "Golpes" and "Natureza"): the SP (+0x134, +0x138: SP n, 0 none) and the nature
     // (+0x18, 0..7), kept through evolution and egg returns; in the infirmary (task 13 of the battle plan).
     std::array<uint32_t, 2> sp{};
@@ -65,11 +72,12 @@ struct Stock {
     bool operator==(const Stock&) const = default;
 };
 
-// A waste on the floor: who made it (index in Farm::digimon, and species) and when (core minutes).
+// A waste on the floor: who made it (index in Farm::digimon, and species), when (core minutes) and in which cage.
 struct Waste {
     int32_t digimon = 0;
     std::string species;
     uint32_t minutes = 0;
+    std::string cage = "waiting_room";
     bool operator==(const Waste&) const = default;
 };
 

@@ -27,6 +27,8 @@
         "id": {"$ref": "#/$defs/id"},
         "index": {"description": "the original's kind (cage +0x04)", "type": "integer", "minimum": 0, "maximum": 65535},
         "name": {"type": "string"},
+        "capacity": {"description": "how many live in it, two a cell of the plot; without it, no limit", "type": "integer", "minimum": 0, "maximum": 64},
+        "likes": {"description": "the families that like it", "type": "array", "items": {"enum": ["beast", "machine", "insect_plant", "bird", "dragon", "aquatic", "holy", "dark"]}},
         "outcomes": {
           "description": "at most 3 (checked when the layers are joined)",
           "type": "array",

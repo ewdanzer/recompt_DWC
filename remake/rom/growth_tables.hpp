@@ -44,16 +44,21 @@ struct TimedEffect {
 };
 struct FacilityKind {
     uint32_t index = 0;
-    std::string name;  // ui/txt/txt_list_txt.dat, entry 494 + index
+    std::string name;        // ui/txt/txt_list_txt.dat, by the kind's record (arm9:0x020C92C0)
+    uint32_t capacity = 0;   // two a cell of its shape (arm9:0x0204F4C0)
+    uint32_t likes = 0;      // the families that like it, as species entry +0x18
     std::vector<Outcome> outcomes;  // the ones with a weight
     std::vector<Effect> effects;
     std::vector<TimedEffect> timed;  // with a kind the remake's rules have
 };
 std::vector<FacilityKind> read_facilities(const ntr::Rom&);  // the 37 kinds of arm9:0x020C9888
 
+struct Rank {
+    uint32_t max_stage = 0, capacity = 0, cells = 0, cage_levels = 0;  // arm9:0x020E3230: +0x1C, +0x0C, +0x10, +0x14
+};
 struct Rules {
     std::array<std::array<uint32_t, 7>, 25> stat_table{};  // hp tp attack defense wisdom speed ap
-    std::array<std::pair<uint32_t, uint32_t>, 8> ranks{};   // (most stage, farm capacity)
+    std::array<Rank, 10> ranks{};
     std::array<uint32_t, 7> extension_by_stage{};            // as __sinit_ov018_0212f7d4 fills ov018:0x0212FEDC
     std::array<std::array<int32_t, 5>, 28> modifiers{};      // summer winter level1 level2 jitter; 22 + effect kind
 };

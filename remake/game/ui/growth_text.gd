@@ -44,6 +44,34 @@ static func amount_range(label: String, low: int, high: int) -> String:
 	return "%s %s" % [label, TranslationServer.translate("RANGE_TO") % [signed(low), signed(high)]]
 
 
+## What a cage is (a row of FarmCore.cages()), a line for each thing it has.
+static func cage(c: Dictionary) -> String:
+	var lines := PackedStringArray([TranslationServer.translate("CAGE_SPACE") % [int(c["cells"]), int(c["capacity"])]])
+	var names := func(ids: Array) -> String: return ", ".join(ids.map(func(id: String) -> String: return category(id)))
+	if not c["likes"].is_empty():
+		lines.append(TranslationServer.translate("CAGE_LIKES") % names.call(c["likes"]))
+	if not c["trains"].is_empty():
+		lines.append(TranslationServer.translate("CAGE_TRAINS") % names.call(c["trains"]))
+	for t: Dictionary in c["timed"]:
+		lines.append(TranslationServer.translate("CAGE_TIMED") % [effect(t["kind"]), signed(int(t["amount"])),
+				2 * int(t["every"])])  # a tick is 2 minutes
+	if c["keeper"]:
+		lines.append(TranslationServer.translate("CAGE_KEEPER"))
+	return "\n".join(lines)
+
+
+## What troubles a Digimon in its cage (the snapshot's "cage"), the worst first, as translation keys: "CAGE_<key>" is
+## the word and "CAGE_<key>_WHY" the explanation.
+static func cage_troubles(at: Dictionary) -> PackedStringArray:
+	var out := PackedStringArray()
+	if int(at.get("sick_mates", 0)) > 0:
+		out.append("CAGE_SICK_MATE")
+	for kind in ["crowded", "cramped", "alone"]:
+		if at.get(kind, false):
+			out.append("CAGE_" + kind.to_upper())
+	return out
+
+
 ## A requirement's name: the category for affinity and stat lines, else the kind's own.
 static func requirement(line: Dictionary) -> String:
 	var kind := String(line.get("kind", ""))

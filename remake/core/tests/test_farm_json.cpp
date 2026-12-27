@@ -69,8 +69,7 @@ void test_new_game_equals_the_old_slice() {
           d.fatigue == 0 && !d.deadline_extended && d.deadline_override == 0 && d.hatch_at == 0);
     // the slice's Botamon: nature 3, no SP (docs/rom-facts.md, "Natureza"); not resting; no title won
     CHECK(d.nature == 3 && (d.sp == std::array<uint32_t, 2>{0, 0}) && !d.resting && f.titles_won.empty());
-    const std::vector<Facility> cages = {{"mini_ice", 0}, {"empty_lot", 0}, {"playground", 0}, {"mini_infirmary", 0},
-                                         {"mini_mountain", 0}};
+    const std::vector<Facility> cages = {{"waiting_room", 0}, {"empty_lot", 0}, {"playground", 0}, {"mini_infirmary", 0}};
     CHECK(f.facilities == cages && f.rank == 0 && f.rng == 0x9E3779B97F4A7C15ull && !f.early_check_day);
     CHECK(f.guide.seen == std::vector<std::string>{"botamon"} && f.guide.paths.empty());
 }

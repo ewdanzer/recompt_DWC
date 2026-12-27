@@ -41,13 +41,13 @@ static func facilities_layer(holy := 0) -> String:
 	if holy > 0:
 		third = [{"category": "holy", "amount": holy}]
 	return JSON.stringify({"layer": "base", "format": 1, "extractor": 4, "facilities": [
-		{"id": "empty_lot", "index": 0, "name": "Empty Lot", "outcomes": [
+		{"id": "empty_lot", "index": 0, "name": "Empty Lot", "capacity": 2, "outcomes": [
 			{"weight": 70, "gains": [{"category": "defense", "amount": 5}, {"category": "attack", "amount": -4}]},
 			{"weight": 20, "gains": [{"category": "insect_plant", "amount": 6}, {"category": "machine", "amount": -6}]},
 			{"weight": 10, "gains": third}],
 		"effects": [{"kind": "satiety", "amount": -1}, {"kind": "hp", "amount": -120},
 			{"kind": "fatigue", "amount": 1}]},
-		{"id": "mini_ice", "index": 35, "name": "Mini Ice", "outcomes": [], "effects": []}]})
+		{"id": "waiting_room", "index": 35, "name": "Waiting Room", "capacity": 8, "outcomes": [], "effects": []}]})
 
 
 static func rules_layer() -> String:
@@ -56,8 +56,9 @@ static func rules_layer() -> String:
 		var o := 10 + 4 * r
 		table.append({"hp": 200 + 80 * r, "tp": o, "attack": o, "defense": o, "wisdom": o, "speed": o, "ap": o})
 	var ranks := []
-	for r in 8:
-		ranks.append({"max_stage": 3 + r / 2, "capacity": 64 + 16 * r})
+	for r in 10:
+		ranks.append({"max_stage": 3 + r / 2 if r < 8 else 6, "capacity": 64 + 16 * r, "cells": 8 + r,
+			"cage_levels": 1 if r < 6 else (2 if r < 8 else 3)})
 	var modifiers := {}
 	for i in CATEGORIES.size():
 		var jitter := 4 if i < 11 else (20 if i == 16 else 2)
@@ -77,7 +78,7 @@ static func rules_layer() -> String:
 ## Empty Lot cannot reach a Botamon path before the HP cost makes the Digimon too weak to train).
 static func holy_lot_layer() -> String:
 	return JSON.stringify({"layer": "base", "format": 1, "extractor": 4, "facilities": [
-		{"id": "empty_lot", "index": 0, "name": "Empty Lot", "outcomes": [
+		{"id": "empty_lot", "index": 0, "name": "Empty Lot", "capacity": 2, "outcomes": [
 			{"weight": 100, "gains": [{"category": "holy", "amount": 7}]}],
 		"effects": [{"kind": "fatigue", "amount": 1}]}]})
 

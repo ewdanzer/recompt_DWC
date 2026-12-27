@@ -37,17 +37,17 @@ static func species_layer() -> String:
 		"species": list.map(func(s: Dictionary) -> Dictionary: return _with_battle(s))})
 
 
-## growth_layers.gd's facilities (its Empty Lot and Mini Ice) and the farm's Mini Infirmary.
+## growth_layers.gd's facilities (its Empty Lot and Waiting Room) and the farm's Mini Infirmary.
 static func facilities_layer() -> String:
 	return JSON.stringify({"layer": "base", "format": 1, "extractor": 4, "facilities": [
-		{"id": "empty_lot", "index": 0, "name": "Empty Lot", "outcomes": [
+		{"id": "empty_lot", "index": 0, "name": "Empty Lot", "capacity": 2, "outcomes": [
 			{"weight": 70, "gains": [{"category": "defense", "amount": 5}, {"category": "attack", "amount": -4}]},
 			{"weight": 20, "gains": [{"category": "insect_plant", "amount": 6}, {"category": "machine", "amount": -6}]},
 			{"weight": 10, "gains": [{"category": "light", "amount": 6}, {"category": "darkness", "amount": -6}]}],
 		"effects": [{"kind": "satiety", "amount": -1}, {"kind": "hp", "amount": -120},
 			{"kind": "fatigue", "amount": 1}]},
-		{"id": "mini_ice", "index": 35, "name": "Mini Ice", "outcomes": [], "effects": []},
-		{"id": "mini_infirmary", "index": 40, "name": "Mini Infirmary", "outcomes": [], "effects": [],
+		{"id": "waiting_room", "index": 35, "name": "Waiting Room", "capacity": 8, "outcomes": [], "effects": []},
+		{"id": "mini_infirmary", "index": 40, "name": "Mini Infirmary", "capacity": 2, "outcomes": [], "effects": [],
 			"timed": [{"every": 5, "kind": "hp", "amount": 30}]}]})
 
 

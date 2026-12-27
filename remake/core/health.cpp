@@ -43,11 +43,17 @@ void judge(Farm& f, int32_t index, std::vector<Event>& events) {
 
 bool rotten(const Digimon& d) { return d.food_on_floor > 0 && d.food_age >= kRotAfter; }
 
+void drop_food(Digimon& d) {
+    d.food_on_floor = d.protein_on_floor = d.food_age = d.meal_timer = 0;
+    d.eating = false;
+}
+
 uint32_t dirt_of(const Farm& f, uint32_t index) {
-    const Digimon& d = f.digimon[index];
-    const auto wastes = std::count_if(f.waste.begin(), f.waste.end(),
-                                      [&](const Waste& w) { return w.digimon == int32_t(index); });
-    return uint32_t(wastes) + (rotten(d) ? (d.food_on_floor + kPortion - 1) / kPortion : 0);
+    const std::string& home = f.digimon[index].home;
+    uint32_t dirt = uint32_t(std::count_if(f.waste.begin(), f.waste.end(), [&](const Waste& w) { return w.cage == home; }));
+    for (const Digimon& d : f.digimon)
+        if (d.home == home && rotten(d)) dirt += (d.food_on_floor + kPortion - 1) / kPortion;
+    return dirt;
 }
 
 uint32_t cure_chance(Cure what, uint32_t stage) {

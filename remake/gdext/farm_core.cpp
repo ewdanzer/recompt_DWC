@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "battle_core.hpp"
+#include "cages.hpp"
 #include "evolution.hpp"
 #include "guide.hpp"
 #include "health.hpp"
@@ -445,8 +446,24 @@ godot::Dictionary FarmCore::snapshot() const {
         e["max_satiety"] = d.care.max_satiety;
         e["food_on_floor"] = d.food_on_floor;
         e["eating"] = d.eating;
+        // its home's, whoever made them
         e["waste"] = int64_t(std::count_if(farm_.waste.begin(), farm_.waste.end(),
-                                           [&](const core::Waste& w) { return w.digimon == int32_t(i); }));
+                                           [&](const core::Waste& w) { return w.cage == d.home; }));
+        e["dirt"] = core::dirt_of(farm_, uint32_t(i));  // and the portions gone bad
+        e["home"] = str(d.home);
+        const core::FacilityKind* home = growth_ ? growth_->facility(d.home) : nullptr;
+        e["home_name"] = str(home ? home->name : d.home);
+        const core::CageState at = core::cage_state(farm_, uint32_t(i), (growth_ ? &*growth_ : nullptr));
+        godot::Dictionary cage;  // where it is now: the infirmary while it rests
+        cage["id"] = str(core::cage_of(farm_, uint32_t(i), growth_ ? &*growth_ : nullptr));
+        cage["living"] = at.living;
+        cage["capacity"] = at.capacity;
+        cage["sick_mates"] = at.sick_mates;
+        cage["crowded"] = at.crowded;
+        cage["cramped"] = at.cramped;
+        cage["alone"] = at.alone;
+        cage["liked"] = at.liked;
+        e["cage"] = cage;
         e["hp"] = d.hp;
         e["tp"] = d.tp;
         e["max_hp"] = d.max_hp;
@@ -517,6 +534,17 @@ godot::Dictionary FarmCore::snapshot() const {
         list.push_back(e);
     }
     out["digimon"] = list;
+    godot::Array cages;  // on the plot, in the farm's order
+    for (const core::Facility& f : farm_.facilities) {
+        if (!f.placed) continue;
+        const core::FacilityKind* kind = growth_ ? growth_->facility(f.id) : nullptr;
+        godot::Dictionary one;
+        one["id"] = str(f.id);
+        one["name"] = str(kind ? kind->name : f.id);
+        one["cells"] = kind ? core::cells_of(*kind) : 1u;
+        cages.push_back(one);
+    }
+    out["cages"] = cages;
     out["rank"] = farm_.rank;
     out["classification"] = farm_.classification;
     godot::Array titles;
@@ -660,6 +688,7 @@ godot::Dictionary FarmCore::guide(int digimon, const godot::String& species) con
 godot::Array FarmCore::facilities() const {
     godot::Array out;
     for (const core::Facility& f : farm_.facilities) {
+        if (!f.placed) continue;
         godot::Dictionary one;
         const core::FacilityKind* kind = growth_ ? growth_->facility(f.id) : nullptr;
         one["id"] = str(f.id);
@@ -1745,6 +1774,126 @@ godot::String FarmCore::buy(const godot::String& id, int quantity) {
     return "";
 }
 
+namespace {
+
+godot::String cage_refusal_name(core::CageRefusal r) {
+    switch (r) {
+        case core::CageRefusal::None: return "";
+        case core::CageRefusal::NoSuchCage: return "no_such_cage";
+        case core::CageRefusal::NoSuchDigimon: return "no_such_digimon";
+        case core::CageRefusal::NotOnSale: return "not_on_sale";
+        case core::CageRefusal::Owned: return "owned";
+        case core::CageRefusal::NotOwned: return "not_owned";
+        case core::CageRefusal::NoMoney: return "no_money";
+        case core::CageRefusal::RankTooLow: return "rank_too_low";
+        case core::CageRefusal::TopLevel: return "top_level";
+        case core::CageRefusal::NoSpace: return "no_space";
+        case core::CageRefusal::Fixed: return "fixed";
+        case core::CageRefusal::Already: return "already";
+    }
+    return "unknown";
+}
+
+}  // namespace
+
+godot::Dictionary FarmCore::cage_row(const core::FacilityKind* kind, const std::string& id) const {
+    const auto it = std::find_if(farm_.facilities.begin(), farm_.facilities.end(),
+                                 [&](const core::Facility& f) { return f.id == id; });
+    const core::Facility* owned = it != farm_.facilities.end() ? &*it : nullptr;
+    const core::CageGood* good = shop_data_ && growth_ ? core::cage_good(*shop_data_, *growth_, id) : nullptr;
+    godot::Dictionary one;
+    one["id"] = str(id);
+    one["name"] = str(kind ? kind->name : id);
+    one["owned"] = owned != nullptr;
+    one["level"] = owned ? owned->level : 0u;
+    one["placed"] = owned && owned->placed;
+    one["price"] = good ? good->price : 0u;
+    one["upgrade"] = good && owned ? core::upgrade_price(*good, owned->level) : 0u;
+    const std::optional<uint32_t> rank = owned && growth_ ? core::upgrade_rank(*growth_, owned->level) : std::nullopt;
+    one["upgrade_rank"] = rank ? int64_t(*rank) : int64_t(-1);
+    const bool shop = shop_data_ && growth_;
+    one["buy_refusal"] = shop ? cage_refusal_name(core::can_buy_cage(farm_, *shop_data_, *growth_, id)) : "no_data";
+    one["upgrade_refusal"] = shop ? cage_refusal_name(core::can_upgrade_cage(farm_, *shop_data_, *growth_, id)) : "no_data";
+    one["place_refusal"] = growth_ ? cage_refusal_name(core::can_place_cage(farm_, *growth_, id)) : "no_data";
+    one["unlock"] = good ? unlock_name(good->unlock) : godot::String("always");
+    one["value"] = good ? good->value : 0u;
+    const core::Title* title = good && battle_data_ && !good->title.empty() ? battle_data_->title(good->title) : nullptr;
+    one["title_name"] = str(title ? title->name : good ? good->title : std::string());
+    one["cells"] = kind ? core::cells_of(*kind) : 0u;
+    one["capacity"] = kind ? kind->capacity : 0u;
+    godot::Array likes, trains, timed;
+    if (kind) {
+        for (size_t bit = 0; bit < core::kFamilyIds.size(); bit++)
+            if (kind->likes >> bit & 1) likes.push_back(str(core::kFamilyIds[bit]));
+        for (const core::Outcome& o : kind->outcomes)
+            for (const core::Gain& g : o.gains)
+                if (g.amount > 0 && !trains.has(str(core::category_id(g.category))))
+                    trains.push_back(str(core::category_id(g.category)));
+        for (const core::TimedEffect& t : kind->timed) {
+            godot::Dictionary effect;
+            effect["kind"] = effect_name(t.kind);
+            effect["amount"] = t.amount;
+            effect["every"] = t.every;
+            timed.push_back(effect);
+        }
+    }
+    one["likes"] = likes;
+    one["trains"] = trains;
+    one["timed"] = timed;
+    one["keeper"] = kind && core::keeps(*kind);
+    one["living"] = core::living_in(farm_, id, (growth_ ? &*growth_ : nullptr));
+    return one;
+}
+
+godot::Dictionary FarmCore::cages() const {
+    godot::Dictionary out;
+    const uint32_t cells = growth_ ? core::plot_cells(farm_, *growth_) : UINT32_MAX;
+    out["cells"] = cells == UINT32_MAX ? int64_t(-1) : int64_t(cells);
+    out["used"] = growth_ ? int64_t(core::used_cells(farm_, *growth_)) : int64_t(0);
+    godot::Array list;
+    for (const core::Facility& f : farm_.facilities)
+        list.push_back(cage_row(growth_ ? growth_->facility(f.id) : nullptr, f.id));
+    if (growth_ && shop_data_)
+        for (const core::CageGood& good : shop_data_->cages())
+            for (const core::FacilityKind& kind : growth_->facilities())
+                if (kind.index == good.kind &&
+                    std::none_of(farm_.facilities.begin(), farm_.facilities.end(),
+                                 [&](const core::Facility& f) { return f.id == kind.id; }))
+                    list.push_back(cage_row(&kind, kind.id));
+    out["list"] = list;
+    return out;
+}
+
+// Runs a command of cages.hpp: the refusals the bridge adds, and the farm saved and told when it is done.
+template <typename Command>
+godot::String FarmCore::cage_command(bool with_shop, const Command& command) {
+    if (!started_ || !growth_ || (with_shop && !shop_data_)) return "no_data";
+    if (busy()) return "busy";
+    const core::CageRefusal r = command();
+    if (r != core::CageRefusal::None) return cage_refusal_name(r);
+    save();
+    emit_signal("snapshot_updated", snapshot());
+    return "";
+}
+
+godot::String FarmCore::buy_cage(const godot::String& id) {
+    return cage_command(true, [&] { return core::buy_cage(farm_, *shop_data_, *growth_, utf8(id)); });
+}
+godot::String FarmCore::upgrade_cage(const godot::String& id) {
+    return cage_command(true, [&] { return core::upgrade_cage(farm_, *shop_data_, *growth_, utf8(id)); });
+}
+godot::String FarmCore::place_cage(const godot::String& id) {
+    return cage_command(false, [&] { return core::place_cage(farm_, *growth_, utf8(id)); });
+}
+godot::String FarmCore::store_cage(const godot::String& id) {
+    return cage_command(false, [&] { return core::store_cage(farm_, *growth_, utf8(id)); });
+}
+godot::String FarmCore::move_home(int digimon, const godot::String& id) {
+    return cage_command(false, [&] {
+        return digimon < 0 ? core::CageRefusal::NoSuchDigimon : core::move_home(farm_, uint32_t(digimon), utf8(id));
+    });
+}
+
 godot::Dictionary FarmCore::kit_row(const core::ItemDef& d) const {
     godot::Dictionary one;
     one["id"] = str(d.id);
@@ -1947,6 +2096,12 @@ void FarmCore::_bind_methods() {
     ClassDB::bind_method(D_METHOD("set_shop_json", "path"), &FarmCore::set_shop_json);
     ClassDB::bind_method(D_METHOD("shop"), &FarmCore::shop);
     ClassDB::bind_method(D_METHOD("money"), &FarmCore::money);
+    ClassDB::bind_method(D_METHOD("cages"), &FarmCore::cages);
+    ClassDB::bind_method(D_METHOD("buy_cage", "id"), &FarmCore::buy_cage);
+    ClassDB::bind_method(D_METHOD("upgrade_cage", "id"), &FarmCore::upgrade_cage);
+    ClassDB::bind_method(D_METHOD("place_cage", "id"), &FarmCore::place_cage);
+    ClassDB::bind_method(D_METHOD("store_cage", "id"), &FarmCore::store_cage);
+    ClassDB::bind_method(D_METHOD("move_home", "digimon", "id"), &FarmCore::move_home);
     ClassDB::bind_method(D_METHOD("buy", "id", "quantity"), &FarmCore::buy);
     ClassDB::bind_method(D_METHOD("kit"), &FarmCore::kit);
     ClassDB::bind_method(D_METHOD("kit_choices"), &FarmCore::kit_choices);

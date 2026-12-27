@@ -275,6 +275,7 @@ void test_winning_the_qualifiers() {
     const BattleData d = data();
     const GrowthData g = growth();
     Farm f = farm();
+    f.digimon[0].home = "empty_lot";  // alone: the bond is only the battles' (cages.cpp gives the company's)
     const uint32_t money = f.money;
     EventRun run = begin(f, d, "event_qualifiers");
     std::vector<Event> all;

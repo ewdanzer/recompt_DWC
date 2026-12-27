@@ -84,6 +84,16 @@ const std::string kHealthFields = R"(, "stress": 0, "boost": 0, "protein_bites":
 std::string with_bond(std::string fields) {  // v7 calls the renown the bond
     return fields.replace(fields.find("renown"), 6, "bond");
 }
+// v8 (docs/desenho-remake-fazenda.md, "Dados e save"): the Mini Ice was the Waiting Room; homes, cages, counters.
+std::string with_cages(std::string farm) {
+    for (const auto& [from, to] : {std::pair<std::string, std::string>{"mini_ice\", \"level\": 0", "waiting_room\", \"level\": 0, \"placed\": true"},
+                                   {"empty_lot\", \"level\": 1", "empty_lot\", \"level\": 1, \"placed\": true"},
+                                   {"\"minutes\": 1190", "\"minutes\": 1190, \"cage\": \"waiting_room\""},
+                                   {"\"petting\": 0", "\"petting\": 0, \"home\": \"waiting_room\", \"crowded\": 0, \"cramped\": 0, "
+                                                       "\"lonely\": 0, \"company\": 0, \"exposed\": 0"}})
+        farm.replace(farm.find(from), from.size(), to);
+    return farm;
+}
 const std::string kV7Rookie = "{" + kFarmFields + ", \"titles_won\": [], \"classification\": 0, \"items\": [{\"id\": \"shot_a\", \"count\": 20}, "
                               "{\"id\": \"memory_card_32\", \"count\": 1}, {\"id\": \"normal_meat\", \"count\": 10}], \"kit\": [\"shot_a\"], "
                               "\"mail\": {\"letters\": [], \"told\": [], \"tip\": 0}, \"digimon\": [{" +
@@ -260,7 +270,7 @@ void test_v2_to_v3() {
     const SaveRead r = read_save(v2_save(), *table);
     if (!r.farm) std::fprintf(stderr, "%s\n", r.error.c_str());
     CHECK(r.status == SaveStatus::Migrated && r.version == 2 && r.farm.has_value());
-    const auto by_hand = farm_from_json(*json::parse(kV7Rookie), *table, error);
+    const auto by_hand = farm_from_json(*json::parse(with_cages(kV7Rookie)), *table, error);
     if (!by_hand) std::fprintf(stderr, "%s\n", error.c_str());
     CHECK(by_hand.has_value());
     if (!r.farm || !by_hand) return;
@@ -325,7 +335,7 @@ void test_v4_to_v5() {
     CHECK(p.outcome == LoadOutcome::Migrated && p.copy_before_migration == 4);
     CHECK(p.farm.items == (std::map<std::string, uint32_t>{{"shot_a", 20}, {"memory_card_32", 1}, {"normal_meat", 10}}));
     CHECK(p.farm.kit == std::vector<std::string>{"shot_a"});
-    CHECK(kSaveVersion == 7);
+    CHECK(kSaveVersion == 8);
 }
 
 // v6 -> v7 (docs/desenho-remake-cuidado-completo.md, "Dados e save"): the renown is the bond, the stress the fatigue.
@@ -350,6 +360,53 @@ void test_v6_to_v7() {
     expected.digimon[0].bond = 7;
     expected.digimon[0].fatigue = 40;
     CHECK(p.farm == expected && p.farm.digimon[0].stress == 0);  // and nothing else changed
+}
+
+// v7 -> v8 (docs/desenho-remake-fazenda.md, "Dados e save"): two in the field, one resting, a waste; the Mini Ice was the
+// Waiting Room and the Mini Mountain its lid.
+void test_v7_to_v8() {
+    Farm before = slice_farm();
+    before.digimon.push_back(before.digimon[0]);
+    before.digimon[1].resting = true;
+    before.waste = {Waste{1, "botamon", 500}};
+    const std::string v7 = sealed(write_save(before, 1, kMainAt), [](json::Value& v) {
+        v.set("version", int64_t(7));
+        json::Value farm = *v.find("farm");
+        json::Value list = json::Value::array(), waste = json::Value::array(), cages = json::Value::array();
+        for (json::Value d : farm.find("digimon")->items()) {
+            for (const char* key : {"home", "crowded", "cramped", "lonely", "company", "exposed"}) d.erase(key);
+            list.push(d);
+        }
+        for (json::Value w : farm.find("waste")->items()) {
+            w.erase("cage");
+            waste.push(w);
+        }
+        for (const char* id : {"mini_ice", "empty_lot", "playground", "mini_infirmary", "mini_mountain"}) {
+            json::Value c = json::Value::object();
+            c.set("id", std::string(id));
+            c.set("level", int64_t(0));
+            cages.push(c);
+        }
+        farm.set("digimon", list);
+        farm.set("waste", waste);
+        farm.set("facilities", cages);
+        v.set("farm", farm);
+    });
+    const LoadPlan p = plan(v7, good_backup());
+    CHECK(p.outcome == LoadOutcome::Migrated && p.copy_before_migration == 7 && !p.keep_main);
+    CHECK(p.farm == before);
+    CHECK(p.farm.digimon[1].home == "waiting_room" && p.farm.waste[0].cage == "waiting_room" &&
+          p.farm.facilities.size() == 4 && p.farm.facilities[1].placed);
+    // a home the farm does not have, and a farm without its Waiting Room (edited outside): both are put right
+    const std::string odd = sealed(good_main(), [](json::Value& v) {
+        set_digimon_field(v, "home", "volcano");
+        json::Value farm = *v.find("farm");
+        farm.set("facilities", json::Value::array());
+        v.set("farm", farm);
+    });
+    const SaveRead r = read_save(odd, botamon_table());
+    CHECK(r.farm && r.farm->digimon[0].home == "waiting_room" && r.farm->facilities.size() == 1 &&
+          r.farm->facilities[0].id == "waiting_room" && r.farm->facilities[0].placed);
 }
 
 void test_items_and_kit() {
@@ -443,6 +500,7 @@ int main() {
     test_v3_to_v4();
     test_v4_to_v5();
     test_v6_to_v7();
+    test_v7_to_v8();
     test_items_and_kit();
     test_v3_fields();
     test_broken_main();

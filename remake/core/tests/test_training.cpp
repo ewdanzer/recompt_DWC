@@ -114,7 +114,7 @@ void test_refusals() {
     Farm weak = trainable();
     weak.digimon[0].hp = 32;  // max 320: it must be above 32
     CHECK(refused(weak, 0, "empty_lot", Refusal::TooWeak));
-    CHECK(refused(trainable(), 0, "mini_ice", Refusal::NoTraining));
+    CHECK(refused(trainable(), 0, "waiting_room", Refusal::NoTraining));
     CHECK(refused(trainable(), 0, "playground", Refusal::NoTraining));  // on the farm, not in the facility layer
     Farm strong = trainable();
     strong.digimon[0].hp = 33;

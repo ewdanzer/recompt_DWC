@@ -1,6 +1,7 @@
 #include "growth_tables.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <map>
 #include <stdexcept>
 
@@ -27,11 +28,12 @@ constexpr std::array<uint32_t, 11> kCandidateToCategory = {1, 2, 0, 3, 4, 5, 6, 
 
 constexpr uint32_t kFacilityTable = 0x020C9888;  // 4 pointers a kind: three outcomes and the effect list
 constexpr uint32_t kFacilityKinds = 37;
-constexpr uint32_t kFacilityNameText = 494;  // ui/txt/txt_list_txt.dat
+constexpr uint32_t kFacilityRecords = 0x020C92C0, kFacilityRecordSize = 0x28;  // +0 size, +0x14 likes, +0x20 name
+constexpr uint32_t kFacilityShapes = 0x0209FEA4, kFacilitySizes = 16;  // a byte a size: a bit a cell
 constexpr int32_t kMaxListSize = 16;
 
 constexpr uint32_t kStatTable = 0x020CA60C;  // 25 rows of 8 u16: hp tp attack defense wisdom speed ap, unknown
-constexpr uint32_t kRankStage = 0x020E324C, kRankCapacity = 0x020E323C, kRankStride = 0x24;
+constexpr uint32_t kRankTable = 0x020E3230, kRankStride = 0x24;
 // What ov018:0x0211B77C and ov018:0x0211C0EC read (pointers at ov018:0x0211C43C..0x0211C44C): 28 int32 each.
 constexpr std::array<uint32_t, 5> kModifierTables = {0x020A0DB8, 0x020A0C68, 0x020A0CD8, 0x020A0D48, 0x020A0BF8};
 
@@ -116,13 +118,18 @@ std::vector<Candidate> read_evolutions(const ntr::Rom& rom) {
 std::vector<FacilityKind> read_facilities(const ntr::Rom& rom) {
     const Arm9Image image(rom.load_arm9());
     const std::vector<std::string> text = read_game_text(rom, "ui/txt/txt_list_txt.dat");
-    if (text.size() < kFacilityNameText + kFacilityKinds) throw std::runtime_error("facilities: names missing");
     std::vector<FacilityKind> out;
     for (uint32_t index = 0; index < kFacilityKinds; index++) {
         const uint32_t group = kFacilityTable + 16 * index;
         FacilityKind kind;
         kind.index = index;
-        kind.name = text[kFacilityNameText + index];
+        const uint32_t record = kFacilityRecords + kFacilityRecordSize * index;
+        const uint32_t size = image.u32(record), name = image.u32(record + 0x20);
+        if (size >= kFacilitySizes || name >= text.size())
+            throw std::runtime_error("facilities: a bad record of kind " + std::to_string(index));
+        kind.name = text[name];
+        kind.capacity = 2 * uint32_t(std::popcount(image.u32(kFacilityShapes + (size & ~3u)) >> 8 * (size & 3) & 0xFF));
+        kind.likes = image.u32(record + 0x14);
         for (uint32_t j = 0; j < 3; j++) {
             const uint32_t list = image.u32(group + 4 * j);
             if (list == 0) continue;
@@ -171,8 +178,10 @@ Rules read_rules(const ntr::Rom& rom, const std::vector<SpeciesEntry>& species) 
     Rules r;
     for (uint32_t row = 0; row < r.stat_table.size(); row++)
         for (uint32_t col = 0; col < 7; col++) r.stat_table[row][col] = image.u16(kStatTable + 16 * row + 2 * col);
-    for (uint32_t rank = 0; rank < r.ranks.size(); rank++)
-        r.ranks[rank] = {image.u32(kRankStage + kRankStride * rank), image.u32(kRankCapacity + kRankStride * rank)};
+    for (uint32_t rank = 0; rank < r.ranks.size(); rank++) {
+        const uint32_t at = kRankTable + kRankStride * rank;
+        r.ranks[rank] = {image.u32(at + 0x1C), image.u32(at + 0x0C), image.u32(at + 0x10), image.u32(at + 0x14)};
+    }
     // As __sinit_ov018_0212f7d4 fills ov018:0x0212FEDC: stage 0 takes species 0's deadline, stages 1..5 the deadline
     // of the first species of the next stage (20, 34, 72, 136 and 187 in this ROM), stage 6 is left at 0.
     if (species.empty()) throw std::runtime_error("rules: no species");
@@ -277,6 +286,11 @@ std::string facilities_layer_json(const std::vector<FacilityKind>& kinds) {
         f.set("id", ids[i]);
         f.set("index", int64_t(k.index));
         f.set("name", k.name);
+        f.set("capacity", int64_t(k.capacity));
+        json::Value likes = json::Value::array();
+        for (size_t bit = 0; bit < core::kFamilyIds.size(); bit++)
+            if (k.likes >> bit & 1) likes.push(std::string(core::kFamilyIds[bit]));
+        f.set("likes", likes);
         f.set("outcomes", outcomes);
         f.set("effects", effects);
         if (!k.timed.empty()) {
@@ -305,10 +319,12 @@ std::string rules_layer_json(const Rules& r) {
         table.push(v);
     }
     json::Value ranks = json::Value::array();
-    for (const auto& [stage, capacity] : r.ranks) {
+    for (const auto& [stage, capacity, cells, cage_levels] : r.ranks) {
         json::Value v = json::Value::object();
         v.set("max_stage", int64_t(stage));
         v.set("capacity", int64_t(capacity));
+        v.set("cells", int64_t(cells));
+        v.set("cage_levels", int64_t(cage_levels));
         ranks.push(v);
     }
     json::Value extension = json::Value::array();

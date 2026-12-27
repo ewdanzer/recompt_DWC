@@ -66,10 +66,15 @@ struct CommandResult {
     std::vector<Event> events;
 };
 
-// A cage of the farm: its kind (an ID of the facility layer) and its upgrade level (cage byte +0x61, 0..2).
+// Where a Digimon lives when nothing else was chosen, always on the plot (the original's kind 35).
+inline constexpr std::string_view kWaitingRoom = "waiting_room";
+
+// A cage of the farm: its kind (an ID of the facility layer), its upgrade level (cage byte +0x61, 0..2) and whether it
+// stands on the plot or is stored (cages.hpp).
 struct Facility {
     std::string id;
     uint32_t level = 0;
+    bool placed = true;
     bool operator==(const Facility&) const = default;
 };
 
@@ -144,7 +149,7 @@ public:
     // Pets it for an hour. Refused, in this order: no such Digimon, an egg, resting, eating or already being petted.
     CommandResult pet(uint32_t digimon);
     Refusal can_pet(uint32_t digimon) const;
-    // Takes away every waste this Digimon made and the food gone bad, as the original's waste tool does one by one.
+    // Takes away every waste and the food gone bad of the cage it lives in, as the original's waste tool does one by one.
     CommandResult clean(uint32_t digimon);
     // One training session in a facility of the farm (docs/desenho-remake-ciclo-treino.md, "Treino"; training.cpp).
     // Refused, in this order: no such Digimon, no such facility on the farm, an egg, injured/sick/near death, resting,
@@ -174,18 +179,18 @@ public:
 bool is_tick_minute(const Clock&);
 
 // The care rules of one played minute and of the night (care.cpp). None of them acts on an egg. With `growth`, a
-// resting Digimon also gets the infirmary's timed effects.
+// Digimon resting, or living in a cage with timed effects, also gets them.
 void tick_minute(Farm&, int32_t index, std::vector<Event>& events, const GrowthData* growth = nullptr);
 void pass_night(Farm&, int32_t index, std::vector<Event>& events, const GrowthData* growth = nullptr);
 // What the base does to a Digimon's counters when it opens again after a battle (arm9:0x02083064 runs
 // arm9:0x020843CC with the units the battle kept, state + 0xC4, and no night): the stage clock and the waste counter
 // take `units` at once, the hunger as the night's (without its floor of 3: fewer units than the hunger left to 240
 // empty the satiety), a meal stops, and a Digimon resting in a cage of kind 15, 18 or 28 gets its timed effects
-// (units / 2) / every times. The rest of the original's pass (food left on the floor eaten, contagion, cage mates)
-// is not kept, nor its leaving out a Digimon whose stage clock is 0 (as the night's). None of it acts on an egg.
+// (units / 2) / every times; contagion and company are cage_pass's. The food left on the floor, which the original's
+// pass eats, is not, nor is its leaving out a Digimon whose stage clock is 0 (as the night's). None of it acts on an egg.
 void pass_away(Farm&, int32_t index, uint32_t units, std::vector<Event>& events, const GrowthData* growth = nullptr);
-// The farm's infirmary: its first facility whose kind has a timed effect that gives HP (the original's cage type
-// +0x14 takes the first cage of the farm with that type, ov018:0x02118CB8). nullptr when there is none.
+// The farm's infirmary: of the cages on the plot, the one whose timed effect gives the most HP a tick (invented:
+// docs/desenho-remake-fazenda.md; in the original the player drags the Digimon to one). nullptr when there is none.
 const Facility* infirmary_of(const Farm&, const GrowthData&);
 void eat_minute(Farm&, int32_t index, std::vector<Event>& events);
 void start_meal(Digimon&);

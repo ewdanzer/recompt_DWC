@@ -192,7 +192,7 @@ HINT_REST,Rest in the farm's infirmary until HP and TP are back and the stress i
 HINT_WAKE,Take it out of the infirmary.,Tira da enfermaria.
 REFUSAL_REST_FULL,It does not need to rest,Não precisa descansar
 REFUSAL_REST_UNWELL,The infirmary does not heal this: use Care,A enfermaria não cura isso: use Cuidar
-REFUSAL_NO_INFIRMARY,The farm has no infirmary,A fazenda não tem enfermaria
+REFUSAL_NO_INFIRMARY,There is no infirmary on the farm,Não há enfermaria na fazenda
 REFUSAL_RESTING,Already resting,Já está descansando
 SPEED_N,%d×,%d×
 SKIP,Skip,Pular
@@ -511,3 +511,42 @@ NOTICE_NEAR_DEATH,%s is near death: it needs care now,%s está à beira da morte
 NOTICE_WEAK,%s is very weak: let its HP come back,%s está muito fraco: deixe o HP voltar
 NOTICE_RECOVERED,%s is out of danger,%s está fora de perigo
 NOTICE_NEGLECTED,%s was not cared for and went back to an egg,%s ficou sem cuidado e voltou a ser um ovo
+CAGES_BUTTON,Cages,Cercados
+CAGES_TITLE,Cages,Cercados
+CAGES_SPACE,Space: %d of %d,Espaço: %d de %d
+CAGES_NO_LIMIT,Space: %d,Espaço: %d
+CAGES_STORED,stored,guardado
+CAGES_LIVING,Who lives here (choose one to bring it here):,Quem mora aqui (escolha um para trazê-lo):
+CAGES_STORE,Store it,Guardar
+CAGES_PLACE,Put it on the farm,Pôr na fazenda
+CAGES_FIXED,Always on the farm,Fica sempre na fazenda
+CAGES_NO_SPACE,"No space: it takes %d, and %d is free. Store another cage first.",Sem espaço: ocupa %d e há %d livre. Guarde outro cercado antes.
+CAGES_STORED_NOW,%s was stored. Who lived there is now in the %s.,%s foi guardado. Quem morava lá está em %s.
+CAGES_PLACED_NOW,%s is on the farm,%s está na fazenda
+CAGES_MOVED,%s now lives in %s,%s agora mora em %s
+CAGES_FULL_NOW,"%s now lives in %s, which is overcrowded","%s agora mora em %s, que está lotado"
+CAGE_LEVEL,Level %d of %d,Nível %d de %d
+CAGE_SPACE,Space: %d · room for %d,Espaço: %d · cabem %d
+CAGE_LIKES,Liked by: %s,Agrada: %s
+CAGE_TRAINS,Trains: %s,Treina: %s
+CAGE_TIMED,Who lives there: %s %s every %d min,Quem mora lá: %s %s a cada %d min
+CAGE_KEEPER,Keeps itself clean and feeds the hungry from your stock,Fica limpo sozinho e alimenta quem tem fome com o seu estoque
+CAGE_LIKED,likes it,gosta
+CAGE_SICK_MATE,sick mate,doente ao lado
+CAGE_SICK_MATE_WHY,A mate in this cage is sick and may pass it on: cure it or move it away.,Há um doente neste cercado e pode contagiar: cure-o ou separe os dois.
+CAGE_CROWDED,overcrowded,lotado
+CAGE_CROWDED_WHY,More Digimon than fit live here: the stress goes up. Move one to another cage.,Mora gente demais aqui: o estresse sobe. Mude alguém de cercado.
+CAGE_CRAMPED,cramped,apertado
+CAGE_CRAMPED_WHY,Too big for this cage: the stress goes up. It needs room for 3 or more.,Grande demais para este cercado: o estresse sobe. Precisa de um em que caibam 3 ou mais.
+CAGE_ALONE,alone,sozinho
+CAGE_ALONE_WHY,It is a coward and has no mate here: the stress goes up. Give it company.,É medroso e está sem companhia aqui: o estresse sobe. Dê um companheiro a ele.
+HOME,Home,Casa
+HINT_HOME,The cage it lives in. Open Cages on the farm to move it.,O cercado onde mora. Para mudar abra Cercados na fazenda.
+SHOP_TAB_FARM,Farm,Fazenda
+SHOP_CAGES,Cages for sale,Cercados à venda
+SHOP_CAGE_UPGRADES,Upgrade yours,Melhorar os seus
+SHOP_CAGE_NEW,You do not have this cage,Você não tem este cercado
+SHOP_CAGE_TOP,It is at the top level,Já está no nível máximo
+SHOP_CAGE_PLACED,Bought: %s. It is already on the farm.,Comprado: %s. Já está na fazenda.
+SHOP_CAGE_STORED,Bought: %s. No space on the farm: it is stored (see Cages).,Comprado: %s. Sem espaço na fazenda: está guardado (veja Cercados).
+SHOP_CAGE_UPGRADED,%s is now at level %d,%s está no nível %d

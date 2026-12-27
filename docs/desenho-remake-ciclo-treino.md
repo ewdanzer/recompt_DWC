@@ -160,8 +160,8 @@ O `remake-extract` passa a escrever:
   - A prioridade segue a ordem da tabela, de 10 em 10, para que um pacote possa intercalar.
 - **`data/facilities.json`:** os 37 tipos, cada um com `id`, `index`, `name`, os três resultados e os efeitos.
   - O nome do tipo `k` é o texto 494 + `k` de `ui/txt/txt_list_txt.dat`, e os 37 têm nome: Empty Lot (0), Playground
-    (1) … Mini Ice (35), Mini Mountain (36).
-  - Os IDs seguem a regra congelada das espécies (`empty_lot`, `mini_ice`).
+    (1)… (errado do tipo 27 em diante; corrigido em docs/desenho-remake-fazenda.md: 35 é a Waiting Room e 36 a Lid).
+  - Os IDs seguem a regra congelada das espécies (`empty_lot`, `waiting_room`).
 - **`data/rules.json`:**
   - a tabela de atributos (`arm9:0x020CA60C`, 25 linhas);
   - os limites por rank (estágio máximo e capacidade);

@@ -7,7 +7,9 @@ extends "res://tests/mail_acceptance.gd"
 ##     until it works, and petting; Clean takes the spoiled food. The window is closed.
 ##   --run second: Continue; the farm is read again.
 
-const EDITS := {'"injured": false': '"injured": true', '"stress": 0': '"stress": 99', '"fatigue": 0': '"fatigue": 35',
+## Nature 0: a lazy one (3) lets stress go by itself, and would fall sick only after it is near death.
+const EDITS := {'"nature": 3': '"nature": 0',
+	'"injured": false': '"injured": true', '"stress": 0': '"stress": 99', '"fatigue": 0': '"fatigue": 35',
 	'"untreated": 0': '"untreated": 1050', '"satiety": 4': '"satiety": 6', '"food_on_floor": 0': '"food_on_floor": 4',
 	'"food_age": 0': '"food_age": 1440', '"medicine": 10': '"medicine": 0'}
 ## The sheet's footer from Close leftwards (status_menu.tscn): presses of left to each button.

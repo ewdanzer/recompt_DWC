@@ -21,6 +21,28 @@ constexpr std::pair<const char*, uint32_t Digimon::*> kHealth[] = {
     {"untreated", &Digimon::untreated},     {"starving", &Digimon::starving},
     {"dying", &Digimon::dying},             {"petting", &Digimon::petting}};
 
+// Who it lives with (cages.hpp), under the names of the struct.
+constexpr std::pair<const char*, uint32_t Digimon::*> kCompany[] = {
+    {"crowded", &Digimon::crowded}, {"cramped", &Digimon::cramped}, {"lonely", &Digimon::lonely},
+    {"company", &Digimon::company}, {"exposed", &Digimon::exposed}};
+
+// A file edited outside the game: the Waiting Room is always on the plot, and nobody lives, nor is a waste, in a cage that
+// is not.
+void settle(Farm& f) {
+    const auto room = std::find_if(f.facilities.begin(), f.facilities.end(),
+                                   [](const Facility& c) { return c.id == kWaitingRoom; });
+    if (room == f.facilities.end()) f.facilities.insert(f.facilities.begin(), Facility{std::string(kWaitingRoom)});
+    else room->placed = true;
+    const auto stands = [&](const std::string& id) {
+        return std::any_of(f.facilities.begin(), f.facilities.end(),
+                           [&](const Facility& c) { return c.placed && c.id == id; });
+    };
+    for (Digimon& d : f.digimon)
+        if (!stands(d.home)) d.home = kWaitingRoom;
+    for (Waste& w : f.waste)
+        if (!stands(w.cage)) w.cage = kWaitingRoom;
+}
+
 std::string hex16(uint64_t v) {
     static const char* const digits = "0123456789abcdef";
     std::string out(16, '0');
@@ -106,6 +128,8 @@ json::Value farm_to_json(const Farm& f) {
         e.set("sp", sp);
         e.set("nature", int64_t(d.nature));
         e.set("resting", d.resting);
+        e.set("home", d.home);
+        for (const auto& [key, field] : kCompany) e.set(key, int64_t(d.*field));
         digimon.push(e);
     }
     json::Value waste = json::Value::array();
@@ -114,6 +138,7 @@ json::Value farm_to_json(const Farm& f) {
         e.set("digimon", int64_t(w.digimon));
         e.set("species", w.species);
         e.set("minutes", int64_t(w.minutes));
+        e.set("cage", w.cage);
         waste.push(e);
     }
     json::Value out = json::Value::object();
@@ -127,6 +152,7 @@ json::Value farm_to_json(const Farm& f) {
         json::Value e = json::Value::object();
         e.set("id", c.id);
         e.set("level", int64_t(c.level));
+        e.set("placed", c.placed);
         facilities.push(e);
     }
     out.set("facilities", facilities);
@@ -253,6 +279,8 @@ std::optional<Farm> farm_from_json(const json::Value& v, const SpeciesTable& tab
         for (size_t k = 0; k < d.sp.size() && k < sp.size(); k++) d.sp[k] = uint32_t(sp[k].as_int());
         d.nature = u(e, "nature");
         d.resting = b(e, "resting");
+        d.home = e.find("home")->as_string();
+        for (const auto& [key, field] : kCompany) d.*field = u(e, key);
         apply_species(d, table);
         f.digimon.push_back(std::move(d));
     }
@@ -262,10 +290,12 @@ std::optional<Farm> farm_from_json(const json::Value& v, const SpeciesTable& tab
             error = "farm: a waste of Digimon " + std::to_string(owner) + ", which does not exist";
             return std::nullopt;
         }
-        f.waste.push_back(Waste{int32_t(owner), table.resolve(e.find("species")->as_string()), u(e, "minutes")});
+        f.waste.push_back(Waste{int32_t(owner), table.resolve(e.find("species")->as_string()), u(e, "minutes"),
+                                e.find("cage")->as_string()});
     }
     for (const json::Value& e : v.find("facilities")->items())
-        f.facilities.push_back(Facility{e.find("id")->as_string(), u(e, "level")});
+        f.facilities.push_back(Facility{e.find("id")->as_string(), u(e, "level"), b(e, "placed")});
+    settle(f);
     f.rank = u(v, "rank");
     f.classification = u(v, "classification");
     f.rng = from_hex16(v.find("rng")->as_string());

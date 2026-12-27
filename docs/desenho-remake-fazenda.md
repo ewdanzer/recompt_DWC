@@ -1,0 +1,73 @@
+# Fazenda que cresce no remake — desenho
+
+Cercados comprados na loja, onde os Digimon moram, com o que isso traz: lotação, contágio, companhia e gosto. Fatos do
+original: `docs/rom-facts.md`, "Cercados e fazenda". Base: `docs/notes/{loja,cuidado,ciclo-treino}.md`.
+
+## Por quê
+
+Hoje a fazenda nunca muda: três instalações, todo Digimon no mesmo campo, e o dinheiro da loja acaba nos itens. O original
+tem 35 cercados à venda e regras que fazem escolher quem mora com quem.
+
+**Metas:** comprar, melhorar e pôr cercados no terreno; dar uma casa a cada Digimon; ver isso no campo; as regras do
+original, visíveis antes de doerem. **Fora:** o quebra-cabeça de encaixe do original; treinar sozinho enquanto você caça (P2);
+arte própria de cada cercado. **O que seria um fracasso:** um save de antes ficar pior sem aviso, ou um Digimon adoecer por
+uma regra que a tela não mostra.
+
+## Abordagens
+
+1. Cercados como lista de compra, sem casa nem espaço: pequeno, mas nada do que depende de cercado entraria.
+2. **Casa por Digimon e espaço contado em células (escolhida).** As regras do original cabem inteiras; o terreno vira uma
+   conta (células livres), e o campo desenha os cercados em ordem.
+3. O tabuleiro hexagonal do original: feito para a caneta, muita tela para pouca decisão.
+
+## Regras
+
+| Regra | Origem |
+|---|---|
+| Lotação, tamanho (lotação ÷ 2 células), famílias que gostam, preço, destravamento e melhoria de cada tipo | original |
+| Espaço por rank, menos as 4 células da Sala de Espera, que não sai nem se compra; cada cercado, um só | original; sem encaixe é inventado |
+| Só se treina num cercado que está no terreno. Comprado, ele entra se couber; senão fica guardado | original; entrar sozinho é inventado |
+| Guardar um cercado manda quem mora nele, e a sujeira dele, para a Sala de Espera; quem descansa vai para outra enfermaria do terreno ou, sem outra, acorda | original; a sujeira e o acordar são inventados |
+| Casa: qualquer cercado do terreno, mesmo cheio. Digimon novo mora na Sala de Espera | original |
+| Depois de uma luta ele continua na casa (o original o manda para a Sala de Espera) | inventado: sem isso, seria refazer tudo a cada luta |
+| Quem descansa está na enfermaria, não em casa: é lá que ele conta | inventado, segue o descanso que já existe |
+| Lotação, aperto, solidão, companhia e contágio, com os contadores do original | original |
+| O vínculo da companhia à noite é o de um dia, sem o ×12 do original | inventado: com ele, três noites enchem o vínculo |
+| Reações com ritmo fixo no relógio do estágio: medroso +1 a cada 24 tiques, egoísta +1 a cada 56, preguiçoso −1 a cada 35, cercado de que gosta −1 a cada 78 | medido no original, onde é sorteio |
+| A sujeira é do cercado: incomoda todos os que moram nele, e Limpar limpa o cercado inteiro | original; limpar tudo de uma vez é inventado |
+| Zoo e Ranch: sem sujeira; com saciedade abaixo de 3, uma porção sai do estoque | original no que fazem; a hora e o gasto são inventados |
+| Efeitos com tempo valem para quem mora no cercado (Hot Springs, Zoo, Ranch, enfermarias) | original |
+| Descansar usa o cercado do terreno que dá mais HP por tique | inventado: no original se escolhe arrastando |
+
+## Dados e save
+
+- Camada 10: nomes certos dos tipos; `capacity` e `likes` nos cercados; `upgrade` na loja; 10 ranks, com `cells` e
+  `cage_levels`.
+- Save 8: `home`, `crowded`, `cramped`, `lonely`, `company` e `exposed` no Digimon; `cage` na sujeira; `placed` no cercado.
+  Migração: `mini_ice` era a Sala de Espera, `mini_mountain` (a tampa) sai, tudo fica no terreno e todos moram na sala.
+
+## Tela
+
+- **Loja**, aba nova **Fazenda**: os cercados à venda e os que se podem melhorar, com espaço, lotação, quem gosta e o que
+  treina. Comprar compra ou melhora.
+- **Cercados** (botão novo no HUD, tecla G, e no controle o ombro direito): à esquerda os cercados e a lotação; à direita o que ele
+  faz, guardar ou pôr, e os Digimon: um toque muda a casa para o cercado escolhido.
+- **Ficha**: linha "Casa" com o cercado, quantos moram e o que incomoda (lotado, apertado, sozinho, doente ao lado).
+
+```
+┌ Cercados · Espaço 4 de 10 ───────────────────────────┐
+│ Sala de Espera  2/8 │ Playground (cabem 4)            │
+│ Empty Lot       0/2 │ Agrada: Fera. Treina: Ataque... │
+│ ▸Playground     1/4 │ Quem mora aqui:                 │
+│ Mini Infirmary  0/2 │ [✓ Koromon] [Pagumon · Sala]    │
+│ Gym   (guardado)    │ [Guardar]                       │
+└──────────────────────────────────────────────────────┘
+```
+
+- **Campo**: 5 × 4 células de 4 × 3 m, as 20 do original. A Sala de Espera são as quatro do celeiro; os outros cercados
+  ocupam as seguintes em ordem, com chão da cor do tipo, cerca baixa e placa. Cada Digimon anda no seu. A câmera recua até mostrar
+  todas as células.
+
+## A cargo de quem constrói
+
+Cores do chão, tamanho da placa, textos exatos.

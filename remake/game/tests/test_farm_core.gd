@@ -210,11 +210,11 @@ func test_train_on_the_empty_lot() -> bool:
 	ok = ok and trained[0][0] == 0 and trained[0][1] == r["outcome"] and trained[0][2] == r["gains"]
 	for g in r.get("gains", []):
 		ok = ok and g.has("category") and g.has("amount")
-	ok = ok and core.train(0, "mini_ice")["refusal"] == "no_training"
+	ok = ok and core.train(0, "waiting_room")["refusal"] == "no_training"
 	ok = ok and core.train(0, "volcano")["refusal"] == "no_such_facility"
 	ok = ok and core.train(4, "empty_lot")["refusal"] == "no_such_digimon"
 	var cages: Array = core.facilities()
-	ok = ok and cages.size() == 5 and cages[1]["id"] == "empty_lot" and cages[1]["name"] == "Empty Lot"
+	ok = ok and cages.size() == 4 and cages[1]["id"] == "empty_lot" and cages[1]["name"] == "Empty Lot"
 	ok = ok and cages[1]["trains"] and not cages[0]["trains"] and cages[2]["name"] == "playground"
 	core.free()
 	return ok
@@ -230,7 +230,7 @@ func test_preview_and_snapshot_growth_keys() -> bool:
 	var ok: bool = p.get("refusal", "?") == "" and outcomes.size() == 3 and total == 100 and p["fail_weight"] == 0
 	ok = ok and outcomes[0]["gains"][0]["category"] == "defense" and outcomes[0]["gains"][0]["low"] <= outcomes[0]["gains"][0]["high"]
 	ok = ok and p["effects"].size() == 3 and p["effects"][1]["kind"] == "hp"
-	ok = ok and core.preview(0, "mini_ice")["refusal"] == "no_training"
+	ok = ok and core.preview(0, "waiting_room")["refusal"] == "no_training"
 	var s: Dictionary = core.snapshot()
 	var d: Dictionary = s["digimon"][0]
 	ok = ok and s.get("rank", -1) == 0 and d["affinity"].size() == 11 and d["affinity"]["holy"] == 0
@@ -277,7 +277,7 @@ func test_without_growth_data() -> bool:
 	var before: Dictionary = core.snapshot()
 	var ok: bool = core.train(0, "empty_lot")["refusal"] == "no_data"
 	ok = ok and core.preview(0, "empty_lot")["refusal"] == "no_data" and core.snapshot() == before
-	ok = ok and core.guide(0, "")["paths"] == [] and core.facilities().size() == 5
+	ok = ok and core.guide(0, "")["paths"] == [] and core.facilities().size() == 4
 	core.advance(10.0)
 	ok = ok and core.snapshot()["minutes"] == 568 and core.snapshot()["digimon"][0]["species"] == "botamon"
 	core.free()

@@ -52,6 +52,14 @@ struct ItemDef {
     bool in_kit() const { return shelf == Shelf::Shots || shelf == Shelf::Bombs || ground != Ground::None; }
 };
 
+// A cage on sale: a record of the shop's group 3 (docs/rom-facts.md, "Cercados e fazenda"). Its rules are cages.hpp's.
+struct CageGood {
+    uint32_t kind = 0;  // the facility layer's index
+    std::string name, title;
+    Unlock unlock = Unlock::Always;
+    uint32_t value = 0, price = 0, upgrade = 0;  // upgrade: the first level's price (record +0x30)
+};
+
 class ShopData {
 public:
     // The base layer (shop.schema.json) and the remake's items (items.schema.json), joined by the record's index.
@@ -62,8 +70,10 @@ public:
 
     const std::vector<ItemDef>& items() const { return items_; }  // in the shop's order
     const ItemDef* find(std::string_view id) const;
+    const std::vector<CageGood>& cages() const { return cages_; }  // in the shop's order
 
 private:
+    std::vector<CageGood> cages_;
     std::vector<ItemDef> items_;
 };
 
@@ -71,6 +81,7 @@ inline constexpr size_t kKitSlots = 5;  // the original's equipment slots (ov000
 
 uint32_t held(const Farm&, std::string_view id);  // how many the farm has; "food" is the stock's
 bool on_sale(const Farm&, const ItemDef&);
+bool opened(const Farm&, Unlock, uint32_t value, std::string_view title);  // what on_sale asks of an item
 // The most that can be bought now: min(max - held, money / price) (probed: docs/desenho-remake-loja.md, "No port").
 uint32_t most_to_buy(const Farm&, const ItemDef&);
 

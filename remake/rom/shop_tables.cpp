@@ -42,6 +42,7 @@ std::vector<ShopRecord> read_shop(const ntr::Rom& rom) {
         r.max = image.u32(a + 0x20);
         r.name = text.at(image.u32(a + 0x24));
         r.price = image.u32(a + 0x2C);
+        r.upgrade = image.u32(a + 0x30);
         out.push_back(std::move(r));
     }
     return out;
@@ -61,6 +62,7 @@ std::string shop_layer_json(const std::vector<ShopRecord>& records) {
         o.set("number", int64_t(r.number));
         o.set("name", r.name);
         o.set("price", int64_t(r.price));
+        if (r.group == 3) o.set("upgrade", int64_t(r.upgrade));
         o.set("start", int64_t(r.start));
         o.set("max", int64_t(r.max));
         json::Value unlock = json::Value::object();

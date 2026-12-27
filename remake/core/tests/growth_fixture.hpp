@@ -48,12 +48,12 @@ inline const char* kGrowthEvolutions = R"({"layer": "base", "format": 2, "extrac
      "requirements": [{"kind": "care_mistakes", "min": 3}, {"kind": "egg_returns", "min": 2}]}]})";
 
 inline const char* kGrowthFacilities = R"({"layer": "base", "format": 1, "extractor": 4, "facilities": [
-    {"id": "empty_lot", "index": 0, "name": "Empty Lot",
+    {"id": "empty_lot", "index": 0, "name": "Empty Lot", "capacity": 2,
      "outcomes": [{"weight": 70, "gains": [{"category": "defense", "amount": 5}, {"category": "attack", "amount": -4}]},
                   {"weight": 20, "gains": [{"category": "insect_plant", "amount": 6}, {"category": "machine", "amount": -6}]},
                   {"weight": 10, "gains": [{"category": "light", "amount": 6}, {"category": "darkness", "amount": -6}]}],
      "effects": [{"kind": "satiety", "amount": -1}, {"kind": "hp", "amount": -120}, {"kind": "fatigue", "amount": 1}]},
-    {"id": "mini_ice", "index": 35, "name": "Mini Ice", "outcomes": [], "effects": []}]})";
+    {"id": "waiting_room", "index": 35, "name": "Waiting Room", "capacity": 8, "outcomes": [], "effects": []}]})";
 
 // Row r of the stat table: hp 200 + 80r, the others 10 + 4r (invented, like the table's shape).
 inline std::string growth_rules(int rows = 25, int extension_entries = 7, int capacity_at_rank0 = 64) {
@@ -65,9 +65,10 @@ inline std::string growth_rules(int rows = 25, int extension_entries = 7, int ca
                  ", \"ap\": " + o + "}";
     }
     std::string ranks;
-    for (int r = 0; r < 8; r++)
-        ranks += std::string(r ? ", " : "") + "{\"max_stage\": " + std::to_string(3 + r / 2) +
-                 ", \"capacity\": " + std::to_string(capacity_at_rank0 + 16 * r) + "}";
+    for (int r = 0; r < 10; r++)
+        ranks += std::string(r ? ", " : "") + "{\"max_stage\": " + std::to_string(r < 8 ? 3 + r / 2 : 6) +
+                 ", \"capacity\": " + std::to_string(capacity_at_rank0 + 16 * r) +
+                 ", \"cells\": " + std::to_string(8 + r) + ", \"cage_levels\": " + std::to_string(r < 6 ? 1 : r < 8 ? 2 : 3) + "}";
     const int extension[] = {60, 5760, 11520, 17280, 24480, 30240, 0, 0};
     std::string ext;
     for (int i = 0; i < extension_entries; i++) ext += std::string(i ? ", " : "") + std::to_string(extension[i]);

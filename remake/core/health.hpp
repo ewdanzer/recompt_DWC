@@ -19,8 +19,9 @@ inline constexpr uint32_t kPettingTicks = 30;    // one petting: an hour (invent
 
 // The food on its floor has gone bad.
 bool rotten(const Digimon&);
-// What bothers it on its own floor: its waste and its portions gone bad (the original counts the whole cage's; the
-// remake has no cages yet: the design, "Regras").
+// Takes the food on its floor away, and the meal it was eating with it.
+void drop_food(Digimon&);
+// What bothers it at home: the cage's waste and the portions gone bad of all who live there.
 uint32_t dirt_of(const Farm&, uint32_t digimon);
 // Out of 100 (ov018:0x0211DE98; tables ov018:0x0212DFF8 and ov018:0x0212DFC0); 0 for an egg.
 uint32_t cure_chance(Cure, uint32_t stage);

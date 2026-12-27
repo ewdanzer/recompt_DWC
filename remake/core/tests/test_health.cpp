@@ -60,7 +60,7 @@ std::vector<Event> ticks(Farm& f, uint32_t n, const GrowthData* g = nullptr) {
 
 void test_waste_stresses() {
     Farm f = calm();
-    f.waste = {{0, "botamon", 1}, {0, "botamon", 2}, {5, "botamon", 3}};  // the last one is another Digimon's
+    f.waste = {{0, "botamon", 1}, {0, "botamon", 2}, {5, "botamon", 3, "playground"}};  // the last one is in another cage
     CHECK(dirt_of(f, 0) == 2);
     ticks(f, 60);
     CHECK(f.digimon[0].stress == 0 && f.digimon[0].since_dirty == 60);

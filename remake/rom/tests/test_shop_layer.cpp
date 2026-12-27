@@ -59,6 +59,8 @@ int main(int argc, char** argv) {
     const ShopRecord& card = records[51];  // the 64 G card
     CHECK(card.group == 1 && card.sub == 10 && card.price == 4850 && card.max == 1 && card.unlock_kind == 1 &&
           card.unlock_value == 2);
+    const ShopRecord& lot = records[83];  // the Empty Lot: the farm has it, and it can be upgraded
+    CHECK(lot.group == 3 && lot.number == 0 && lot.price == 0 && lot.start == 1 && lot.upgrade == 6500);
     std::vector<uint32_t> always;
     for (const ShopRecord& r : records) {
         if (r.unlock_kind == 0) always.push_back(r.index);

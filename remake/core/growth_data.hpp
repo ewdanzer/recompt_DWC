@@ -71,6 +71,8 @@ struct FacilityKind {
     std::vector<Outcome> outcomes;
     std::vector<Effect> effects;
     std::vector<TimedEffect> timed;
+    uint32_t capacity = 0;  // how many live in it, two a cell of the plot (0: the layer does not say, no limit)
+    uint32_t likes = 0;     // bits of kFamilyIds: the families that like it
 };
 
 struct Modifier {
@@ -78,11 +80,13 @@ struct Modifier {
 };
 struct Rank {
     uint32_t max_stage = 0, capacity = 0;
+    uint32_t cells = 0;        // of the plot, the Waiting Room's among them (0: no limit)
+    uint32_t cage_levels = 1;  // a cage's level stays below it
 };
 struct Rules {
     bool loaded = false;  // false with an empty base layer (no ROM yet)
     std::array<std::array<uint32_t, 7>, 25> stat_table{};  // rows of hp tp attack defense wisdom speed ap
-    std::vector<Rank> ranks;                              // 8
+    std::vector<Rank> ranks;                              // 10
     std::vector<uint32_t> extension_by_stage;             // 7: the deadline an extension sets, by the current stage
     std::array<Modifier, kCategories> by_category{};
     std::array<Modifier, kEffectKinds> by_effect{};
@@ -92,7 +96,7 @@ class GrowthData {
 public:
     // The three base-layer texts ("" = an empty layer) and the remake's evolution layer, joined by (from, to): a
     // remake entry replaces the base one with the same pair, a new pair adds one. After the join every from/to is a
-    // species of `species`, and the counts are checked (25 stat rows, 8 ranks, 7 extension entries, at most 3
+    // species of `species`, and the counts are checked (25 stat rows, 10 ranks, 7 extension entries, at most 3
     // outcomes whose weights sum to at most 100, unique facility ids). nullopt and `error` with the layer and the
     // path ("base evolutions: evolutions[3].to: unknown species ghostmon", "rules.stat_table: 25 rows") when
     // anything fails.

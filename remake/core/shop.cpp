@@ -60,6 +60,19 @@ std::optional<ShopData> ShopData::load(std::string_view base, std::string_view i
     const auto& records = layer->find("records")->items();
     const auto& list = remake->find("items")->items();
     ShopData out;
+    for (const json::Value& r : records) {
+        if (r.find("group")->as_int() != 3) continue;
+        const json::Value& unlock = *r.find("unlock");
+        CageGood c;
+        c.kind = number(r, "number");
+        c.name = r.find("name")->as_string();
+        c.unlock = unlock_of(unlock.find("kind")->as_string());
+        c.value = number(unlock, "value");
+        if (const json::Value* t = unlock.find("title")) c.title = t->as_string();
+        c.price = number(r, "price");
+        c.upgrade = number(r, "upgrade");
+        out.cages_.push_back(std::move(c));
+    }
     for (size_t i = 0; i < list.size(); i++) {
         const json::Value& e = list[i];
         const std::string where = "remake items: items[" + std::to_string(i) + "]";
@@ -127,15 +140,17 @@ uint32_t held(const Farm& f, std::string_view id) {
     return it != f.items.end() ? it->second : 0;
 }
 
-bool on_sale(const Farm& f, const ItemDef& d) {
+bool on_sale(const Farm& f, const ItemDef& d) { return opened(f, d.unlock, d.value, d.title); }
+
+bool opened(const Farm& f, Unlock unlock, uint32_t value, std::string_view title) {
     // ov008:0x02114968 marks a record of kind 1 when the rank reaches its value and of kind 2 when its title is won,
     // for good; the rank and the titles won never go back, so the marks follow from them
-    switch (d.unlock) {
+    switch (unlock) {
         case Unlock::Always: return true;
-        case Unlock::Rank: return f.rank >= d.value;
+        case Unlock::Rank: return f.rank >= value;
         case Unlock::Title:
             return std::any_of(f.titles_won.begin(), f.titles_won.end(),
-                               [&](const TitleWin& w) { return w.id == d.title; });
+                               [&](const TitleWin& w) { return w.id == title; });
         case Unlock::Password: return false;  // kind 3 (arm9:0x0208F804): no record uses it
     }
     return false;
