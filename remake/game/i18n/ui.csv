@@ -738,3 +738,11 @@ FUSION_LOW_BOND,Both need a bond of 50 or more,Os dois precisam de vínculo 50 o
 FUSION_RANK,Your rank does not allow this stage yet,Seu rank ainda não permite esse estágio
 FUSION_NO_ROOM,The new form does not fit on the farm,A forma nova não cabe na fazenda
 FUSION_BUSY,"Not now, with something else under way",Agora não: há outra coisa em andamento
+ALBUM,Database,Database
+HINT_ALBUM,"Every Digimon this farm has had, and how many are missing.","Todo Digimon que esta fazenda já teve, e quantos faltam."
+ALBUM_TITLE,Database: %d of %d seen,Database: %d de %d vistos
+ALBUM_STAGE,‹  %s: %d of %d  ›,‹  %s: %d de %d  ›
+HINT_ALBUM_STAGE,Left and right: another stage.,Esquerda e direita: outro estágio.
+ALBUM_PATHS,Paths walked: %d of %d,Caminhos percorridos: %d de %d
+ALBUM_NO_PATHS,No paths from here,Sem caminhos a partir daqui
+HINT_BACK_TO_GUIDE,Back to the evolution guide.,Volta para o guia de evolução.

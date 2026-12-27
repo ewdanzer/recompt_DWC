@@ -1,0 +1,222 @@
+class_name AlbumPanel
+extends Control
+## The Database (docs/desenho-remake-database.md), over the guide: every species a farm can have, a page per stage, with
+## the picture and the name of those this farm has seen; under the grid, what is known of the chosen one. Choosing a seen
+## one shows its paths on the guide. The farm waits meanwhile.
+## Controller, keyboard and mouse: left and right on the top line turn the page; below, the four directions walk the
+## grid; ui_cancel or Back closes.
+
+signal closed
+signal chosen(species: String)
+
+const COLUMNS := 8
+
+@onready var _title: Label = %Title
+@onready var _stage: Button = %Stage
+@onready var _grid: GridContainer = %Grid
+@onready var _detail: Label = %Detail
+@onready var _hint: Label = %Hint
+@onready var _back: Button = %Back
+
+var _core: FarmCore
+var _was_paused := false
+var _list: Array = []  ## FarmCore.album()
+var _stages: Array[int] = []  ## those the list has
+var _at := 0  ## the page, in _stages
+var _page: Array = []  ## the entries of the page
+var _art: ArtPacks
+var _pictures := {}  ## species id -> Texture2D or null, those read so far
+var _waiting: Array = []  ## [entry, TextureRect] still without a picture: one is read each frame
+var _silhouette: Texture2D
+
+
+func _ready() -> void:
+	visible = false
+	set_process(false)
+	_grid.columns = COLUMNS
+	_silhouette = ImageTexture.create_from_image(DigimonSprite.silhouette_image(Color(0.3, 0.34, 0.44)))
+	_back.pressed.connect(close)
+	_back.focus_entered.connect(_say.bind("HINT_BACK_TO_GUIDE"))
+	_stage.focus_entered.connect(_say.bind("HINT_ALBUM_STAGE"))
+	_stage.pressed.connect(turn.bind(1))
+	_stage.gui_input.connect(func(event: InputEvent) -> void:
+		var step := Settings.step_of(event, _stage)
+		if step != 0:
+			Sound.ui("focus")
+			turn(step))
+	_stage.focus_neighbor_top = _stage.get_path_to(_back)
+	_back.focus_neighbor_bottom = _back.get_path_to(_stage)
+
+
+## The album of `core`'s farm, on the page and the cell of `species` when it is there.
+func open(core: FarmCore, species := "") -> void:
+	_core = core
+	_was_paused = core.paused
+	core.paused = true
+	_list = core.album()
+	for id: String in _pictures.keys():
+		if _pictures[id] == null:  # it may have been extracted since
+			_pictures.erase(id)
+	_detail.custom_minimum_size.y = 2 * _detail.get_line_height() + _detail.get_theme_constant("line_spacing")  # or the panel would move as the text wraps
+	_back.text = tr("BACK")
+	var seen := _list.filter(func(e: Dictionary) -> bool: return e["seen"]).size()
+	_title.text = tr("ALBUM_TITLE") % [seen, _list.size()]
+	_stages.clear()
+	_at = 0
+	for e: Dictionary in _list:
+		if not _stages.has(int(e["stage"])):
+			_stages.append(int(e["stage"]))
+	_stages.sort()
+	for e: Dictionary in _list:
+		if e["species"] == species:
+			_at = _stages.find(int(e["stage"]))
+	visible = true
+	set_process(true)
+	_show()
+	_stage.grab_focus()
+	for i in _page.size():
+		if _page[i]["species"] == species:
+			var cell: Button = _grid.get_child(i)
+			cell.grab_focus()
+			MenuFocus.show_row(cell)
+
+
+func close() -> void:
+	if _leave():
+		closed.emit()
+
+
+func turn(step: int) -> void:
+	if _stages.is_empty():
+		return
+	_at = posmod(_at + step, _stages.size())
+	_show()
+
+
+## What the player reads: a cell is {"name", "picture": "sprite", "silhouette"}.
+func shown() -> Dictionary:
+	return {"title": _title.text, "stage": _stage.text, "detail": _detail.text, "hint": _hint.text,
+		"cells": _grid.get_children().map(func(b: Button) -> Dictionary:
+			return {"name": (b.get_node("Column/Name") as Label).text,
+				"picture": "silhouette" if (b.get_node("Column/Picture") as TextureRect).texture == _silhouette else "sprite"})}
+
+
+func _input(event: InputEvent) -> void:
+	if visible and event.is_action_pressed("ui_cancel"):
+		close()
+		get_viewport().set_input_as_handled()
+
+
+func _process(_delta: float) -> void:
+	if _waiting.is_empty():
+		return
+	var next: Array = _waiting.pop_front()
+	var e: Dictionary = next[0]
+	if _art == null:
+		_art = ArtPacks.new()
+		_art.scan()
+	_pictures[e["species"]] = _art.portrait(e["species"], e["sprite_base"], RomCache.cache_dir)
+	if _pictures[e["species"]] != null:
+		(next[1] as TextureRect).texture = _pictures[e["species"]]
+
+
+func _leave() -> bool:
+	if not visible:
+		return false
+	visible = false
+	set_process(false)
+	_core.paused = _was_paused
+	return true
+
+
+func _say(key: String) -> void:
+	_hint.text = tr(key)
+	_detail.text = ""
+
+
+func _show() -> void:
+	for child in _grid.get_children():
+		_grid.remove_child(child)
+		child.queue_free()
+	_waiting.clear()
+	_page.clear()
+	_detail.text = ""
+	(_grid.get_parent() as ScrollContainer).scroll_vertical = 0
+	_stage.disabled = _stages.is_empty()
+	if _stages.is_empty():
+		_stage.text = "—"
+		return
+	_page = _list.filter(func(e: Dictionary) -> bool: return int(e["stage"]) == _stages[_at])
+	var seen := _page.filter(func(e: Dictionary) -> bool: return e["seen"]).size()
+	_stage.text = tr("ALBUM_STAGE") % [tr("STAGE_%d" % _stages[_at]), seen, _page.size()]
+	var cells: Array[Button] = []
+	for e: Dictionary in _page:
+		var cell := _cell(e)
+		_grid.add_child(cell)
+		cells.append(cell)
+	for i in cells.size():
+		var row := i / COLUMNS
+		var c := cells[i]
+		c.focus_neighbor_left = c.get_path_to(cells[maxi(i - 1, row * COLUMNS)])
+		c.focus_neighbor_right = c.get_path_to(cells[mini(i + 1, mini(cells.size() - 1, row * COLUMNS + COLUMNS - 1))])
+		c.focus_neighbor_top = c.get_path_to(cells[i - COLUMNS] if row > 0 else _stage)
+		# from the row before a short last one, down goes to its end
+		var last := row == (cells.size() - 1) / COLUMNS
+		c.focus_neighbor_bottom = c.get_path_to(_back if last else cells[mini(i + COLUMNS, cells.size() - 1)])
+	_stage.focus_neighbor_bottom = _stage.get_path_to(cells[0])
+	_back.focus_neighbor_top = _back.get_path_to(cells[(cells.size() - 1) / COLUMNS * COLUMNS])
+
+
+func _cell(e: Dictionary) -> Button:
+	var cell := Button.new()
+	cell.custom_minimum_size = Vector2(170, 150)
+	cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var column := VBoxContainer.new()
+	column.name = "Column"
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
+	cell.add_child(column)
+	var picture := TextureRect.new()
+	picture.name = "Picture"
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	picture.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	picture.texture = _silhouette
+	column.add_child(picture)
+	var name := Label.new()
+	name.name = "Name"
+	name.text = GrowthText.display_name(String(e["name"])) if e["seen"] else tr("UNKNOWN_NAME")
+	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name.theme_type_variation = &"Hint"
+	column.add_child(name)
+	if e["seen"]:
+		if not _pictures.has(e["species"]):
+			_waiting.append([e, picture])
+		elif _pictures[e["species"]] != null:
+			picture.texture = _pictures[e["species"]]
+	cell.focus_entered.connect(func() -> void:
+		_hint.text = tr("HINT_CARD_SEEN" if e["seen"] else "HINT_CARD_UNSEEN")
+		_detail.text = _about(e))
+	cell.mouse_entered.connect(cell.grab_focus)
+	cell.pressed.connect(func() -> void:
+		if e["seen"] and _leave():
+			chosen.emit(String(e["species"])))
+	return cell
+
+
+## "Koromon · Atributo: Livre · Família: Besta · Caminhos percorridos: 1 de 3".
+func _about(e: Dictionary) -> String:
+	if not e["seen"]:
+		return tr("UNKNOWN_NAME")
+	var parts := PackedStringArray([GrowthText.display_name(String(e["name"]))])
+	var attribute := String(e["attribute"])
+	if not attribute.is_empty():
+		parts.append(tr("INFO_ATTRIBUTE") % (tr("ATTRIBUTE_FREE") if attribute == "free" else GrowthText.category(attribute)))
+	var families: Array = e["families"].map(func(f: String) -> String: return GrowthText.category(f))
+	if not families.is_empty():
+		parts.append(tr("INFO_FAMILY") % ", ".join(families))
+	parts.append(tr("ALBUM_PATHS") % [int(e["taken"]), int(e["paths"])] if int(e["paths"]) > 0 else tr("ALBUM_NO_PATHS"))
+	return " · ".join(parts)

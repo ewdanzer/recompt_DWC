@@ -38,7 +38,7 @@ var _sure := false  ## Fuse was pressed once
 func _ready() -> void:
 	visible = false
 	_back.pressed.connect(close)
-	_back.focus_entered.connect(func() -> void: _hint.text = tr("HINT_BACK"))
+	_back.focus_entered.connect(func() -> void: _hint.text = tr("HINT_BACK_TO_GUIDE"))
 	_fuse.pressed.connect(_on_fuse)
 	_fuse.focus_entered.connect(func() -> void: _hint.text = tr("HINT_FUSE"))
 	_fuse.focus_exited.connect(func() -> void: _ask(false))

@@ -10,6 +10,7 @@
 
 #include "calendar.hpp"
 #include "farm.hpp"
+#include "fusion.hpp"
 #include "growth_data.hpp"
 
 namespace remake::core {
@@ -41,5 +42,14 @@ struct GuideView {
 // The cards of `species`, with the values of farm.digimon[digimon] or, with nullopt, zeros (a seen species looked
 // at from the guide).
 GuideView guide_view(const Farm&, std::optional<uint32_t> digimon, std::string_view species, const GrowthData&);
+
+// The Database (docs/desenho-remake-database.md): in the table's order, every species a farm can have (from Baby I on,
+// with an evolution or a fusion into it) and any other this one has had.
+struct AlbumEntry {
+    const Species* species = nullptr;  // of the GrowthData's table
+    bool seen = false;
+    uint32_t paths = 0, taken = 0;  // the evolutions from it, and those walked on this farm
+};
+std::vector<AlbumEntry> album(const Farm&, const std::vector<Fusion>&, const GrowthData&);
 
 }  // namespace remake::core

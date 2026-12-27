@@ -2294,6 +2294,30 @@ godot::String FarmCore::improve_routine(const godot::String& id) {
     return "no_such_machine";
 }
 
+godot::Array FarmCore::album() const {
+    godot::Array out;
+    if (!growth_) return out;
+    for (const core::AlbumEntry& e : core::album(farm_, fusions_, *growth_)) {
+        godot::Dictionary one;
+        one["species"] = str(e.species->id);
+        one["stage"] = int64_t(e.species->stage);
+        one["seen"] = e.seen;
+        if (e.seen) {
+            one["name"] = str(e.species->name);
+            one["sprite_base"] = str(e.species->sprite_base);
+            one["attribute"] = e.species->attribute ? str(core::kAttributeIds[size_t(*e.species->attribute)]) : godot::String();
+            godot::Array families;
+            for (size_t k = 0; k < core::kFamilyIds.size(); k++)
+                if (e.species->families >> k & 1) families.push_back(str(core::kFamilyIds[k]));
+            one["families"] = families;
+            one["paths"] = int64_t(e.paths);
+            one["taken"] = int64_t(e.taken);
+        }
+        out.push_back(one);
+    }
+    return out;
+}
+
 godot::Array FarmCore::fusions() const {
     godot::Array out;
     const auto name = [&](const std::string& id) {
@@ -2600,6 +2624,7 @@ void FarmCore::_bind_methods() {
     ClassDB::bind_method(D_METHOD("upgrade_cage", "id"), &FarmCore::upgrade_cage);
     ClassDB::bind_method(D_METHOD("routine"), &FarmCore::routine);
     ClassDB::bind_method(D_METHOD("set_fusions_json", "path"), &FarmCore::set_fusions_json);
+    ClassDB::bind_method(D_METHOD("album"), &FarmCore::album);
     ClassDB::bind_method(D_METHOD("fusions"), &FarmCore::fusions);
     ClassDB::bind_method(D_METHOD("can_fuse", "keep", "join"), &FarmCore::can_fuse);
     ClassDB::bind_method(D_METHOD("fuse", "keep", "join"), &FarmCore::fuse);

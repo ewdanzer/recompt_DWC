@@ -1,6 +1,7 @@
 #include "guide.hpp"
 
 #include <algorithm>
+#include <set>
 
 #include "evolution.hpp"
 #include "personality.hpp"
@@ -86,6 +87,27 @@ GuideView guide_view(const Farm& f, std::optional<uint32_t> digimon, std::string
         v.paths.push_back(std::move(p));
     }
     return v;
+}
+
+std::vector<AlbumEntry> album(const Farm& f, const std::vector<Fusion>& fusions, const GrowthData& g) {
+    std::set<std::string_view> reached;
+    for (const Species& s : g.species().all())
+        for (const Evolution* e : g.candidates(s.id)) reached.insert(e->to);
+    for (const Fusion& x : fusions) reached.insert(x.to);
+    std::vector<AlbumEntry> out;
+    for (const Species& s : g.species().all()) {
+        AlbumEntry e;
+        e.species = &s;
+        e.seen = std::find(f.guide.seen.begin(), f.guide.seen.end(), s.id) != f.guide.seen.end();
+        if (s.stage == 0 || (s.stage > 1 && !e.seen && !reached.count(s.id))) continue;
+        for (const Evolution* path : g.candidates(s.id)) {
+            e.paths++;
+            e.taken += std::find(f.guide.paths.begin(), f.guide.paths.end(), std::make_pair(s.id, path->to)) !=
+                       f.guide.paths.end();
+        }
+        out.push_back(e);
+    }
+    return out;
 }
 
 }  // namespace remake::core

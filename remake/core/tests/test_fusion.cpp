@@ -1,12 +1,14 @@
 // Fusion (docs/desenho-remake-fusao.md): who may, what the new one takes of both, and what is left of the other.
 #include <algorithm>
 #include <cstdio>
+#include <optional>
 #include <string>
 
 #include "evolution.hpp"
 #include "farm_json.hpp"
 #include "fusion.hpp"
 #include "growth_fixture.hpp"
+#include "guide.hpp"
 
 using namespace remake::core;
 
@@ -187,9 +189,37 @@ void test_the_others_place() {
     CHECK(f.digimon[1].legacy_sp == 2);  // it keeps what it inherited
 }
 
+// The Database: every species a farm can have, and what this one has seen and walked.
+void test_the_album() {
+    const GrowthData g = growth();
+    Farm f = pair_farm();
+    f.guide = {};
+    const auto entry = [&](const char* id, const std::vector<Fusion>& fusions) -> std::optional<AlbumEntry> {
+        for (const AlbumEntry& e : album(f, fusions, g))
+            if (e.species->id == id) return e;
+        return std::nullopt;
+    };
+    CHECK(!entry("digitama", {}) && entry("botamon", {}) && entry("koromon", {}));
+    CHECK(!entry("koromon", {})->seen && entry("koromon", {})->taken == 0 && entry("koromon", {})->paths > 0);
+    CHECK(entry("koromon", {})->paths == g.candidates("koromon").size());
+    f.guide.see("koromon");
+    f.guide.take("koromon", g.candidates("koromon")[0]->to);
+    f.guide.take("tokomon", "numemon");
+    CHECK(entry("koromon", {})->seen && entry("koromon", {})->taken == 1);
+    // a species with no way in is there once a fusion makes it, or once it was seen
+    std::string alone;
+    for (const Species& s : g.species().all())
+        if (s.stage > 1 && !entry(s.id.c_str(), {})) alone = s.id;
+    CHECK(!alone.empty());
+    CHECK(entry(alone.c_str(), {{"koromon", "tokomon", alone}}));
+    f.guide.see(alone);
+    CHECK(entry(alone.c_str(), {}) && entry(alone.c_str(), {})->seen);
+}
+
 }  // namespace
 
 int main() {
+    test_the_album();
     test_the_list();
     test_an_old_id();
     test_who_may();

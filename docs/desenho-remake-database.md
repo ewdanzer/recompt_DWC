@@ -1,0 +1,33 @@
+# Database — desenho
+
+O Database do original é um menu da base; o plano (docs/plano-remake-hd2d.md, seção 5) o cita junto com o guia. No remake ele é
+um álbum: o que já viveu na sua fazenda, e quanto falta.
+
+## Regra
+
+- **Conta** toda espécie que uma fazenda pode ter: as do Baby I em diante com um caminho até elas (evolução ou fusão), e qualquer
+  outra já vista. Ficam de fora os Digitama, que são todos "o ovo", e os Oremon, bonecos sem golpes nem caminhos. São 216 com a ROM
+  e as receitas do repositório, e todas são alcançáveis.
+- **Vista** quer dizer o mesmo que no guia: nasceu, evoluiu, veio de uma fusão ou foi capturada nesta fazenda. Ver um selvagem na
+  caça não basta.
+- Cada espécie vista diz o atributo, a família e quantos dos seus caminhos já foram percorridos. Das outras só aparecem a silhueta
+  e "???": o Database não conta nada que o guia esconda.
+- Nenhum prêmio por completar. O save não muda.
+
+## Na tela
+
+No guia de evolução, botão **Database**, ao lado de Fusões. Uma página por estágio, trocada na linha de cima com esquerda e direita;
+embaixo, a grade com imagem e nome; no pé, os dados da escolhida. Escolher uma vista abre os caminhos dela no guia, e Voltar
+retorna de lá à espécie de onde o guia partiu. A fazenda espera com a tela aberta.
+
+## Caminhos considerados
+
+| Caminho | Contra | Decisão |
+|---|---|---|
+| Botão na fazenda | O oitavo botão da fileira | Não |
+| Lista única das 216 | Longa demais para o controle | Não |
+| Páginas por estágio, dentro do guia | Dois passos a partir da ficha | **Escolhido** |
+
+## Fora
+
+As descrições do original; busca por nome; onde cada espécie vive; prêmios.

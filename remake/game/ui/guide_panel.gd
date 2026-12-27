@@ -27,6 +27,8 @@ const DEADLINE_TEXT := {"evolve": "GUIDE_DEADLINE", "lose": "GUIDE_DEADLINE_LOSE
 @onready var _back: Button = %Back
 @onready var _fusions: Button = %Fusions
 @onready var _fusion_panel: FusionPanel = %FusionPanel
+@onready var _album: Button = %Album
+@onready var _album_panel: AlbumPanel = %AlbumPanel
 
 var _core: FarmCore
 var _digimon := 0
@@ -41,7 +43,6 @@ func _ready() -> void:
 	visible = false
 	_back.pressed.connect(back)
 	_fusions.focus_neighbor_right = _fusions.get_path_to(_back)
-	_back.focus_neighbor_left = _back.get_path_to(_fusions)
 	_fusions.focus_entered.connect(func() -> void: _hint.text = tr("HINT_FUSIONS"))
 	_fusions.pressed.connect(func() -> void:
 		_panel.visible = false  # nothing of it shows around the other
@@ -52,6 +53,21 @@ func _ready() -> void:
 	_fusion_panel.fused.connect(func(index: int, gone: int) -> void:
 		visible = false
 		fused.emit(index, gone))
+	_album.focus_neighbor_right = _album.get_path_to(_fusions)
+	_fusions.focus_neighbor_left = _fusions.get_path_to(_album)
+	_album.focus_entered.connect(func() -> void: _hint.text = tr("HINT_ALBUM"))
+	_album.pressed.connect(func() -> void:
+		_panel.visible = false
+		_album_panel.open(_core, _stack[-1]))
+	_album_panel.closed.connect(func() -> void:
+		_panel.visible = true
+		_album.grab_focus())
+	_album_panel.chosen.connect(func(species: String) -> void:
+		_panel.visible = true
+		_stack.resize(1)  # Back is one step, however many were chosen
+		if species != _stack[0]:
+			_stack.append(species)
+		_show())
 	_back.focus_entered.connect(func() -> void: _hint.text = tr("HINT_GUIDE_BACK"))
 
 
@@ -61,7 +77,10 @@ func open(core: FarmCore, digimon_index: int, species := "") -> void:
 	_digimon = digimon_index
 	_back.text = tr("BACK")
 	_fusions.text = tr("FUSIONS")
+	_album.text = tr("ALBUM")
 	_fusions.visible = not core.fusions().is_empty()
+	_back.focus_neighbor_left = _back.get_path_to(_fusions if _fusions.visible else _album)
+	_album.focus_neighbor_right = _album.get_path_to(_fusions if _fusions.visible else _back)
 	_stack = PackedStringArray([species if not species.is_empty() else String(core.guide(digimon_index, "")["species"])])
 	_panel.visible = true
 	visible = true
@@ -120,7 +139,7 @@ func close() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if visible and not _fusion_panel.visible and event.is_action_pressed("ui_cancel"):
+	if visible and not _fusion_panel.visible and not _album_panel.visible and event.is_action_pressed("ui_cancel"):
 		back()
 		get_viewport().set_input_as_handled()
 
@@ -155,8 +174,11 @@ func _show() -> void:
 	if not nodes.is_empty():
 		_back.focus_neighbor_top = _back.get_path_to(nodes[0])
 		_fusions.focus_neighbor_top = _fusions.get_path_to(nodes[0])
+		_album.focus_neighbor_top = _album.get_path_to(nodes[0])
 		nodes[0].grab_focus()
 	else:
+		for button: Button in [_back, _fusions, _album]:
+			button.focus_neighbor_top = NodePath()
 		_back.grab_focus()
 
 

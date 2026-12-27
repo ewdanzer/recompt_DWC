@@ -230,6 +230,9 @@ public:
     // refusal, rounds: the minutes of the day of the next level's rounds (the top level's own)}; empty without the shop's
     // data. improve_routine buys the next level: "", "no_data", "busy", "no_such_machine", or the refusal.
     godot::Array routine() const;
+    // The Database (core/guide.hpp, album), each {species, name, sprite_base, stage, seen, attribute: "" when the layer
+    // lacks it, families, paths, taken}; of a species not seen, only the id, the stage and "seen".
+    godot::Array album() const;
     // The fusions (core/fusion.hpp), each {a, b: species ids, a_name, b_name, to, name, sprite_base, seen: whether the
     // farm has seen the form}. can_fuse: "", "no_data", "busy", "no_such_digimon", "no_pair", "unwell", "low_bond",
     // "rank_too_low", "no_room". fuse: {"refusal", "digimon": where the one that stays is now}; done, the farm is saved.

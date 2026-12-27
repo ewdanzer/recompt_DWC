@@ -852,4 +852,6 @@ O foco começa no botão Fechar.
      os dois) e a folga dele, na página Controles; e uma inclinação vale um passo nas linhas de escolha;
    - evolução por fusão (feito: docs/notes/fusao.md). O que entrou: 15 duplas que viram um só Digimon do estágio seguinte,
      com o melhor dos dois, pelo guia de evolução. O desenho é docs/desenho-remake-fusao.md;
+   - Database (feito: docs/notes/database.md). O que entrou: o álbum das espécies que uma fazenda pode ter, uma página por
+     estágio, pelo guia de evolução. O desenho é docs/desenho-remake-database.md;
    - Windows, e a web se o M0 aprovar.

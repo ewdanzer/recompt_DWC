@@ -106,6 +106,22 @@ func choose(species_id: String, sprite_base: String, cache_dir: String) -> Dicti
 	return art if not art.is_empty() else from_cache(sprite_base, cache_dir)
 
 
+## first_frame for a menu with many of them: a texture of its cell alone (not the whole sheet), and of the ROM's art the
+## original sheet, which is quick to read.
+func portrait(species_id: String, sprite_base: String, cache_dir: String) -> Texture2D:
+	var found := from_packs(species_id)
+	if found.is_empty() and not sprite_base.is_empty():
+		var dir := cache_dir.path_join("sprites").path_join(sprite_base)
+		found = load_sheet(dir.path_join("sheet.png"), dir.path_join("anim.json"), true)
+	if found.is_empty() or found.has("error") or (found["anim"]["cells"] as Array).is_empty():
+		return null
+	var scale := int(found["anim"]["scale"])
+	var c: Dictionary = found["anim"]["cells"][0]
+	var image: Image = found["image"]
+	return ImageTexture.create_from_image(image.get_region(
+			Rect2i(int(c["x"]) * scale, int(c["y"]) * scale, int(c["w"]) * scale, int(c["h"]) * scale)))
+
+
 ## The first cell of the species' art from a pack or the ROM cache (never extracted here), for a portrait in a menu;
 ## null without one.
 func first_frame(species_id: String, sprite_base: String, cache_dir: String) -> Texture2D:
