@@ -613,6 +613,7 @@ godot::Dictionary FarmCore::snapshot() const {
         e["satiety"] = d.satiety;
         e["max_satiety"] = d.care.max_satiety;
         e["food_on_floor"] = d.food_on_floor;
+        e["portions"] = core::portions_of(d);
         e["eating"] = d.eating;
         // its home's, whoever made them
         e["waste"] = int64_t(std::count_if(farm_.waste.begin(), farm_.waste.end(),
@@ -719,6 +720,8 @@ godot::Dictionary FarmCore::snapshot() const {
         one["id"] = str(f.id);
         one["name"] = str(kind ? kind->name : f.id);
         one["cells"] = kind ? core::cells_of(*kind) : 1u;
+        one["waste"] = int64_t(std::count_if(farm_.waste.begin(), farm_.waste.end(),
+                                             [&](const core::Waste& w) { return w.cage == f.id; }));  // also with nobody there
         cages.push_back(one);
     }
     out["cages"] = cages;

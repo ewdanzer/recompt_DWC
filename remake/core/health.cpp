@@ -42,6 +42,8 @@ void judge(Farm& f, int32_t index, std::vector<Event>& events) {
 
 }  // namespace
 
+uint32_t portions_of(const Digimon& d) { return (d.food_on_floor + kPortion - 1) / kPortion; }
+
 bool rotten(const Digimon& d) { return d.food_on_floor > 0 && d.food_age >= kRotAfter; }
 
 void drop_food(Digimon& d) {
@@ -53,7 +55,7 @@ uint32_t dirt_of(const Farm& f, uint32_t index) {
     const std::string& home = f.digimon[index].home;
     uint32_t dirt = uint32_t(std::count_if(f.waste.begin(), f.waste.end(), [&](const Waste& w) { return w.cage == home; }));
     for (const Digimon& d : f.digimon)
-        if (d.home == home && rotten(d)) dirt += (d.food_on_floor + kPortion - 1) / kPortion;
+        if (d.home == home && rotten(d)) dirt += portions_of(d);
     return dirt;
 }
 

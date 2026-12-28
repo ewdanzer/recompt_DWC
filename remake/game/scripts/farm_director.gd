@@ -19,6 +19,7 @@ const DEMO_SNAPSHOT := {"minute_of_day": 530, "minutes": 530, "scene": 3, "year"
 @export var digimon: DigimonSprite
 @export var plots: FarmPlots  ## the cages in the field
 @export var machines: FarmMachines  ## the routine's, by the barn
+@export var mess: FarmMess  ## the food and the waste on the ground
 @export var status_label: Label
 @export var sheet: StatusMenu  ## kept in step with every snapshot while it is open
 @export var day_label: Label  ## "Day N" for 2 seconds when a day starts on the core's farm
@@ -237,6 +238,8 @@ func _apply(s: Dictionary) -> void:
 		plots.apply(s.get("cages", []))
 	if machines and _core:
 		machines.apply(_core.routine())
+	if mess and plots:
+		mess.apply(s.get("cages", []), list, plots)
 	_apply_pen(list)
 	if list.is_empty():
 		current_species = ""

@@ -87,7 +87,14 @@ func test_the_dirt_is_the_cages() -> bool:
 	var core := _core("dirt", 2, {'"waste": []': '"waste": [{"digimon": 0, "species": "koromon", "minutes": 1, "cage": "waiting_room"}]'})
 	var list: Array = core.snapshot()["digimon"]
 	var ok := _check(list[0]["waste"] == 1 and list[1]["waste"] == 1 and list[1]["dirt"] == 1, list[1])
+	var room := func() -> Dictionary: return core.snapshot()["cages"].filter(func(c: Dictionary) -> bool: return c["id"] == "waiting_room")[0]
+	core.move_home(0, "playground")
+	core.move_home(1, "playground")
+	ok = _check(room.call()["waste"] == 1, "it stays with nobody there") and ok
+	core.move_home(0, "waiting_room")
+	core.move_home(1, "waiting_room")
 	ok = _check(core.clean(1) == "" and core.snapshot()["digimon"][0]["dirt"] == 0, "cleaned for both") and ok
+	ok = _check(room.call()["waste"] == 0, "clean") and ok
 	core.free()
 	return ok
 

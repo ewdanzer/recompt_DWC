@@ -19,6 +19,8 @@ inline constexpr uint32_t kPettingTicks = 30;    // one petting: an hour (invent
 
 // The food on its floor has gone bad.
 bool rotten(const Digimon&);
+// The portions of food on its floor, the one it has begun included.
+uint32_t portions_of(const Digimon&);
 // Takes the food on its floor away, and the meal it was eating with it.
 void drop_food(Digimon&);
 // What bothers it at home: the cage's waste and the portions gone bad of all who live there.

@@ -872,4 +872,5 @@ O foco começa no botão Fechar.
    - nome e remoção dos times de amigos guardados (feito: docs/notes/codigos.md);
    - as máquinas da rotina no campo (feito: docs/notes/rotina.md);
    - montar a arte de um pacote a partir de imagens soltas (feito: docs/notes/pacotes.md);
+   - a comida e a sujeira no chão da fazenda (feito: docs/desenho-remake-fazenda.md);
    - Windows, e a web se o M0 aprovar.

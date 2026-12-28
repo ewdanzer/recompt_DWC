@@ -14,6 +14,7 @@
 [ext_resource type="PackedScene" path="res://ui/hud.tscn" id="12"]
 [ext_resource type="Script" path="res://scripts/farm_plots.gd" id="13"]
 [ext_resource type="Script" path="res://scripts/farm_machines.gd" id="machines"]
+[ext_resource type="Script" path="res://scripts/farm_mess.gd" id="mess"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_material"]
 sky_top_color = Color(0.36, 0.56, 0.85, 1)
@@ -143,6 +144,9 @@ script = ExtResource("13")
 [node name="Machines" type="Node3D" parent="."]
 script = ExtResource("machines")
 
+[node name="Mess" type="Node3D" parent="."]
+script = ExtResource("mess")
+
 [node name="Barn" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 0, -5)
 
@@ -161,11 +165,12 @@ script = ExtResource("2")
 
 [node name="FarmCore" type="FarmCore" parent="."]
 
-[node name="FarmDirector" type="Node" parent="." node_paths=PackedStringArray("digimon", "plots", "machines", "status_label", "sheet", "day_label")]
+[node name="FarmDirector" type="Node" parent="." node_paths=PackedStringArray("digimon", "plots", "machines", "mess", "status_label", "sheet", "day_label")]
 script = ExtResource("7")
 digimon = NodePath("../Digimon")
 plots = NodePath("../Plots")
 machines = NodePath("../Machines")
+mess = NodePath("../Mess")
 status_label = NodePath("../Hud/Status")
 sheet = NodePath("../Hud/StatusMenu")
 day_label = NodePath("../Hud/Day")

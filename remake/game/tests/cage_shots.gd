@@ -3,7 +3,9 @@ extends "res://tests/hunt_shots.gd"
 ## own layers and sprites, as the hunt's: a farm of rank 4 with three Digimon and eight cages, the cages' menu, the same
 ## with one cage overcrowded, the shop's Farm tab, the sheet of one that lives there, and the farm at night.
 
-const EDITS := {'"rank": 0': '"rank": 4', '"money": 10000': '"money": 90000'}
+const EDITS := {'"waste": []': '"waste": [{"digimon": 0, "species": "koromon", "minutes": 1, "cage": "waiting_room"},'
+	+ ' {"digimon": 0, "species": "koromon", "minutes": 2, "cage": "waiting_room"}, {"digimon": 2, "species": "koromon", "minutes": 3, "cage": "waiting_room"}]',
+	'"rank": 0': '"rank": 4', '"money": 10000': '"money": 90000'}
 const CAGES := ["mini_volcano", "grassland", "zoo", "mini_mountain"]
 
 
@@ -27,6 +29,8 @@ func _day() -> void:
 			core.turn_routine("trainer", false)
 			for move: Array in [[1, "grassland"], [2, "zoo"]]:
 				core.move_home(move[0], move[1])
+			for i in [0, 0, 1]:
+				core.feed(i)
 		90:
 			await _shot("cages_field")
 			_farm.open_cages()

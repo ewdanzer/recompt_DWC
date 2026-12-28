@@ -68,7 +68,7 @@ conta.
   idade.
 - Digivolução: o Botamon vira Koromon no começo do terceiro dia, o que o núcleo ainda não faz.
 - Saciedade 0 e sobra que estraga: não vistos no original.
-- A fazenda da Godot não desenha a comida nem a sujeira no chão: a ficha mostra a contagem ("Sujeira").
+- A comida e a sujeira no chão: vieram depois (docs/desenho-remake-fazenda.md, "Comida e sujeira no chão").
 
 ## Conferir a olho
 

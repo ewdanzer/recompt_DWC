@@ -30,9 +30,10 @@ var _drawn := []  ## the cages drawn, as apply got them
 
 ## Lays out `cages` (the snapshot's: [{"id", "name", "cells"}] in the farm's order); nothing to do when they are the same.
 func apply(cages: Array) -> void:
-	if cages == _drawn:
+	var now := cages.map(func(c: Dictionary) -> Array: return [c["id"], c["name"], c["cells"]])
+	if now == _drawn:
 		return
-	_drawn = cages.duplicate(true)
+	_drawn = now
 	_cells.clear()
 	for child in get_children():
 		remove_child(child)
@@ -58,6 +59,11 @@ func area(id: String) -> Array[Rect2]:
 	for cell in _walk_cells(id):
 		out.append(_rect(cell).grow(-MARGIN))
 	return out
+
+
+## The cage whose cells `id` uses: itself, or the Waiting Room when it is not drawn.
+func drawn_as(id: String) -> String:
+	return id if _cells.has(id) else ROOM
 
 
 ## Whether any of `points` is outside the cage; false on a farm without cages.

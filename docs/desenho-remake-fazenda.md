@@ -71,3 +71,14 @@ uma regra que a tela não mostra.
 ## A cargo de quem constrói
 
 Cores do chão, tamanho da placa, textos exatos.
+
+## Comida e sujeira no chão
+
+Cada porção servida e cada sujeira aparece no cercado em que está, para se ver de longe quem precisa de cuidado: a carne é comida boa,
+a carne esverdeada já estragou e o montinho é sujeira. São formas feitas por código (`remake/game/scripts/farm_mess.gd`), sem arte da
+ROM.
+
+- Cada cercado tem os seus lugares, 15 por célula. Cada coisa guarda o seu enquanto está no chão: o que fica não muda de lugar quando
+  algo some, a comida estraga onde está, e nada encosta em outra coisa. O que passar dos lugares não é desenhado.
+- A sujeira de um cercado sem ninguém também aparece.
+- Fica de fora: o Digimon ir até a comida, e clicar na sujeira para limpar.
