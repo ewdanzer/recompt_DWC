@@ -765,15 +765,15 @@ ROM_WRONG,"That is not Digimon World Championship (USA), or the copy is damaged.
 ROM_NO_EXTRACTOR,"A part of the game is missing (remake-extract). Unpack the whole folder again.","Falta uma parte do jogo (remake-extract). Descompacte a pasta inteira de novo."
 ROM_FAILED,The data could not be taken from the file. Is the disk full?,Não deu para tirar os dados do arquivo. O disco está cheio?
 OPTIONS_PACKS,Art packs…,Pacotes de arte…
-HINT_PACKS,"Other pictures for the Digimon and other songs, made by players.","Outros desenhos para os Digimon e outras músicas, feitos por jogadores."
+HINT_PACKS,"Other pictures for the Digimon, songs and fusions, made by players.","Outros desenhos para os Digimon, músicas e fusões, feitos por jogadores."
 PACKS_TITLE,Art packs,Pacotes de arte
 PACKS_INSTALL,Install .zip,Instalar .zip
 PACKS_FOLDER,Open the folder,Abrir a pasta
 PACKS_NONE,"No pack yet. Install a .zip, or drop it on this window.","Nenhum pacote ainda. Instale um .zip ou arraste-o para esta janela."
 HINT_PACKS_INSTALL,"Chooses a pack's .zip. You can also drop it on this window.","Escolhe o .zip de um pacote. Também dá para arrastá-lo para esta janela."
 HINT_PACKS_FOLDER,Where the packs are.,Onde os pacotes ficam.
-HINT_PACK_LINE,"Confirm: on or off. ← →: up or down the list; the pack above wins. {pack_remove}: remove. The Digimon change on the next farm.","Confirmar: liga ou desliga. ← →: sobe ou desce; vale o de cima. {pack_remove}: remove. Os Digimon mudam na próxima fazenda."
-PACK_LINE,"%s %s, by %s (Digimon: %d, songs: %d)","%s %s, de %s (Digimon: %d, músicas: %d)"
+HINT_PACK_LINE,"Confirm: on or off. ← →: up or down the list; the pack above wins. {pack_remove}: remove. The Digimon and the fusions change on the next farm.","Confirmar: liga ou desliga. ← →: sobe ou desce; vale o de cima. {pack_remove}: remove. Os Digimon e as fusões mudam na próxima fazenda."
+PACK_LINE,"%s %s, by %s (Digimon: %d, songs: %d, fusions: %d)","%s %s, de %s (Digimon: %d, músicas: %d, fusões: %d)"
 PACK_LINE_BROKEN,%s (cannot be read),%s (não dá para ler)
 PACK_REMOVE,"Remove %s? It goes to the system's trash. Again to remove, Cancel to keep it.","Remover %s? Vai para a lixeira do sistema. De novo para remover, Cancelar para manter."
 PACK_REMOVED,"%s went to the trash.","%s foi para a lixeira."

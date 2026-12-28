@@ -28,6 +28,14 @@ Guia de evolução, botão **Fusões**: à esquerda as receitas (a forma é "???
 porquê quando não dá. Esquerda e direita trocam entre os seus Digimon da espécie. A fazenda
 espera com a tela aberta, para sair exatamente a fusão mostrada.
 
+## Receitas em pacotes
+
+O campo `fusions` do `pack.json` (remake/packs/README.md, "Fusões") traz receitas a mais, com espécies que o jogo já tem. Entram depois das
+do jogo; na mesma dupla vale a primeira. A que o jogo não pode usar (espécie
+desconhecida, estágios que não seguem, forma sem dados de luta) fica de fora com aviso, sem derrubar o pacote; uma dupla repetida no
+próprio `pack.json` é erro de quem o fez e o recusa inteiro. O save não guarda de onde veio uma
+fusão. Uma forma que só um pacote alcança conta no total do Database enquanto ele está ligado, ou se já foi vista.
+
 ## Caminhos considerados
 
 | Caminho | Contra | Decisão |
@@ -38,4 +46,4 @@ espera com a tela aberta, para sair exatamente a fusão mostrada.
 
 ## Fora
 
-Desfazer a fusão; fundir na caça ou na luta; receitas em pacotes; uma animação própria.
+Desfazer a fusão; fundir na caça ou na luta; uma animação própria.

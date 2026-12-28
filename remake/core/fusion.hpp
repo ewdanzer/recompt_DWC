@@ -25,6 +25,14 @@ std::optional<std::vector<Fusion>> load_fusions(std::string_view text, const Spe
 // The same with the compiled-in remake/data/remake/fusions.json.
 std::optional<std::vector<Fusion>> load_fusions(const SpeciesTable& species, std::string& error);
 
+// An art pack's recipes (pack.hpp), put after those of `into`. The first recipe of a pair stays: the later ones are in
+// `repeated` ("koromon + tokomon"). One that no farm could use (a species the game lacks, eggs, stages that do not
+// follow, a species with itself, a form without battle data, which could never fight) is left out and told in `problems` ("koromon + botamon: the stages do not follow").
+struct PackFusions {
+    std::vector<std::string> problems, repeated;
+};
+PackFusions add_fusions(std::vector<Fusion>& into, const std::vector<Fusion>& more, const SpeciesTable& species);
+
 // In the order they are told.
 enum class FusionRefusal { None, NoSuchDigimon, NoPair, Unwell, LowBond, RankTooLow, NoRoom };
 FusionRefusal can_fuse(const Farm&, uint32_t keep, uint32_t join, const std::vector<Fusion>&, const GrowthData&);

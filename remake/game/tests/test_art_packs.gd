@@ -389,6 +389,11 @@ func test_check_tells_all_that_is_wrong() -> bool:
 		"species/mon: the game has no species with this ID"]
 	if not ok:
 		push_error("packs: %s" % [said])
+	_write_text(good.path_join("pack.json"), '{"format": 1, "name": "A", "version": "1", "author": "T", "license": "X", "fusions": [{"a": "koromon", "b": "botamon", "to": "numemon"}, {"a": "koromon", "b": "pagumon", "to": "numemon"}]}')
+	var core := preload("res://tests/hunt_layers.gd").core_as("user://test_save_pack_check", "koromon", 2)
+	said = ArtPacks.check(good, PackedStringArray(), core)
+	core.free()
+	ok = ok and Array(said["errors"]) == ["pack.json: fusions: koromon + botamon: the stages do not follow"]
 	_write_text(good.path_join("pack.json"), '{"format": 1, "name": "A", "version": "1", "author": "T", "license": "X", "music": ["SEQ_X"]}')
 	said = ArtPacks.check(good)
 	ok = ok and Array(said["errors"]) == ["music/SEQ_X.ogg: not an Ogg Vorbis file"]
@@ -419,6 +424,30 @@ func test_farm_draws_a_species_only_a_pack_has() -> bool:
 	if not ok:
 		printerr(director.current_species, " ", director.digimon.source)
 	director.free()
+	return _done(dir, ok)
+
+
+## The farm gives the core the recipes of the packs that are on, and tells once of the one that is no good.
+func test_farm_takes_the_packs_recipes() -> bool:
+	var dir := _fresh("recipes")
+	for pack: Array in [["a", '{"a": "koromon", "b": "tokomon", "to": "numemon"}, {"a": "koromon", "b": "nomon", "to": "numemon"}'],
+			["b", '{"a": "koromon", "b": "pagumon", "to": "numemon"}']]:
+		_write_text(ArtPacks.packs_dir.path_join(pack[0]).path_join("pack.json"),
+				'{"format": 1, "name": "P", "version": "1", "author": "T", "license": "X", "fusions": [%s]}' % pack[1])
+	ArtPacks.set_on("b", false)
+	var core := preload("res://tests/hunt_layers.gd").core_as("user://test_save_pack_recipes", "koromon", 2)
+	var director := _director()
+	director.connect_core(core)
+	var told := director.status_label.text
+	director.connect_core(core)
+	var pairs := core.fusions().map(func(f: Dictionary) -> String: return "%s+%s" % [f["a"], f["b"]])
+	var problems := Array(director.art_packs().problems)
+	var ok := pairs.has("koromon+tokomon") and not pairs.has("koromon+pagumon")
+	ok = ok and problems == ["a: fusions: koromon + nomon: the game has no species nomon"] and "nomon" in told
+	if not ok:
+		push_error("packs: %s %s %s" % [pairs, problems, told])
+	director.free()
+	core.free()
 	return _done(dir, ok)
 
 

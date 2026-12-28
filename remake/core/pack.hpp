@@ -13,23 +13,27 @@
 #include <string_view>
 #include <vector>
 
+#include "fusion.hpp"
+
 namespace remake::core {
 
 inline constexpr int64_t kPackFormat = 1;
 inline constexpr std::size_t kMaxPackTextBytes = std::size_t(1) << 20;  // pack.json and anim.json
 inline constexpr std::size_t kMaxPackTextField = 200;                    // bytes of name, version, author, license
+inline constexpr std::size_t kMaxPackId = 64;                            // bytes of a species' ID
 inline constexpr int32_t kMaxImageSide = 8192;                           // pixels, either side
 
 struct PackManifest {
     std::string name, version, author, license;
     std::vector<std::string> species;  // IDs, in the pack's order, each once
     std::vector<std::string> music;    // the original's songs it replaces ("SEQ_N_01"), the same way
+    std::vector<Fusion> fusions;       // recipes it adds (add_fusions checks them against the game's species)
 };
 
 // nullopt and "pack.json: ..." in `error` when the text is larger than kMaxPackTextBytes, is not JSON, has a newer
 // format ("format 2 is newer than this remake reads (1)"), breaks the schema, has a text field that is empty, longer
-// than kMaxPackTextField or has control characters, or lists neither species nor
-// music, or one of either twice.
+// than kMaxPackTextField or has control characters, has a species' ID longer than kMaxPackId, has neither species nor
+// music nor fusions, or one of them twice.
 std::optional<PackManifest> read_pack_manifest(std::string_view text, std::string& error);
 
 struct AnimCell {

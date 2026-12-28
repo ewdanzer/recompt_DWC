@@ -3,7 +3,8 @@ extends RefCounted
 ## Art packs (remake/packs/README.md): folders in packs_dir, each with pack.json and species/<id>/albedo.png and
 ## anim.json. A species' art comes, in this order, from the first pack (the player's order, PacksPanel) that lists it and
 ## whose files pass the checks, from the local upscale of the ROM cache (sheet_hd.png), then from the original sheet
-## (sheet.png). A pack may also bring songs (music). Packs come from strangers: only their PNG, JSON and Ogg files
+## (sheet.png). A pack may also bring songs (music) and fusion
+## recipes, which FarmDirector gives to FarmCore (set_pack_fusions). Packs come from strangers: only their PNG, JSON and Ogg files
 ## are read, after PackReader (the core's checks) and the size limits below; never Godot resources or scripts.
 
 ## Where the player puts packs. Tests point it at their own folder.
@@ -34,7 +35,7 @@ static var _shared := {}  ## _version of a species' folder -> WeakRef of its Tex
 ## Every folder of packs_dir, in the player's order: what `packs` has of it, or its "error"; "folder" and "on".
 var found: Array[Dictionary] = []
 ## The packs that are on, found by scan(), in the player's order: {"folder", "name", "version", "author", "license",
-## "species": PackedStringArray, "music": PackedStringArray}.
+## "species": PackedStringArray, "music": PackedStringArray, "fusions": [{"a", "b", "to"}]}.
 var packs: Array[Dictionary] = []
 ## Why a pack, or a species' art in a pack, was skipped: "<folder>: pack.json: ..." or "<folder>: <id>: ...".
 var problems := PackedStringArray()
@@ -366,8 +367,9 @@ static func _load_song(path: String) -> Dictionary:
 
 
 ## For who makes the pack in the folder `dir` (Title's --check-pack): {"errors": what the game would refuse, "notes": what
-## it would not read, and, of the `known` species when given, those that are not among them}.
-static func check(dir: String, known := PackedStringArray()) -> Dictionary:
+## it would not read, and, of the `known` species when given, those that are not among them}. `core`, with the game's species and growth
+## layers, checks the fusions too.
+static func check(dir: String, known := PackedStringArray(), core: FarmCore = null) -> Dictionary:
 	var errors := PackedStringArray()
 	var notes := PackedStringArray()
 	var read := _read(dir.path_join("pack.json"), MAX_TEXT_BYTES)
@@ -400,6 +402,11 @@ static func check(dir: String, known := PackedStringArray()) -> Dictionary:
 	for file in _files(dir.path_join("music")):
 		if not file.ends_with(".ogg") or not (pack["music"] as PackedStringArray).has(file.trim_suffix(".ogg")):
 			notes.append("music/%s: not read (pack.json does not list it)" % file)
+	if core != null:
+		var said := core.set_pack_fusions([{"folder": "pack.json", "fusions": pack["fusions"]}])
+		errors.append_array(said["problems"])
+		for line: String in said["repeated"]:
+			notes.append(line + ": the game has this pair already, and its own form stays")
 	notes.sort()
 	return {"errors": errors, "notes": notes}
 

@@ -45,6 +45,15 @@ godot::Dictionary PackReader::read_manifest(const godot::PackedByteArray& bytes)
     godot::PackedStringArray music;
     for (const std::string& id : m->music) music.push_back(utf8(id));
     out["music"] = music;
+    godot::Array fusions;
+    for (const core::Fusion& f : m->fusions) {
+        godot::Dictionary one;
+        one["a"] = utf8(f.a);
+        one["b"] = utf8(f.b);
+        one["to"] = utf8(f.to);
+        fusions.push_back(one);
+    }
+    out["fusions"] = fusions;
     return out;
 }
 

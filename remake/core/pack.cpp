@@ -1,5 +1,6 @@
 #include "pack.hpp"
 
+#include <algorithm>
 #include <set>
 
 #include "json.hpp"
@@ -106,7 +107,31 @@ std::optional<PackManifest> read_pack_manifest(std::string_view text, std::strin
             error = "pack.json: music has \"" + id + "\", which is not a song's ID";
             return std::nullopt;
         }
-    if (m.species.empty() && m.music.empty()) {
+    // An ID ends up in the lines that the game shows.
+    const auto short_id = [&error](const std::string& id, const char* field, size_t i) {
+        if (id.size() > kMaxPackId)
+            error = "pack.json: " + std::string(field) + "[" + std::to_string(i) + "]: an ID longer than " +
+                    std::to_string(kMaxPackId) + " bytes";
+        return id.size() <= kMaxPackId;
+    };
+    for (size_t i = 0; i < m.species.size(); i++)
+        if (!short_id(m.species[i], "species", i)) return std::nullopt;
+    if (const json::Value* list = value->find("fusions"))
+        for (const auto& item : list->items()) {
+            Fusion f{item.find("a")->as_string(), item.find("b")->as_string(), item.find("to")->as_string()};
+            for (const std::string* id : {&f.a, &f.b, &f.to})
+                if (!short_id(*id, "fusions", m.fusions.size())) return std::nullopt;
+            const bool repeats = std::any_of(m.fusions.begin(), m.fusions.end(), [&](const Fusion& g) {
+                return (g.a == f.a && g.b == f.b) || (g.a == f.b && g.b == f.a);
+            });
+            if (f.a == f.b || repeats) {
+                error = "pack.json: fusions[" + std::to_string(m.fusions.size()) + "]: " +
+                        (repeats ? "the pair repeats" : "a species with itself");
+                return std::nullopt;
+            }
+            m.fusions.push_back(std::move(f));
+        }
+    if (m.species.empty() && m.music.empty() && m.fusions.empty()) {
         error = "pack.json: species is empty";
         return std::nullopt;
     }

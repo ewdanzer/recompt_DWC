@@ -95,6 +95,9 @@ func connect_core(core: FarmCore, save_dir := "") -> Dictionary:
 		core.set_hunt_json(RomCache.layer_path("hunt.json"))
 		core.set_shop_json(RomCache.layer_path("shop.json"))
 		core.set_letters_json(RomCache.layer_path("letters.json"))
+	for line: String in core.set_pack_fusions(art_packs().packs)["problems"]:
+		if not art_packs().problems.has(line):
+			art_packs().problems.append(line)
 	var wiring := {core.snapshot_updated: apply_snapshot, core.event: _on_core_event,
 		core.save_failed: _on_save_failed, core.evolved: _on_evolved, core.blocked: _on_blocked,
 		core.lost: _on_lost, core.hatched: _on_hatched, core.extended: _on_extended,
@@ -387,7 +390,7 @@ func _draw_pen(p: Dictionary) -> void:
 		sprite.show_art(art)
 
 
-## The art packs, read from ArtPacks.packs_dir the first time a Digimon is drawn.
+## The art packs, read from ArtPacks.packs_dir the first time they are needed.
 func art_packs() -> ArtPacks:
 	if _art_packs == null:
 		_art_packs = ArtPacks.new()

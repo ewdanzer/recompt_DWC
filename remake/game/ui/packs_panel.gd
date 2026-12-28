@@ -293,7 +293,7 @@ func _say(pack: Dictionary) -> String:
 	if pack.has("error"):
 		return tr("PACK_LINE_BROKEN") % pack["folder"]
 	return tr("PACK_LINE") % [pack["name"], pack["version"], pack["author"], (pack["species"] as PackedStringArray).size(),
-			(pack["music"] as PackedStringArray).size()]
+			(pack["music"] as PackedStringArray).size(), (pack["fusions"] as Array).size()]
 
 
 func _move(i: int, way: int) -> void:

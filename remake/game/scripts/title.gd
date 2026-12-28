@@ -121,17 +121,25 @@ func _ready() -> void:
 static func _check_pack(dir: String) -> int:
 	var known := PackedStringArray()
 	var layer := RomCache.layer_path("species.json")
-	var species: Variant = JSON.parse_string(FileAccess.get_file_as_string(layer)) if FileAccess.file_exists(layer) else null
+	var species: Variant = JSON.parse_string(FileAccess.get_file_as_string(layer)) if RomCache.has_all(PackedStringArray()) else null
 	if species is Dictionary:
 		for s: Dictionary in species.get("species", []):
 			known.append(String(s.get("id", "")))
-	var said := ArtPacks.check(RomCache.absolute(dir), known)
+	var core: FarmCore = null
+	if not known.is_empty():
+		core = FarmCore.new()
+		core.species_json = layer
+		core.set_growth_json(RomCache.layer_path("evolutions.json"), RomCache.layer_path("facilities.json"),
+				RomCache.layer_path("rules.json"))
+	var said := ArtPacks.check(RomCache.absolute(dir), known, core)
+	if core != null:
+		core.free()
 	for line: String in said["errors"]:
 		print("ERROR ", line)
 	for line: String in said["notes"]:
 		print("note  ", line)
 	if known.is_empty():
-		print("note  the species' IDs were not checked: open the game once with the ROM")
+		print("note  the species' IDs and the fusions were not checked: open this version of the game once with the ROM")
 	print("The pack has errors." if not said["errors"].is_empty() else "The pack is good.")
 	return 0 if said["errors"].is_empty() else 1
 

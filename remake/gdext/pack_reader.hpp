@@ -13,7 +13,8 @@ class PackReader : public godot::RefCounted {
     GDCLASS(PackReader, godot::RefCounted)
 
 public:
-    // pack.json: {"name", "version", "author", "license", "species": PackedStringArray}, or {"error": "pack.json: ..."}.
+    // pack.json: {"name", "version", "author", "license", "species": PackedStringArray, "music": the same,
+    // "fusions": [{"a", "b", "to"}]}, or {"error": "pack.json: ..."}.
     static godot::Dictionary read_manifest(const godot::PackedByteArray& bytes);
     // anim.json for an image of width x height pixels that holds the cells at scale_hd (at 1 when `original`):
     // {"scale", "cells": [{"x", "y", "w", "h", "origin_x", "origin_y"}], "animations": [{"frames": [{"cell",

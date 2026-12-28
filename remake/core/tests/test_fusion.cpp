@@ -77,6 +77,31 @@ void test_the_list() {
     CHECK(load_fusions(table(), error).has_value());  // the repository's own
 }
 
+// An art pack's recipes, after the game's: the first of a pair stays, and one that is no good is told and left out.
+void test_a_packs_recipes() {
+    std::vector<Fusion> list = pairs();
+    const PackFusions said = add_fusions(list, {{"koromon", "pagumon", "numemon"},   // new
+                                                {"tokomon", "koromon", "numemon"},   // the game's own pair
+                                                {"koromon", "lostmon", "numemon"},   // unknown
+                                                {"koromon", "botamon", "numemon"},   // two stages
+                                                {"tokomon", "pagumon", "koromon"}},  // not the next one
+                                         table());
+    CHECK(list.size() == 2 && list[1].a == "koromon" && list[1].b == "pagumon" && list[1].to == "numemon");
+    CHECK(said.repeated == std::vector<std::string>{"tokomon + koromon"});
+    CHECK(said.problems == (std::vector<std::string>{"koromon + lostmon: the game has no species lostmon",
+                                                     "koromon + botamon: the stages do not follow",
+                                                     "tokomon + pagumon: the stages do not follow"}));
+    const PackFusions again = add_fusions(list, {{"pagumon", "koromon", "numemon"}}, table());  // the next pack's
+    CHECK(list.size() == 2 && again.repeated.size() == 1 && again.problems.empty());
+    // Two that fight never become one that cannot: there is no way back.
+    std::string error;
+    const auto still = SpeciesTable::load(growth_species_layer(1440, false), error);
+    std::vector<Fusion> none;
+    CHECK(add_fusions(none, {{"koromon", "tokomon", "numemon"}}, *still).problems ==
+          std::vector<std::string>{"koromon + tokomon: numemon has no battle data"});
+    CHECK(none.empty());
+}
+
 // A recipe with an old id (data.json's aliases) is the renamed species'.
 void test_an_old_id() {
     std::string error;
@@ -221,6 +246,7 @@ void test_the_album() {
 int main() {
     test_the_album();
     test_the_list();
+    test_a_packs_recipes();
     test_an_old_id();
     test_who_may();
     test_rank_and_room();

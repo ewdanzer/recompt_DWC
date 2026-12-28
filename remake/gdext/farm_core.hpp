@@ -241,6 +241,10 @@ public:
     // farm has seen the form}. can_fuse: "", "no_data", "busy", "no_such_digimon", "no_pair", "unwell", "low_bond",
     // "rank_too_low", "no_room". fuse: {"refusal", "digimon": where the one that stays is now}; done, the farm is saved.
     void set_fusions_json(const godot::String& path);
+    // The recipes of the art packs that are on, in their order ([{"folder", "fusions": [{"a", "b", "to"}]}], as
+    // ArtPacks.packs has them), after the game's: {"problems", "repeated"}, each a line, "<folder>: fusions: ..." (core/fusion.hpp,
+    // add_fusions). The growth layers come first.
+    godot::Dictionary set_pack_fusions(const godot::Array& packs);
     godot::Array fusions() const;
     godot::String can_fuse(int keep, int join) const;
     godot::Dictionary fuse(int keep, int join);
@@ -333,7 +337,9 @@ private:
     std::optional<std::string> evolutions_text_, facilities_text_, rules_text_;  // nullopt: not given or missing
     std::optional<core::GrowthData> growth_;
     std::optional<std::string> fusions_text_;  // a test's; else the compiled-in ones
-    std::vector<core::Fusion> fusions_;        // with growth_
+    std::vector<core::Fusion> fusions_;        // with growth_: the game's, then the packs'
+    std::vector<std::pair<std::string, std::vector<core::Fusion>>> pack_fusions_;  // by folder
+    core::PackFusions pack_said_;                                                  // of the last reload_growth
     std::optional<std::string> battle_text_, titles_text_;
     std::shared_ptr<const core::BattleData> battle_data_;  // shared with the battles under way
     std::string battle_error_;      // why there is no battle data

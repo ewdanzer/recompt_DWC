@@ -225,3 +225,19 @@ func test_the_partner_lives_on() -> bool:
 	var ok := _check(menu._partner_index() == 1 and menu._partners.size() == 2, menu._partner)
 	menu.free()
 	return ok
+
+
+## An art pack's recipes come after the game's, and fuse; one that is no good is told with the pack's folder.
+func test_a_packs_recipe() -> bool:
+	var core := _core("pack", ["koromon", "pagumon"])
+	var before := core.fusions().size()
+	var said := core.set_pack_fusions([{"folder": "mine", "fusions": [{"a": "pagumon", "b": "koromon", "to": "numemon"},
+		{"a": "koromon", "b": "nomon", "to": "numemon"}, {"a": "tokomon", "b": "koromon", "to": "numemon"}]}])
+	var ok := _check(Array(said["problems"]) == ["mine: fusions: koromon + nomon: the game has no species nomon"] and
+		Array(said["repeated"]) == ["mine: fusions: tokomon + koromon"], said)
+	ok = _check(core.fusions().size() == before + 1 and core.fusions()[-1]["a"] == "pagumon", core.fusions()) and ok
+	ok = _check(core.can_fuse(0, 1) == "", core.can_fuse(0, 1)) and ok
+	core.set_pack_fusions([])
+	ok = _check(core.fusions().size() == before and core.can_fuse(0, 1) != "", "off again") and ok
+	core.free()
+	return ok

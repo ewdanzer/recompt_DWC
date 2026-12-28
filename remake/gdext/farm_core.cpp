@@ -260,6 +260,37 @@ void FarmCore::reload_growth() {
     const auto fusions = fusions_text_ ? core::load_fusions(*fusions_text_, table(), error) : core::load_fusions(table(), error);
     if (!fusions) last_error_ = str(error);
     fusions_ = fusions.value_or(std::vector<core::Fusion>{});
+    pack_said_ = {};
+    for (const auto& [folder, list] : pack_fusions_) {
+        const core::PackFusions said = core::add_fusions(fusions_, list, table());
+        for (const std::string& line : said.problems) pack_said_.problems.push_back(folder + ": fusions: " + line);
+        for (const std::string& line : said.repeated) pack_said_.repeated.push_back(folder + ": fusions: " + line);
+    }
+}
+
+godot::Dictionary FarmCore::set_pack_fusions(const godot::Array& packs) {
+    const auto text = [](const godot::Variant& v) { return std::string(godot::String(v).utf8().get_data()); };
+    pack_fusions_.clear();
+    for (int64_t i = 0; i < packs.size(); i++) {
+        const godot::Dictionary pack = packs[i];
+        const godot::Array list = pack.get("fusions", godot::Array());
+        std::vector<core::Fusion> fusions;
+        for (int64_t k = 0; k < list.size(); k++) {
+            const godot::Dictionary f = list[k];
+            fusions.push_back({text(f.get("a", "")), text(f.get("b", "")), text(f.get("to", ""))});
+        }
+        if (!fusions.empty()) pack_fusions_.emplace_back(text(pack.get("folder", "")), std::move(fusions));
+    }
+    pack_said_ = {};
+    reload_growth();
+    godot::Dictionary out;
+    for (const auto& [key, lines] : {std::pair<const char*, const std::vector<std::string>*>{"problems", &pack_said_.problems},
+                                     {"repeated", &pack_said_.repeated}}) {
+        godot::PackedStringArray told;
+        for (const std::string& line : *lines) told.push_back(str(line));
+        out[key] = told;
+    }
+    return out;
 }
 
 void FarmCore::set_fusions_json(const godot::String& path) {
@@ -2681,6 +2712,7 @@ void FarmCore::_bind_methods() {
     ClassDB::bind_method(D_METHOD("upgrade_cage", "id"), &FarmCore::upgrade_cage);
     ClassDB::bind_method(D_METHOD("routine"), &FarmCore::routine);
     ClassDB::bind_method(D_METHOD("set_fusions_json", "path"), &FarmCore::set_fusions_json);
+    ClassDB::bind_method(D_METHOD("set_pack_fusions", "packs"), &FarmCore::set_pack_fusions);
     ClassDB::bind_method(D_METHOD("album"), &FarmCore::album);
     ClassDB::bind_method(D_METHOD("album_prize"), &FarmCore::album_prize);
     ClassDB::bind_method(D_METHOD("claim_album_prize"), &FarmCore::claim_album_prize);

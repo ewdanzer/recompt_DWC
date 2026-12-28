@@ -46,9 +46,10 @@ Item 3 da fila pós-fatia de `docs/plano-remake-hd2d.md`. O formato, para quem f
 
 - O jogo lê pacotes só de pastas; o menu (docs/desenho-remake-menu-pacotes.md) instala um `.zip` numa pasta e guarda a ordem e os
   desligados em `packs/.packs.json`.
-- O `pack.json` não aceita campos fora da lista; um campo novo virá com o formato 2.
+- O `pack.json` não aceita campos fora da lista; `music` e `fusions` entraram ainda no formato 1, antes de haver versão
+  publicada; depois dela, um campo novo virá com o formato 2.
 - Relevo e brilho: ver a seção no fim.
-- Os pacotes são lidos uma vez, quando a fazenda desenha o primeiro Digimon; a arte de cada espécie, quando ela
+- Os pacotes são lidos uma vez, quando a fazenda abre; a arte de cada espécie, quando ela
   aparece.
 
 ## Fica para depois

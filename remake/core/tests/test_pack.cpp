@@ -83,6 +83,18 @@ void test_music_manifests() {
     m = read_pack_manifest(head + R"("species": ["botamon"], "music": []})", error);
     CHECK(m && m->species.size() == 1 && m->music.empty());
     CHECK(manifest_fails(head + R"("music": []})", {"species", "empty"}));
+    m = read_pack_manifest(head + R"("fusions": [{"a": "koromon", "b": "tokomon", "to": "numemon"}]})", error);
+    CHECK(m && m->species.empty() && m->fusions.size() == 1 && m->fusions[0].to == "numemon");
+    CHECK(manifest_fails(head + R"("fusions": []})", {"empty"}));
+    CHECK(manifest_fails(head + R"("fusions": [{"a": "koromon", "b": "koromon", "to": "numemon"}]})", {"fusions[0]", "itself"}));
+    CHECK(manifest_fails(head + R"("fusions": [{"a": "koromon", "b": "tokomon", "to": "numemon"},
+        {"a": "tokomon", "b": "koromon", "to": "agumon"}]})", {"fusions[1]", "repeats"}));
+    CHECK(manifest_fails(head + R"("fusions": [{"a": "koromon", "b": "tokomon"}]})", {"fusions[0]"}));
+    const std::string longest(64, 'a');
+    CHECK(read_pack_manifest(head + "\"species\": [\"" + longest + "\"]}", error));
+    CHECK(manifest_fails(head + "\"species\": [\"" + longest + "a\"]}", {"species[0]", "64"}));
+    CHECK(manifest_fails(head + R"("fusions": [{"a": "koromon", "b": "tokomon", "to": ")" + longest + "a\"}]}", {"fusions[0]", "64"}));
+    CHECK(error.size() < 200);
     CHECK(manifest_fails(head.substr(0, head.size() - 2) + "}", {"species", "empty"}));
     CHECK(manifest_fails(head + R"("music": ["SEQ_N_01", "SEQ_N_01"]})", {"music", "SEQ_N_01", "twice"}));
     for (const char* bad : {"../SEQ_N_01", "seq_n_01", "SEQ_N_01.ogg", "UI_SE_005_1", "SEQ_", ""})

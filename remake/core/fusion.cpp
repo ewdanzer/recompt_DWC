@@ -47,6 +47,30 @@ std::optional<std::vector<Fusion>> load_fusions(const SpeciesTable& species, std
     return load_fusions(data_file("remake/fusions.json"), species, error);
 }
 
+PackFusions add_fusions(std::vector<Fusion>& into, const std::vector<Fusion>& more, const SpeciesTable& species) {
+    PackFusions out;
+    for (const Fusion& told : more) {
+        const Fusion f{species.resolve(told.a), species.resolve(told.b), species.resolve(told.to)};
+        const std::string pair = told.a + " + " + told.b;
+        const Species* found[] = {species.find(f.a), species.find(f.b), species.find(f.to)};
+        const std::string* ids[] = {&told.a, &told.b, &told.to};
+        std::string why;
+        for (int k = 2; k >= 0; k--)
+            if (!found[k]) why = "the game has no species " + *ids[k];
+        if (why.empty() && f.a == f.b) why = "a species with itself";
+        if (why.empty() && (found[0]->stage == 0 || found[0]->stage != found[1]->stage || found[2]->stage != found[0]->stage + 1))
+            why = "the stages do not follow";
+        if (why.empty() && !found[2]->battle) why = told.to + " has no battle data";
+        if (!why.empty())
+            out.problems.push_back(pair + ": " + why);
+        else if (pair_of(into, f.a, f.b))
+            out.repeated.push_back(pair);
+        else
+            into.push_back(f);
+    }
+    return out;
+}
+
 FusionRefusal can_fuse(const Farm& f, uint32_t keep, uint32_t join, const std::vector<Fusion>& fusions, const GrowthData& g) {
     if (keep == join || keep >= f.digimon.size() || join >= f.digimon.size()) return FusionRefusal::NoSuchDigimon;
     const Digimon &a = f.digimon[keep], &b = f.digimon[join];
