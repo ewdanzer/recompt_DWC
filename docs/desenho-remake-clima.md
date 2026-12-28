@@ -15,7 +15,10 @@ O ano do jogo tem quatro estações de 8 dias, e elas mudam quem aparece na caç
 - **Na luta:** a grama, a luz e o que cai são os do dia; na luta da caça, os do campo do portão. A arena continua de terra, para os
   lutadores se lerem bem. O rever usa o clima de hoje, porque a luta não guarda o dela.
 
+- **O som da chuva** (`rain_sound.gd`) é um ruído feito pelo remake, porque não vem da ROM: 2 segundos que se repetem, uns 17 dB abaixo
+  das músicas, no volume dos efeitos. Entra e sai em 1 segundo com a cena que o jogador vê. A neve não tem som.
+
 ## O que ficou de fora
 
 - Efeitos nas regras: o texto de ajuda do original fala do clima, mas as listas da caça não dependem dele.
-- O som da chuva e a neve que se acumula ou derrete aos poucos.
+- A neve que se acumula ou derrete aos poucos.

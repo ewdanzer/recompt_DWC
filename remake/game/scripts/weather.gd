@@ -131,4 +131,6 @@ static func falling(kind: String, area := Vector2(28, 22)) -> CPUParticles3D:
 	out.gravity = Vector3.ZERO
 	out.initial_velocity_min = speed * 0.9
 	out.initial_velocity_max = speed * 1.1
+	if not snow:
+		out.add_child(RainSound.new())
 	return out

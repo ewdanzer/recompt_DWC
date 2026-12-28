@@ -82,6 +82,39 @@ func test_the_farm_follows_the_calendar() -> bool:
 
 
 ## A hunt on the year's first rainy and first clear day: the rain falls round the tamer, and stays with it.
+## The rain is heard where it is seen: the farm stays in the tree, hidden, during a hunt or a battle.
+func test_the_rain_is_heard() -> bool:
+	var tree := Engine.get_main_loop() as SceneTree
+	var place := Node3D.new()
+	tree.root.add_child(place)
+	Weather.fall(place, "snow")
+	var ok := _check(place.find_children("*", "AudioStreamPlayer", true, false).is_empty(), "the snow is silent")
+	Weather.fall(place, "rain")
+	var sounds := place.find_children("*", "AudioStreamPlayer", true, false)
+	ok = _check(sounds.size() == 1, sounds) and ok
+	var rain: AudioStreamPlayer = sounds[0]
+	var stream: AudioStreamWAV = rain.stream
+	ok = _check(rain.bus == "Effects" and rain.playing and rain.volume_linear == 0.0, "it begins silent") and ok
+	ok = _check(stream.loop_mode == AudioStreamWAV.LOOP_FORWARD and stream.loop_end * 2 == stream.data.size(), "it goes round") and ok
+	var top := 0
+	var most := 0  # between two samples, the end and the beginning apart
+	for i in stream.loop_end:
+		top = maxi(top, absi(stream.data.decode_s16(i * 2)))
+		if i > 0:
+			most = maxi(most, absi(stream.data.decode_s16(i * 2) - stream.data.decode_s16(i * 2 - 2)))
+	ok = _check(top > 3000 and top < 32767, "neither silent nor cut: %d" % top) and ok
+	ok = _check(absi(stream.data.decode_s16(0) - stream.data.decode_s16(stream.data.size() - 2)) <= most, "no click") and ok
+	rain._process(10.0)
+	ok = _check(is_equal_approx(rain.volume_linear, RainSound.LOUD), "it is heard") and ok
+	place.visible = false
+	rain._process(RainSound.FADE / 2.0)
+	ok = _check(rain.volume_linear > 0.0 and rain.volume_linear < RainSound.LOUD, "it fades") and ok
+	rain._process(RainSound.FADE)
+	ok = _check(rain.volume_linear == 0.0, "hidden, it is not") and ok
+	place.free()
+	return ok
+
+
 func test_the_hunt_under_the_rain() -> bool:
 	var ok := true
 	for kind in ["rain", ""]:
@@ -104,6 +137,7 @@ func test_the_hunt_under_the_rain() -> bool:
 				scene.input_override = {"act": act}
 				scene._physics_process(1.0 / 60.0)
 			ok = _check(scene.fight_scene() != null and scene.fight_scene().get_node_or_null("Falling") != null, "the fight") and ok
+			ok = _check(not falling.is_visible_in_tree(), "one rain at a time") and ok
 		core.finish_hunt(hunt, PackedInt32Array())
 		scene.free()
 		core.free()

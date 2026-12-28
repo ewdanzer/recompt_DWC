@@ -888,4 +888,5 @@ O foco começa no botão Fechar.
    - as estações e o clima na fazenda, na caça e na luta (feito: docs/desenho-remake-clima.md);
    - a opção de lutar sem ordens, como no original (feito: docs/desenho-remake-ordens.md);
    - os ícones dos itens, da ROM do jogador, na loja, no kit, na caça e no cuidado (feito: docs/desenho-remake-icones.md);
+   - o som da chuva (feito: docs/desenho-remake-clima.md);
    - Windows, e a web se o M0 aprovar.
