@@ -94,3 +94,15 @@ ROM.
   a ficha não alcança. O cursor vira uma mão sobre o que se pode clicar. Entre a sujeira e um Digimon, vale o que está na frente. Com o
   controle, vale o Limpar da ficha ou o do menu dos cercados, que limpa o cercado escolhido, também sem ninguém; a lista diz quais
   têm sujeira.
+
+## Despedir-se
+
+Com a fazenda cheia, só a venda (que depende de uma carta) e a fusão abriam lugar. O original tem o "Release" na tela do fim da
+caça, com os Digimon da fazenda (docs/notes/caca.md); aqui ele fica na ficha, a qualquer hora.
+
+- O botão **Despedir-se** é o primeiro da ficha, longe do Fechar, onde a ficha abre. Ele pergunta antes, e a pergunta começa em
+  "Continuar juntos": apertar o mesmo botão duas vezes não perde ninguém.
+- O Digimon deixa a fazenda para sempre, sem dinheiro. As cartas que o queriam e a sua sujeira vão junto, a parceria da caça e a
+  última luta guardada seguem com quem fica, e o save é gravado na hora.
+- O único Digimon da fazenda não sai, como na venda, e ninguém sai durante uma luta, um torneio ou uma caça.
+- No jogo recompilado o botão não aparece: a ficha só lê.

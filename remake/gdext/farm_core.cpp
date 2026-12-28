@@ -89,6 +89,7 @@ godot::String refusal_name(core::Refusal r) {
         case core::Refusal::NotNeeded: return "not_needed";
         case core::Refusal::NoItem: return "no_item";
         case core::Refusal::Busy: return "busy";
+        case core::Refusal::LastDigimon: return "last_digimon";
     }
     return "unknown";
 }
@@ -1752,6 +1753,22 @@ godot::String FarmCore::clean_cage(const godot::String& cage) {
     return refusal_name(r.refusal);
 }
 
+godot::String FarmCore::let_go_refusal(int digimon) const {
+    if (!started_ || digimon < 0) return refusal_name(core::Refusal::NoSuchDigimon);
+    return busy() ? "busy" : refusal_name(core::let_go_refusal(farm_, uint32_t(digimon)));
+}
+
+godot::String FarmCore::let_go(int digimon) {
+    const godot::String refusal = let_go_refusal(digimon);
+    if (!refusal.is_empty()) return refusal;
+    core::let_go(farm_, uint32_t(digimon));
+    gone_from_battle(digimon);
+    save();
+    emit_signal("left", digimon);
+    emit_signal("snapshot_updated", snapshot());
+    return "";
+}
+
 godot::String FarmCore::feed_protein(int digimon) {
     if (!started_ || digimon < 0) return refusal_name(core::Refusal::NoSuchDigimon);
     const core::CommandResult r = farm_.feed_protein(uint32_t(digimon));
@@ -2737,6 +2754,8 @@ void FarmCore::_bind_methods() {
     ClassDB::bind_method(D_METHOD("feed", "digimon"), &FarmCore::feed);
     ClassDB::bind_method(D_METHOD("clean", "digimon"), &FarmCore::clean);
     ClassDB::bind_method(D_METHOD("clean_cage", "cage"), &FarmCore::clean_cage);
+    ClassDB::bind_method(D_METHOD("let_go_refusal", "digimon"), &FarmCore::let_go_refusal);
+    ClassDB::bind_method(D_METHOD("let_go", "digimon"), &FarmCore::let_go);
     ClassDB::bind_method(D_METHOD("feed_protein", "digimon"), &FarmCore::feed_protein);
     ClassDB::bind_method(D_METHOD("cure", "digimon", "item"), &FarmCore::cure);
     ClassDB::bind_method(D_METHOD("pet", "digimon"), &FarmCore::pet);

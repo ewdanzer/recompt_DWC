@@ -84,6 +84,9 @@ func _ready() -> void:
 	mail_menu.challenge_accepted.connect(_on_challenge_accepted)
 	mail_menu.sold.connect(_on_digimon_sold)
 	status_menu.digimon_joined.connect(gate_menu.digimon_joined)
+	status_menu.let_go.connect(func(index: int, digimon_name: String) -> void:
+		_on_digimon_sold(index)
+		director.show_notice(tr("NOTICE_FAREWELL") % digimon_name))
 	match_menu.battle_started.connect(_on_battle_started)
 	match_menu.replay_started.connect(_on_replay_started)
 	match_menu.rivals_read.connect(_extract_missing)
@@ -175,7 +178,7 @@ func open_status(index := -1) -> void:
 	status_menu.show_digimon(list[i], director.minute_of_day, FarmDirector.day_index(director.last_snapshot))
 
 
-## What the sheet and the gates remember is a place in the farm's list, which a sale moves.
+## What the sheet and the gates remember is a place in the farm's list, which a sale or a farewell moves.
 func _on_digimon_sold(index: int) -> void:
 	if status_menu.digimon_index == index:
 		status_menu.digimon_index = 0

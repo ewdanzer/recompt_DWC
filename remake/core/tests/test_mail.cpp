@@ -362,6 +362,23 @@ void test_president() {
     CHECK(came > 0);
 }
 
+// Let go (docs/desenho-remake-fazenda.md, "Despedir-se"): whoever it is, but never the last one.
+void test_let_go() {
+    Farm f = farm(1, 485);
+    f.waste = {{0, "koromon", 1}, {1, "numemon", 2}};
+    f.mail.letters = {Letter{94, 300}, Letter{95, 300}};
+    f.mail.letters[0].digimon = 0;
+    f.mail.letters[1].digimon = 1;
+    const Farm before = f;
+    const std::string second = f.digimon[1].species;
+    CHECK(let_go(f, 2) == Refusal::NoSuchDigimon && f == before);
+    CHECK(let_go(f, 0) == Refusal::None && f.digimon.size() == 1 && f.digimon[0].species == second);
+    CHECK(f.money == before.money && f.waste.size() == 1 && f.waste[0].digimon == 0);
+    CHECK(records(f) == std::vector<uint32_t>{95} && f.mail.letters[0].digimon == 0);
+    const Farm one = f;
+    CHECK(let_go(f, 0) == Refusal::LastDigimon && f == one);
+}
+
 void test_answers() {
     Farm f = farm(1, 485);
     f.digimon.push_back(f.digimon[1]);
@@ -436,6 +453,7 @@ int main() {
     test_offer_after_a_title();
     test_challenges();
     test_president();
+    test_let_go();
     test_answers();
     test_save();
     if (failures) std::fprintf(stderr, "%d check(s) failed\n", failures);

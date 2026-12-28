@@ -77,6 +77,10 @@ public:
     godot::String feed(int digimon);     // "" or the refusal: "no_food", "full", "rotten", "no_such_digimon"
     godot::String clean(int digimon);    // "" or "nothing_to_clean", "no_such_digimon"
     godot::String clean_cage(const godot::String& cage);  // the same by the cage's ID, also with nobody there
+    // It leaves the farm for good, for nothing (docs/desenho-remake-fazenda.md, "Despedir-se"): saved at once, and
+    // left(digimon). "busy" in a battle, an event or a hunt; "last_digimon"; "no_such_digimon".
+    godot::String let_go(int digimon);
+    godot::String let_go_refusal(int digimon) const;
     // The care items (docs/desenho-remake-cuidado-completo.md). feed_protein: "" or "no_item", "full", "rotten",
     // "no_such_digimon"; pet: "" or "is_egg", "resting", "busy", "no_such_digimon"; cure with "bandage" or "medicine":
     // {"refusal": "" or "is_egg", "not_needed", "no_item", "no_such_digimon"; "worked"}.

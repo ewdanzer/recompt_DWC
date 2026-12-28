@@ -9,6 +9,7 @@ extends Control
 ## the buttons; ui_cancel (B/Circle, Esc, right click) or open_status again closes it (an open panel first).
 
 signal closed
+signal let_go(index: int, name: String)  ## FarewellPanel.left: its place in the farm before that; the sheet closed
 signal digimon_joined(index: int, into: int)  ## GuidePanel.fused: its place in the farm before that, and the other's now
 
 ## Rows of the left column: key of the label, key of the hint, how the value is shown.
@@ -57,6 +58,8 @@ const AFFINITY_SCALE := 20  ## the affinity bars are full at this value, or at t
 @onready var _feed: Button = %Feed
 @onready var _clean: Button = %Clean
 @onready var _rest: Button = %Rest
+@onready var _let_go: Button = %LetGo
+@onready var _farewell: FarewellPanel = %FarewellPanel
 @onready var _training: TrainingPanel = %TrainingPanel
 @onready var _guide_panel: GuidePanel = %GuidePanel
 @onready var _care_panel: CarePanel = %CarePanel
@@ -77,6 +80,7 @@ var _opener: Button  ## the button whose panel is open; focus goes back to it
 
 const REFUSALS := {"no_food": "REFUSAL_NO_FOOD", "full": "REFUSAL_FULL", "nothing_to_clean": "REFUSAL_NOTHING_TO_CLEAN",
 		"rotten": "REFUSAL_ROTTEN"}
+const FAREWELL_REFUSALS := {"last_digimon": "MAIL_LAST_DIGIMON", "busy": "FAREWELL_BUSY", "no_such_digimon": "FAREWELL_BUSY"}
 ## FarmCore.rest_refusal's answers (core Farm::can_rest).
 const REST_REFUSALS := {"full": "REFUSAL_REST_FULL", "no_infirmary": "REFUSAL_NO_INFIRMARY", "is_egg": "REFUSAL_IS_EGG",
 		"no_data": "REFUSAL_NO_DATA", "resting": "REFUSAL_RESTING"}
@@ -93,7 +97,7 @@ func _ready() -> void:
 	_add_block("AP_TITLE", "HINT_AP", "ap", GrowthText.AP, false)
 	for row in SIDE_ROWS:
 		_add_row(_side, row[0], row[1], row[2])
-	for button in [_train, _guide, _care, _feed, _clean, _rest]:
+	for button in [_let_go, _train, _guide, _care, _feed, _clean, _rest]:
 		button.visible = false
 		button.focus_entered.connect(func() -> void: _hint.text = button.tooltip_text)
 	_train.pressed.connect(open_training)
@@ -102,6 +106,11 @@ func _ready() -> void:
 	_feed.pressed.connect(func() -> void: _command(_feed, core.feed(digimon_index)))
 	_clean.pressed.connect(func() -> void: _command(_clean, core.clean(digimon_index)))
 	_rest.pressed.connect(_rest_or_wake)
+	_let_go.pressed.connect(open_farewell)
+	_farewell.closed.connect(_panel_closed)
+	_farewell.left.connect(func(index: int, digimon_name: String) -> void:
+		close()
+		let_go.emit(index, digimon_name))
 	_training.closed.connect(_panel_closed)
 	_guide_panel.closed.connect(_panel_closed)
 	_guide_panel.fused.connect(func(index: int, gone: int) -> void:
@@ -109,7 +118,7 @@ func _ready() -> void:
 		digimon_joined.emit(gone, index)
 		_panel_closed())
 	_care_panel.closed.connect(_panel_closed)
-	MenuFocus.cover(_panel, [_training, _guide_panel, _care_panel])
+	MenuFocus.cover(_panel, [_training, _guide_panel, _care_panel, _farewell])
 	_link_focus()
 
 
@@ -183,7 +192,7 @@ func _fill(d: Dictionary, minute_of_day: int, days: int) -> void:
 		_values["hatch"].text = tr("HATCH_AT") % int(hatch["day"]) if hatch is Dictionary else "—"
 	else:
 		_fill_values(d)
-	for button in [_train, _guide, _care, _feed, _clean, _rest]:
+	for button in [_let_go, _train, _guide, _care, _feed, _clean, _rest]:
 		button.visible = core != null and not egg
 	if core != null and not egg:
 		_fill_buttons(d)
@@ -363,6 +372,8 @@ func _fill_buttons(d: Dictionary) -> void:
 		if why == "full" and (d.get("injured", false) or d.get("sick", false)):
 			why = "REFUSAL_REST_UNWELL"
 		_set_button(_rest, REST_REFUSALS.get(why, why) if not why.is_empty() else "", "HINT_REST")
+	_let_go.text = tr("FAREWELL")
+	_set_button(_let_go, FAREWELL_REFUSALS.get(core.let_go_refusal(digimon_index), ""), "HINT_FAREWELL")
 
 
 ## Rest or Wake, whichever the button says now.
@@ -423,6 +434,13 @@ func open_care() -> void:
 		_care_panel.open(core, digimon_index)
 
 
+## Asks before letting the Digimon go (the Farewell button).
+func open_farewell() -> void:
+	if core != null and visible:
+		_opener = _let_go
+		_farewell.open(core, digimon_index, _name.text)
+
+
 ## A panel closed: the sheet shows what it changed and focus goes back to the button that opened it.
 func _panel_closed() -> void:
 	if not visible:
@@ -435,7 +453,7 @@ func _panel_closed() -> void:
 
 
 func _panel_open() -> bool:
-	return _training.visible or _guide_panel.visible or _care_panel.visible
+	return _training.visible or _guide_panel.visible or _care_panel.visible or _farewell.visible
 
 
 ## Where the Train, Guide, Care, Feed, Clean and Rest buttons are, in the canvas's coordinates.
@@ -462,6 +480,7 @@ func close() -> void:
 	_training.visible = false
 	_guide_panel.visible = false
 	_care_panel.visible = false
+	_farewell.visible = false
 	visible = false
 	closed.emit()
 
@@ -495,7 +514,7 @@ func _link_focus() -> void:
 		ring[i].focus_neighbor_top = ring[i].get_path_to(ring[i - 1])
 		ring[i].focus_neighbor_bottom = ring[i].get_path_to(ring[(i + 1) % ring.size()])
 	var footer: Array[Button] = []
-	for button in [_train, _guide, _care, _feed, _clean, _rest, _close]:
+	for button in [_let_go, _train, _guide, _care, _feed, _clean, _rest, _close]:
 		if button.visible:
 			footer.append(button)
 	for i in footer.size():

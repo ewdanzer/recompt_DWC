@@ -58,8 +58,9 @@ struct Event {
 
 // NotEntered: a battle's end for an entry that can no longer be made (titles.hpp). Resting and NoInfirmary: task 13.
 // Rotten: food gone bad on the floor; NotNeeded: not injured, or not sick; NoItem; Busy: eating or being petted.
+// LastDigimon: the only one of the farm does not leave it (mail.hpp let_go).
 enum class Refusal { None, NoSuchDigimon, NoFood, Full, NothingToClean, NoSuchFacility, NoTraining, IsEgg, Unwell,
-                     TooWeak, NotEntered, Resting, NotResting, NoInfirmary, Rotten, NotNeeded, NoItem, Busy };
+                     TooWeak, NotEntered, Resting, NotResting, NoInfirmary, Rotten, NotNeeded, NoItem, Busy, LastDigimon };
 
 enum class Cure { Bandage, Medicine };
 

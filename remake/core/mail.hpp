@@ -75,5 +75,8 @@ LetterRefusal accept_letter(Farm&, const MailData&, size_t index);
 bool drop_letter(Farm&, size_t index);  // refused or done with; false: no such letter
 // Takes a Digimon off the farm: its waste and the offers for it go, the indexes past it move down.
 void remove_digimon(Farm&, uint32_t digimon);
+// The player lets it go, for nothing: NoSuchDigimon, or LastDigimon when it is the farm's only one.
+Refusal let_go(Farm&, uint32_t digimon);
+Refusal let_go_refusal(const Farm&, uint32_t digimon);  // let_go's, without doing it
 
 }  // namespace remake::core

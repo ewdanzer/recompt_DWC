@@ -398,4 +398,15 @@ void remove_digimon(Farm& f, uint32_t digimon) {
         if (l.digimon > int32_t(digimon)) l.digimon--;
 }
 
+Refusal let_go_refusal(const Farm& f, uint32_t digimon) {
+    if (digimon >= f.digimon.size()) return Refusal::NoSuchDigimon;
+    return f.digimon.size() < 2 ? Refusal::LastDigimon : Refusal::None;
+}
+
+Refusal let_go(Farm& f, uint32_t digimon) {
+    const Refusal r = let_go_refusal(f, digimon);
+    if (r == Refusal::None) remove_digimon(f, digimon);
+    return r;
+}
+
 }  // namespace remake::core

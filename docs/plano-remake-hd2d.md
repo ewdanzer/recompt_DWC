@@ -881,4 +881,5 @@ O foco começa no botão Fechar.
    - uma luz sobre quem evolui, se funde ou nasce (feito: docs/desenho-remake-fazenda.md);
    - a última luta vai no save, para rever depois de fechar o jogo (feito: docs/desenho-remake-ordens.md, "Rever depois de fechar");
    - voltar no tempo dentro do rever (feito: docs/desenho-remake-ordens.md, "Voltar no tempo");
+   - despedir-se de um Digimon pela ficha, para abrir lugar na fazenda (feito: docs/desenho-remake-fazenda.md, "Despedir-se");
    - Windows, e a web se o M0 aprovar.

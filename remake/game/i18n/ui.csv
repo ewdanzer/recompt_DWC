@@ -818,3 +818,10 @@ KEPT_NAME,Name of this team,Nome deste time
 KEPT_THIS,this team,este time
 KEPT_FORGET,"Delete %s? Again to delete, Cancel to leave.","Apagar %s? De novo para apagar, Cancelar para sair."
 KEPT_FORGOTTEN,The kept team was deleted.,O time guardado foi apagado.
+FAREWELL,Say goodbye,Despedir-se
+HINT_FAREWELL,"It leaves the farm for good, and its place is free. Asks first.","Deixa a fazenda para sempre, e o lugar fica livre. Pergunta antes."
+FAREWELL_TITLE,Say goodbye to %s?,Despedir-se de %s?
+FAREWELL_TEXT,"%s leaves the farm for good, and you get nothing for it. This cannot be undone.","%s deixa a fazenda para sempre, e você não recebe nada por isso. Não dá para desfazer."
+FAREWELL_STAY,Stay together,Continuar juntos
+FAREWELL_BUSY,Not now,Agora não
+NOTICE_FAREWELL,%s left the farm,%s deixou a fazenda
