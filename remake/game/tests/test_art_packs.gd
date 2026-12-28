@@ -150,7 +150,7 @@ func test_pack_wins_over_the_cache() -> bool:
 	packs.scan()
 	var art := packs.choose("botamon", "m007_botamon", cache)
 	var ok: bool = art.get("source") == "pack" and art["pack"] == "Pack a_pack" and art["anim"]["scale"] == 2
-	ok = ok and (art["image"] as Image).get_size() == Vector2i(3 * CELL.x * 2, CELL.y * 2)
+	ok = ok and Vector2i((art["textures"] as ArtPacks.Textures).sheet.get_size()) == Vector2i(3 * CELL.x * 2, CELL.y * 2)
 	if not ok:
 		printerr(art)
 	return _done(dir, ok)
@@ -266,6 +266,103 @@ func test_sprite_shows_pack_art_at_its_scale() -> bool:
 	var ok := sprite.source == "pack" and is_equal_approx(sprite.pixel_size, 1.0 / 32.0 / 2.0)
 	ok = ok and sprite.sprite_frames.get_frame_count(&"anim_0") == 2 and not sprite.silhouette
 	sprite.free()
+	return _done(dir, ok)
+
+
+func _write_map(folder: String, id: String, file: String, image: Image) -> void:
+	image.save_png(ArtPacks.packs_dir.path_join(folder).path_join("species").path_join(id).path_join(file))
+
+
+func test_relief_and_glow_come_with_the_art() -> bool:
+	var dir := _fresh("maps")
+	_write_manifest("a", ["mon"])
+	_write_art("a", "mon", 2, 4, Color.RED)
+	var packs := ArtPacks.new()
+	packs.scan()
+	var plain := packs.from_packs("mon")
+	var plain_textures: ArtPacks.Textures = plain["textures"]
+	var ok: bool = plain_textures.relief == null and plain_textures.glow == null and packs.problems.is_empty()
+	_write_map("a", "mon", "normal.png", _sheet(2, 4, Color(0.5, 0.5, 1.0)))
+	_write_map("a", "mon", "emissive.png", _sheet(2, 4, Color.GREEN))
+	var art := packs.from_packs("mon")
+	var textures: ArtPacks.Textures = art["textures"]
+	ok = ok and textures.relief != null and textures.glow != null and packs.problems.is_empty()
+	ok = ok and packs.from_packs("mon")["textures"] == textures and ArtPacks.new().packs.is_empty()
+	var others := ArtPacks.new()  # the hunt's
+	others.scan()
+	ok = ok and others.from_packs("mon")["textures"] == textures  # one set for all the sprites of the species
+	var without := packs.from_packs("mon", false)  # a menu's picture does not need them
+	ok = ok and without.has("image") and not without.has("textures")
+	var sprite := DigimonSprite.new()
+	sprite.show_art(art)
+	var material := sprite.material_override as ShaderMaterial
+	ok = ok and material != null and material.get_shader_parameter("relief") is Texture2D \
+			and material.get_shader_parameter("glow") is Texture2D
+	sprite.show_art(plain)
+	ok = ok and sprite.material_override == null
+	sprite.show_art(art)
+	sprite.show_silhouette()
+	ok = ok and sprite.material_override == null
+	var weak: WeakRef = weakref(textures)
+	sprite.show_art(art)
+	art.clear()
+	textures = null
+	ok = ok and weak.get_ref() != null
+	sprite.show_silhouette()
+	ok = ok and weak.get_ref() == null  # nobody shows it: the memory goes
+	sprite.free()
+	return _done(dir, ok)
+
+
+## The three pictures together take no more than one albedo.png may.
+func test_maps_have_no_room_beside_a_large_sheet() -> bool:
+	var dir := _fresh("large_maps")
+	_write_manifest("a", ["mon"])
+	_write_art("a", "mon", 2, 1, Color.RED)
+	var large := Image.create_empty(8192, 4096, false, Image.FORMAT_L8)
+	for file in ["albedo.png", "normal.png", "emissive.png"]:
+		_write_map("a", "mon", file, large)
+	var packs := ArtPacks.new()
+	packs.scan()
+	var textures: ArtPacks.Textures = packs.from_packs("mon")["textures"]
+	var ok: bool = textures.sheet != null and textures.relief != null and textures.glow == null
+	ok = ok and Array(packs.problems) == ["a: mon: emissive.png: too large beside the others"]
+	if not ok:
+		push_error("packs: %s" % [packs.problems])
+	return _done(dir, ok)
+
+
+## A picture saved as greys is the same as in colours.
+func test_a_grey_map_is_read_in_colours() -> bool:
+	var dir := _fresh("grey_maps")
+	_write_manifest("a", ["mon"])
+	_write_art("a", "mon", 2, 4, Color.RED)
+	var grey := _sheet(2, 4, Color(0.5, 0.5, 0.5))
+	grey.convert(Image.FORMAT_L8)
+	_write_map("a", "mon", "emissive.png", grey)
+	_write_map("a", "mon", "albedo.png", grey)
+	var packs := ArtPacks.new()
+	packs.scan()
+	var textures: ArtPacks.Textures = packs.from_packs("mon")["textures"]
+	var ok := textures.glow.get_image().get_format() == Image.FORMAT_RGBA8 and textures.sheet.get_image().get_format() == Image.FORMAT_RGBA8
+	return _done(dir, ok)
+
+
+## A map that is wrong is left out, and told; the art stays.
+func test_a_wrong_map_does_not_take_the_art_away() -> bool:
+	var dir := _fresh("wrong_maps")
+	_write_manifest("a", ["mon"])
+	_write_art("a", "mon", 2, 4, Color.RED)
+	_write_map("a", "mon", "normal.png", _sheet(1, 4, Color(0.5, 0.5, 1.0)))
+	_write_text(ArtPacks.packs_dir.path_join("a/species/mon/emissive.png"), "not a picture")
+	var packs := ArtPacks.new()
+	packs.scan()
+	packs.from_packs("mon")
+	var textures: ArtPacks.Textures = packs.from_packs("mon")["textures"]  # again: told once
+	var ok: bool = textures.sheet != null and textures.relief == null and textures.glow == null
+	ok = ok and Array(packs.problems) == ["a: mon: normal.png: not the size of albedo.png", "a: mon: emissive.png is not a PNG"]
+	if not ok:
+		push_error("packs: %s" % [packs.problems])
 	return _done(dir, ok)
 
 

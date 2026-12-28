@@ -176,7 +176,7 @@ func _icon(id: String, sprite_base: String) -> Texture2D:
 	if _art == null:
 		_art = ArtPacks.new()
 		_art.scan()
-	var art := _art.from_packs(id)
+	var art := _art.from_packs(id, false)
 	if art.is_empty() and not sprite_base.is_empty():
 		art = ArtPacks.from_cache(sprite_base, RomCache.cache_dir)
 	if art.is_empty() or art.has("error"):

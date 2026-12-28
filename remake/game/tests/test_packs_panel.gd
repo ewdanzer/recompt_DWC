@@ -99,12 +99,14 @@ func test_a_zip_is_installed() -> bool:
 	var png := _help._sheet(2, 1, Color.RED).save_png_to_buffer()
 	var anim := _help._anim_text(2, 1).to_utf8_buffer()
 	var inside := {"soft/pack.json": _manifest("botamon"), "soft/species/botamon/albedo.png": png,
-		"soft/species/botamon/anim.json": anim, "soft/run.gd": png, "../out.txt": png, "__MACOSX/soft/._pack.json": png}
+		"soft/species/botamon/anim.json": anim, "soft/species/botamon/normal.png": png, "soft/species/botamon/other.png": png, "soft/run.gd": png, "../out.txt": png, "__MACOSX/soft/._pack.json": png}
 	var ok := _check(ArtPacks.install(_zip(dir, "x.zip", inside)) == "", "folder")
 	var packs := _scanned()
 	ok = _check(_folders(packs) == ["soft"] and packs.from_packs("botamon").get("source") == "pack", packs.problems) and ok
 	ok = _check(not FileAccess.file_exists(ArtPacks.packs_dir.path_join("soft/run.gd")) and
+			not FileAccess.file_exists(ArtPacks.packs_dir.path_join("soft/species/botamon/other.png")) and
 			not FileAccess.file_exists(dir.path_join("out.txt")), "only what it lists") and ok
+	ok = _check((packs.from_packs("botamon")["textures"] as ArtPacks.Textures).relief != null, "with its relief") and ok
 	ok = _check(ArtPacks.install(_zip(dir, "x.zip", inside)) == "exists", "again") and ok
 	ok = _check(ArtPacks.install(_zip(dir, "..my pack.zip", _whole("koromon"))) == "", "root") and ok
 	ok = _check(_folders(_scanned()) == ["my pack", "soft"], _folders(_scanned())) and ok
@@ -172,6 +174,23 @@ func _keep(path: String, bytes: PackedByteArray) -> String:
 ## Where the directory of a .zip made here (no comment) begins.
 func _directory(zip: PackedByteArray) -> int:
 	return zip.decode_u32(zip.size() - 6)
+
+
+## The relief and the glow are extras: a wrong one stays behind, and the pack comes.
+func test_a_zip_with_a_wrong_map() -> bool:
+	var dir := _help._fresh("menu_wrong_map")
+	var files := _whole("botamon")
+	files["species/botamon/normal.png"] = PackedByteArray()
+	var ok := _check(ArtPacks.install(_zip(dir, "empty.zip", files)) == "", "empty")
+	ok = _check(not FileAccess.file_exists(ArtPacks.packs_dir.path_join("empty/species/botamon/normal.png")), "left behind") and ok
+	files["species/botamon/normal.png"] = files["species/botamon/albedo.png"]
+	files["species/botamon/emissive.png"] = Crypto.new().generate_random_bytes(500)
+	var zip := _bytes(_zip(dir, "torn.zip", files))
+	var name_at := zip.hex_encode().find("species/botamon/emissive.png".to_utf8_buffer().hex_encode()) / 2
+	zip[name_at + 28 + 40] ^= 0xFF  # inside its data: the sum of the file is not right any more
+	var why := ArtPacks.install(_keep(dir.path_join("torn.zip"), zip))
+	ok = _check(why == "" and FileAccess.file_exists(ArtPacks.packs_dir.path_join("torn/species/botamon/normal.png")), why) and ok
+	return _help._done(dir, ok)
 
 
 ## Its directory says one size to who checks and another to who unpacks: data before the .zip, and two directories.

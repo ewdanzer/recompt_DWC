@@ -11,7 +11,7 @@ Item 3 da fila pós-fatia de `docs/plano-remake-hd2d.md`. O formato, para quem f
 | `remake/gdext/pack_reader.{hpp,cpp}` | `PackReader`: as mesmas leituras para o GDScript, a partir dos bytes do arquivo, devolvendo inteiros |
 | `remake/game/scripts/art_packs.gd` | `ArtPacks`: varre `user://packs/`, escolhe a arte (pacote → ampliação local → original) e guarda os problemas |
 | `remake/game/scripts/digimon_sprite.gd` | `show_art` monta os quadros de qualquer fonte; `source` diz de onde vieram |
-| `remake/game/scripts/farm_director.gd` | Desenha o Digimon pela escolha do `ArtPacks`; avisa na linha da fazenda quando um pacote é ignorado |
+| `remake/game/scripts/farm_director.gd` | Desenha o Digimon pela escolha do `ArtPacks`; avisa na linha da fazenda quando um pacote tem problema |
 
 - O `anim.json` do cache da ROM passa pelas mesmas verificações que o de um pacote. Os 224 conjuntos de sprites da
   ROM passam: origens entre −21 e 77, durações entre 1 e 125, pelo menos uma animação com quadros em todos. A maior
@@ -47,15 +47,13 @@ Item 3 da fila pós-fatia de `docs/plano-remake-hd2d.md`. O formato, para quem f
 - O jogo lê pacotes só de pastas; o menu (docs/desenho-remake-menu-pacotes.md) instala um `.zip` numa pasta e guarda a ordem e os
   desligados em `packs/.packs.json`.
 - O `pack.json` não aceita campos fora da lista; um campo novo virá com o formato 2.
-- `normal.png` e `emissive.png` ficam reservados: o `AnimatedSprite3D` não usa mapa de normais, e relevo e brilho
-  precisam de shader próprio.
+- Relevo e brilho: ver a seção no fim.
 - Os pacotes são lidos uma vez, quando a fazenda desenha o primeiro Digimon; a arte de cada espécie, quando ela
   aparece.
 
 ## Fica para depois
 
 - Ferramentas para criar pacotes em `remake/packs/tools/`, como um verificador de pacote fora do jogo.
-- Relevo e brilho dos pacotes.
 - Remover um pacote pelo jogo, e ver a arte antes de ligar.
 - Pacotes no navegador: a versão web do remake ainda não existe.
 
@@ -69,3 +67,14 @@ tamanho e no mesmo lugar:
    `anim.json` com `"scale_hd": 1`.
 3. Abrir `build/godot/godot --path remake/game`: o Botamon aparece com os pixels originais, sem a ampliação.
 4. Apagar a pasta `teste` depois: ela tem arte da ROM.
+
+## Relevo e brilho
+
+`normal.png` e `emissive.png` (regras em `remake/packs/README.md`) são lidos por `ArtPacks.load_maps`. Só a arte que os traz usa o
+shader `remake/game/shaders/digimon_relief.gdshader`; as outras seguem com o material do próprio sprite. O shader repete esse
+material (giro para a câmera, corte pelo alfa, cor do `modulate`, sombra) e vira o relevo quando o sprite é espelhado, o que ele
+descobre pela direção do UV na tela. Os sprites de uma mesma espécie dividem as texturas do pacote (`ArtPacks.Textures`), que são
+soltas quando ninguém mais as mostra; as da ROM ainda são uma por sprite.
+
+`ctest --preset dev -R remake_relief` desenha e compara: relevo neutro igual ao sprite sem mapa, luz do lado certo também com o
+sprite virado, brilho no escuro. Nenhum pacote de verdade com relevo foi testado, só arte feita por código.

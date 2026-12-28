@@ -5,6 +5,7 @@ extends AnimatedSprite3D
 ## aligned on their anchor) stands on the node's origin.
 
 const TEXELS_PER_METER := 32.0
+const RELIEF := preload("res://shaders/digimon_relief.gdshader")
 
 var sprite_base := ""  ## the ROM cache's sprite set shown by load_species; "" otherwise
 ## Where the frames came from: "pack", "upscaled" (the local upscale), "original", "silhouette", or "" before any.
@@ -14,6 +15,7 @@ var silhouette := false
 ## The battle's poses ("idle", "walk", "attack", "special", "hurt", "down", "win") -> animation name, from anim.json's
 ## "battle" (docs/rom-facts.md, "Sprites dos Digimon", "Na luta"); empty when the art has none.
 var poses := {}
+var _textures: ArtPacks.Textures  ## kept, so that the others of the species share it
 
 
 func _init() -> void:
@@ -38,11 +40,15 @@ func load_species(base: String, hd: bool = true) -> bool:
 	return true
 
 
-## Shows art that ArtPacks chose and checked ({"image", "anim", "source"}): one animation per entry of anim.json,
+## Shows art that ArtPacks chose and checked ({"image" or "textures", "anim", "source"}): one animation per entry of anim.json,
 ## named anim_0, anim_1...; one texel of the original stays 1/32 m whatever the image's scale.
 func show_art(art: Dictionary) -> void:
 	var anim: Dictionary = art["anim"]
-	var sheet := ImageTexture.create_from_image(art["image"])
+	var textures: ArtPacks.Textures = art.get("textures")
+	if textures == null:
+		textures = ArtPacks.Textures.new()
+		textures.sheet = ImageTexture.create_from_image(art["image"])
+	var sheet := textures.sheet
 	var scale := int(anim["scale"])
 	var cells: Array = anim["cells"]
 
@@ -56,14 +62,14 @@ func show_art(art: Dictionary) -> void:
 		right = maxi(right, int(c["w"]) - int(c["origin_x"]))
 		top = maxi(top, int(c["origin_y"]))
 		bottom = maxi(bottom, int(c["h"]) - int(c["origin_y"]))
-	var textures: Array[AtlasTexture] = []
+	var regions: Array[AtlasTexture] = []
 	for c in cells:
 		var atlas := AtlasTexture.new()
 		atlas.atlas = sheet
 		atlas.region = Rect2(int(c["x"]) * scale, int(c["y"]) * scale, int(c["w"]) * scale, int(c["h"]) * scale)
 		atlas.margin = Rect2((left - int(c["origin_x"])) * scale, (top - int(c["origin_y"])) * scale,
 				(left + right - int(c["w"])) * scale, (top + bottom - int(c["h"])) * scale)
-		textures.append(atlas)
+		regions.append(atlas)
 
 	var frames := SpriteFrames.new()
 	var animations: Array = anim["animations"]
@@ -73,11 +79,22 @@ func show_art(art: Dictionary) -> void:
 		frames.set_animation_speed(name, 60.0)
 		frames.set_animation_loop(name, true)
 		for f in animations[i]["frames"]:
-			frames.add_frame(name, textures[int(f["cell"])], maxf(1.0, float(f["duration"])))
+			frames.add_frame(name, regions[int(f["cell"])], maxf(1.0, float(f["duration"])))
 	if frames.has_animation(&"default") and animations.size() > 0:
 		frames.remove_animation(&"default")
 
 	sprite_frames = frames
+	material_override = null
+	_textures = textures
+	if textures.relief != null or textures.glow != null:
+		var material := ShaderMaterial.new()
+		material.shader = RELIEF
+		material.set_shader_parameter("sheet", sheet)
+		if textures.relief != null:
+			material.set_shader_parameter("relief", textures.relief)
+		if textures.glow != null:
+			material.set_shader_parameter("glow", textures.glow)
+		material_override = material
 	pixel_size = 1.0 / TEXELS_PER_METER / scale
 	offset = Vector2(-left * scale, 0)
 	sprite_base = ""
@@ -109,6 +126,8 @@ func show_silhouette() -> void:
 	if frames.has_animation(&"default"):
 		frames.remove_animation(&"default")
 	sprite_frames = frames
+	material_override = null
+	_textures = null
 	pixel_size = 1.0 / TEXELS_PER_METER
 	offset = Vector2(-image.get_width() / 2.0, 0)
 	sprite_base = ""

@@ -13,10 +13,23 @@ const MAX_TEXT_BYTES := 1 << 20  ## pack.json and anim.json (the core's kMaxPack
 const MAX_IMAGE_BYTES := 64 << 20  ## an albedo.png or sheet file
 const MAX_SONG_BYTES := 64 << 20  ## a song's .ogg
 
+const MAPS: Array[String] = ["normal", "emissive"]  ## the .png a species' folder may have besides its albedo
+
+const MAX_ART_PIXELS := 8192 * 8192  ## albedo, relief and glow together: what an albedo alone may have
 const MAX_PACK_BYTES := 1 << 30  ## all the files of a pack in a .zip
 ## In packs_dir: {"order": folders, "off": folders}. A folder it does not name is on, after the others, by name.
 const ORDER_FILE := ".packs.json"
 const _INSTALLING := ".installing"
+
+## A species' pictures on the GPU, while a sprite shows them.
+class Textures extends RefCounted:
+	var sheet: ImageTexture
+	var relief: ImageTexture  ## null without one
+	var glow: ImageTexture
+	var anim: Dictionary
+
+
+static var _shared := {}  ## _version of a species' folder -> WeakRef of its Textures
 
 ## Every folder of packs_dir, in the player's order: what `packs` has of it, or its "error"; "folder" and "on".
 var found: Array[Dictionary] = []
@@ -109,7 +122,7 @@ static func _write(path: String, bytes: PackedByteArray) -> bool:
 
 
 ## Installs the pack in the .zip at `path`, before the others: its pack.json, at the root or in one folder, and only the
-## files that it lists. "" when done, else why not: "not_pack", "broken" (its pack.json), "incomplete" (a file
+## files that it lists and its species' relief and glow. "" when done, else why not: "not_pack", "broken" (its pack.json), "incomplete" (a file
 ## it lists is missing or damaged), "large", "exists" or "disk". `installed` is its folder then.
 static var installed := ""
 
@@ -134,9 +147,16 @@ static func install(path: String) -> String:
 	if manifest.has("error"):
 		return "broken"
 	var limits := {"pack.json": MAX_TEXT_BYTES}
+	var extras := []  # one that is wrong stays behind
 	for id: String in manifest["species"]:
 		limits["species/%s/albedo.png" % id] = MAX_IMAGE_BYTES
 		limits["species/%s/anim.json" % id] = MAX_TEXT_BYTES
+		for map in MAPS:
+			var file := "species/%s/%s.png" % [id, map]
+			var size: int = sizes.get(root.path_join(file), 0)
+			if size > 0 and size <= MAX_IMAGE_BYTES:
+				limits[file] = MAX_IMAGE_BYTES
+				extras.append(file)
 	for id: String in manifest["music"]:
 		limits["music/%s.ogg" % id] = MAX_SONG_BYTES
 	var total := 0
@@ -152,6 +172,8 @@ static func install(path: String) -> String:
 	for file: String in limits:
 		var bytes := zip.read_file(root.path_join(file))
 		var whole: bool = bytes.size() == sizes[root.path_join(file)] and not bytes.is_empty()
+		if not whole and extras.has(file):
+			continue
 		if not whole or not _write(work.path_join(file), bytes):
 			_remove_work(work)
 			return "disk" if whole else "incomplete"
@@ -219,21 +241,51 @@ static func zip_sizes(path: String) -> Dictionary:
 
 ## A species' art from the packs: {"source": "pack", "pack": its name, "folder", "image": Image, "anim"}, or {} when
 ## no pack has art for it that passes the checks. A pack whose files for it fail adds a line to `problems`, and the
-## next pack is tried.
-func from_packs(species_id: String) -> Dictionary:
+## next pack is tried. With `maps`, for a sprite: instead of "image", "textures", with the relief and the glow that the pack
+## has, the same for every sprite that shows the species.
+func from_packs(species_id: String, maps := true) -> Dictionary:
 	for pack in packs:
 		if not (pack["species"] as PackedStringArray).has(species_id):
 			continue
 		var dir := packs_dir.path_join(pack["folder"]).path_join("species").path_join(species_id)
+		var key := _version(dir) if maps else ""
+		var known: Textures = null
+		if maps and _shared.has(key):
+			known = (_shared[key] as WeakRef).get_ref()
+		if known != null:
+			return {"source": "pack", "pack": pack["name"], "folder": pack["folder"], "textures": known, "anim": known.anim}
 		var art := load_sheet(dir.path_join("albedo.png"), dir.path_join("anim.json"), false)
 		if art.has("error"):
 			problems.append("%s: %s: %s" % [pack["folder"], species_id, art["error"]])
 			continue
+		if maps:
+			var textures := Textures.new()
+			textures.sheet = ImageTexture.create_from_image(art["image"])
+			textures.anim = art["anim"]
+			art.erase("image")
+			for why in load_maps(textures, dir):
+				var line := "%s: %s: %s" % [pack["folder"], species_id, why]
+				if not problems.has(line):
+					problems.append(line)
+			art["textures"] = textures
+			for old: String in _shared.keys():
+				if (_shared[old] as WeakRef).get_ref() == null:
+					_shared.erase(old)
+			_shared[key] = weakref(textures)
 		art["source"] = "pack"
 		art["pack"] = pack["name"]
 		art["folder"] = pack["folder"]
 		return art
 	return {}
+
+
+## The files of a species' folder as they are now: one that changes is read again.
+static func _version(dir: String) -> String:
+	var out := dir
+	for file: String in ["albedo.png", "anim.json", "normal.png", "emissive.png"]:
+		var path := dir.path_join(file)
+		out += "|%d" % (FileAccess.get_modified_time(path) if FileAccess.file_exists(path) else 0)
+	return out
 
 
 ## The folders of the packs that have the song `id`.
@@ -289,7 +341,7 @@ func choose(species_id: String, sprite_base: String, cache_dir: String) -> Dicti
 ## first_frame for a menu with many of them: a texture of its cell alone (not the whole sheet), and of the ROM's art the
 ## original sheet, which is quick to read.
 func portrait(species_id: String, sprite_base: String, cache_dir: String) -> Texture2D:
-	var found := from_packs(species_id)
+	var found := from_packs(species_id, false)
 	if found.is_empty() and not sprite_base.is_empty():
 		var dir := cache_dir.path_join("sprites").path_join(sprite_base)
 		found = load_sheet(dir.path_join("sheet.png"), dir.path_join("anim.json"), true)
@@ -305,7 +357,7 @@ func portrait(species_id: String, sprite_base: String, cache_dir: String) -> Tex
 ## The first cell of the species' art from a pack or the ROM cache (never extracted here), for a portrait in a menu;
 ## null without one.
 func first_frame(species_id: String, sprite_base: String, cache_dir: String) -> Texture2D:
-	var found := from_packs(species_id)
+	var found := from_packs(species_id, false)
 	if found.is_empty() and not sprite_base.is_empty():
 		found = from_cache(sprite_base, cache_dir)
 	if found.is_empty() or found.has("error"):
@@ -343,7 +395,42 @@ static func load_sheet(image_path: String, anim_path: String, original: bool) ->
 	var image := Image.new()
 	if image.load_png_from_buffer(bytes) != OK or image.get_size() != size:
 		return {"error": image_name + " does not decode"}
+	image.convert(Image.FORMAT_RGBA8)  # greys would not be read as sRGB
 	return {"image": image, "anim": anim}
+
+
+## Adds to `textures` the relief ("normal") and the glow ("emissive") in `dir`, each when its file is there. One that is
+## wrong is left out, and why is told: the art is good without it.
+static func load_maps(textures: Textures, dir: String) -> PackedStringArray:
+	var wrong := PackedStringArray()
+	var room := MAX_ART_PIXELS - textures.sheet.get_width() * textures.sheet.get_height()
+	for map in MAPS:
+		var file := map + ".png"
+		if not FileAccess.file_exists(dir.path_join(file)):
+			continue
+		var read := _read(dir.path_join(file), MAX_IMAGE_BYTES)
+		if read.has("error"):
+			wrong.append("%s: %s" % [file, read["error"]])
+			continue
+		var bytes: PackedByteArray = read["bytes"]
+		var size := PackReader.png_size(bytes.slice(0, 24))
+		var image := Image.new()
+		if size == Vector2i.ZERO:
+			wrong.append(file + " is not a PNG")
+		elif size != Vector2i(textures.sheet.get_size()):
+			wrong.append(file + ": not the size of albedo.png")
+		elif size.x * size.y > room:
+			wrong.append(file + ": too large beside the others")
+		elif image.load_png_from_buffer(bytes) != OK or image.get_size() != size:
+			wrong.append(file + " does not decode")
+		else:
+			room -= size.x * size.y
+			image.convert(Image.FORMAT_RGBA8)  # greys would not be read as sRGB
+			if map == "normal":
+				textures.relief = ImageTexture.create_from_image(image)
+			else:
+				textures.glow = ImageTexture.create_from_image(image)
+	return wrong
 
 
 ## A file's bytes, {"bytes"}, or {"error"} when it is missing or larger than `limit`.

@@ -344,7 +344,7 @@ func _extract_missing(entries: Array) -> void:
 	var bases := PackedStringArray()
 	for e: Dictionary in entries:
 		var base := String(e.get("sprite_base", ""))
-		if base.is_empty() or bases.has(base) or not director.art_packs().from_packs(String(e.get("species", ""))).is_empty():
+		if base.is_empty() or bases.has(base) or not director.art_packs().from_packs(String(e.get("species", "")), false).is_empty():
 			continue
 		bases.append(base)
 	if not bases.is_empty() and not RomCache.has_all(bases) and RomCache.can_extract():

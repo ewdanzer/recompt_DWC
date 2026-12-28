@@ -637,6 +637,12 @@ if(YDIE_BUILD_TESTS AND DWC_GODOT)
     set_tests_properties(remake_sound_acceptance PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 240
                          RUN_SERIAL ON SKIP_RETURN_CODE 77 LABELS display ENVIRONMENT "${DWC_REMAKE_ENV}")
   endif()
+  # The relief and the glow of a pack's art, drawn.
+  add_test(NAME remake_relief
+           COMMAND "${DWC_GODOT}" --audio-driver Dummy --path "${DWC_REMAKE_PROJECT}" --resolution 640x360
+                   -s res://tests/launch.gd -- --script res://tests/relief.gd)
+  set_tests_properties(remake_relief PROPERTIES FIXTURES_REQUIRED remake_godot_project TIMEOUT 120 RUN_SERIAL ON
+                       LABELS display)
   # Frame times on this machine's GPU (60 fps budget); run alone (RUN_SERIAL), it measures the machine.
   add_test(NAME remake_perf
            COMMAND "${DWC_GODOT}" --audio-driver Dummy --path "${DWC_REMAKE_PROJECT}" --resolution 1920x1080

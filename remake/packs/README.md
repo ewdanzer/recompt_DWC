@@ -8,7 +8,7 @@ no git.
 
 No título, *Opções → Pacotes de arte*: **Instalar .zip** (ou arraste o `.zip` para a janela), ligar e desligar com Confirmar, e
 mudar a ordem com esquerda e direita. Vale o de cima. O `.zip` tem o `pack.json` na raiz ou dentro de uma única pasta; dele só
-saem o `pack.json` e os arquivos que ele lista. Para remover um pacote, apague a pasta dele.
+saem o `pack.json`, os arquivos que ele lista e o relevo e o brilho dessas espécies. Para remover um pacote, apague a pasta dele.
 
 ## Onde ficam
 
@@ -30,11 +30,21 @@ meu_pacote/
   pack.json
   species/<id>/albedo.png     a folha com as células da espécie
   species/<id>/anim.json      onde estão as células e como elas se animam
+  species/<id>/normal.png     opcional: o relevo, para a luz modelar o sprite
+  species/<id>/emissive.png   opcional: o que brilha no escuro
   music/<ID>.ogg              uma música, no lugar da original
 ```
 
-Os nomes `normal.png` e `emissive.png` em `species/<id>/` estão reservados para relevo e brilho, que ainda não são
-lidos.
+## Relevo e brilho
+
+Os dois são opcionais, cada um por si, e não entram no `pack.json`: basta o arquivo estar na pasta da espécie. Têm o mesmo
+tamanho em pixels do `albedo.png` e as células nos mesmos lugares.
+
+- **`normal.png`**: um mapa de normais na convenção do Godot (OpenGL, Y para cima): vermelho para a direita da folha, verde para
+  cima, azul para a frente. Onde não há relevo, a cor é `(128, 128, 255)`. Quando o Digimon se vira, o jogo vira o relevo junto.
+- **`emissive.png`**: a luz própria de cada ponto, somada à do lugar. Preto não brilha, nem o que é transparente.
+
+Valem na fazenda, na luta e na caça; os retratos dos menus mostram só o `albedo.png`.
 
 ## `pack.json`
 
@@ -116,10 +126,13 @@ Um pacote vem de terceiros. O jogo lê dele só PNG, JSON e Ogg, e nada num paco
   O tamanho é lido do cabeçalho do PNG, antes de decodificar a imagem;
 - uma música que falta, passa de 64 MiB ou não é Ogg Vorbis;
 - um `albedo.png` que não é PNG ou que não decodifica;
-- uma célula que sai da imagem, um quadro que aponta para uma célula que não existe, uma animação sem quadros.
+- uma célula que sai da imagem, um quadro que aponta para uma célula que não existe, uma animação sem quadros;
+- um `normal.png` ou `emissive.png` que não é PNG, passa de 64 MiB, não tem o tamanho do `albedo.png` ou, somado aos outros da
+  espécie, passa de 8192 × 8192 pixels (três de 4096 × 4096 cabem): só ele fica de fora, e a
+  arte aparece sem ele.
 
-Um pacote recusado, ou a arte recusada de uma espécie, aparece na linha de avisos da fazenda ("Pacote de arte
-ignorado: …") e no registro. O jogo passa para a fonte seguinte da lista acima.
+Um pacote recusado, ou a arte recusada de uma espécie, aparece na linha de avisos da fazenda ("Problema num
+pacote de arte: …") e no registro. O jogo passa para a fonte seguinte da lista acima.
 
 ## Digimon que a ROM não tem
 

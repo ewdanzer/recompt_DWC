@@ -862,4 +862,5 @@ O foco começa no botão Fechar.
      por percorrer;
    - o Database diz em que portões da caça cada espécie vista vive (feito: docs/notes/database.md);
    - pausar cada máquina da fazenda (feito: docs/notes/rotina.md);
+   - relevo e brilho na arte dos pacotes (feito: docs/notes/pacotes.md);
    - Windows, e a web se o M0 aprovar.
