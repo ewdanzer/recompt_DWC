@@ -366,6 +366,38 @@ func test_a_wrong_map_does_not_take_the_art_away() -> bool:
 	return _done(dir, ok)
 
 
+## For who makes a pack: all that is wrong with it at once, as the game would read it, and what it would never read.
+func test_check_tells_all_that_is_wrong() -> bool:
+	var dir := _fresh("check")
+	_write_manifest("a", ["mon", "gone"])
+	_write_art("a", "mon", 2, 4, Color.RED)
+	var good := ArtPacks.packs_dir.path_join("a")
+	var ok := Array(ArtPacks.check(good)["errors"]) == ["species/gone: anim.json: missing"]
+	_write_manifest("a", ["mon"])
+	var title: GDScript = load("res://scripts/title.gd")
+	ok = ok and title._check_pack(good) == 0 and title._check_pack(dir) == 1  # the exit code of --check-pack
+	var said := ArtPacks.check(good, PackedStringArray(["mon"]))
+	ok = ok and said["errors"].is_empty() and said["notes"].is_empty()
+	_write_art("a", "extra", 1, 1, Color.RED)
+	_write_map("a", "mon", "Normal.png", _sheet(2, 4, Color.RED))
+	_write_map("a", "mon", "emissive.png", _sheet(1, 1, Color.RED))
+	_write_text(good.path_join("music/SEQ_X.ogg"), "not a song")
+	said = ArtPacks.check(good, PackedStringArray(["koromon"]))
+	ok = ok and Array(said["errors"]) == ["species/mon: emissive.png: not the size of albedo.png"]
+	ok = ok and Array(said["notes"]) == ["music/SEQ_X.ogg: not read (pack.json does not list it)",
+		"species/extra: not read (pack.json does not list it)", "species/mon/Normal.png: not read",
+		"species/mon: the game has no species with this ID"]
+	if not ok:
+		push_error("packs: %s" % [said])
+	_write_text(good.path_join("pack.json"), '{"format": 1, "name": "A", "version": "1", "author": "T", "license": "X", "music": ["SEQ_X"]}')
+	said = ArtPacks.check(good)
+	ok = ok and Array(said["errors"]) == ["music/SEQ_X.ogg: not an Ogg Vorbis file"]
+	_write_text(good.path_join("pack.json"), "{")
+	ok = ok and ArtPacks.check(good)["errors"].size() == 1 and String(ArtPacks.check(good)["errors"][0]).begins_with("pack.json: ")
+	ok = ok and Array(ArtPacks.check(dir.path_join("nowhere"))["errors"]) == ["pack.json: missing"]
+	return _done(dir, ok)
+
+
 func _director() -> FarmDirector:
 	var director := FarmDirector.new()
 	director.digimon = DigimonSprite.new()

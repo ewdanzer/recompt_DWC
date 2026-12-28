@@ -53,7 +53,8 @@ Item 3 da fila pós-fatia de `docs/plano-remake-hd2d.md`. O formato, para quem f
 
 ## Fica para depois
 
-- Ferramentas para criar pacotes em `remake/packs/tools/`, como um verificador de pacote fora do jogo.
+- Ferramentas para criar pacotes em `remake/packs/tools/`. O verificador já existe: `--check-pack` (`ArtPacks.check`; regras em
+  `remake/packs/README.md`).
 - Remover um pacote pelo jogo, e ver a arte antes de ligar.
 - Pacotes no navegador: a versão web do remake ainda não existe.
 

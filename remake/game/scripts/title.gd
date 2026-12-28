@@ -7,7 +7,8 @@ extends Control
 ## saved, Load any, and New game asks where once there is one. In the browser there is no Quit. Options opens over it.
 ## Continue and New game ask for the ROM first (RomPanel) when the farm could not start on the original's data.
 ## User arguments: --save-dir DIR (the save's folder instead of user://save, for the tests), --rom FILE (the ROM, without
-## asking), --play (straight to the last save's farm, or to a new game).
+## asking), --play (straight to the last save's farm, or to a new game), --check-pack DIR (tells what is wrong with the art
+## pack in the folder and ends, with exit code 1 when something is).
 
 ## Emitted when Continue or New game leads to the farm (before the scene changes).
 signal farm_requested
@@ -51,6 +52,10 @@ var _on_language := false  ## opens on the options' language, just changed
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
+	var pack_at := args.find("--check-pack")
+	if pack_at >= 0 and open_farm:
+		get_tree().quit(_check_pack(args[pack_at + 1] if pack_at + 1 < args.size() else ""))
+		return
 	var at := args.find("--save-dir")
 	if at >= 0 and at + 1 < args.size():
 		save_dir = args[at + 1]
@@ -101,6 +106,26 @@ func _ready() -> void:
 		_open_farm.call_deferred(rom)
 	elif not rom.is_empty() and open_farm and _to_extract():
 		_rom.open(rom)
+
+
+## What ArtPacks.check says of the pack in `dir`, for the terminal; the exit code. The species are known after the ROM was
+## read once.
+static func _check_pack(dir: String) -> int:
+	var known := PackedStringArray()
+	var layer := RomCache.layer_path("species.json")
+	var species: Variant = JSON.parse_string(FileAccess.get_file_as_string(layer)) if FileAccess.file_exists(layer) else null
+	if species is Dictionary:
+		for s: Dictionary in species.get("species", []):
+			known.append(String(s.get("id", "")))
+	var said := ArtPacks.check(RomCache.absolute(dir), known)
+	for line: String in said["errors"]:
+		print("ERROR ", line)
+	for line: String in said["notes"]:
+		print("note  ", line)
+	if known.is_empty():
+		print("note  the species' IDs were not checked: open the game once with the ROM")
+	print("The pack has errors." if not said["errors"].is_empty() else "The pack is good.")
+	return 0 if said["errors"].is_empty() else 1
 
 
 ## Reads the save again (peek: nothing is copied or changed) and lays the screen out for it.

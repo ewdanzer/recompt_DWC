@@ -134,6 +134,20 @@ Um pacote vem de terceiros. O jogo lê dele só PNG, JSON e Ogg, e nada num paco
 Um pacote recusado, ou a arte recusada de uma espécie, aparece na linha de avisos da fazenda ("Problema num
 pacote de arte: …") e no registro. O jogo passa para a fonte seguinte da lista acima.
 
+## Conferir um pacote
+
+Para quem faz pacotes: o jogo confere a pasta de um pacote no terminal, com as mesmas regras com que o lê, e diz tudo de uma vez.
+
+```bash
+./dwc-remake.x86_64 --headless -- --check-pack meu_pacote
+```
+
+- `ERROR`: o que o jogo recusaria.
+- `note`: o que ele não leria (uma pasta fora do `pack.json`, um arquivo com outro nome) e os IDs que não são de nenhuma espécie
+  do jogo. Os IDs só são conferidos depois que o jogo leu a ROM uma vez.
+
+O código de saída é 0 quando não há erros. A pasta pode estar em qualquer lugar; um `.zip` precisa ser aberto antes.
+
 ## Digimon que a ROM não tem
 
 A espécie entra na camada `remake` (`remake/data/remake/species.json`) sem `sprite_base`, e a arte vem de um pacote

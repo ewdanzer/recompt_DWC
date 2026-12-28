@@ -300,19 +300,72 @@ func music(id: String) -> AudioStreamOggVorbis:
 	for pack in packs:
 		if not (pack["music"] as PackedStringArray).has(id):
 			continue
-		var read := _read(packs_dir.path_join(pack["folder"]).path_join("music").path_join(id + ".ogg"), MAX_SONG_BYTES)
-		var why := String(read.get("error", ""))
-		if why.is_empty():
-			var bytes: PackedByteArray = read["bytes"]
-			var song: AudioStreamOggVorbis = null
-			if bytes.slice(0, 4).get_string_from_ascii() == "OggS":
-				song = AudioStreamOggVorbis.load_from_buffer(bytes)
-			if song != null and song.get_length() > 0.0:
-				song.loop = true
-				return song
-			why = "not an Ogg Vorbis file"
-		problems.append("%s: %s: %s" % [pack["folder"], id, why])
+		var read := _load_song(packs_dir.path_join(pack["folder"]).path_join("music").path_join(id + ".ogg"))
+		if read.has("song"):
+			return read["song"]
+		problems.append("%s: %s: %s" % [pack["folder"], id, read["error"]])
 	return null
+
+
+## A song's file, checked: {"song"}, or {"error"}.
+static func _load_song(path: String) -> Dictionary:
+	var read := _read(path, MAX_SONG_BYTES)
+	if read.has("error"):
+		return read
+	var bytes: PackedByteArray = read["bytes"]
+	var song: AudioStreamOggVorbis = null
+	if bytes.slice(0, 4).get_string_from_ascii() == "OggS":
+		song = AudioStreamOggVorbis.load_from_buffer(bytes)
+	if song == null or song.get_length() <= 0.0:
+		return {"error": "not an Ogg Vorbis file"}
+	song.loop = true
+	return {"song": song}
+
+
+## For who makes the pack in the folder `dir` (Title's --check-pack): {"errors": what the game would refuse, "notes": what
+## it would not read, and, of the `known` species when given, those that are not among them}.
+static func check(dir: String, known := PackedStringArray()) -> Dictionary:
+	var errors := PackedStringArray()
+	var notes := PackedStringArray()
+	var read := _read(dir.path_join("pack.json"), MAX_TEXT_BYTES)
+	var pack := read if read.has("error") else PackReader.read_manifest(read["bytes"])
+	if pack.has("error"):
+		errors.append("pack.json: " + pack["error"])
+		return {"errors": errors, "notes": notes}
+	for id: String in pack["species"]:
+		var name := "species/" + id
+		var art := load_sheet(dir.path_join(name).path_join("albedo.png"), dir.path_join(name).path_join("anim.json"), false)
+		if art.has("error"):
+			errors.append("%s: %s" % [name, art["error"]])
+		else:
+			var textures := Textures.new()
+			textures.sheet = ImageTexture.create_from_image(art["image"])
+			for why in load_maps(textures, dir.path_join(name)):
+				errors.append("%s: %s" % [name, why])
+		if not known.is_empty() and not known.has(id):
+			notes.append(name + ": the game has no species with this ID")
+		for file in _files(dir.path_join(name)):
+			if not file in ["albedo.png", "anim.json"] and not MAPS.has(file.trim_suffix(".png")):
+				notes.append("%s/%s: not read" % [name, file])
+	for id: String in pack["music"]:
+		var song := _load_song(dir.path_join("music").path_join(id + ".ogg"))
+		if song.has("error"):
+			errors.append("music/%s.ogg: %s" % [id, song["error"]])
+	for id in _files(dir.path_join("species")):
+		if not (pack["species"] as PackedStringArray).has(id):
+			notes.append("species/%s: not read (pack.json does not list it)" % id)
+	for file in _files(dir.path_join("music")):
+		if not file.ends_with(".ogg") or not (pack["music"] as PackedStringArray).has(file.trim_suffix(".ogg")):
+			notes.append("music/%s: not read (pack.json does not list it)" % file)
+	notes.sort()
+	return {"errors": errors, "notes": notes}
+
+
+## The names of what is in a folder; none without it.
+static func _files(dir: String) -> PackedStringArray:
+	if not DirAccess.dir_exists_absolute(dir):
+		return PackedStringArray()
+	return DirAccess.get_files_at(dir) + DirAccess.get_directories_at(dir)
 
 
 ## A sprite set's art from the ROM cache in `cache_dir`: the local upscale ("source": "upscaled"), else the original
