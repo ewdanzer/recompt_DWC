@@ -46,7 +46,7 @@ std::vector<SpeciesEntry> read_species(const ntr::Rom& rom);
 // the shop (shop.json) and the species' attribute and families; 8 with the letters (letters.json, titles.json's challenges);
 // 10 with the cages (the right names of the facilities, their capacity and likes, the ranks' cells and the upgrades).
 // RomCache extracts again when the cache has another.
-inline constexpr int kBaseLayerExtractor = 10;
+inline constexpr int kBaseLayerExtractor = 11;
 
 // The base layer (remake/data/schema/species.schema.json): {"layer": "base", "format": 1, "extractor": 2,
 // "species": [{id, index, name, sprite_base, stage, care: {max_satiety}, ..., battle}]}, IDs from

@@ -64,6 +64,7 @@ std::optional<ShopData> ShopData::load(std::string_view base, std::string_view i
         if (r.find("group")->as_int() != 3) continue;
         const json::Value& unlock = *r.find("unlock");
         CageGood c;
+        c.record = number(r, "index");
         c.kind = number(r, "number");
         c.name = r.find("name")->as_string();
         c.unlock = unlock_of(unlock.find("kind")->as_string());
@@ -90,6 +91,7 @@ std::optional<ShopData> ShopData::load(std::string_view base, std::string_view i
             error = where + ".record: no record " + std::to_string(index);
             return std::nullopt;
         }
+        d.record = uint32_t(index);
         d.name = record->find("name")->as_string();
         d.price = number(*record, "price");
         d.start = number(*record, "start");

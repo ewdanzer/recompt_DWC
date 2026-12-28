@@ -121,6 +121,7 @@ func open_kit() -> void:
 		var button := Button.new()
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.set_meta("id", String(item["id"]))
+		RomCache.put_icon(button, _core.item_record(String(item["id"])), 44)
 		button.pressed.connect(toggle_item.bind(String(item["id"])))
 		button.mouse_entered.connect(button.grab_focus)
 		_kit_items.add_child(button)

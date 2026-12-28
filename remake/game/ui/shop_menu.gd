@@ -13,6 +13,7 @@ const TABS := {"care": ["care"], "hunt": ["shots", "bombs", "wires", "baits", "m
 		"farm": ["cages", "cage_upgrades", "routine"]}
 const LEVELLED := ["cage_upgrades", "routine"]  ## shelves of what is bought level by level
 const TOP_CAGE_LEVEL := 2  ## as the core's kTopCageLevel
+const ICON_WIDTH := {"care": 44, "hunt": 44, "upgrades": 84, "farm": 64}
 const RUN_AFTER := 0.4  ## seconds a direction is held before the quantity runs
 const RUN_EVERY := 0.05
 const REFUSALS := {"no_data": "SHOP_NONE", "busy": "HUNT_BUSY", "no_such_item": "SHOP_NONE", "full": "SHOP_FULL",
@@ -22,6 +23,7 @@ const REFUSALS := {"no_data": "SHOP_NONE", "busy": "HUNT_BUSY", "no_such_item": 
 @onready var _money: Label = %Money
 @onready var _tabs: HBoxContainer = %Tabs
 @onready var _goods: VBoxContainer = %Goods
+@onready var _icon: TextureRect = %Icon
 @onready var _name: Label = %Name
 @onready var _held: Label = %Held
 @onready var _description: Label = %Description
@@ -304,6 +306,11 @@ func _read() -> void:
 	_money.text = tr("SHOP_MONEY") % _core.money()
 
 
+## Its record in the original's shop, whose icon it wears; -1 for the machines.
+func _record(g: Dictionary) -> int:
+	return int(g["cage"]["record"]) if g.has("cage") else _core.item_record(String(g["id"]))
+
+
 func _good(id: String) -> Dictionary:
 	for g: Dictionary in _list:
 		if g["id"] == id:
@@ -315,6 +322,7 @@ func _row_button(g: Dictionary) -> Button:
 	var button := Button.new()
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.button_mask = 0  # the mouse chooses by passing over; it buys with Buy
+	RomCache.put_icon(button, _record(g), ICON_WIDTH[_tab])
 	_write_row(button, g)
 	var id := String(g["id"])
 	button.focus_entered.connect(func() -> void: select(id))
@@ -353,6 +361,8 @@ func _show(g: Dictionary) -> void:
 	%Hint.text = Settings.say("HINT_SHOP_MACHINE" if _owned_machine(g) else "HINT_SHOP")
 	for control: Control in [_held, _description, _total, _less, _more]:
 		control.visible = not g.is_empty()
+	_icon.texture = null if g.is_empty() else RomCache.icon(_record(g))
+	_icon.visible = _icon.texture != null
 	if g.is_empty():
 		_quantity = 0
 		_name.text = ""

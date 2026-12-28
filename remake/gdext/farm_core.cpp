@@ -2250,6 +2250,11 @@ godot::Array FarmCore::shop() const {
     return out;
 }
 
+int FarmCore::item_record(const godot::String& id) const {
+    const core::ItemDef* d = shop_data_ ? shop_data_->find(utf8(id)) : nullptr;
+    return d ? int(d->record) : -1;
+}
+
 godot::String FarmCore::buy(const godot::String& id, int quantity) {
     if (!shop_data_ || !started_) return "no_data";
     if (busy()) return "busy";
@@ -2294,6 +2299,7 @@ godot::Dictionary FarmCore::cage_row(const core::FacilityKind* kind, const std::
     one["level"] = owned ? owned->level : 0u;
     one["placed"] = owned && owned->placed;
     one["dirt"] = core::dirt_in(farm_, id);  // the waste and the food gone bad in it
+    one["record"] = good ? int64_t(good->record) : int64_t(-1);
     one["price"] = good ? good->price : 0u;
     one["upgrade"] = good && owned ? core::upgrade_price(*good, owned->level) : 0u;
     const std::optional<uint32_t> rank = owned && growth_ ? core::upgrade_rank(*growth_, owned->level) : std::nullopt;
@@ -2831,6 +2837,7 @@ void FarmCore::_bind_methods() {
     ClassDB::bind_method(D_METHOD("finish_hunt", "hunt", "keep"), &FarmCore::finish_hunt);
     ClassDB::bind_method(D_METHOD("set_shop_json", "path"), &FarmCore::set_shop_json);
     ClassDB::bind_method(D_METHOD("shop"), &FarmCore::shop);
+    ClassDB::bind_method(D_METHOD("item_record", "id"), &FarmCore::item_record);
     ClassDB::bind_method(D_METHOD("money"), &FarmCore::money);
     ClassDB::bind_method(D_METHOD("cages"), &FarmCore::cages);
     ClassDB::bind_method(D_METHOD("buy_cage", "id"), &FarmCore::buy_cage);

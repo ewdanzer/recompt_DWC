@@ -494,6 +494,9 @@ inicial, compra mínima, máximo, nome, descrição, preço, preço da melhoria)
 (`ov008:0x02114968`), a compra (`arm9:0x0208BD80`) e as contagens (`arm9:0x02066AF8`) estão em
 `docs/desenho-remake-loja.md`, "O que o original faz".
 
+Ícones: `+0x0C` aponta o nome de um desenho em `ui/` (com `_main`, NCLR/NCBR/NCER/NANR): `itemcage` no grupo 0, `itemiconL` no 1,
+`setting_obj_plug` no 2 e `cage_shop_icon` no 3. A sequência é o tipo − 1 (a única, nos grupos 0 e 3) e o quadro é o número.
+
 ### Cartas (`ov018`)
 
 Lido no código (decompilação e desmontagem); nada aqui foi sondado no port.

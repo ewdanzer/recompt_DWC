@@ -35,7 +35,8 @@ def main():
     sprite = a / "sprites" / "m007_botamon"
     layers = [a / "data" / f"{n}.json" for n in ("species", "evolutions", "facilities", "rules", "battle", "titles",
                                                          "hunt", "shop", "letters")]
-    files = layers + [sprite / "sheet.png", sprite / "sheet_hd.png", sprite / "anim.json"]
+    icons = sorted((a / "icons").glob("*.png"))
+    files = layers + icons + [sprite / "sheet.png", sprite / "sheet_hd.png", sprite / "anim.json"]
     check(all(f.is_file() for f in files),
           "data/{species,evolutions,facilities,rules,battle,titles,hunt,shop,letters}.json, sheet.png, sheet_hd.png and anim.json exist")
     check(not (a / "species.json").exists(), "no species.json of the old format at the top")
@@ -44,7 +45,7 @@ def main():
 
     layer = json.loads((a / "data" / "species.json").read_text())
     head = {k: layer.get(k) for k in ("layer", "format", "extractor")}
-    check(head == {"layer": "base", "format": 1, "extractor": 10}, f"a base layer of format 1, extractor 10 ({head})")
+    check(head == {"layer": "base", "format": 1, "extractor": 11}, f"a base layer of format 1, extractor 11 ({head})")
     species = layer.get("species", [])
     check(len(species) == 228, f"data/species.json lists the 228 entries ({len(species)})")
     botamon = {"id": "botamon", "index": 14, "name": "BOTAMON", "sprite_base": "m007_botamon", "stage": 1,
@@ -55,8 +56,8 @@ def main():
 
     heads = {n: {k: json.loads(f.read_text()).get(k) for k in ("layer", "extractor")}
              for n, f in zip(("evolutions", "facilities", "rules", "battle", "titles", "hunt", "shop", "letters"), layers[1:])}
-    check(all(h == {"layer": "base", "extractor": 10} for h in heads.values()),
-          f"evolutions, facilities, rules, battle, titles, hunt, shop and letters are base layers of extractor 10 ({heads})")
+    check(all(h == {"layer": "base", "extractor": 11} for h in heads.values()),
+          f"evolutions, facilities, rules, battle, titles, hunt, shop and letters are base layers of extractor 11 ({heads})")
     evolutions = json.loads(layers[1].read_text()).get("evolutions", [])
     from_botamon = [(e["to"], e["priority"], e["default"]) for e in evolutions if e["from"] == "botamon"]
     check(len(evolutions) == 477 and from_botamon == [("tokomon", 30, False), ("pagumon", 20, False), ("koromon", 10, True)],
@@ -84,6 +85,16 @@ def main():
     check(rules.get("extension_by_stage", [None] * 2)[1] == 5760 and len(rules.get("stat_table", [])) == 25,
           "rules: an extended Baby I gets 5760, 25 rows of stats")
 
+    records = json.loads(layers[7].read_text())["records"]
+    check([f.name for f in icons] == [f"{r['index']:03d}.png" for r in records], f"an icon for each of the shop's records ({len(icons)})")
+    looks = {f.name: read_png(f) for f in icons}
+    groups = {(r["group"], r["sub"] == 4 and r["group"] == 2): set() for r in records}
+    for r in records:
+        groups[(r["group"], r["sub"] == 4 and r["group"] == 2)].add(looks[f"{r['index']:03d}.png"][:2])
+    check(all(len(sizes) == 1 for sizes in groups.values()), f"the icons of a group have one size ({groups})")
+    check(len({f.read_bytes() for f in icons}) == len(icons), "no two icons are the same")
+    check(all(any(row[i] for row in p[3] for i in range(3, len(row), 4)) and p[2] == 4 for p in looks.values()), "none is empty")
+
     w, h, _, _ = read_png(sprite / "sheet.png")
     hw, hh, channels, rows = read_png(sprite / "sheet_hd.png")
     check((hw, hh) == (4 * w, 4 * h), f"sheet_hd is 4x the sheet ({w}x{h} -> {hw}x{hh})")
@@ -104,6 +115,19 @@ def main():
 
     same = all((a / f.relative_to(a)).read_bytes() == (b / f.relative_to(a)).read_bytes() for f in files)
     check(same, "two runs write the same bytes")
+
+    # An egg has two animations and never fights: poses it does not have would make the game refuse its art.
+    subprocess.run([extract, str(rom), str(a.parent / "egg"), "--species", "e001_digitama"], capture_output=True)
+    egg = json.loads((a.parent / "egg" / "sprites" / "e001_digitama" / "anim.json").read_text())
+    check(len(egg["animations"]) == 2 and "battle" not in egg, f"an egg has no battle animations ({egg.get('battle')})")
+
+    # The icons are written once: a later run, for another sprite, only fills in what is missing.
+    before = {f: f.stat().st_mtime_ns for f in icons[1:]}
+    first = icons[0].read_bytes()
+    icons[0].unlink()
+    subprocess.run([extract, str(rom), str(a), "--species", "m007_botamon"], capture_output=True)
+    check(icons[0].is_file() and icons[0].read_bytes() == first and all(f.stat().st_mtime_ns == t for f, t in before.items()),
+          "a later run writes only the icon that is missing")
 
     # Another process reads the cache while it is written again (the farm extracts in the background): always whole files.
     whole = {f: f.read_bytes() for f in files}

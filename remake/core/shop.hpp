@@ -38,6 +38,7 @@ struct ItemDef {
     std::string title;  // the title's id when unlock is Title
     Shelf shelf = Shelf::Care;
     Unlock unlock = Unlock::Always;
+    uint32_t record = 0;  // the shop layer's index
     uint32_t value = 0, price = 0, start = 0, max = 0;
     uint32_t hits = 0, power = 0;  // shots and bombs: HP a hit takes
     WildStatus status = WildStatus::None;
@@ -54,7 +55,8 @@ struct ItemDef {
 
 // A cage on sale: a record of the shop's group 3 (docs/rom-facts.md, "Cercados e fazenda"). Its rules are cages.hpp's.
 struct CageGood {
-    uint32_t kind = 0;  // the facility layer's index
+    uint32_t record = 0;  // the shop layer's index
+    uint32_t kind = 0;    // the facility layer's
     std::string name, title;
     Unlock unlock = Unlock::Always;
     uint32_t value = 0, price = 0, upgrade = 0;  // upgrade: the first level's price (record +0x30)

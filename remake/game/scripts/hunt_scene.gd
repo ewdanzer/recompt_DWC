@@ -195,7 +195,17 @@ func start(core: FarmCore, a_hunt: HuntCore, gate: Dictionary) -> void:
 		item.theme_type_variation = &"Chip"
 		item.add_theme_color_override("font_outline_color", Color.BLACK)
 		item.add_theme_constant_override("outline_size", 6)
-		_kit_slots.add_child(item)
+		var slot := HBoxContainer.new()
+		var picture := TextureRect.new()
+		picture.texture = RomCache.icon(core.item_record(String(_kit[i]["id"])))
+		picture.visible = picture.texture != null
+		picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		picture.custom_minimum_size = Vector2(44, 44)
+		slot.add_child(picture)
+		slot.add_child(item)
+		_kit_slots.add_child(slot)
 	_kit_box.visible = not _kit.is_empty()
 	set_tamer(Vector2.ZERO, Vector2(1, 0))
 	_update_hud()
@@ -1093,10 +1103,11 @@ func _update_hud() -> void:
 		_info.visible = not _info.text.is_empty()
 	$Hud/Kit/KitHint.text = Settings.say("HINT_HUNT_ITEM")
 	for i in _kit.size():
-		var item: Label = _kit_slots.get_child(i)
+		var slot := _kit_slots.get_child(i)
+		var item: Label = slot.get_child(1)
 		item.text = "%s%s × %d" % ["▶ " if i == _kit_slot else "", String(_kit[i]["name"]), int(_kit[i]["held"])]
 		item.add_theme_color_override("font_color", Color(1, 0.85, 0.35) if i == _kit_slot else Color(1, 0.97, 0.86))
-		item.modulate.a = 1.0 if int(_kit[i]["held"]) > 0 else 0.45
+		slot.modulate.a = 1.0 if int(_kit[i]["held"]) > 0 else 0.45
 	var points: Variant = _radar_points()
 	_radar.visible = points != null
 	if points != null:

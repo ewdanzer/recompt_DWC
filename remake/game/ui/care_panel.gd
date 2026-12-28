@@ -47,6 +47,8 @@ func _ready() -> void:
 
 
 func open(core: FarmCore, digimon_index: int) -> void:
+	for kind: String in KINDS:
+		RomCache.put_icon(_buttons[kind], core.item_record(kind), 44)
 	_core = core
 	_digimon = digimon_index
 	_tell("")

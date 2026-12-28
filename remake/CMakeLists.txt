@@ -364,7 +364,7 @@ if(TARGET ydie_rom)
     rom/growth_tables.cpp
     rom/battle_tables.cpp
     rom/hunt_tables.cpp
-    rom/shop_tables.cpp
+    rom/shop_tables.cpp rom/item_icons.cpp
     rom/letter_tables.cpp
     rom/nitro_sprite.cpp
     rom/sound_data.cpp

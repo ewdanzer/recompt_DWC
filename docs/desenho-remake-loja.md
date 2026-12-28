@@ -29,7 +29,7 @@ A frente tem duas partes, com um desenho só e um plano para cada uma, nesta ord
 |---|---|
 | `+0x00` | o grupo: 0 cuidado, 1 equipamento de caça, 2 melhoria, 3 instalação |
 | `+0x04`, `+0x08` | o tipo dentro do grupo e o número dentro do tipo. No grupo 1: 1 corda, 2 tiro, 3 fio, 4 carne, 5 chamariz, 6 luz, 7 bomba, 8 mina, 9 armadilha de captura, 10 cartão. No grupo 2: 1 analisador, 2 contador, 3 radar, 4 contador de memória |
-| `+0x0C` | o nome do modelo ou ícone |
+| `+0x0C` | o nome do ícone, em `ui/` (docs/rom-facts.md, "Loja") |
 | `+0x10`, `+0x14` | quando entra à venda: 0 sempre; 1 com o rank em pelo menos o valor; 2 com o título de número igual ao valor vencido; 3 por senha (nenhum registro usa) |
 | `+0x18` | a quantidade com que o jogo novo começa |
 | `+0x1C`, `+0x20` | a compra mínima (sempre 1) e o máximo guardado (99 nos que se gastam, 1 nos outros) |
@@ -94,7 +94,7 @@ Eles pertencem à caça com a corda, que o remake não tem. Os efeitos abaixo s�
   quantidades do kit e o uso do cartão.
 - **Proteína, curativo e remédio:** vieram depois, com o cuidado completo (docs/desenho-remake-cuidado-completo.md).
 - **Vender** itens e os itens por senha.
-- **Arte dos itens** (ícones e modelos da ROM). A c3 usa formas simples no campo e texto na loja.
+- **Arte dos itens.** Os ícones vieram depois (docs/desenho-remake-icones.md); no campo de caça, continuam formas simples.
 
 ## O que não pode acontecer
 

@@ -221,6 +221,7 @@ public:
     // "held", "max", "most" (that can be bought now), "on_sale", "unlock", "value", "title_name"}] (gates()'s last
     // three).
     godot::Array shop() const;
+    int item_record(const godot::String& id) const;  // the shop record of an item (its icon's); -1 for none
     // The cages (docs/desenho-remake-fazenda.md; core: cages.hpp): {"cells" (of the plot, the Waiting Room's left out; -1
     // no limit), "used", "list": [{"id", "name", "owned", "level", "placed", "price", "upgrade" (the next level's price),
     // "upgrade_rank" (-1: none), "buy_refusal", "upgrade_refusal", "place_refusal", "unlock", "value", "title_name",

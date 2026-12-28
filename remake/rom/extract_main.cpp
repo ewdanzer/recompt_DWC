@@ -1,7 +1,8 @@
 // remake-extract: reads the player's ROM for the remake. Everything it writes is derived from the ROM: it goes to
 // build/ or to the game's user data folder, never into the repository.
 //   remake-extract <rom> <dir> [--species <sprite_base>...]
-//       <dir>/data/{species,evolutions,facilities,rules,battle,titles,hunt,shop,letters}.json (the base layer), and per sprite set (default: all):
+//       <dir>/data/{species,evolutions,facilities,rules,battle,titles,hunt,shop,letters}.json (the base layer),
+//       <dir>/icons/<shop record>.png in xBRZ 4x, and per sprite set (default: all):
 //       <dir>/sprites/<base>/{sheet.png, sheet_hd.png, anim.json}
 //   remake-extract <rom> <dir> --audio
 //       <dir>/audio/{index.json, <ID>.qoa}: the songs and effects (audio_layer.hpp), and nothing else
@@ -25,6 +26,7 @@
 #include "battle_tables.hpp"
 #include "growth_tables.hpp"
 #include "hunt_tables.hpp"
+#include "item_icons.hpp"
 #include "json.hpp"
 #include "known_rom.hpp"
 #include "letter_tables.hpp"
@@ -83,6 +85,14 @@ void write_text(const fs::path& path, const std::string& text) {
     });
 }
 
+// "" when there is none.
+std::string read_text(const fs::path& path) {
+    std::ifstream in(path, std::ios::binary);
+    std::ostringstream s;
+    s << in.rdbuf();
+    return in ? s.str() : std::string();
+}
+
 void write_png(const fs::path& path, const Rgba8Image& image) {
     replace_file(path, [&](const fs::path& part) {
         std::string error;
@@ -136,9 +146,13 @@ void write_sprite(const ntr::Rom& rom, const std::string& base, const fs::path& 
         json << "]}";
     }
     const remake::rom::BattleAnims b;
-    json << "\n  ],\n  \"battle\": {\"idle\": " << b.idle << ", \"walk\": " << b.walk << ", \"attack\": " << b.attack
+    json << "\n  ]";
+    // An egg has two animations and no battle: "battle" is only there when each of its poses is.
+    if (std::max({b.idle, b.walk, b.attack, b.special, b.hurt, b.down, b.win}) < set.animations.size())
+        json << ",\n  \"battle\": {\"idle\": " << b.idle << ", \"walk\": " << b.walk << ", \"attack\": " << b.attack
          << ", \"special\": " << b.special << ", \"hurt\": " << b.hurt << ", \"down\": " << b.down
-         << ", \"win\": " << b.win << "}\n}\n";
+         << ", \"win\": " << b.win << "}";
+    json << "\n}\n";
 
     fs::create_directories(dir);
     write_png(dir / "sheet.png", sheet);
@@ -158,7 +172,19 @@ int extract(const ntr::Rom& rom, const fs::path& out, std::vector<std::string> b
     write_text(out / "data" / "titles.json",
                remake::rom::titles_layer_json(remake::rom::read_titles(rom, species), species));
     write_text(out / "data" / "hunt.json", remake::rom::hunt_layer_json(remake::rom::read_gates(rom, species)));
-    write_text(out / "data" / "shop.json", remake::rom::shop_layer_json(remake::rom::read_shop(rom)));
+    const std::vector<remake::rom::ShopRecord> shop = remake::rom::read_shop(rom);
+    const std::string shop_text = remake::rom::shop_layer_json(shop);
+    // written after the icons: the same table is there only with its icons, which take longer than all the rest
+    const bool kept = read_text(out / "data" / "shop.json") == shop_text;
+    fs::create_directories(out / "icons");
+    const std::vector<Rgba8Image> icons = remake::rom::read_item_icons(rom, shop);
+    for (size_t i = 0; i < icons.size(); i++) {
+        char name[16];
+        std::snprintf(name, sizeof name, "%03u.png", shop[i].index);
+        if (!kept || !fs::exists(out / "icons" / name))
+            write_png(out / "icons" / name, remake::rom::upscale_xbrz(icons[i], kScaleHd));
+    }
+    write_text(out / "data" / "shop.json", shop_text);
     write_text(out / "data" / "letters.json",
                remake::rom::letters_layer_json(remake::rom::read_letters(rom, species), species));
 

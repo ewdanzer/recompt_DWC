@@ -237,7 +237,7 @@ func test_file_over_4_mib_is_broken_unread() -> bool:
 func test_layer_is_current_wants_extractor_3() -> bool:
 	var dir := _fresh("layer")
 	var path := dir.path_join("species.json")
-	var ok: bool = RomCache.LAYER_FORMAT == 10 and not RomCache.layer_is_current(path)
+	var ok: bool = RomCache.LAYER_FORMAT == 11 and not RomCache.layer_is_current(path)
 	_write(path, '{"layer": "base", "format": 1, "extractor": 1, "species": []}')
 	ok = ok and not RomCache.layer_is_current(path)
 	_write(path, '{"layer": "base", "format": 1, "species": []}')
@@ -258,7 +258,9 @@ func test_layer_is_current_wants_extractor_3() -> bool:
 	ok = ok and not RomCache.layer_is_current(path)
 	_write(path, '{"layer": "base", "format": 1, "extractor": 9, "species": []}')  # before the cages
 	ok = ok and not RomCache.layer_is_current(path)
-	_write(path, '{"layer": "base", "format": 1, "extractor": 10, "species": []}')
+	_write(path, '{"layer": "base", "format": 1, "extractor": 10, "species": []}')  # before the icons
+	ok = ok and not RomCache.layer_is_current(path)
+	_write(path, '{"layer": "base", "format": 1, "extractor": 11, "species": []}')
 	ok = ok and RomCache.layer_is_current(path)
 	return ok
 

@@ -7,7 +7,7 @@ extends RefCounted
 ## The cache's folder; tests point it at a folder of their own.
 static var cache_dir := "user://rom_cache"
 ## remake-extract's format of the base layer (data/*.json, "extractor"): a cache with another is extracted again.
-const LAYER_FORMAT := 10
+const LAYER_FORMAT := 11
 ## The base layer's files, all from the same extraction.
 const LAYER_FILES: Array[String] = ["species.json", "evolutions.json", "facilities.json", "rules.json", "battle.json",
 		"titles.json", "hunt.json", "shop.json", "letters.json"]
@@ -21,6 +21,7 @@ static var unzipped := "user://rom.nds"
 const _FIRST_SET := "m007_botamon"
 
 static var last_error := ""
+static var _icons := {}  ## path -> Texture2D
 ## Why ensure_audio failed: "no_rom" (no ROM or no extractor) or remake-extract's words. Apart from last_error, which
 ## the thread that extracts the sprites writes.
 static var audio_error := ""
@@ -143,6 +144,28 @@ static func layer_path(file: String) -> String:
 
 static func sprite_dir(sprite_base: String) -> String:
 	return cache_dir.path_join("sprites").path_join(sprite_base)
+
+
+## The icon of a shop record (FarmCore.item_record), 4x the ROM's; null when the cache has none.
+static func icon(record: int) -> Texture2D:
+	var path := cache_dir.path_join("icons/%03d.png" % record)
+	if not _icons.has(path):
+		if record < 0 or not FileAccess.file_exists(path):
+			return null
+		var image := Image.load_from_file(path)
+		if image == null:
+			return null
+		image.generate_mipmaps()
+		_icons[path] = ImageTexture.create_from_image(image)
+	return _icons[path]
+
+
+## `button` with a record's icon before its text, at most `width` wide.
+static func put_icon(button: Button, record: int, width: int) -> void:
+	button.icon = icon(record)
+	button.add_theme_constant_override("icon_max_width", width)
+	button.add_theme_constant_override("h_separation", 12)
+	button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
 ## True when the ROM and the extractor are there; otherwise last_error says what is missing.
