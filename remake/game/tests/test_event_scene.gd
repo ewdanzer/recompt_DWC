@@ -189,6 +189,17 @@ func test_the_championship_ends_in_the_finale() -> bool:
 	var finale: Dictionary = s["finale"]
 	ok = ok and finale.get("page", "") == "congratulations" and finale.get("names", []) == ["Koromon"]
 	ok = ok and not s["result"]["visible"]
+	# on the podium: the champions up and side by side, the others gone, the HUD away and the crowd up
+	var podium: Node = scene.get_node_or_null("Podium")
+	ok = ok and podium != null and podium.get_child_count() >= 1 and not scene.get_node("Hud/Controls").visible
+	scene.advance(0.1)
+	var fighters: Array = scene.battle.snapshot()["fighters"]
+	for i in fighters.size():
+		var sprite: DigimonSprite = scene._sprites[i]
+		ok = ok and sprite.visible == (int(fighters[i]["side"]) == 0)
+		ok = ok and (not sprite.visible or (sprite.position.y > 0.0 and sprite.modulate.a == 1.0))
+	(scene.get_node("Stands") as ArenaStands)._process(60.0)
+	ok = ok and (scene.get_node("Stands") as ArenaStands).cheering() > 0.0
 	scene.skip()
 	ok = ok and scene.shown()["finale"].get("page", "") == "credits"
 	ok = ok and scene.shown()["finale"].get("credits_lines", []).size() > 3
@@ -198,6 +209,10 @@ func test_the_championship_ends_in_the_finale() -> bool:
 	ok = ok and String(s["result"]["honors"]).contains("Campeão Digimon!")
 	ok = ok and String(s["result"]["honors"]).contains("Novo rank: 8")
 	ok = ok and String(s["result"]["money"]).contains("30000")
+	var camera: Transform3D = scene.get_node("Camera").transform
+	scene.replay()  # the last round again, on the arena as it was
+	ok = ok and scene.get_node_or_null("Podium") == null and scene.get_node("Hud/Controls").visible
+	ok = ok and scene.get_node("Camera").transform != camera and scene._sprites[0].position.y == 0.0
 	if not ok:
 		print("finale: %s" % [s])
 	scene.queue_free()

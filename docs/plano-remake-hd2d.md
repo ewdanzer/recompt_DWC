@@ -898,4 +898,5 @@ O foco começa no botão Fechar.
    - a arena das lutas, com bandeiras e plateia (feito: docs/desenho-remake-batalha.md, "A arena");
    - o cenário atrás do título (feito: docs/desenho-remake-especies-save.md, "Tela de título");
    - as árvores em volta da fazenda, e a neve no telhado (feito: docs/desenho-remake-fazenda.md, "O entorno");
+   - o pódio dos campeões no fim do campeonato (feito: docs/desenho-remake-campeonato.md, "O final");
    - Windows, e a web se o M0 aprovar.

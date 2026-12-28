@@ -41,6 +41,12 @@ func cheer(what: String) -> void:
 		_people.set_shader_parameter("cheer", 1.0)
 
 
+## The crowd cheers without end; quiet again with `on` false.
+func party(on := true) -> void:
+	_left = INF if on else 0.0
+	_people.set_shader_parameter("cheer", 1.0 if on else 0.0)
+
+
 func _process(delta: float) -> void:
 	if _left <= 0.0:
 		return

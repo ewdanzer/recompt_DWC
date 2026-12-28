@@ -34,6 +34,7 @@ const NUMBER_SECONDS := 0.9
 ## The sparks of the orders (invented: docs/desenho-remake-ordens.md).
 const ORDER_COLORS := {"strong": Color(1.0, 0.45, 0.15), "retreat": Color(0.55, 0.8, 1.0), "cheer": Color(0.55, 1.0, 0.5)}
 const BURST_SECONDS := 0.7
+const PARTY_HIDES := ["Bars", "Clock", "Log", "Controls"]  ## of the HUD; the meter too, which _attach shows again
 const BALLOON_SECONDS := 1.5
 const ELEMENTS := ["none", "heat", "cold", "thunder", "light", "darkness"]  ## Settings.color has each one's
 
@@ -72,6 +73,8 @@ var _sprites: Array[DigimonSprite] = []
 var _bar_boxes: Array[Control] = []
 var _numbers: Array = []  ## [Label3D, seconds left]
 var _mark: Label  ## over the foe the team is told to focus on
+var _podium: Node3D  ## while the champions celebrate
+var _camera_was := Transform3D()
 var _stands: ArenaStands  ## round a match; none in a practice nor in a hunt's fight
 var _bursts: Array = []  ## [CPUParticles3D, seconds left]
 var _log: Array[String] = []
@@ -360,6 +363,7 @@ func _attach(a_battle: BattleCore) -> void:
 
 ## Takes the battle off the scene, with all it drew.
 func _detach() -> void:
+	_end_party()
 	if battle != null:
 		remove_child(battle)
 		battle.queue_free()
@@ -617,8 +621,8 @@ func _start_finale() -> void:
 	var team := []
 	for f: Dictionary in battle.snapshot().get("fighters", []):
 		if int(f.get("side", 0)) == 0:
-			team.append({"name": f.get("name", ""), "species": f.get("species", ""),
-				"sprite_base": f.get("sprite_base", "")})
+			team.append({"name": f.get("name", ""), "species": f.get("species", "")})
+	_begin_party()
 	_finale = preload("res://scenes/finale.tscn").instantiate()
 	_result_panel.get_parent().add_child(_finale)
 	_finale.finished.connect(func() -> void:
@@ -626,6 +630,88 @@ func _start_finale() -> void:
 		_finale = null
 		_show_result())
 	_finale.start(team)
+
+
+## The champions on a podium in the middle of the arena, seen from nearer, with the crowd up and paper falling: behind the
+## finale and the result after it, until the scene shows a battle again.
+func _begin_party() -> void:
+	_clear_effects()
+	for name in PARTY_HIDES:
+		(get_node("Hud/" + name) as Control).visible = false
+	_meter.visible = false
+	_mark.visible = false
+	_podium = Node3D.new()
+	_podium.name = "Podium"
+	add_child(_podium)
+	var champions: Array[DigimonSprite] = []
+	var fighters: Array = battle.snapshot().get("fighters", [])
+	for i in mini(fighters.size(), _sprites.size()):
+		_sprites[i].visible = int(fighters[i]["side"]) == 0
+		if _sprites[i].visible:
+			champions.append(_sprites[i])
+	var apart := 1.5
+	var tallest := 1.0
+	for sprite in champions:
+		if sprite.sprite_frames != null:
+			apart = maxf(apart, sprite.get_aabb().size.x * 0.85)
+			tallest = maxf(tallest, sprite.get_aabb().end.y)
+	for i in champions.size():
+		var from_middle := i - (champions.size() - 1) / 2.0
+		var step := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(apart, 0.5 if absf(from_middle) < 0.6 else 0.3, 1.2)
+		step.mesh = box
+		step.material_override = FieldBuilder.textured(ArenaStands.STONE, FieldBuilder.STONE)
+		step.position = Vector3(from_middle * apart, box.size.y / 2.0, 0)
+		_podium.add_child(step)
+		champions[i].position = Vector3(step.position.x, box.size.y, 0.1)
+		champions[i].modulate = Color.WHITE
+		champions[i].play_pose("win")
+	_podium.add_child(_confetti())
+	_camera_was = _camera.transform
+	_camera.rotation_degrees = Vector3(-28, 0, 0)  # the ground's far edge stays above the screen
+	var far := maxf(8.0, maxf(tallest * 3.4, champions.size() * apart * 1.6))
+	_camera.position = Vector3(0, tallest * 0.5 + 0.4, 0) + _camera.basis.z * far
+	if _stands != null:
+		_stands.party()
+
+
+func _end_party() -> void:
+	if _podium == null:
+		return
+	remove_child(_podium)
+	_podium.queue_free()
+	_podium = null
+	_camera.transform = _camera_was
+	for name in PARTY_HIDES:
+		(get_node("Hud/" + name) as Control).visible = true
+	if _stands != null:
+		_stands.party(false)
+
+
+static func _confetti() -> CPUParticles3D:
+	var paper := Weather.falling("snow", Vector2(14, 8))
+	paper.name = "Confetti"
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.08, 0.12)
+	quad.material = material
+	paper.mesh = quad
+	paper.amount = 240
+	paper.angle_min = -180.0
+	paper.angle_max = 180.0
+	paper.angular_velocity_min = -200.0
+	paper.angular_velocity_max = 200.0
+	paper.particle_flag_rotate_y = true
+	var colors := Gradient.new()
+	colors.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
+	colors.offsets = PackedFloat32Array([0.0, 0.2, 0.4, 0.6, 0.8])
+	colors.colors = PackedColorArray([Color(0.95, 0.3, 0.3), Color(1.0, 0.8, 0.25), Color(0.35, 0.8, 0.4),
+			Color(0.3, 0.6, 1.0), Color(0.95, 0.95, 0.95)])
+	paper.color_initial_ramp = colors
+	return paper
 
 
 ## "Next round" on the panel: the event's next battle (FarmCore.next_round) on the scene in place of the last one.
@@ -849,7 +935,7 @@ func _age(delta: float) -> void:
 
 
 func _refresh() -> void:
-	if battle == null:
+	if battle == null or _podium != null:  # the champions stay where the party put them
 		return
 	var s := battle.snapshot()
 	_meter.value = int(s.get("meter", 0))

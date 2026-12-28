@@ -161,7 +161,8 @@ seguintes, na tela entre as rodadas (`ov010:0x02118B00`), que também põe o cam
   O original acumula `+0xC4` entre as rodadas, mas isso não foi medido. Se os minutos somados passarem das 7:00 do dia
   seguinte (cinco lutas até o fim do tempo), o remake ainda faz uma noite só, como numa volta à base.
 - **O final:**
-  - uma tela "Parabéns!" com os três Digimon do time;
+  - uma tela "Parabéns!" com os três Digimon do time (desde 2026-12-28 eles mesmos, num pódio no meio da arena, com a plateia de pé e
+    papel picado; o pódio fica atrás dos créditos e do resultado, e "Rever" devolve a arena);
   - os créditos do remake, que rolam e podem ser pulados (o texto fica num arquivo do repositório);
   - o resultado com "Novo rank: 8" e a linha "Campeão Digimon!".
 - **Os nomes dos ranks** continuam números, como hoje.
