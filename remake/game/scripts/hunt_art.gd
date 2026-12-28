@@ -90,5 +90,6 @@ static func _sprite(id: String, animations: Array) -> DigimonSprite:
 	var sprite := DigimonSprite.new()
 	sprite.show_art({"anim": {"scale": anim["scale"], "cells": cells, "animations": played}, "textures": art["textures"],
 		"source": art["source"]})
+	sprite.offset.y = 0.0  # these cells' anchor is their middle: the lowest edge lies on the ground
 	sprite.play(&"anim_0")
 	return sprite

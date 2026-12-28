@@ -124,7 +124,9 @@ static func build(terrain: String, seed: int, night: bool, weather := Weather.CL
 	sun.shadow_enabled = true
 	sun.rotation_degrees = Vector3(-25, 160, 0) if night else Vector3(-55, 30, 0)
 	sun.light_color = Color(0.6, 0.7, 1.0) if night else Color(1.0, 0.97, 0.9)
-	sun.light_energy = (0.3 if night else 1.1) * (1.0 if kind.is_empty() else 0.6)
+	sun.light_energy = 0.3 if night else 0.85  # more, and the grass turns white
+	if not kind.is_empty():
+		sun.light_energy *= 0.6 if night else 0.77
 	field.add_child(sun)
 	return field
 

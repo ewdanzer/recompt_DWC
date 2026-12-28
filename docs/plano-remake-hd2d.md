@@ -900,4 +900,6 @@ O foco começa no botão Fechar.
    - as árvores em volta da fazenda, e a neve no telhado (feito: docs/desenho-remake-fazenda.md, "O entorno");
    - o pódio dos campeões no fim do campeonato (feito: docs/desenho-remake-campeonato.md, "O final");
    - os pés dos Digimon no chão, pela âncora das células (feito: docs/rom-facts.md, "Sprites dos Digimon");
+   - os textos da caça sobre fundo escuro, a barra de vida do alvo nas cores da luta, e o campo de dia sem estourar de luz
+     (feito: `test_the_texts_have_a_ground`; os itens da caça assentam pela borda do desenho, e não pela âncora, que neles é o meio);
    - Windows, e a web se o M0 aprovar.

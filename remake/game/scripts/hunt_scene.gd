@@ -199,6 +199,7 @@ func start(core: FarmCore, a_hunt: HuntCore, gate: Dictionary) -> void:
 		HuntArt.of(String(_kit[i]["id"]))  # read now, not in the middle of a throw
 		var item := Label.new()
 		item.theme_type_variation = &"Chip"
+		item.add_theme_stylebox_override("normal", _hint.get_theme_stylebox("normal"))
 		item.add_theme_color_override("font_outline_color", Color.BLACK)
 		item.add_theme_constant_override("outline_size", 6)
 		var slot := HBoxContainer.new()

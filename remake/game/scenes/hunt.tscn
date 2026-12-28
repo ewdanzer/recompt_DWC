@@ -6,6 +6,17 @@
 [ext_resource type="Script" path="res://ui/hunt_radar.gd" id="4"]
 [ext_resource type="Script" path="res://scripts/tamer_sprite.gd" id="5"]
 
+[sub_resource type="StyleBoxFlat" id="glass"]
+content_margin_left = 14.0
+content_margin_top = 6.0
+content_margin_right = 14.0
+content_margin_bottom = 6.0
+bg_color = Color(0.05, 0.06, 0.1, 0.72)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
 [node name="Hunt" type="Node3D"]
 script = ExtResource("1")
 
@@ -43,6 +54,7 @@ theme_type_variation = &"Chip"
 theme_override_colors/font_color = Color(1, 0.97, 0.86, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 6
+theme_override_styles/normal = SubResource("glass")
 
 [node name="Gate" type="Label" parent="Hud/Top"]
 unique_name_in_owner = true
@@ -51,6 +63,7 @@ theme_type_variation = &"Chip"
 theme_override_colors/font_color = Color(1, 0.97, 0.86, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 6
+theme_override_styles/normal = SubResource("glass")
 
 [node name="Spacer" type="Control" parent="Hud/Top"]
 layout_mode = 2
@@ -68,52 +81,59 @@ theme_type_variation = &"Chip"
 theme_override_colors/font_color = Color(1, 0.97, 0.86, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 6
+theme_override_styles/normal = SubResource("glass")
 
-[node name="Left" type="VBoxContainer" parent="Hud"]
+[node name="LeftPanel" type="PanelContainer" parent="Hud"]
 offset_left = 36.0
 offset_top = 104.0
-offset_right = 520.0
-offset_bottom = 360.0
-theme_override_constants/separation = 18
+offset_right = 420.0
+offset_bottom = 104.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("glass")
 
-[node name="Partner" type="VBoxContainer" parent="Hud/Left"]
+[node name="Left" type="VBoxContainer" parent="Hud/LeftPanel"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Partner" type="VBoxContainer" parent="Hud/LeftPanel/Left"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="PartnerName" type="Label" parent="Hud/Left/Partner"]
+[node name="PartnerName" type="Label" parent="Hud/LeftPanel/Left/Partner"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.97, 0.86, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 6
 
-[node name="PartnerState" type="Label" parent="Hud/Left/Partner"]
+[node name="PartnerState" type="Label" parent="Hud/LeftPanel/Left/Partner"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.97, 0.86, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 6
 
-[node name="Target" type="VBoxContainer" parent="Hud/Left"]
+[node name="Target" type="VBoxContainer" parent="Hud/LeftPanel/Left"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="TargetName" type="Label" parent="Hud/Left/Target"]
+[node name="TargetName" type="Label" parent="Hud/LeftPanel/Left/Target"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.97, 0.86, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 6
 
-[node name="TargetHp" type="ProgressBar" parent="Hud/Left/Target"]
+[node name="TargetHp" type="ProgressBar" parent="Hud/LeftPanel/Left/Target"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(360, 18)
+theme_type_variation = &"HpBar"
 layout_mode = 2
 show_percentage = false
 
-[node name="Info" type="Label" parent="Hud/Left/Target"]
+[node name="Info" type="Label" parent="Hud/LeftPanel/Left/Target"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.97, 0.86, 1)
@@ -121,7 +141,7 @@ theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 6
 theme_type_variation = &"Size22"
 
-[node name="ActionRefusal" type="Label" parent="Hud/Left/Target"]
+[node name="ActionRefusal" type="Label" parent="Hud/LeftPanel/Left/Target"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.97, 0.86, 1)
@@ -134,9 +154,9 @@ anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 36.0
-offset_top = -176.0
+offset_top = -190.0
 offset_right = 900.0
-offset_bottom = -84.0
+offset_bottom = -98.0
 grow_vertical = 0
 theme_override_constants/separation = 6
 
@@ -146,6 +166,8 @@ theme_override_colors/font_color = Color(1, 0.97, 0.86, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 6
 theme_type_variation = &"Size20"
+size_flags_horizontal = 0
+theme_override_styles/normal = SubResource("glass")
 
 [node name="KitSlots" type="HBoxContainer" parent="Hud/Kit"]
 unique_name_in_owner = true
@@ -173,16 +195,15 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -700.0
-offset_top = -76.0
-offset_right = 700.0
-offset_bottom = -36.0
+offset_top = -84.0
+offset_bottom = -30.0
 grow_horizontal = 2
 grow_vertical = 0
 horizontal_alignment = 1
 theme_override_colors/font_color = Color(1, 0.97, 0.86, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 8
+theme_override_styles/normal = SubResource("glass")
 
 [node name="Menu" type="PanelContainer" parent="Hud"]
 unique_name_in_owner = true

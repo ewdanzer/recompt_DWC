@@ -51,6 +51,7 @@ func test_only_the_asked_animations() -> bool:
 		var meat := HuntArt.stand("normal_meat")
 		ok = _check(meat.sprite_frames.get_animation_names().size() == 4 and _high(meat) == 11, "the meat's bites") and ok
 		ok = _check(HuntArt.stand("normal_wire_a") == null, "a wire has none") and ok
+		ok = _check(mine.offset.y == 0.0 and meat.offset.y == 0.0, "its lowest edge, and not its anchor, is on the ground") and ok
 		mine.free()
 		meat.free()
 		return ok)

@@ -53,7 +53,6 @@ func show_farm(summary: Dictionary) -> void:
 	for piece: Node3D in pieces.get_children():  # what would stand before the camera or where they walk
 		if piece.position.z > NEAR - 1.0:
 			piece.position.z = NEAR - 1.0 - absf(piece.position.z) * 0.6
-	(field.get_node("Light") as DirectionalLight3D).light_energy *= 0.75  # it is seen from low, and bright
 	add_child(field)
 	var falls := String((field.get_meta("weather") as Dictionary)["kind"])
 	Weather.fall(field, falls)

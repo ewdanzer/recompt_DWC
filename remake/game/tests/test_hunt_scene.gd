@@ -951,3 +951,22 @@ func test_the_called_are_as_any_other() -> bool:
 	ok = _check((scene.get_node("Hud/HuntEnd") as HuntEnd).shown()["rows"].size() == 1, "the end") and ok
 	_done(parts)
 	return ok
+
+
+## Every text of the HUD has something dark behind it: the grass and the sand are as light as the letters.
+func test_the_texts_have_a_ground() -> bool:
+	var parts := await _scene("hud_ground")
+	var scene: HuntScene = parts[2]
+	var ok := true
+	for label: Label in scene.get_node("Hud").find_children("*", "Label", true, false):
+		var dark := false
+		var node: Node = label
+		while node is Control and not dark:
+			for style: String in ["normal", "panel"]:
+				if (node as Control).has_theme_stylebox(style):
+					var box := (node as Control).get_theme_stylebox(style) as StyleBoxFlat
+					dark = dark or (box != null and box.bg_color.a >= 0.6 and box.bg_color.get_luminance() < 0.2)
+			node = node.get_parent()
+		ok = _check(dark, label.name) and ok
+	_done(parts)
+	return ok
