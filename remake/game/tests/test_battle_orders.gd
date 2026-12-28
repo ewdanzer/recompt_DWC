@@ -254,6 +254,53 @@ func test_order_shows_a_balloon_and_a_log_line() -> bool:
 	return ok
 
 
+## Each order has sparks of its own, on the Digimon that obeys; one that ignores it has none.
+func test_the_orders_have_their_own_sparks() -> bool:
+	var core := _koromon("sparks")
+	var scene := await _scene(core)
+	var effects: Node = scene.get_node("Effects")
+	var looks := {}
+	var ok := true
+	for kind in ["strong", "retreat", "cheer"]:
+		scene._on_event({"kind": "order", "actor": 0, "target": -1, "order": kind, "obeyed": false})
+		ok = ok and effects.get_child_count() == 0
+		scene._on_event({"kind": "order", "actor": 0, "target": -1, "order": kind, "obeyed": true})
+		ok = ok and effects.get_child_count() == 1
+		if effects.get_child_count() == 1:
+			var sparks: CPUParticles3D = effects.get_child(0)
+			looks[(sparks.mesh.surface_get_material(0) as StandardMaterial3D).albedo_color] = true
+			ok = ok and sparks.emitting and Vector2(sparks.position.x, sparks.position.z) == Vector2(scene._sprites[0].position.x, scene._sprites[0].position.z)
+		scene._age(5.0)
+		await _tree().process_frame
+		ok = ok and effects.get_child_count() == 0
+	ok = ok and looks.size() == 3
+	var r := scene.give_order("retreat", 0, -1)  # given here: at once, and not again with its event
+	ok = ok and r["accepted"] and effects.get_child_count() == 1
+	_frames(scene, 1)
+	ok = ok and effects.get_children().filter(func(n: Node) -> bool: return n is CPUParticles3D).size() == 1
+	if not ok:
+		print("sparks: %s %s" % [looks, r])
+	scene.free()
+	core.free()
+	return ok
+
+
+## Sparks begin only once they were told how to fly: born before that, they all stand still at one point.
+func test_the_sparks_begin_when_ready() -> bool:
+	var core := _koromon("fly")
+	var scene := await _scene(core)
+	var sparks: CPUParticles3D = scene._sparks(0, Color.RED)
+	var ok := not sparks.emitting and not sparks.is_inside_tree()
+	sparks.free()
+	for make: Callable in [scene._burst.bind(0, "fire"), scene._order_sparks.bind(0, "strong")]:
+		make.call()
+		sparks = scene.get_node("Effects").get_child(-1)
+		ok = ok and sparks.emitting and sparks.initial_velocity_max > 0.0
+	scene.free()
+	core.free()
+	return ok
+
+
 ## Review Focus 1: after the end an order is refused and the menu does not open.
 func test_order_after_the_end_is_refused() -> bool:
 	TranslationServer.set_locale("pt")
@@ -421,6 +468,8 @@ func test_a_focus_balloon_for_each_digimon() -> bool:
 				foe = i
 			elif int(fighters[i]["side"]) == 0:
 				mine += 1
+	var mark: Control = scene.get_node("Hud/Bars/FocusMark")
+	var before := mark.visible
 	var r := scene.give_order("focus", 0, foe)
 	var recipients: Array = r.get("recipients", [])
 	var balloons: Array = scene.shown()["balloons"]
@@ -433,9 +482,21 @@ func test_a_focus_balloon_for_each_digimon() -> bool:
 	var lines := []
 	scene.battle.battle_event.connect(func(e: Dictionary) -> void: lines.append(scene.event_line(e)))
 	_frames(scene, 1)
+	var bars: Rect2 = scene._bar_boxes[foe].get_global_rect()
+	var off := absf(mark.get_global_rect().get_center().x - bars.get_center().x)
+	ok = ok and not before and mark.visible == (ignored < mine) and (not mark.visible or (off < 1.0 and mark.get_global_rect().end.y <= bars.position.y))
 	var ignored_lines := lines.filter(func(l: String) -> bool: return l.ends_with(tr("LOG_ORDER_IGNORED") % ["", tr("ORDER_FOCUS")]))
-	ok = ok and scene.shown()["balloons"].size() == mine and ignored_lines.size() == ignored
+	var held := true  # as long as one still has the focus and the battle goes on, and no longer
+	for k in 700:
+		if k == 0:
+			ok = ok and scene.shown()["balloons"].size() == mine
+		_frames(scene, 1)
+		var focused: bool = scene.battle.snapshot()["fighters"].any(func(f: Dictionary) -> bool: return int(f["focus"]) >= 0)
+		held = held and mark.visible == (focused and not scene.battle.is_over())
+	ok = ok and held and not mark.visible
+	ok = ok and ignored_lines.size() == ignored
 	if not ok:
+		print("focus mark: held %s, before %s, still %s, over %s" % [held, before, mark.visible, scene.battle.is_over()])
 		print("focus balloons: %s %s %s %s" % [r, balloons, scene.shown()["balloons"], lines])
 	scene.free()
 	core.free()

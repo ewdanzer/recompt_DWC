@@ -41,7 +41,7 @@ escolhidos, não um controle do Digimon. O que decide uma luta continua sendo o 
 - **Uma opção para desligar as ordens.** O remake ainda não tem menu de opções; quem quiser a luta do original só não
   dá ordens, e a luta é a mesma. (Feita depois: "Ordens na luta", nas opções. Desligada, a luta não mostra o medidor
   nem o botão, e a tecla não faz nada; vale a partir da luta seguinte.)
-- **Som** (o remake ainda não toca som) e efeitos próprios por ordem além de um balão e partículas simples.
+- **Som** (o remake ainda não toca som) e efeitos próprios por ordem além de um balão e partículas simples. Os dois vieram depois: docs/desenho-remake-som.md e "Os efeitos de cada ordem", no fim.
 - **O b3** (eliminatórias, campeonato, títulos de várias rodadas). As ordens valem em qualquer luta que o b3 trouxer.
 
 ## O que não pode acontecer
@@ -277,3 +277,12 @@ cima, a partir dos botões), esquerda e direita pulam 5 segundos. A luta não te
   de lutas, dá para voltar; no aberto pela tela de resultado, o fim mostra o resultado, como antes.
 
 Conferido em `test_replay_seek.gd` e numa imagem com os dados da ROM.
+
+## Os efeitos de cada ordem
+
+Cores e movimentos são inventados. Só o Digimon que obedece os mostra, na hora em que a ordem é dada e também no rever.
+
+- **Focar:** uma seta dourada sobre as barras do alvo, enquanto alguém do time estiver com o foco (até 10 s, ou até o alvo cair).
+- **Golpe forte:** faíscas laranja que sobem depressa.
+- **Recuar:** faíscas azul-claras que se espalham rente ao chão.
+- **Animar:** faíscas verdes que sobem devagar em volta dele.

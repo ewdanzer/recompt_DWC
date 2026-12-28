@@ -31,6 +31,8 @@ const SEEK_SECONDS := 5  ## what left and right on the timeline move
 const SPEEDS := [1, 2, 4]
 const LOG_LINES := 5
 const NUMBER_SECONDS := 0.9
+## The sparks of the orders (invented: docs/desenho-remake-ordens.md).
+const ORDER_COLORS := {"strong": Color(1.0, 0.45, 0.15), "retreat": Color(0.55, 0.8, 1.0), "cheer": Color(0.55, 1.0, 0.5)}
 const BURST_SECONDS := 0.7
 const BALLOON_SECONDS := 1.5
 const ELEMENTS := ["none", "heat", "cold", "thunder", "light", "darkness"]  ## Settings.color has each one's
@@ -69,6 +71,7 @@ var _skipping := false  ## no sound for what a skip runs through
 var _sprites: Array[DigimonSprite] = []
 var _bar_boxes: Array[Control] = []
 var _numbers: Array = []  ## [Label3D, seconds left]
+var _mark: Label  ## over the foe the team is told to focus on
 var _bursts: Array = []  ## [CPUParticles3D, seconds left]
 var _log: Array[String] = []
 var _art: ArtPacks
@@ -89,6 +92,8 @@ func _ready() -> void:
 	_speed.pressed.connect(cycle_speed)
 	_skip.pressed.connect(skip)
 	_orders.pressed.connect(open_orders)
+	_mark = _focus_mark()
+	_bars.add_child(_mark)
 	_result_panel.continued.connect(func() -> void: finished.emit(_result))
 	_result_panel.replay_requested.connect(replay)
 	_result_panel.rematch_requested.connect(rematch)
@@ -430,6 +435,8 @@ func give_order(kind: String, fighter: int, target: int) -> Dictionary:
 	var r := battle.order(kind, fighter, target)
 	for to: Dictionary in r.get("recipients", []):
 		_balloon(int(to["fighter"]), tr(OrdersMenu.NAMES.get(kind, kind)) if to["obeyed"] else tr("ORDER_IGNORED"))
+		if to["obeyed"]:
+			_order_sparks(int(to["fighter"]), kind)
 		_ballooned.append(int(to["fighter"]))
 	_refresh()
 	return r
@@ -554,6 +561,8 @@ func _on_event(e: Dictionary) -> void:
 		elif actor >= 0 and actor < _sprites.size():
 			var order := tr(OrdersMenu.NAMES.get(String(e.get("order", "")), ""))
 			_balloon(actor, order if e.get("obeyed", false) else tr("ORDER_IGNORED"))
+			if e.get("obeyed", false):
+				_order_sparks(actor, String(e.get("order", "")))
 		return
 	var target := int(e.get("target", -1))
 	if target < 0 or target >= _sprites.size():
@@ -725,27 +734,87 @@ func _meter_marks() -> void:
 
 ## A short burst of sparks in the move's element at the fighter.
 func _burst(fighter: int, element: String) -> void:
+	var burst := _sparks(fighter, Settings.color(element if element in ELEMENTS else "none"))
+	burst.direction = Vector3(0, 1, 0)
+	burst.spread = 70.0
+	burst.initial_velocity_min = 1.5
+	burst.initial_velocity_max = 3.0
+	burst.gravity = Vector3(0, -6, 0)
+	burst.position.y += 0.5
+	_fly(burst)
+
+
+## The sparks of an order just obeyed, each with its own way as well as its colour: Strong shoots up, Retreat spreads
+## on the ground, Cheer rises slowly round the Digimon. Focus has its mark instead.
+func _order_sparks(fighter: int, kind: String) -> void:
+	if fighter < 0 or fighter >= _sprites.size() or not ORDER_COLORS.has(kind):
+		return
+	var burst := _sparks(fighter, ORDER_COLORS[kind])
+	burst.gravity = Vector3.ZERO
+	burst.direction = Vector3(0, 1, 0)
+	burst.spread = 0.0
+	burst.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	burst.emission_ring_axis = Vector3(0, 1, 0)
+	burst.emission_ring_height = 0.0
+	burst.emission_ring_radius = 0.45
+	burst.emission_ring_inner_radius = 0.3
+	burst.position.y += _sprites[fighter].get_aabb().position.y + 0.05  # where the drawing ends
+	match kind:
+		"strong":
+			burst.initial_velocity_min = 2.0
+			burst.initial_velocity_max = 4.0
+		"retreat":
+			burst.direction = Vector3(1, 0, 0)
+			burst.spread = 180.0
+			burst.flatness = 1.0
+			burst.initial_velocity_min = 1.5
+			burst.initial_velocity_max = 2.0
+		"cheer":
+			burst.explosiveness = 0.3
+			burst.initial_velocity_min = 0.6
+			burst.initial_velocity_max = 1.2
+	_fly(burst)
+
+
+## The arrow over the bars of the foe that is focused on, hidden until there is one.
+func _focus_mark() -> Label:
+	var mark := Label.new()
+	mark.name = "FocusMark"
+	mark.text = "▼"
+	mark.add_theme_font_size_override("font_size", 40)
+	mark.add_theme_color_override("font_color", Color(1.0, 0.78, 0.2))
+	mark.add_theme_color_override("font_outline_color", Color.BLACK)
+	mark.add_theme_constant_override("outline_size", 10)
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mark.visible = false
+	return mark
+
+
+## A burst of sparks at the fighter's feet, for BURST_SECONDS. The caller says how they fly and then calls
+## _fly: born before that, they would all stand still at one point.
+func _sparks(fighter: int, color: Color) -> CPUParticles3D:
 	var burst := CPUParticles3D.new()
 	var mesh := SphereMesh.new()
 	mesh.radius = 0.04
 	mesh.height = 0.08
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = Settings.color(element if element in ELEMENTS else "none")
+	material.albedo_color = color
 	material.emission_enabled = true
 	material.emission = material.albedo_color
 	mesh.material = material
 	burst.mesh = mesh
+	burst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	burst.amount = 24
 	burst.lifetime = BURST_SECONDS
 	burst.one_shot = true
 	burst.explosiveness = 1.0
-	burst.direction = Vector3(0, 1, 0)
-	burst.spread = 70.0
-	burst.initial_velocity_min = 1.5
-	burst.initial_velocity_max = 3.0
-	burst.gravity = Vector3(0, -6, 0)
-	burst.position = _sprites[fighter].position + Vector3(0, 0.5, 0)
+	burst.position = _sprites[fighter].position
+	burst.emitting = false
+	return burst
+
+
+func _fly(burst: CPUParticles3D) -> void:
 	_effects.add_child(burst)
 	burst.emitting = true
 	_bursts.append([burst, BURST_SECONDS])
@@ -809,6 +878,14 @@ func _refresh() -> void:
 		box.visible = not _camera.is_position_behind(_top_of(i))
 	for b in _balloons:
 		_place_balloon(b)
+	var focus := -1
+	for f: Dictionary in fighters:
+		focus = maxi(focus, int(f["focus"]))
+	_mark.visible = focus >= 0 and focus < _sprites.size() and not battle.is_over()
+	if _mark.visible:
+		var box := _bar_boxes[focus]
+		_mark.size = _mark.get_combined_minimum_size()
+		_mark.position = box.position + Vector2((box.size.x - _mark.size.x) / 2.0, -_mark.size.y)
 
 
 ## The mean x of the fighter's living foes (its own x when none is left).

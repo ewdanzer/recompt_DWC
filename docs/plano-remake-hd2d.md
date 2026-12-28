@@ -890,4 +890,5 @@ O foco começa no botão Fechar.
    - os ícones dos itens, da ROM do jogador, na loja, no kit, na caça e no cuidado (feito: docs/desenho-remake-icones.md);
    - o som da chuva (feito: docs/desenho-remake-clima.md);
    - a luta da caça no terreno do portão (feito: docs/desenho-remake-clima.md);
+   - um efeito próprio para cada ordem da luta (feito: docs/desenho-remake-ordens.md, "Os efeitos de cada ordem");
    - Windows, e a web se o M0 aprovar.
