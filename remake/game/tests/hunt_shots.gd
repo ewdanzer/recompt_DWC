@@ -22,6 +22,7 @@ var _wild := -1  ## the one fought and scanned
 
 
 func _ready() -> void:
+	preload("res://tests/own_window.gd").keep()
 	var args := OS.get_cmdline_user_args()
 	var at := args.find("--shots-dir")
 	_dir = args[at + 1] if at >= 0 and at + 1 < args.size() else ProjectSettings.globalize_path("user://hunt_shots")

@@ -37,4 +37,4 @@ você caça. Fica sobre a rotina (docs/desenho-remake-rotina.md).
 
 ## Fora
 
-Escolher horas; planos de vários cercados; parar numa meta; desenhar o Treinador no campo.
+Escolher horas; planos de vários cercados; parar numa meta.

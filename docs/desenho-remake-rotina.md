@@ -40,6 +40,12 @@ Um aperto vale para uma máquina só: segurar para o lado não pausa as outras a
 - Com a Limpeza em pausa, o Pular volta a parar na sujeira. Com o Treinador em pausa, o painel de treino avisa; os planos ficam.
 - Save v13: `routine.off`, a lista das que estão em pausa; nas fazendas de antes, nenhuma.
 
+## No campo
+
+Cada máquina comprada aparece ao lado do celeiro, no canto da Waiting Room por onde nenhum Digimon anda: o depósito com o cocho, a
+lixeira com a vassoura e o boneco de treino. Três luzes num poste mostram o nível; em pausa, ficam apagadas. São caixas feitas por
+código (`remake/game/scripts/farm_machines.gd`), sem arte da ROM.
+
 ## Descartado
 
 - Uma máquina por cercado: mais compras e uma tela a mais para o mesmo efeito.

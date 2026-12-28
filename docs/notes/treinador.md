@@ -18,4 +18,4 @@ Desenho: docs/desenho-remake-treinador.md. O núcleo está em `remake/core/routi
 
 ## Ficou de fora
 
-Escolher horas; planos de vários cercados; parar numa meta; desenhar o Treinador no campo.
+Escolher horas; planos de vários cercados; parar numa meta.

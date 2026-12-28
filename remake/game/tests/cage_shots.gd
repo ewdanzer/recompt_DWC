@@ -20,6 +20,11 @@ func _day() -> void:
 				var refusal := core.buy_cage(id)
 				if not refusal.is_empty():
 					_fail("could not buy %s: %s" % [id, refusal])
+			for id: String in ["feeder", "cleaner", "cleaner", "trainer", "trainer", "trainer"]:
+				var refusal := core.improve_routine(id)
+				if not refusal.is_empty():
+					_fail("could not buy the %s: %s" % [id, refusal])
+			core.turn_routine("trainer", false)
 			for move: Array in [[1, "grassland"], [2, "zoo"]]:
 				core.move_home(move[0], move[1])
 		90:
