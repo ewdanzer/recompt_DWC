@@ -22,12 +22,13 @@ func _offer(core: FarmCore) -> Dictionary:
 	return {}
 
 
-func _menu(core: FarmCore, clip: Array) -> MatchMenu:
+func _menu(core: FarmCore, clip: Array, kept := "") -> MatchMenu:
 	var menu: MatchMenu = load("res://ui/match_menu.tscn").instantiate()
 	_tree().root.add_child(menu)
 	await _tree().process_frame
 	menu.read_clipboard = func() -> String: return clip[0]
 	menu.write_clipboard = func(text: String) -> void: clip[0] = text
+	menu.friends = FriendTeams.new(kept)
 	menu.open(core)
 	menu.choose("friend")
 	return menu
@@ -215,4 +216,137 @@ func test_the_farm_shrank_since_the_last_page() -> bool:
 	menu.free()
 	core.free()
 	fewer.free()
+	return ok
+
+
+func test_the_teams_kept_on_the_disk() -> bool:
+	var path := Files._fresh("friend_kept").path_join("friends.txt")
+	var kept := FriendTeams.new(path)
+	var ok := kept.codes.is_empty()
+	kept.keep("DWC1-AAAAA-BBB")
+	kept.keep("DWC1-CCCCC")
+	kept.keep(" dwc1 aaaaa\nbbb ")  # the same one, as another message broke it: first again, once
+	ok = ok and kept.codes == PackedStringArray(["DWC1AAAAABBB", "DWC1CCCCC"])
+	ok = ok and FriendTeams.new(path).codes == kept.codes
+	var other := FriendTeams.new(path)  # another window of the game: neither loses the other's
+	other.keep("DWC1-DDDDD")
+	kept.keep("DWC1-EEEEE")
+	ok = ok and FriendTeams.new(path).codes == PackedStringArray(["DWC1EEEEE", "DWC1DDDDD", "DWC1AAAAABBB", "DWC1CCCCC"])
+	for k in 12:
+		kept.keep("DWC1-F%d" % k)
+	ok = ok and kept.codes.size() == FriendTeams.TOP and kept.codes[0] == "DWC1F11"
+	var memory := FriendTeams.new("")  # no file: only while the game is open
+	memory.keep("DWC1-A")
+	ok = ok and memory.codes.size() == 1
+	if not ok:
+		push_error("friends kept: %s %s" % [kept.codes, other.codes])
+	return ok
+
+
+## After the game closed, the last team pasted is there, and the button beside the field goes round the others. One this
+## game cannot read (a newer one's species) stays in the file and is not offered.
+func test_the_kept_teams_on_the_page() -> bool:
+	TranslationServer.set_locale("pt")
+	var core := _two("page")
+	var path := Files._fresh("friend_page_file").path_join("friends.txt")
+	var one := core.team_code([0], [])
+	var two := core.team_code([0, 1], [])
+	var clip := [one]
+	var menu := await _menu(core, clip, path)
+	var kept: Button = menu.get_node("%KeptTeam")
+	var ok := not kept.visible
+	menu.paste_code()
+	ok = ok and not kept.visible  # one alone: nothing to turn
+	clip[0] = two
+	menu.paste_code()
+	ok = ok and kept.visible and kept.text == "Time guardado: 1 de 2"
+	menu.free()
+	FriendTeams.new(path).keep("DWC1-DAMAGED")
+	menu = await _menu(core, [""], path)
+	kept = menu.get_node("%KeptTeam")
+	ok = ok and kept.text == "Time guardado: 1 de 2" and menu.shown()["rivals"].size() == 2 and not menu.shown()["fight_disabled"]
+	(menu.get_node("%FieldButton") as Button).grab_focus()
+	var seen := []
+	for button: JoyButton in [JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_A, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_LEFT]:
+		for pressed in [true, false]:
+			var event := InputEventJoypadButton.new()
+			event.button_index = button
+			event.pressed = pressed
+			menu.get_viewport().push_input(event)
+		seen.append(String(menu.get_viewport().gui_get_focus_owner().name))
+	ok = ok and seen == ["KeptTeam", "KeptTeam", "PasteCode", "KeptTeam", "FieldButton"]
+	ok = ok and kept.text == "Time guardado: 2 de 2" and menu.shown()["rivals"].size() == 1 and not menu.shown()["fight_disabled"]
+	var asked := []
+	menu.rivals_read.connect(func(rivals: Array) -> void: asked.append(rivals.size()))
+	for k in 4:
+		menu.next_kept()  # both were on the page already: their pictures are not asked for again
+	ok = ok and asked.is_empty()
+	menu.back()
+	menu.choose("friend")  # the one chosen stays
+	ok = ok and kept.text == "Time guardado: 2 de 2" and menu.shown()["rivals"].size() == 1
+	menu.back()
+	menu.choose("practice")
+	ok = ok and not kept.visible
+	ok = ok and FriendTeams.new(path).codes.size() == 3
+	if not ok:
+		push_error("friends page: %s %s %s" % [kept.text, seen, menu.shown()])
+	menu.free()
+	core.free()
+	return ok
+
+
+## The farm behind has buttons of its own: left and right on these rows never reach them.
+func test_the_rows_keep_the_focus() -> bool:
+	var core := _two("rows")
+	var menu := await _menu(core, [""])
+	var behind: Array[Button] = []
+	for x: float in [0.0, menu.get_viewport_rect().size.x - 40.0]:
+		for name in ["%FieldButton", "%CopyCode"]:
+			var button := Button.new()
+			_tree().root.add_child(button)
+			button.size = Vector2(40, 40)
+			button.global_position = Vector2(x, (menu.get_node(name) as Control).global_position.y)
+			behind.append(button)
+	await _tree().process_frame
+	var ok := true
+	for page: String in ["friend", "practice"]:
+		menu.back()
+		menu.choose(page)
+		for step: Array in [["%FieldButton", JOY_BUTTON_DPAD_LEFT], ["%FieldButton", JOY_BUTTON_DPAD_RIGHT],
+				["%CopyCode", JOY_BUTTON_DPAD_LEFT], ["%PasteCode", JOY_BUTTON_DPAD_RIGHT]]:
+			var from: Button = menu.get_node(step[0])
+			if not from.is_visible_in_tree():
+				continue
+			from.grab_focus()
+			for pressed in [true, false]:
+				var event := InputEventJoypadButton.new()
+				event.button_index = step[1]
+				event.pressed = pressed
+				menu.get_viewport().push_input(event)
+			if not from.has_focus():
+				ok = false
+				push_error("friend rows: %s %s" % [page, step])
+	for button in behind:
+		button.free()
+	menu.free()
+	core.free()
+	return ok
+
+
+func test_a_kept_file_that_is_not_as_written() -> bool:
+	var path := Files._fresh("friend_odd").path_join("friends.txt")
+	var lines := PackedStringArray(["", "DWC1" + "A".repeat(5000)])
+	for k in 50:
+		lines.append("DWC1-%d" % k)
+	Files._write(path, "\n".join(lines))
+	var kept := FriendTeams.new(path)
+	var ok := kept.codes.size() == FriendTeams.TOP and kept.codes[0] == "DWC10"
+	# one that cannot be read is not written over
+	FileAccess.set_unix_permissions(path, 0)
+	var blind := FriendTeams.new(path)
+	blind.keep("DWC1-NEW")
+	FileAccess.set_unix_permissions(path, FileAccess.UNIX_READ_OWNER | FileAccess.UNIX_WRITE_OWNER)
+	ok = ok and blind.codes == PackedStringArray(["DWC1NEW"]) and Files._read(path).contains("DWC1-49")
+	if not ok:
+		push_error("friends odd: %s %s" % [kept.codes, blind.codes])
 	return ok

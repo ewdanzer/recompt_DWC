@@ -101,12 +101,21 @@ visible = false
 layout_mode = 2
 autowrap_mode = 3
 
-[node name="FieldButton" type="Button" parent="Panel/Column/TeamPage"]
+[node name="FieldRow" type="HBoxContainer" parent="Panel/Column/TeamPage"]
 unique_name_in_owner = true
 visible = false
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="FieldButton" type="Button" parent="Panel/Column/TeamPage/FieldRow"]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(220, 0)
 layout_mode = 2
-size_flags_horizontal = 0
+
+[node name="KeptTeam" type="Button" parent="Panel/Column/TeamPage/FieldRow"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
 
 [node name="CodeButtons" type="HBoxContainer" parent="Panel/Column/TeamPage"]
 unique_name_in_owner = true

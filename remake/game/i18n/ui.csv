@@ -807,3 +807,5 @@ ALBUM_PRIZE,Prize at %d seen: %d bits,Prêmio com %d vistos: %d bits
 ALBUM_PRIZE_READY,Take the prize: %d bits,Receber o prêmio: %d bits
 HINT_ALBUM_PRIZE,Each prize is given once per farm.,Cada prêmio é dado uma vez por fazenda.
 ALBUM_WAITS,Database (prize),Database (prêmio)
+KEPT_TEAM,Kept team: %d of %d,Time guardado: %d de %d
+HINT_KEPT_TEAM,{ui_accept}: another team you pasted before,{ui_accept}: outro time que você já colou

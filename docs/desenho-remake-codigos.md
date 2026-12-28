@@ -19,8 +19,19 @@ remake troca um texto, sem servidor.
 - As regras do fim são as da luta de treino (tipo 5), só para o seu time: a luta e a vitória contam, com o cansaço e o
   ferimento em casa. Sem inscrição, prêmio, fama, título ou rank. Assim, um código inventado não rende dinheiro.
 - Quem entra: as recusas da luta livre (estágio 2 ou mais, saudável, acordado).
-- O time colado vale enquanto o jogo está aberto. O save não muda.
+- O time colado fica guardado (abaixo, "Times guardados"). O save não muda.
 - Rever e Revanche funcionam. A revanche leva o mesmo time do amigo.
+
+## Times guardados
+
+Um código de três Digimon tem centenas de letras: digitá-lo no controle seria penoso. Em vez disso, cola-se uma vez só.
+
+- Todo código bom que se cola fica guardado, o mais novo primeiro, até 8; ao entrar o nono, o mais antigo sai. Colar de novo o mesmo
+  o traz para a frente.
+- Ao lado do campo, **Time guardado: 1 de 3** passa para o próximo. Só aparece com dois ou mais.
+- Com o jogo aberto de novo, a página já traz o último colado.
+- Ficam em `friends.txt`, junto das configurações, um código por linha, e valem para todas as fazendas. Um time com uma espécie
+  que esta versão do jogo não conhece continua no arquivo, sem aparecer.
 
 ## O formato
 
@@ -44,7 +55,7 @@ o código do próprio jogo sempre seja lido.
 
 ## Fora
 
-Digitar o código com o controle; guardar códigos de amigos; QR; nome do jogador; luta ao vivo.
+Digitar o código com o controle; dar nome a um time guardado ou apagá-lo; QR; nome do jogador; luta ao vivo.
 
 ## Plano
 

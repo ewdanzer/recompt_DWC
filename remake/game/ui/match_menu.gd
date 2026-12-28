@@ -12,7 +12,7 @@ extends Control
 ## strategy, the two teams' summary and the field (A turns it), each picked Digimon marked ▲ or ▼ when the field
 ## favors or hinders it; Fight calls FarmCore.begin_practice. The friend's battle (docs/desenho-remake-codigos.md): the
 ## team page with a field to pick and two buttons, one that copies the team's code to the clipboard and one that reads a
-## friend's from it; Fight calls FarmCore.begin_friend.
+## friend's from it, and with two or more kept (FriendTeams) one that goes round them; Fight calls FarmCore.begin_friend.
 
 signal closed
 ## Fight started a battle: the scene of the battle plays it (FarmCore.finish_battle or abandon_battle ends it).
@@ -51,7 +51,9 @@ const MARKS := {1: "▲", -1: "▼"}
 @onready var _field: Label = %Field
 @onready var _rivals_label: Label = $Panel/Column/TeamPage/RivalsLabel
 @onready var _teams: Label = %Teams
+@onready var _field_row: HBoxContainer = %FieldRow
 @onready var _field_button: Button = %FieldButton
+@onready var _kept_team: Button = %KeptTeam
 @onready var _code_buttons: HBoxContainer = %CodeButtons
 @onready var _copy_code: Button = %CopyCode
 @onready var _paste_code: Button = %PasteCode
@@ -76,7 +78,10 @@ var _art: ArtPacks  ## read the first time a rival needs a picture
 var _blue: Array[int] = []  ## the practice's teams, in farm order
 var _red: Array[int] = []
 var _practice_field := 0  ## the practice's field, from 0
-var _friend_code := ""  ## the last good code pasted, kept while the game is open
+var _friend_code := ""  ## the friend's team on the page
+## The friends' teams pasted before; the tests put their own.
+var friends := FriendTeams.new()
+var _asked := {}  ## the codes whose pictures were asked for (rivals_read)
 ## The clipboard, for the tests to put another in its place.
 var read_clipboard := func() -> String: return DisplayServer.clipboard_get()
 var write_clipboard := func(text: String) -> void: DisplayServer.clipboard_set(text)
@@ -97,6 +102,15 @@ func _ready() -> void:
 	_field_button.pressed.connect(cycle_field)
 	_field_button.focus_entered.connect(func() -> void: _hint.text = Settings.say("HINT_PRACTICE_FIELD"))
 	_field_button.mouse_entered.connect(_field_button.grab_focus)
+	# the ends of the rows stay where they are: the farm is behind, with buttons of its own
+	for button: Button in [_field_button, _copy_code]:
+		button.focus_neighbor_left = button.get_path_to(button)
+	for button: Button in [_field_button, _kept_team, _paste_code]:
+		button.focus_neighbor_right = button.get_path_to(button)
+	_kept_team.pressed.connect(next_kept)
+	_kept_team.focus_entered.connect(func() -> void: _hint.text = Settings.say("HINT_KEPT_TEAM"))
+	_kept_team.mouse_entered.connect(_kept_team.grab_focus)
+	_kept_team.focus_neighbor_left = _kept_team.get_path_to(_field_button)
 	_copy_code.pressed.connect(copy_code)
 	_paste_code.pressed.connect(paste_code)
 	_copy_code.focus_entered.connect(func() -> void: _hint.text = tr("HINT_COPY_CODE"))
@@ -295,15 +309,55 @@ func paste_code() -> void:
 	var read := _core.read_team_code(code)
 	var refusal := String(read["refusal"])
 	if refusal.is_empty():
-		_friend_code = code
-		_offer["rivals"] = read["rivals"]
-		rivals_read.emit(read["rivals"])
-		_build_rivals()
-		_teams.text = tr("CODE_PASTED")
+		friends.keep(code)
+		_put_friend(code, read["rivals"])
 	else:
 		_teams.text = tr(CODE_REFUSALS.get(refusal, "ENTRY_NO_DATA"))
 	_refresh_fight()
 	_fit_panel.call_deferred()
+
+
+func _put_friend(code: String, rivals: Array) -> void:
+	_friend_code = code
+	_offer["rivals"] = rivals
+	if not _asked.has(FriendTeams.plain(code)):
+		_ask_pictures(code, rivals)
+	_build_rivals()
+	_teams.text = tr("CODE_PASTED")
+	_show_kept()
+
+
+func _ask_pictures(code: String, rivals: Array) -> void:
+	_asked[FriendTeams.plain(code)] = true
+	rivals_read.emit(rivals)
+
+
+## The kept team after the one on the page, round.
+func next_kept() -> void:
+	var kept := _kept_codes()
+	if _core == null or _page != "friend" or kept.is_empty():
+		return
+	var code := kept[(kept.find(FriendTeams.plain(_friend_code)) + 1) % kept.size()]
+	_put_friend(code, _core.read_team_code(code)["rivals"])
+	_refresh_fight()
+	_fit_panel.call_deferred()
+
+
+## Those this game can read now.
+func _kept_codes() -> PackedStringArray:
+	var out := PackedStringArray()
+	for code in friends.codes:
+		if String(_core.read_team_code(code)["refusal"]).is_empty():
+			out.append(code)
+	return out
+
+
+func _show_kept() -> void:
+	var kept := _kept_codes()
+	_kept_team.visible = kept.size() > 1
+	_field_button.focus_neighbor_right = _field_button.get_path_to(_kept_team if _kept_team.visible else _field_button)
+	_kept_team.text = tr("KEPT_TEAM") % [kept.find(FriendTeams.plain(_friend_code)) + 1, kept.size()]
+	_paste_code.focus_neighbor_top = _paste_code.get_path_to(_kept_team if _kept_team.visible else _field_button)
 
 
 ## The code copied is not this team's any more.
@@ -506,7 +560,8 @@ func _build_members() -> void:
 		walk.append_array([_field_button, _copy_code])
 	_ring(walk, _fight)
 	if _page == "friend":  # beside Copy: the same way up and down
-		_paste_code.focus_neighbor_top = _paste_code.get_path_to(_field_button)
+		_kept_team.focus_neighbor_top = _kept_team.get_path_to(walk[-3]) if walk.size() > 2 else _kept_team.get_path_to(_fight)
+		_kept_team.focus_neighbor_bottom = _kept_team.get_path_to(_paste_code)
 		_paste_code.focus_neighbor_bottom = _paste_code.get_path_to(_fight)
 	# the strategy column walks with its row
 	for i in _strategy_buttons.size():
@@ -617,18 +672,22 @@ func _open_practice() -> void:
 		_back.grab_focus()
 
 
-## The friend's page: the team page with the friend's team (the last code pasted), a field to pick and the code's buttons.
+## The friend's page: the team page with the friend's team (the one last seen here, or the last kept), a field to pick and the code's buttons.
 func _open_friend() -> void:
+	if _friend_code.is_empty():
+		var kept := _kept_codes()
+		_friend_code = kept[0] if not kept.is_empty() else ""
 	var read := _core.read_team_code(_friend_code)
 	_offer["rivals"] = read["rivals"]
 	if String(read["refusal"]) != "":
 		_friend_code = ""
 	else:
-		rivals_read.emit(read["rivals"])
+		_ask_pictures(_friend_code, read["rivals"])
 	_practice_field = 0
 	_marks = _core.field_marks(_practice_field)
 	_field.visible = false
-	_field_button.visible = true
+	_field_row.visible = true
+	_show_kept()
 	_code_buttons.visible = true
 	_teams.visible = true
 	_teams.text = tr("CODE_ABOUT") if _friend_code.is_empty() else tr("CODE_PASTED")
@@ -653,7 +712,9 @@ func _show_practice_nodes(practice: bool) -> void:
 	_rivals.visible = not practice
 	_field.visible = not practice
 	_teams.visible = practice
-	_field_button.visible = practice
+	_field_row.visible = practice
+	_kept_team.visible = false
+	_field_button.focus_neighbor_right = _field_button.get_path_to(_field_button)
 	_code_buttons.visible = false
 
 

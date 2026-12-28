@@ -9,7 +9,9 @@ Desenho e formato: docs/desenho-remake-codigos.md. O texto está em `remake/core
 - **O fim** é o da luta de treino, só para o seu time: contam a luta e a vitória; não há prêmio, fama nem rank.
 - **Um código ruim** diz o motivo e deixa no lugar o time que já estava.
 - **A lista de Digimon** do menu de lutas rola a partir do quinto, em todas as páginas de time.
-- O save não muda. O time colado vale até fechar o jogo.
+- **Times guardados:** os 8 últimos códigos colados ficam em `friends.txt`, ao lado de `settings.cfg`
+  (`remake/game/scripts/friend_teams.gd`); o botão ao lado do campo passa por eles, e o último colado já está na página quando o jogo abre.
+- O save não muda.
 
 ## Como é conferido
 
@@ -20,4 +22,4 @@ Desenho e formato: docs/desenho-remake-codigos.md. O texto está em `remake/core
 
 ## Ficou de fora
 
-Digitar o código com o controle; guardar códigos; QR; nome do jogador; os dois verem a mesma luta.
+Digitar o código com o controle; dar nome a um time guardado ou apagá-lo; QR; nome do jogador; os dois verem a mesma luta.

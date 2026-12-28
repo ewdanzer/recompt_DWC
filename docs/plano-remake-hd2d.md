@@ -866,4 +866,5 @@ O foco começa no botão Fechar.
    - um verificador para quem faz pacotes, `--check-pack` (feito: docs/notes/pacotes.md);
    - ver a arte de um pacote antes de ligá-lo, e removê-lo pelo jogo (feito: docs/notes/pacotes.md);
    - prêmios do Database pelas espécies vistas (feito: docs/notes/database.md);
+   - os times de amigos já colados ficam guardados (feito: docs/notes/codigos.md);
    - Windows, e a web se o M0 aprovar.
