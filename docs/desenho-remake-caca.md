@@ -339,3 +339,9 @@ dois passos, na mesma escala dos Digimon. Vira para onde anda, dá um passo a ca
 O campo era de cor lisa. Agora cada tema tem um ladrilho em pixel art na sua cor: grama (a da fazenda), areia, pedra e neve, desenhados por
 `remake/tools/make_tiles.py` em tons de cinza e coloridos por `FieldBuilder`. As copas têm folhas, e as rochas e pilares, pedra. A arena da
 luta da caça continua o mesmo chão, um tom mais escura. O cristal e o lago seguem lisos.
+
+## O que fica na frente
+
+A câmera olha de cima e de frente, e uma copa, um pilar ou um arbusto pode cobrir quem está atrás dele. A peça que corta a linha entre a câmera e o
+domador, o parceiro ou um selvagem a menos de 12 m fica com 25% dos pontos em 0,2 s, e volta a ser inteira quando sai da frente (`FieldVeil`). Vale também
+para um selvagem escondido: a mira e o radar já o mostravam, e agora se vê em quem se mira. A luta dentro da caça não usa isso.

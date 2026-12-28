@@ -45,6 +45,7 @@ const SHOT_SECONDS := 0.2  ## a shot's flight; those of one use leave within SHO
 const SHOTS_WITHIN := 0.7
 const FLASH_SECONDS := 0.12
 const BLAST_SECONDS := 0.35  ## the explosion's light
+const SEEN_M := 12.0  ## metres from the tamer: farther, a wild one is off the screen
 const CAMERA_OFFSET := Vector3(0, 8.03007, 11.4682)  ## the farm's camera
 ## HuntCore.action's refusals shown under the target; the others (busy, over, caught) show nothing.
 const REFUSALS := {"too_strong": "HUNT_TOO_STRONG", "partner_down": "HUNT_PARTNER_REST", "card_full": "HUNT_CARD_FULL",
@@ -94,6 +95,7 @@ var hunt: HuntCore
 var _core: FarmCore
 var _gate: Dictionary = {}
 var _field: Node3D
+var _veil: FieldVeil
 var _falling: CPUParticles3D  ## the rain or the snow, which goes with the tamer; null on a clear day
 var _art: ArtPacks
 var _rng := RandomNumberGenerator.new()
@@ -165,6 +167,7 @@ func start(core: FarmCore, a_hunt: HuntCore, gate: Dictionary) -> void:
 	var night := bool(snap.get("night", gate.get("night", false)))
 	_field = FieldBuilder.build(String(gate.get("terrain", "")), hash(id), night, Weather.now(core.snapshot()))
 	_world.add_child(_field)
+	_veil = FieldVeil.new(_field)
 	var falls := String(_field.get_meta("weather")["kind"])
 	_falling = Weather.falling(falls)
 	if _falling:
@@ -243,6 +246,15 @@ func wild_sprites() -> Array[DigimonSprite]:
 	for w in _wild:
 		out.append(w["sprite"])
 	return out
+
+
+## Nothing of the field hides the tamer, its partner or the wild ones round it.
+func _look_past(delta: float) -> void:
+	var subjects := [_tamer.position + Vector3(0, 0.9, 0), _partner.position + Vector3(0, 0.3, 0)]
+	for sprite in wild_sprites():
+		if sprite.visible and sprite.position.distance_to(_tamer.position) < SEEN_M:
+			subjects.append(sprite.position + Vector3(0, 0.3, 0))
+	_veil.look(_camera.position, subjects, delta)
 
 
 ## Puts the tamer at `at` (metres on the field) facing `facing`, its partner PARTNER_BEHIND_M behind it.
@@ -343,6 +355,7 @@ func _physics_process(delta: float) -> void:
 	_walk_wild(delta)
 	_show_items(delta)
 	_place_marks()
+	_look_past(delta)
 
 
 func _unhandled_input(event: InputEvent) -> void:

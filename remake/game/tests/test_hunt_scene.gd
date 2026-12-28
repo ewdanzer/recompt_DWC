@@ -970,3 +970,18 @@ func test_the_texts_have_a_ground() -> bool:
 		ok = _check(dark, label.name) and ok
 	_done(parts)
 	return ok
+
+
+## A tree before the tamer can be seen through while it stands there.
+func test_nothing_hides_the_tamer() -> bool:
+	var parts := await _scene("hud_veil")
+	var scene: HuntScene = parts[2]
+	var tree: Node3D = scene._field.get_node("Pieces").get_children().filter(func(p: Node3D) -> bool:
+		return p.get_meta("kind") == "tree")[0]
+	var crown: StandardMaterial3D = (tree.get_child(1) as MeshInstance3D).material_override
+	var ok := _check(crown.albedo_color.a == 1.0, "whole")
+	scene.set_tamer(Vector2(tree.position.x, tree.position.z - 1.0), Vector2(1, 0))
+	_run(scene, {}, 30)
+	ok = _check(is_equal_approx(crown.albedo_color.a, FieldVeil.THIN), crown.albedo_color.a) and ok
+	_done(parts)
+	return ok
