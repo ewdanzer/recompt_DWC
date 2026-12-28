@@ -92,6 +92,7 @@ var hunt: HuntCore
 var _core: FarmCore
 var _gate: Dictionary = {}
 var _field: Node3D
+var _falling: CPUParticles3D  ## the rain or the snow, which goes with the tamer; null on a clear day
 var _art: ArtPacks
 var _rng := RandomNumberGenerator.new()
 ## One per wild Digimon of the hunt's snapshot, in its order: {sprite, stage, nature, speed, goal, pause, flee, away,
@@ -157,9 +158,13 @@ func start(core: FarmCore, a_hunt: HuntCore, gate: Dictionary) -> void:
 	var snap := hunt.snapshot()
 	var id := String(snap.get("gate", gate.get("id", "")))
 	var night := bool(snap.get("night", gate.get("night", false)))
-	_field = FieldBuilder.build(String(gate.get("terrain", "")), hash(id), night)
+	_field = FieldBuilder.build(String(gate.get("terrain", "")), hash(id), night, Weather.now(core.snapshot()))
 	_world.add_child(_field)
-	_camera.environment = FieldBuilder.environment(String(_field.get_meta("theme")), night)
+	var falls := String(_field.get_meta("falls"))
+	_falling = Weather.falling(falls)
+	if _falling:
+		_world.add_child(_falling)
+	_camera.environment = FieldBuilder.environment(String(_field.get_meta("theme")), night, falls)
 	_gate_label.text = String(gate.get("name", id))
 	var wild: Array = snap.get("wild", [])
 	var species := PackedStringArray()
@@ -230,6 +235,8 @@ func set_tamer(at: Vector2, facing: Vector2) -> void:
 		_facing = facing.normalized()
 	_tamer.rotation.y = atan2(-_facing.y, _facing.x)
 	_camera.position = _tamer.position + CAMERA_OFFSET
+	if _falling:
+		_falling.position = Vector3(at.x, Weather.HIGH, at.y)
 	if _partner != null:
 		_partner.position = _tamer.position - Vector3(_facing.x, 0, _facing.y) * PARTNER_BEHIND_M
 		_partner.look(_facing.x)

@@ -28,9 +28,17 @@ const LAMPS_OFF := 420
 @export var world: WorldEnvironment
 @export var lamps: Node3D
 @export var leaves: CPUParticles3D  ## by day
-@export var fireflies: CPUParticles3D  ## while the lamps burn
+@export var fireflies: CPUParticles3D  ## while the lamps burn; neither in the winter, nor under rain or snow
+
+var weather := Weather.CLEAR:  ## Weather.now: the clouds, and whether leaves and fireflies are about
+	set(value):
+		weather = value
+		if _applied:
+			_applied = false  # none of the last weather's leaves stays in the air
+			apply(_minute)
 
 var _applied := false
+var _minute := 0
 
 
 static func sky_at(minute_of_day: int) -> Dictionary:
@@ -52,6 +60,19 @@ static func sky_at(minute_of_day: int) -> Dictionary:
 	return out
 
 
+## `s` (sky_at) under the clouds of `kind`: a weaker sun and a greyer sky; `s` itself for "".
+static func overcast(s: Dictionary, kind: String) -> Dictionary:
+	if kind.is_empty():
+		return s
+	var out := s.duplicate()
+	out["sun_energy"] *= 0.6 if kind == "snow" else 0.45
+	for key: String in ["sun_color", "ambient_color", "sky_top", "sky_horizon"]:
+		var color: Color = s[key]
+		var grey := color.get_luminance()
+		out[key] = color.lerp(Color(grey, grey, grey * 1.08), 0.7)
+	return out
+
+
 ## The unit vector from the ground towards the sun (or the moon).
 static func sun_direction(elevation: float, azimuth: float) -> Vector3:
 	var e := deg_to_rad(elevation)
@@ -60,7 +81,8 @@ static func sun_direction(elevation: float, azimuth: float) -> Vector3:
 
 
 func apply(minute_of_day: int) -> void:
-	var s := sky_at(minute_of_day)
+	_minute = minute_of_day
+	var s := overcast(sky_at(minute_of_day), weather["kind"])
 	if sun:
 		sun.basis = Basis.looking_at(-sun_direction(s["sun_elevation"], s["sun_azimuth"]), Vector3.UP)
 		sun.light_color = s["sun_color"]
@@ -77,14 +99,16 @@ func apply(minute_of_day: int) -> void:
 	if lamps:
 		lamps.visible = s["lamps_on"]
 	if is_instance_valid(leaves):
-		leaves.emitting = not s["lamps_on"]
+		var fly: bool = not s["lamps_on"] and weather["kind"] == "" and weather["season"] != 3
+		leaves.emitting = fly
 		if not _applied:
-			leaves.visible = not s["lamps_on"]  # a scene that opens at night has no leaves left over from the day
-		elif not s["lamps_on"]:
+			leaves.visible = fly  # a scene that opens at night has no leaves left over from the day, nor from another weather
+		elif fly:
 			leaves.visible = true
-	if is_instance_valid(fireflies) and fireflies.emitting != s["lamps_on"]:
-		fireflies.visible = s["lamps_on"]
-		fireflies.emitting = s["lamps_on"]
-		if s["lamps_on"]:
+	var glow: bool = s["lamps_on"] and weather["kind"] == "" and weather["season"] != 3
+	if is_instance_valid(fireflies) and fireflies.emitting != glow:
+		fireflies.visible = glow
+		fireflies.emitting = glow
+		if glow:
 			fireflies.restart(true)
 	_applied = true

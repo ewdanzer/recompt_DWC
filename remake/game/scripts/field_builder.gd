@@ -11,6 +11,8 @@ const CLEAR_RADIUS := 4.0
 const MARGIN := 1.5  ## no piece on the field's edge
 const PIECES := 46
 
+const GROWS := ["meadow", "forest", "swamp"]  ## the themes whose green follows the seasons
+
 ## terrain -> theme
 const TERRAINS := {"Grass": "meadow", "Savanna": "meadow", "Oasis": "meadow", "Forest": "forest", "Jungle": "forest",
 		"Damp": "swamp", "Sewer": "swamp", "Seaside": "coast", "Canyon": "rock", "Crag": "rock", "Mine": "mine",
@@ -45,20 +47,27 @@ static func theme_of(terrain: String) -> String:
 
 ## The field of `terrain`: Ground (the plane), Pieces (one Node3D per piece, the same places for the same seed, by day or
 ## at night) and Light (the sun). Its metas "theme" and "night" say what it was built for.
-static func build(terrain: String, seed: int, night: bool) -> Node3D:
+## `weather` (Weather.of) colours the ground and the leaves where things grow, and its snow lies where it falls.
+static func build(terrain: String, seed: int, night: bool, weather := Weather.CLEAR) -> Node3D:
 	var theme := theme_of(terrain)
 	var look: Dictionary = THEMES[theme]
+	var season: int = weather["season"] if theme in GROWS else 0
+	var kind := Weather.on(terrain, weather["kind"])
+	var ground_color := Weather.green(look["ground"], season)
+	if kind == "snow":
+		ground_color = Weather.under_snow(ground_color)
 	var field := Node3D.new()
 	field.name = "Field"
 	field.set_meta("theme", theme)
 	field.set_meta("night", night)
+	field.set_meta("falls", kind)
 
 	var ground := MeshInstance3D.new()
 	ground.name = "Ground"
 	var plane := PlaneMesh.new()
 	plane.size = SIZE + Vector2(16, 16)  # beyond the edge, so the camera never sees the void
 	ground.mesh = plane
-	ground.material_override = _material(look["ground"])
+	ground.material_override = _material(ground_color)
 	field.add_child(ground)
 	var edge := MeshInstance3D.new()  # the field itself, a shade lighter than what lies beyond
 	edge.name = "Area"
@@ -66,7 +75,7 @@ static func build(terrain: String, seed: int, night: bool) -> Node3D:
 	area.size = SIZE
 	edge.mesh = area
 	edge.position.y = 0.004
-	edge.material_override = _material((look["ground"] as Color).lightened(0.08))
+	edge.material_override = _material(ground_color.lightened(0.08))
 	field.add_child(edge)
 
 	var pieces := Node3D.new()
@@ -84,13 +93,18 @@ static func build(terrain: String, seed: int, night: bool) -> Node3D:
 			place = Vector2(rng.randf_range(-SIZE.x / 2.0 + MARGIN, SIZE.x / 2.0 - MARGIN),
 					rng.randf_range(-SIZE.y / 2.0 + MARGIN, SIZE.y / 2.0 - MARGIN))
 		var pick := rng.randi_range(0, total - 1)
-		var kind: Array = kinds[0]
+		var piece_kind: Array = kinds[0]
 		for k: Array in kinds:
 			pick -= int(k[1])
 			if pick < 0:
-				kind = k
+				piece_kind = k
 				break
-		var piece := _piece(String(kind[0]), kind[2], rng.randf_range(0.8, 1.3))
+		var color: Color = piece_kind[2]
+		if piece_kind[0] in ["tree", "bush"]:
+			color = Weather.green(color, season, true)
+			if kind == "snow":
+				color = color.lerp(Weather.SNOW, 0.45)
+		var piece := _piece(String(piece_kind[0]), color, rng.randf_range(0.8, 1.3))
 		piece.position = Vector3(place.x, 0, place.y)
 		piece.rotation.y = rng.randf_range(0.0, TAU)
 		pieces.add_child(piece)
@@ -100,17 +114,20 @@ static func build(terrain: String, seed: int, night: bool) -> Node3D:
 	sun.shadow_enabled = true
 	sun.rotation_degrees = Vector3(-25, 160, 0) if night else Vector3(-55, 30, 0)
 	sun.light_color = Color(0.6, 0.7, 1.0) if night else Color(1.0, 0.97, 0.9)
-	sun.light_energy = 0.3 if night else 1.1
+	sun.light_energy = (0.3 if night else 1.1) * (1.0 if kind.is_empty() else 0.6)
 	field.add_child(sun)
 	return field
 
 
 ## The sky and the ambient light of a theme, by day or at night, for the scene's camera.
-static func environment(theme: String, night: bool) -> Environment:
+static func environment(theme: String, night: bool, falls := "") -> Environment:
 	var look: Dictionary = THEMES.get(theme, THEMES["meadow"])
 	var sky_color: Color = look["sky"]
 	if night:
 		sky_color = sky_color.darkened(0.75).lerp(Color(0.1, 0.12, 0.3), 0.4)
+	if not falls.is_empty():
+		var grey := sky_color.get_luminance()
+		sky_color = sky_color.lerp(Color(grey, grey, grey * 1.08), 0.7)
 	var sky_material := ProceduralSkyMaterial.new()
 	sky_material.sky_top_color = sky_color
 	sky_material.sky_horizon_color = sky_color.lightened(0.25)

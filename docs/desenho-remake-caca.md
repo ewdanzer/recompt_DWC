@@ -150,7 +150,7 @@ são por estágio ("Rope used for In-Training Digimon. Durability: 10"), e a cor
 
 - A luta de treino entre os seus (c2) e a loja com os itens da caça (c3).
 - Soltar Digimon num portão para viverem lá, e o ecossistema que muda com isso.
-- O clima do campo (o texto de ajuda fala dele; as listas não dependem dele).
+- O clima do campo (o texto de ajuda fala dele; as listas não dependem dele): entrou depois, só na imagem (docs/desenho-remake-clima.md).
 - O tutorial da caça: o remake ensina com dicas na tela, não com a cena do Koromon.
 - Os Digimon que atacam o tamer, caso o original tenha: não foram vistos.
 

@@ -1,0 +1,18 @@
+# Desenho — as estações e o clima (remake HD-2D)
+
+O ano do jogo tem quatro estações de 8 dias, e elas mudam quem aparece na caça, mas a fazenda tinha a mesma cara o ano todo.
+
+## O que entrou
+
+- **O clima do dia** (`remake/game/scripts/weather.gd`) sai só do calendário (ano e dia): o mesmo dia tem sempre o mesmo clima,
+  nada vai para o save e nenhuma regra da fazenda, da caça ou da luta depende dele. O primeiro dia de um jogo novo é limpo.
+- **As chances são inventadas:** chuva em 25% dos dias da primavera, 15% do verão e 30% do outono; neve em 45% dos do inverno.
+- **Na fazenda:** a grama muda com a estação e fica branca no dia de neve; a chuva e a neve caem, o sol enfraquece e o céu fica
+  cinza. As folhas e os vaga-lumes não aparecem no inverno, nem com chuva ou neve.
+- **Na caça:** o verde dos campos, das florestas e dos pântanos segue a estação. Chove ou neva como na fazenda, menos na mina,
+  na fábrica, no esgoto, no deserto, no vulcão e nas ruínas; no gelo só neva. O que cai acompanha o domador.
+
+## O que ficou de fora
+
+- Efeitos nas regras: o texto de ajuda do original fala do clima, mas as listas da caça não dependem dele.
+- O som da chuva, a neve que se acumula ou derrete aos poucos, o chão dos cercados e a cena de luta.

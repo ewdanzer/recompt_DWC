@@ -49,6 +49,7 @@ var save_dir := ""
 var shown_warning := ""
 ## The player's pause: the clock stands until they ask again. It is not kept.
 var held := false
+var _grounds := {}  ## the grass of each season, and the snow, made when first shown
 
 const BUTTON_WIDTH := 184.0
 
@@ -92,6 +93,7 @@ func _ready() -> void:
 	match_menu.rivals_read.connect(_extract_missing)
 	gate_menu.hunt_started.connect(_on_hunt_started)
 	director.time_changed.connect(sky.apply)
+	director.weather_changed.connect(_show_weather)
 	sky.apply(720)
 	Sound.prepare()
 	var at := args.find("--minute")
@@ -406,6 +408,25 @@ func _on_hunt_started(hunt: HuntCore, gate: Dictionary) -> void:
 	hunt_scene.finished.connect(_on_hunt_finished)
 	visible = false
 	$Hud.visible = false
+
+
+## The season on the grass, and what falls (docs/desenho-remake-clima.md).
+func _show_weather(weather: Dictionary) -> void:
+	sky.weather = weather
+	var ground: MeshInstance3D = $Ground
+	var look := "%d|%s" % [weather["season"], weather["kind"] if weather["season"] == 3 else ""]
+	if not _grounds.has(look):
+		var material: StandardMaterial3D = ground.mesh.surface_get_material(0).duplicate()
+		material.albedo_texture = Weather.ground(material.albedo_texture, weather)
+		_grounds[look] = material
+	ground.set_surface_override_material(0, _grounds[look])
+	var old := get_node_or_null("Falling")
+	if old:
+		remove_child(old)
+		old.queue_free()
+	var falling := Weather.falling(weather["kind"])
+	if falling:
+		add_child(falling)
 
 
 ## Back on the end of the hunt: to the farm, which finish_hunt already changed (the ones kept) and saved.

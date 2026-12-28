@@ -885,4 +885,5 @@ O foco começa no botão Fechar.
    - vencer um time famoso numa luta com amigo traz um Digimon por carta, como nas senhas do original (feito:
      docs/desenho-remake-cartas.md);
    - quem come chega à comida antes da primeira mordida, em qualquer velocidade do relógio (feito: docs/desenho-remake-fazenda.md);
+   - as estações e o clima na fazenda e no campo de caça (feito: docs/desenho-remake-clima.md);
    - Windows, e a web se o M0 aprovar.

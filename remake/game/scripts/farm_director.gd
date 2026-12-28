@@ -7,6 +7,7 @@ extends Node
 ## them: docs/desenho-remake-caca.md) each walk with their own sprite, seeded by "<species>|<index>".
 
 signal time_changed(minute_of_day: int)
+signal weather_changed(weather: Dictionary)  ## Weather.now, when a day brings another
 
 const SPEED := 0.6  ## metres a second
 const TO_FOOD := 2.0  ## and to its food: a hungry one bites 5 seconds after it is served at 1x, and that is a cage's length
@@ -49,6 +50,7 @@ var _bridge: OracleBridge
 var _core: FarmCore
 var _day_left := 0.0
 var _last_minute := -1
+var _weather := {}  ## the last one told
 var _rng := RandomNumberGenerator.new()
 var _target := Vector3.ZERO
 var _pause := 0.0
@@ -266,6 +268,10 @@ func apply_snapshot(s: Dictionary) -> void:
 
 func _apply(s: Dictionary) -> void:
 	last_snapshot = s
+	var weather := Weather.now(s)
+	if weather != _weather:
+		_weather = weather
+		weather_changed.emit(weather)
 	_emit_time(force_minute if force_minute >= 0 else int(s.get("minute_of_day", 0)))
 	var list: Array = s.get("digimon", [])
 	if plots:
