@@ -27,10 +27,11 @@ const DIRT_MEAN := Color(0.573, 0.426, 0.282)  ## the mean colour of res://art/t
 const WARM := ["volcano", "springs"]  ## the cages where no snow lies
 
 ## Snow on the ground of every cage but the WARM ones.
-var snowy := false:
+var snow := 0:
 	set(value):
-		if value != snowy:
-			snowy = value
+		if value != snow:
+			snow = value
+			_snowed = null
 			for id: String in _floors:
 				_paint(id)
 
@@ -204,11 +205,11 @@ func _draw_cage(id: String, title: String) -> void:
 ## The colour one sees on cage `id`'s ground, on the average.
 func ground_color(id: String) -> Color:
 	var color := _ground(id)
-	return color.lerp(Weather.SNOW, 0.6) if _snow_on(id) else color
+	return Weather.under_snow(color, snow, 0.6) if _snow_on(id) else color
 
 
 func _snow_on(id: String) -> bool:
-	return snowy and not WARM.any(func(word: String) -> bool: return id.contains(word))
+	return snow > 0 and not WARM.any(func(word: String) -> bool: return id.contains(word))
 
 
 ## The ground of cage `id`: the dirt, or the snow over it, tinted to ground_color.
@@ -217,9 +218,9 @@ func _paint(id: String) -> void:
 	var mean := DIRT_MEAN
 	if _snow_on(id):
 		if _snowed == null:
-			_snowed = Weather.snowed(dirt)
+			_snowed = Weather.snowed(dirt, snow)
 		dirt = _snowed
-		mean = Weather.under_snow(mean)
+		mean = Weather.under_snow(mean, snow)
 	var g := ground_color(id)
 	var material: StandardMaterial3D = _floors[id]
 	material.albedo_texture = dirt

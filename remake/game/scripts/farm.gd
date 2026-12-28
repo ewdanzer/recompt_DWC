@@ -416,13 +416,13 @@ func _on_hunt_started(hunt: HuntCore, gate: Dictionary) -> void:
 func _show_weather(weather: Dictionary) -> void:
 	sky.weather = weather
 	var ground: MeshInstance3D = $Ground
-	var look := "%d|%s" % [weather["season"], weather["kind"] if weather["season"] == 3 else ""]
+	var look := "%d|%d" % [weather["season"], Weather.lying(weather)]
 	if not _grounds.has(look):
 		var material: StandardMaterial3D = ground.mesh.surface_get_material(0).duplicate()
-		material.albedo_texture = Weather.ground(material.albedo_texture, weather)
+		Weather.dress(material, weather)
 		_grounds[look] = material
 	ground.set_surface_override_material(0, _grounds[look])
-	$Plots.snowy = weather["kind"] == "snow"
+	$Plots.snow = Weather.lying(weather)
 	Weather.fall(self, weather["kind"])
 
 

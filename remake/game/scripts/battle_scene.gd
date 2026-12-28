@@ -138,7 +138,7 @@ func show_weather(weather: Dictionary) -> void:
 	var kind: String = weather["kind"]
 	var ground: MeshInstance3D = $Ground
 	var grass: StandardMaterial3D = ground.get_active_material(0).duplicate()
-	grass.albedo_texture = Weather.ground(grass.albedo_texture, weather)
+	Weather.dress(grass, weather)
 	ground.set_surface_override_material(0, grass)
 	Weather.fall(self, kind)
 	if kind.is_empty():

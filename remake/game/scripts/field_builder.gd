@@ -54,9 +54,8 @@ static func build(terrain: String, seed: int, night: bool, weather := Weather.CL
 	var here := Weather.at(terrain, weather)
 	var season: int = here["season"]
 	var kind: String = here["kind"]
-	var ground_color := Weather.green(look["ground"], season)
-	if kind == "snow":
-		ground_color = Weather.under_snow(ground_color)
+	var lies: int = here["lies"]
+	var ground_color := Weather.under_snow(Weather.green(look["ground"], season), lies)
 	var field := Node3D.new()
 	field.name = "Field"
 	field.set_meta("theme", theme)
@@ -102,9 +101,7 @@ static func build(terrain: String, seed: int, night: bool, weather := Weather.CL
 				break
 		var color: Color = piece_kind[2]
 		if piece_kind[0] in ["tree", "bush"]:
-			color = Weather.green(color, season, true)
-			if kind == "snow":
-				color = color.lerp(Weather.SNOW, 0.45)
+			color = Weather.under_snow(Weather.green(color, season, true), lies, 0.45)
 		var piece := _piece(String(piece_kind[0]), color, rng.randf_range(0.8, 1.3))
 		piece.position = Vector3(place.x, 0, place.y)
 		piece.rotation.y = rng.randf_range(0.0, TAU)

@@ -13,7 +13,7 @@ static func _check(ok: bool, what: Variant) -> bool:
 
 
 func test_the_days() -> bool:
-	var ok := _check(Weather.of(0, 0) == {"season": 0, "kind": ""}, "a new farm begins on a clear day")
+	var ok := _check(Weather.of(0, 0) == {"season": 0, "kind": "", "lies": 0}, "a new farm begins on a clear day")
 	var kinds := [{}, {}, {}, {}]
 	for year in 50:
 		for day in 32:
@@ -25,6 +25,46 @@ func test_the_days() -> bool:
 		var share: float = kinds[season].get(wet, 0) / 400.0
 		var want: float = Weather.CHANCE[season]
 		ok = _check(kinds[season].size() == 2 and absf(share - want) < 0.07, [season, kinds[season], want]) and ok
+	return ok
+
+
+## It grows on the days it snows, melts on the others, a step a day, and is gone from the spring's third day on.
+func test_the_snow_gathers_and_melts() -> bool:
+	var ok := _check(Weather.lying({"season": 3, "kind": "snow"}) == Weather.DEEP and Weather.lying({"season": 3, "kind": ""}) == 0,
+		"a weather that does not say")
+	var seen := {}
+	for year in 30:
+		for day in range(23, 40):  # the winter, and the next spring
+			var w := Weather.of(year + day / 32, day % 32)
+			var before := Weather.of(year + (day - 1) / 32, (day - 1) % 32)
+			var want: int = mini(Weather.DEEP, before["lies"] + 2) if w["kind"] == "snow" else maxi(0, before["lies"] - 1)
+			ok = ok and w["lies"] == want and (day < 35 or w["lies"] == 0)
+			seen[w["lies"]] = true
+	ok = _check(ok and seen.size() == Weather.DEEP + 1, seen)
+	var grass := Color(0.3, 0.6, 0.2)
+	for step in Weather.DEEP:
+		ok = _check(Weather.under_snow(grass, step + 1).b > Weather.under_snow(grass, step).b, step) and ok
+	ok = _check(Weather.at("Mine", {"season": 3, "kind": "", "lies": 2})["lies"] == 0
+		and Weather.at("Grass", {"season": 3, "kind": "", "lies": 2})["lies"] == 2, "nor under a roof") and ok
+	return ok
+
+
+## Thin snow lies in patches over the season's grass, more of them the more there is.
+func test_the_patches() -> bool:
+	var tile: Texture2D = load("res://art/tiles/grass.png")
+	var ok := true
+	for lies in [1, 2]:
+		var material := StandardMaterial3D.new()
+		material.albedo_texture = tile
+		material.uv1_scale = Vector3(32, 16, 1)
+		Weather.dress(material, {"season": 0, "kind": "", "lies": lies})
+		var image := material.albedo_texture.get_image()
+		var white := 0
+		for y in range(0, 512, 4):
+			for x in range(0, 512, 4):
+				white += 1 if image.get_pixel(x, y).b > 0.75 else 0
+		ok = _check(image.get_size() == Vector2i(512, 512) and material.uv1_scale == Vector3(2, 1, 1), "16 tiles wide") and ok
+		ok = _check(absf(white / 16384.0 - Weather.PATCHES[lies]) < 0.03, [lies, white / 16384.0]) and ok
 	return ok
 
 
@@ -60,6 +100,7 @@ func test_the_farm_follows_the_calendar() -> bool:
 	var director: FarmDirector = farm.get_node("FarmDirector")
 	var ok := true
 	var looks := {}
+	var want := {}
 	for day in 32:
 		var s: Dictionary = director.last_snapshot.duplicate(true)
 		s.merge({"minutes": day * 1440 + 720, "minute_of_day": 720, "year": 0}, true)
@@ -73,7 +114,9 @@ func test_the_farm_follows_the_calendar() -> bool:
 		ok = _check(leaves.emitting == fly and leaves.visible == fly, [day, "leaves"]) and ok
 		var ground: BaseMaterial3D = (farm.get_node("Ground") as MeshInstance3D).get_active_material(0)
 		looks[ground.albedo_texture] = true
-	ok = _check(looks.size() == 5, "spring, summer, autumn, winter and the snow: %d" % looks.size()) and ok
+		want[[w["season"], w["lies"]]] = true
+		ok = _check((farm.get_node("Plots") as FarmPlots).snow == w["lies"], [day, "cages"]) and ok
+	ok = _check(looks.size() == want.size() and want.size() > 4, "one for each season and snow: %s" % [want]) and ok
 	var grass: BaseMaterial3D = load("res://art/materials/grass.tres")
 	ok = _check(grass.albedo_texture == load("res://art/tiles/grass.png"), "the resource stays as it is") and ok
 	farm.queue_free()
@@ -152,11 +195,14 @@ func test_the_cages_under_the_snow() -> bool:
 	plots.apply([{"id": "waiting_room", "name": "a", "cells": 4}, {"id": "mini_volcano", "name": "b", "cells": 1}])
 	var room := plots.ground_color("waiting_room")
 	var volcano := plots.ground_color("mini_volcano")
-	plots.snowy = true
+	plots.snow = 1
+	var thin := plots.ground_color("waiting_room").v
+	plots.snow = Weather.DEEP
 	var ok := _check(plots.ground_color("waiting_room").v > room.v and plots.ground_color("mini_volcano") == volcano, "snow")
+	ok = _check(thin > room.v and thin < plots.ground_color("waiting_room").v, "thin snow") and ok
 	plots.apply([{"id": "waiting_room", "name": "a", "cells": 4}])
 	ok = _check(plots.ground_color("waiting_room").v > room.v, "a new cage in the snow") and ok
-	plots.snowy = false
+	plots.snow = 0
 	ok = _check(plots.ground_color("waiting_room") == room, "melted") and ok
 	plots.free()
 	return ok
@@ -215,7 +261,7 @@ func test_the_battles_of_a_rainy_day() -> bool:
 ## What a hunt's fight is under: what falls on its field.
 func test_a_fight_in_the_hunt() -> bool:
 	var ok := true
-	for want: Array in [["Grass", {"season": 2, "kind": "rain"}], ["Mine", {"season": 0, "kind": ""}], ["Ice", {"season": 0, "kind": "snow"}]]:
+	for want: Array in [["Grass", {"season": 2, "kind": "rain", "lies": 0}], ["Mine", {"season": 0, "kind": "", "lies": 0}], ["Ice", {"season": 0, "kind": "snow", "lies": 2}]]:
 		var got := Weather.at(want[0], {"season": 2, "kind": "rain"})
 		ok = _check(got == want[1], [want, got]) and ok
 	return ok
