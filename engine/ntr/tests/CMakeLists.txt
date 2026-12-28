@@ -24,6 +24,20 @@ add_executable(test_input test_input.cpp)
 target_include_directories(test_input PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../runtime/src)
 add_test(NAME input COMMAND test_input)
 
+# ydie: the 3D rendering thread against VCOUNT writes (../melonds/CMakeLists.txt, GPU3D_Soft.cpp). No threads in the
+# browser's build.
+if(NOT EMSCRIPTEN)
+  add_executable(test_render_thread test_render_thread.cpp)
+  target_link_libraries(test_render_thread PRIVATE ntr_runtime melonds_core)
+  target_compile_definitions(test_render_thread PRIVATE
+    NTR_GPU3D_SOFT_CPP="${PROJECT_BINARY_DIR}/engine/ntr/melonds/melonds_patched/GPU3D_Soft.cpp")
+  if(NOT MSVC)
+    target_compile_options(test_render_thread PRIVATE -w -fwrapv)
+  endif()
+  add_test(NAME render_thread COMMAND test_render_thread)
+  set_tests_properties(render_thread PROPERTIES TIMEOUT 60)
+endif()
+
 # Differential test of the recompiler: random ARM/Thumb instructions, recompiled C vs Unicorn's ARM946 model.
 # Needs a Python with unicorn (tools/setup_dev_venv.sh makes .venv) and clang on PATH.
 set(NTR_DIFFTEST_PYTHON "${PROJECT_SOURCE_DIR}/.venv/bin/python" CACHE FILEPATH "Python interpreter with the unicorn module")

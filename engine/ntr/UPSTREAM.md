@@ -180,6 +180,14 @@ Regra do projeto: **toda mudança em `engine/ntr/` ganha uma entrada aqui** (o q
       metade das execuções); categoria nova `program` nos dois emissores (60 funções ARM/Thumb aleatórias com laços,
       chamadas e *jump tables*); `web_as_native` (`ctest --preset web`): 38 400 frames iguais aos do nativo.
 
+18. **`melonds/CMakeLists.txt` (patch de `GPU3D_Soft.cpp`)**: a thread que desenha o 3D por software. O modo sem fio do jogo
+    escreve no `VCOUNT`, e o melonDS recomeça o quadro 3D no meio. A thread só marcava que estava ocupada depois de acordar;
+    se o recomeço caía antes disso, o quadro era desenhado duas vezes, sobrava um `RenderDone`, e daí em diante
+    `FinishRendering` nunca mais esperava: o jogo escrevia nos polígonos que a thread ainda usava, até uma queda
+    (vista uma vez, no `dwc_native_offline`). Agora quem pede o quadro é que marca, e a espera vale também com o quadro
+    abortado. As imagens não mudam. Teste: `render_thread` (`tests/test_render_thread.cpp`), que atrasa a thread de
+    propósito. Candidato a PR no melonDS.
+
 ## Verificação (portão G1)
 
 ```

@@ -72,6 +72,32 @@ ffcc_patch(gpu3d_src GPU3D.cpp "bool FfccGxReplaying = false;\n"
   "bool FfccGxReplaying = false;\nint FfccStableUV = 0; // ffcc patch\nint FfccSmoothTex = 0; // ffcc patch\nstatic bool ffcc_subdividing = false;\nstatic int ffcc_added_p = 0, ffcc_added_v = 0, ffcc_base_p = 0, ffcc_base_v = 0, ffcc_last_p = 0, ffcc_last_v = 0;\n#define FFCC_UV_GRID 4\n")
 ffcc_write_patched(gpu3d_src ${CMAKE_CURRENT_BINARY_DIR}/melonds_patched/GPU3D.cpp)
 
+file(READ ${MS}/GPU3D_Soft.cpp gpu3d_soft_src)
+string(REPLACE "\r\n" "\n" gpu3d_soft_src "${gpu3d_soft_src}")
+# ydie: GPU3D_Soft.cpp: RenderThreadRendering now means "a frame was asked of the thread and its RenderDone was not taken
+# yet", and only the emulation thread writes it. The thread used to set it itself, after it woke up: a frame started again
+# just before that (a VCOUNT write) was drawn twice, one RenderDone was left over, and from then on FinishRendering never
+# waited, so the game wrote the polygons that the thread was drawing. (tests/test_render_thread.cpp)
+ffcc_patch(gpu3d_soft_src GPU3D_Soft.cpp "        RenderThread = nullptr;\n    }\n}\n"
+  "        RenderThread = nullptr;\n        RenderThreadRendering = false; // ydie patch\n        Platform::Semaphore_Reset(Sema_RenderStart); // or the next thread would take a call that this one left\n    }\n}\n")
+ffcc_patch(gpu3d_soft_src GPU3D_Soft.cpp "        // \"Be on standby, but don't start rendering until I tell you to!\"\n        Platform::Semaphore_Reset(Sema_RenderStart);\n\n"
+  "        // ydie patch: a frame that was asked for is waited for, never taken back: the thread may have it already\n")
+ffcc_patch(gpu3d_soft_src GPU3D_Soft.cpp "            Platform::Semaphore_Wait(Sema_RenderDone);\n\n"
+  "            Platform::Semaphore_Wait(Sema_RenderDone);\n        RenderThreadRendering = false; // ydie patch\n\n")
+ffcc_patch(gpu3d_soft_src GPU3D_Soft.cpp "    if (Threaded && Sema_RenderStart)\n    {\n"
+  "    if (Threaded && Sema_RenderStart)\n    {\n        RenderThreadRendering = true; // ydie patch\n")
+ffcc_patch(gpu3d_soft_src GPU3D_Soft.cpp "    if (RenderThreadRunning.load(std::memory_order_relaxed) && !GPU3D.AbortFrame)\n        Platform::Semaphore_Wait(Sema_RenderDone);\n"
+  "    if (RenderThreadRendering) // ydie patch: with the frame aborted too, for the polygons change all the same\n        Platform::Semaphore_Wait(Sema_RenderDone);\n    RenderThreadRendering = false;\n")
+ffcc_patch(gpu3d_soft_src GPU3D_Soft.cpp "void SoftRenderer3D::RenderFrame()\n{\n"
+  "void SoftRenderer3D::RenderFrame()\n{\n    FinishRendering(); // ydie patch: a second one in the same frame (VCOUNT written back)\n")
+ffcc_patch(gpu3d_soft_src GPU3D_Soft.cpp "        // \"Render thread, you're up! Get moving.\"\n"
+  "        // \"Render thread, you're up! Get moving.\"\n        RenderThreadRendering = true; // ydie patch\n")
+ffcc_patch(gpu3d_soft_src GPU3D_Soft.cpp "        RenderThreadRendering = true;\n        if (FrameIdentical)\n"
+  "        if (FrameIdentical) // ydie patch: (the emulation thread sets RenderThreadRendering)\n")
+ffcc_patch(gpu3d_soft_src GPU3D_Soft.cpp "        Platform::Semaphore_Post(Sema_RenderDone);\n\n        RenderThreadRendering = false;\n"
+  "        Platform::Semaphore_Post(Sema_RenderDone);\n")
+ffcc_write_patched(gpu3d_soft_src ${CMAKE_CURRENT_BINARY_DIR}/melonds_patched/GPU3D_Soft.cpp)
+
 # ydie: no OpenGL renderers, internet or threads in a browser (Emscripten): the software renderer draws there.
 if(EMSCRIPTEN)
   set(MELONDS_OPENGL OFF)
@@ -177,7 +203,7 @@ add_library(melonds_core STATIC
   ${MS}/DSi_DSP.cpp ${MS}/DSi_I2C.cpp ${MS}/DSi_I2S.cpp ${MS}/DSi_NAND.cpp ${MS}/DSi_NDMA.cpp ${MS}/DSi_NWifi.cpp
   ${MS}/DSi_SD.cpp ${MS}/DSi_SPI_TSC.cpp ${MS}/FATIO.cpp ${MS}/FATStorage.cpp ${MS}/GBACart.cpp
   ${MS}/GBACartMotionPak.cpp ${MS}/GPU.cpp ${MS}/GPU_Soft.cpp ${MS}/GPU2D.cpp ${MS}/GPU2D_Soft.cpp ${CMAKE_CURRENT_BINARY_DIR}/melonds_patched/GPU3D.cpp
-  ${MS}/GPU3D_Soft.cpp ${MS}/GPU3D_Texcache.cpp ${MS}/Mic.cpp ${MS}/NDS.cpp ${CMAKE_CURRENT_BINARY_DIR}/melonds_patched/NDSCart.cpp ${MS}/ROMList.cpp
+  ${CMAKE_CURRENT_BINARY_DIR}/melonds_patched/GPU3D_Soft.cpp ${MS}/GPU3D_Texcache.cpp ${MS}/Mic.cpp ${MS}/NDS.cpp ${CMAKE_CURRENT_BINARY_DIR}/melonds_patched/NDSCart.cpp ${MS}/ROMList.cpp
   ${MS}/FreeBIOS.cpp ${MS}/RTC.cpp ${MS}/Savestate.cpp ${MS}/SPI.cpp ${MS}/SPI_Firmware.cpp ${MS}/SPU.cpp
   ${MS}/Utils.cpp ${MS}/Wifi.cpp ${MS}/WifiAP.cpp
   ${MS}/DSP_HLE/UcodeBase.cpp ${MS}/DSP_HLE/AACUcode.cpp ${MS}/DSP_HLE/G711Ucode.cpp ${MS}/DSP_HLE/GraphicsUcode.cpp
