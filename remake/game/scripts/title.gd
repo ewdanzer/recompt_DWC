@@ -8,7 +8,8 @@ extends Control
 ## Continue and New game ask for the ROM first (RomPanel) when the farm could not start on the original's data.
 ## User arguments: --save-dir DIR (the save's folder instead of user://save, for the tests), --rom FILE (the ROM, without
 ## asking), --play (straight to the last save's farm, or to a new game), --check-pack DIR (tells what is wrong with the art
-## pack in the folder and ends, with exit code 1 when something is).
+## pack in the folder and ends, with exit code 1 when something is), --make-art FRAMES OUT [--scale N] [--replace] (PackMaker:
+## the pictures in the folder FRAMES become a species' art in OUT, and it ends the same way).
 
 ## Emitted when Continue or New game leads to the farm (before the scene changes).
 signal farm_requested
@@ -55,6 +56,9 @@ func _ready() -> void:
 	var pack_at := args.find("--check-pack")
 	if pack_at >= 0 and open_farm:
 		get_tree().quit(_check_pack(args[pack_at + 1] if pack_at + 1 < args.size() else ""))
+		return
+	if "--make-art" in args and open_farm:
+		get_tree().quit(_make_art(args))
 		return
 	var at := args.find("--save-dir")
 	if at >= 0 and at + 1 < args.size():
@@ -142,6 +146,34 @@ static func _check_pack(dir: String) -> int:
 		print("note  the species' IDs and the fusions were not checked: open this version of the game once with the ROM")
 	print("The pack has errors." if not said["errors"].is_empty() else "The pack is good.")
 	return 0 if said["errors"].is_empty() else 1
+
+
+## Makes a species' art of loose pictures, and tells how it went; the exit code.
+static func _make_art(args: PackedStringArray) -> int:
+	var at := args.find("--make-art")
+	if at + 2 >= args.size() or args[at + 1].begins_with("--") or args[at + 2].begins_with("--"):
+		print("ERROR --make-art FRAMES OUT: the folder with the pictures and the species' folder in the pack")
+		return 1
+	var scale := 4
+	var i := at + 3
+	while i < args.size():
+		if args[i] == "--scale" and i + 1 < args.size() and args[i + 1].is_valid_int():
+			scale = int(args[i + 1])
+			i += 1
+		elif args[i] != "--replace":
+			print("ERROR %s: only --scale <1 to 16> and --replace go after the folders" % args[i])
+			return 1
+		i += 1
+	var said := PackMaker.make(RomCache.absolute(args[at + 1]), RomCache.absolute(args[at + 2]), scale, "--replace" in args)
+	for line: String in said["errors"]:
+		print("ERROR ", line)
+	if not said["errors"].is_empty():
+		return 1
+	for file: String in said["kept"]:
+		print("note  %s stays, from the sheet before: delete it, or make it again if the cells moved" % file)
+	print("Made: %d frames on a sheet of %dx%d. Its species goes in pack.json; --check-pack checks it all." % [said["frames"],
+			said["size"].x, said["size"].y])
+	return 0
 
 
 ## Reads the save again (peek: nothing is copied or changed) and lays the screen out for it.

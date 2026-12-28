@@ -52,10 +52,16 @@ Item 3 da fila pós-fatia de `docs/plano-remake-hd2d.md`. O formato, para quem f
 - Os pacotes são lidos uma vez, quando a fazenda abre; a arte de cada espécie, quando ela
   aparece.
 
+## Para quem faz pacotes
+
+- `--check-pack` confere a pasta de um pacote (`ArtPacks.check`).
+- `--make-art` monta a folha e o `anim.json` a partir de imagens soltas (`remake/game/scripts/pack_maker.gd`, `test_pack_maker`). Fica no
+  próprio jogo, em vez de `remake/packs/tools/`: quem faz pacotes não precisa instalar mais nada.
+
+As regras dos dois estão em `remake/packs/README.md`.
+
 ## Fica para depois
 
-- Ferramentas para criar pacotes em `remake/packs/tools/`. O verificador já existe: `--check-pack` (`ArtPacks.check`; regras em
-  `remake/packs/README.md`).
 - Pacotes no navegador: a versão web do remake ainda não existe.
 
 ## Para conferir com os olhos

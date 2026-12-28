@@ -93,6 +93,26 @@ Dos três últimos, basta um. Não há outros campos. Esquema: `remake/data/sche
 - **`animations`**: cada animação lista quadros. Cada quadro tem uma célula e uma duração em quadros de 1/60 s.
   A fazenda toca a primeira animação.
 
+## Montar a folha
+
+O jogo monta o `albedo.png` e o `anim.json` de uma espécie a partir de imagens soltas, uma por quadro:
+
+```bash
+./dwc-remake.x86_64 --headless -- --make-art desenhos/koromon meu_pacote/species/koromon --scale 4
+```
+
+- **Nome de cada imagem:** `<pose>_<número>.png`. As poses são `idle`, `walk`, `attack`, `special`, `hurt`, `down` e `win`; só a `idle` é
+  obrigatória. Uma pose que falta usa a `idle`, e a `special` usa a `attack` quando ela existe. A fazenda toca a `walk`, ou a `idle` sem ela.
+- **Tempo:** cada quadro fica 8/60 s. Para outro, ponha `@` e os sessenta avos depois do número: `idle_2@20.png`.
+- **Tamanho:** todas as imagens têm o mesmo tamanho em pixels, com o fundo transparente. O pé fica no meio da largura, na linha mais
+  baixa dos quadros `idle` com um ponto ao menos meio opaco (uma sombra leve não conta); assim, um quadro desenhado mais alto fica no ar. A sobra transparente é cortada.
+- **`--scale`:** o `scale_hd`, de 1 a 16; sem ele, 4.
+- **Relevo e brilho:** `idle_1.normal.png` e `idle_1.emissive.png`, do mesmo tamanho, para os quadros que os têm.
+- A arte que já está na pasta de destino só é trocada com `--replace`. Um relevo ou brilho que estava lá e que nenhum quadro traz fica,
+  com um aviso. Se alguma imagem está errada, o jogo diz quais e não grava nada.
+
+Falta pôr a espécie no `pack.json` e conferir com `--check-pack`.
+
 ## Música
 
 Cada ID de `music` tem um arquivo `music/<ID>.ogg` (Ogg Vorbis, até 64 MiB), que toca no lugar da música da ROM e repete
