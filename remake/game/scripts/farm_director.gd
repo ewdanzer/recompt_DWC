@@ -20,6 +20,7 @@ const DEMO_SNAPSHOT := {"minute_of_day": 530, "minutes": 530, "scene": 3, "year"
 
 @export var digimon: DigimonSprite
 @export var plots: FarmPlots  ## the cages in the field
+@export var glow: FarmGlow  ## the light over who changes form
 @export var machines: FarmMachines  ## the routine's, by the barn
 @export var mess: FarmMess  ## the food and the waste on the ground
 @export var status_label: Label
@@ -62,6 +63,7 @@ var _extractor: Thread  ## remake-extract for a sprite set met in play, off the 
 var _queued := PackedStringArray()  ## the sprite sets to extract when the running extraction ends, in order
 ## The farm's other Digimon, farm.digimon[1..]: {"sprite", "shown", "id", "base", "egg", "rng", "target", "pause"}.
 var _pen: Array[Dictionary] = []
+var _changed := {}  ## index -> true, of those whose form an event changed since the last snapshot
 var _trained_at := -1  ## the frame of the last training's sound
 
 ## The sounds of what happens on the farm: the original's files (ov018); which moment each one is for is invented
@@ -105,7 +107,7 @@ func connect_core(core: FarmCore, save_dir := "") -> Dictionary:
 	var wiring := {core.snapshot_updated: apply_snapshot, core.event: _on_core_event,
 		core.save_failed: _on_save_failed, core.evolved: _on_evolved, core.blocked: _on_blocked,
 		core.lost: _on_lost, core.hatched: _on_hatched, core.extended: _on_extended,
-		core.letter: _on_letter, core.trained: _on_trained}
+		core.letter: _on_letter, core.trained: _on_trained, core.left: _on_left}
 	for sig: Signal in wiring:
 		if not sig.is_connected(wiring[sig]):
 			sig.connect(wiring[sig])
@@ -138,8 +140,31 @@ func _name_before(digimon: int) -> String:
 	return GrowthText.display_name(String(d.get("name", d.get("species", ""))))
 
 
-func _on_evolved(_digimon: int, from: String, to: String) -> void:
+func _on_evolved(digimon: int, from: String, to: String) -> void:
+	_change_form(digimon, "evolved")
 	show_notice(tr("NOTICE_EVOLVED") % [species_name(from), species_name(to)])
+
+
+## farm.digimon[index] is gone: its sprite goes with it, and each of the others keeps its own and its place.
+func _on_left(index: int) -> void:
+	if glow:
+		glow.left(index)
+	if index < 0 or index > _pen.size() or _pen.is_empty():
+		return
+	var gone: Dictionary = _pen[maxi(index - 1, 0)]
+	if index == 0:  # `digimon` is the scene's, always the first: it takes the place of the next one
+		digimon.position = (gone["sprite"] as Node3D).position
+		_target = gone["target"]
+		_pause = gone["pause"]
+		_shown = ""
+	_pen.erase(gone)
+	(gone["sprite"] as Node).queue_free()
+
+
+func _change_form(index: int, kind: String) -> void:
+	_changed[index] = true
+	if glow:
+		glow.start(index, kind)
 
 
 func _on_blocked(digimon: int, to: String) -> void:
@@ -147,10 +172,12 @@ func _on_blocked(digimon: int, to: String) -> void:
 
 
 func _on_lost(digimon: int, _egg: String, neglected: bool) -> void:
+	_changed[digimon] = true
 	show_notice(tr("NOTICE_NEGLECTED" if neglected else "NOTICE_LOST") % _name_before(digimon))
 
 
-func _on_hatched(_digimon: int, species: String) -> void:
+func _on_hatched(digimon: int, species: String) -> void:
+	_change_form(digimon, "hatched")
 	show_notice(tr("NOTICE_HATCHED") % species_name(species))
 
 
@@ -214,6 +241,10 @@ func start_log(path: String) -> bool:
 
 func apply_snapshot(s: Dictionary) -> void:
 	_apply(s)
+	_changed.clear()
+	if glow:
+		glow.director = self
+		glow.advance(0.0)
 	var list: Array = s.get("digimon", [])
 	if sheet and not list.is_empty():
 		var at := mini(sheet.digimon_index, list.size() - 1)
@@ -380,6 +411,7 @@ func _apply_pen(list: Array) -> void:
 		var shown := "%s|%s|%s" % [id, base, unknown]
 		if shown == p["shown"]:
 			continue
+		var new: bool = p["shown"] == ""
 		p["shown"] = shown
 		p["id"] = id
 		p["base"] = base
@@ -387,8 +419,9 @@ func _apply_pen(list: Array) -> void:
 		sprite.play(&"anim_0")
 		var rng: RandomNumberGenerator = p["rng"]
 		rng.seed = ("%s|%d" % [id, k + 1]).hash()
-		sprite.position = Vector3(rng.randf_range(WALK_AREA.position.x, WALK_AREA.end.x), 0.0,
-				rng.randf_range(WALK_AREA.position.y, WALK_AREA.end.y))
+		if new or not _changed.has(k + 1):  # one that changed form stays where it was
+			sprite.position = Vector3(rng.randf_range(WALK_AREA.position.x, WALK_AREA.end.x), 0.0,
+					rng.randf_range(WALK_AREA.position.y, WALK_AREA.end.y))
 		p["target"] = sprite.position
 		p["pause"] = rng.randf_range(1.0, 3.0)
 

@@ -878,4 +878,5 @@ O foco começa no botão Fechar.
      esquerda, e o remake supunha a direita (feito: `DigimonSprite.look`);
    - um clique na sujeira, ou o Limpar do menu dos cercados, limpa o cercado (feito: docs/desenho-remake-fazenda.md);
    - as máquinas se mexem na hora da ronda (feito: docs/desenho-remake-rotina.md, "No campo");
+   - uma luz sobre quem evolui, se funde ou nasce (feito: docs/desenho-remake-fazenda.md);
    - Windows, e a web se o M0 aprovar.

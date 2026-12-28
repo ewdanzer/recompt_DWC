@@ -46,6 +46,13 @@ uma regra que a tela não mostra.
 - Save 8: `home`, `crowded`, `cramped`, `lonely`, `company` e `exposed` no Digimon; `cage` na sujeira; `placed` no cercado.
   Migração: `mini_ice` era a Sala de Espera, `mini_mountain` (a tampa) sai, tudo fica no terreno e todos moram na sala.
 
+## A luz de quem muda de forma
+
+Quem evolui, se funde ou sai do ovo fica por um instante dentro de uma coluna de luz, dourada (azul para quem nasce), que se afina
+em menos de dois segundos. É desenhada por código (`remake/game/scripts/farm_glow.gd`), cobre só aquele Digimon e não pisca. Com um
+menu aberto ela espera: a fusão é feita dentro de um. Uma forma ainda sem imagem extraída segura a
+luz cheia até a imagem chegar. Quem muda de forma fica onde estava, e quem sai da fazenda não tira os outros do lugar.
+
 ## Tela
 
 - **Loja**, aba nova **Fazenda**: os cercados à venda e os que se podem melhorar, com espaço, lotação, quem gosta e o que

@@ -46,4 +46,4 @@ fusão. Uma forma que só um pacote alcança conta no total do Database enquanto
 
 ## Fora
 
-Desfazer a fusão; fundir na caça ou na luta; uma animação própria.
+Desfazer a fusão; fundir na caça ou na luta. A luz na fazenda, a mesma da evolução, veio depois.

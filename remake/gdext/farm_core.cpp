@@ -1957,6 +1957,8 @@ void FarmCore::read_letter(int index) {
 godot::String FarmCore::accept_letter(int index) {
     if (!mail_data_ || !started_) return "no_data";
     if (busy()) return "busy";
+    const size_t had = farm_.digimon.size();
+    const int sold = index >= 0 && size_t(index) < farm_.mail.letters.size() ? farm_.mail.letters[size_t(index)].digimon : -1;
     switch (index < 0 ? core::LetterRefusal::NoSuchLetter : core::accept_letter(farm_, *mail_data_, size_t(index))) {
         case core::LetterRefusal::None: break;
         case core::LetterRefusal::NoSuchLetter: return "no_such_letter";
@@ -1965,6 +1967,7 @@ godot::String FarmCore::accept_letter(int index) {
         case core::LetterRefusal::Battle: return "battle";
     }
     save();
+    if (farm_.digimon.size() < had) emit_signal("left", sold);
     emit_signal("snapshot_updated", snapshot());
     return "";
 }
@@ -2471,6 +2474,7 @@ godot::Dictionary FarmCore::fuse(int keep, int join) {
     const core::FusionResult r = core::fuse(farm_, uint32_t(keep), uint32_t(join), fusions_, *growth_);
     out["digimon"] = int64_t(r.digimon);
     save();
+    emit_signal("left", join);
     emit_events(r.events, before);
     emit_signal("snapshot_updated", snapshot());
     return out;
@@ -2766,6 +2770,8 @@ void FarmCore::_bind_methods() {
     ADD_SIGNAL(godot::MethodInfo("snapshot_updated", PropertyInfo(Variant::DICTIONARY, "snapshot")));
     ADD_SIGNAL(godot::MethodInfo("event", PropertyInfo(Variant::STRING, "kind"), PropertyInfo(Variant::INT, "digimon")));
     ADD_SIGNAL(godot::MethodInfo("letter", PropertyInfo(Variant::STRING, "sender")));
+    // Sold or fused into another: its place in the farm until now. Before that step's events, which tell the new places.
+    ADD_SIGNAL(godot::MethodInfo("left", PropertyInfo(Variant::INT, "digimon")));
     ADD_SIGNAL(godot::MethodInfo("save_failed", PropertyInfo(Variant::STRING, "error")));
     ADD_SIGNAL(godot::MethodInfo("trained", PropertyInfo(Variant::INT, "digimon"), PropertyInfo(Variant::INT, "outcome"),
                                  PropertyInfo(Variant::ARRAY, "gains")));

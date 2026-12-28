@@ -320,6 +320,7 @@ func _process(_delta: float) -> void:
 	_play_song()
 	_run_clock()
 	_point()
+	director.glow.waiting = _menu_open()
 	if source != "core" or _menu_open():
 		return
 	var due := core.mail_due()

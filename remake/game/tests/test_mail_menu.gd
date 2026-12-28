@@ -86,6 +86,8 @@ func test_selling() -> bool:
 	var menu := await _menu(core)
 	var left := []
 	menu.sold.connect(func(i: int) -> void: left.append(i))
+	var gone := []
+	core.left.connect(func(i: int) -> void: gone.append(i))
 	var s := menu.shown()
 	var ok := _check(s["accept"] == "Vender por 900 bits" and s["refuse"] == "Recusar" and
 		s["brings"] == "Quer comprar: Koromon (Digimon 2 da fazenda). Vendido, não volta.", s)
@@ -98,6 +100,7 @@ func test_selling() -> bool:
 	menu.refuse()
 	ok = _check(core.mail() == [] and core.snapshot()["digimon"].size() == 2, "refused") and ok
 	ok = _check(left == [int(Layers.OFFER["digimon"])], ["who left", left]) and ok
+	ok = _check(gone == left, ["the core told", gone]) and ok
 	menu.free()
 	core.free()
 	var alone := _core("alone", 1, [Layers.OFFER.merged({"digimon": 0}, true)])
