@@ -1,4 +1,4 @@
-// The save, v7 (docs/desenho-remake-especies-save.md, "Save v1"; v2 adds growth: docs/desenho-remake-ciclo-treino.md;
+// The save, v15 (docs/desenho-remake-especies-save.md, "Save v1"; v2 adds growth: docs/desenho-remake-ciclo-treino.md;
 // v3 the battle: docs/plano-remake-batalha.md, task 9; v4 the classification: docs/desenho-remake-campeonato.md; v5 the
 // items and the kit: docs/desenho-remake-loja.md; v6 the letters: docs/desenho-remake-cartas.md; v7 the health:
 // docs/desenho-remake-cuidado-completo.md):
@@ -19,7 +19,7 @@
 
 namespace remake::core {
 
-inline constexpr int64_t kSaveVersion = 14;
+inline constexpr int64_t kSaveVersion = 15;
 
 // One step turns a save of version v (the key) into v + 1; false and `error` when it cannot. The chain sets
 // "version" after each step.
@@ -28,9 +28,11 @@ using Migrations = std::map<int64_t, std::function<bool(json::Value&, std::strin
 // 5 -> 6 (the letters), 6 -> 7 (the health)
 const Migrations& migrations();
 
-// {"version", "checksum", "data_version", "saved_at", "farm"}; checksum = crc32(write_canonical(save without
+// {"version", "checksum", "data_version", "saved_at", "farm", "last_battle"}; checksum = crc32(write_canonical(save without
 // "checksum")), as an integer.
-std::string write_save(const Farm&, int64_t data_version, std::string_view saved_at);
+// `last_battle` (record.hpp's, or null) goes beside the farm as it is.
+std::string write_save(const Farm&, int64_t data_version, std::string_view saved_at,
+                       const json::Value* last_battle = nullptr);
 
 enum class SaveStatus { Ok, EditedOutside, Migrated, Invalid, TooNew };
 
@@ -39,6 +41,7 @@ struct SaveRead {
     std::optional<Farm> farm;
     int64_t version = 0;  // as found in the file
     std::string saved_at;
+    std::optional<json::Value> last_battle;  // as found: it never makes a save invalid (record.hpp reads it)
     std::string error;  // why Invalid or TooNew
 };
 
@@ -53,6 +56,7 @@ struct LoadPlan {
     LoadOutcome outcome = LoadOutcome::NewGame;
     Farm farm;             // what to play
     std::string saved_at;  // of the save that was loaded; "" for a new game
+    std::optional<json::Value> last_battle;  // the loaded save's, not checked
     bool keep_main = false;    // put the main save aside (farm.broken-<n>.json) before anything writes over it
     bool keep_backup = false;  // the same for the backup
     std::optional<int64_t> copy_before_migration;  // write farm.v<N>.json (once) from the main save's bytes

@@ -77,6 +77,7 @@ add_library(remake_core STATIC
   core/battle_data.cpp
   core/damage.cpp
   core/battle.cpp
+  core/record.cpp
   core/titles.cpp
   core/practice.cpp
   core/team_code.cpp
@@ -134,6 +135,9 @@ if(YDIE_BUILD_TESTS)
   add_executable(test_orders core/tests/test_orders.cpp)
   target_link_libraries(test_orders PRIVATE remake_core)
   add_test(NAME remake_core_orders COMMAND test_orders)
+  add_executable(test_record core/tests/test_record.cpp)
+  target_link_libraries(test_record PRIVATE remake_core)
+  add_test(NAME remake_core_record COMMAND test_record)
   add_executable(test_titles core/tests/test_titles.cpp)
   target_link_libraries(test_titles PRIVATE remake_core)
   add_test(NAME remake_core_titles COMMAND test_titles)

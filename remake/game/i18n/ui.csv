@@ -662,6 +662,7 @@ HINT_SLOT_FREE,Start here,Começar aqui
 CONTROLS_TRIGGER,"The triggers only serve for fighting, targets and items on a hunt","Os gatilhos só servem para lutar, mirar e usar itens na caça"
 REMATCH,Rematch,Revanche
 REMATCH_FEE,Rematch (fee: %d bits),Revanche (inscrição: %d bits)
+HINT_REMATCH,"The last battle once more, for real, with the same team.","A última luta mais uma vez, para valer, com o mesmo time."
 NO_REMATCH,No rematch now: %s,Sem revanche agora: %s
 OPTIONS_LANGUAGE,Language,Idioma
 LANGUAGE_NAME,English,Português

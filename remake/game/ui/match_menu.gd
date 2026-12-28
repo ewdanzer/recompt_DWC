@@ -7,7 +7,7 @@ extends Control
 ## FarmCore.begin_battle and hands the battle on (battle_started); it is disabled, with the reason, while the farm would
 ## refuse the team. Controller, keyboard and mouse: up and down walk the list; A (ui_accept) picks, toggles a Digimon or
 ## turns its strategy; B (ui_cancel) goes back to the list, then closes. b2 (docs/desenho-remake-ordens.md, "Rever"):
-## on the list, "Replay the last battle" while FarmCore has one (FarmCore.last_battle). c2 (docs/desenho-remake-treino.md):
+## on the list, "Replay the last battle" while FarmCore has one (FarmCore.last_battle), and Rematch while it can be fought. c2 (docs/desenho-remake-treino.md):
 ## the practice battle's row ends the list; its page puts each Digimon in Blue, Red or neither (A turns it), with its
 ## strategy, the two teams' summary and the field (A turns it), each picked Digimon marked ▲ or ▼ when the field
 ## favors or hinders it; Fight calls FarmCore.begin_practice. The friend's battle (docs/desenho-remake-codigos.md): the
@@ -64,6 +64,7 @@ const MARKS := {1: "▲", -1: "▼"}
 @onready var _fight: Button = %Fight
 @onready var _back: Button = %Back
 @onready var _replay: Button = %Replay
+@onready var _rematch: Button = %Rematch
 
 var _core: FarmCore
 var _page := "offers"
@@ -102,7 +103,10 @@ func _ready() -> void:
 	_back.focus_neighbor_left = _back.get_path_to(_fight)
 	_replay.pressed.connect(replay_last)
 	_replay.focus_entered.connect(func() -> void: _hint.text = tr("HINT_REPLAY_LAST"))
-	_replay.focus_neighbor_right = _replay.get_path_to(_back)
+	_rematch.pressed.connect(rematch)
+	_rematch.focus_entered.connect(func() -> void: _hint.text = tr("HINT_REMATCH"))
+	_rematch.focus_neighbor_left = _rematch.get_path_to(_replay)
+	_rematch.focus_neighbor_right = _rematch.get_path_to(_back)
 	_field_button.pressed.connect(cycle_field)
 	_field_button.focus_entered.connect(func() -> void: _hint.text = Settings.say("HINT_PRACTICE_FIELD"))
 	_field_button.mouse_entered.connect(_on_hover.bind(_field_button))
@@ -206,6 +210,7 @@ func shown() -> Dictionary:
 		"team": Array(_team), "members": Array(_names) if _page == "team" or practice or with_friend else [],
 		"strategies": strategies, "rivals": rivals, "field": _field.text if _page == "team" else "",
 		"fight_disabled": _fight.disabled, "hint": _hint.text, "replay_last": _replay.visible,
+		"rematch": _rematch.text if _rematch.visible else "",
 		"blue": Array(_blue) if practice else [], "red": Array(_red) if practice else [],
 		"practice_field": _field_button.text if practice else "", "marks": marks,
 		"teams": _teams.text if practice else "", "code": _teams.text if with_friend else "",
@@ -221,6 +226,31 @@ func replay_last() -> void:
 		return
 	visible = false
 	replay_started.emit(again)
+
+
+## Rematch: FarmCore.rematch to battle_started, with the offer of today it is of, and the menu closes.
+func rematch() -> void:
+	var offer := _rematch_offer()
+	if _page != "offers" or offer.is_empty():
+		return
+	var again := _core.rematch()
+	if again == null:
+		_show_offers()
+		_hint.text = tr("NO_REMATCH") % _refusal_text(_core.last_error(), offer)
+		return
+	visible = false
+	battle_started.emit(again, offer)
+
+
+## The offer on the list the last battle was of, when it can be fought again now; else {}. An event is entered from its
+## row, and a letter's challenge is once.
+func _rematch_offer() -> Dictionary:
+	if _core == null or _core.last_battle().is_empty() or not _core.rematch_refusal().is_empty():
+		return {}
+	for o: Dictionary in _list:
+		if o["id"] == _core.last_battle()["offer"] and not o.get("event", false):
+			return o
+	return {}
 
 
 ## The team page of the offer `id` (one of today's), with the team FarmCore proposes for it.
@@ -245,6 +275,7 @@ func choose(id: String) -> void:
 	_team_page.visible = true
 	_fight.visible = true
 	_replay.visible = false
+	_rematch.visible = false
 	_back.focus_neighbor_left = _back.get_path_to(_fight)
 	_title.text = tr("MATCH_FRIEND") if with_friend else String(_offer["name"])
 	if with_friend:
@@ -511,7 +542,12 @@ func _show_offers() -> void:
 	_fight.visible = false
 	_replay.visible = not _core.last_battle().is_empty()
 	_replay.text = tr("REPLAY_LAST")
-	_back.focus_neighbor_left = _back.get_path_to(_replay if _replay.visible else _fight)
+	var again := _rematch_offer()
+	_rematch.visible = not again.is_empty()
+	var fee := int(again.get("fee", 0))
+	_rematch.text = tr("REMATCH_FEE") % fee if fee > 0 else tr("REMATCH")
+	_replay.focus_neighbor_right = _replay.get_path_to(_rematch if _rematch.visible else _back)
+	_back.focus_neighbor_left = _back.get_path_to(_rematch if _rematch.visible else _replay if _replay.visible else _fight)
 	_back.text = tr("BACK")
 	_fight.text = tr("FIGHT")
 	_clear(_offers)
@@ -736,6 +772,7 @@ func _open_practice() -> void:
 	_team_page.visible = true
 	_fight.visible = true
 	_replay.visible = false
+	_rematch.visible = false
 	_back.focus_neighbor_left = _back.get_path_to(_fight)
 	_title.text = tr("MATCH_PRACTICE")
 	_show_practice_nodes(true)

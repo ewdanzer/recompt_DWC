@@ -189,6 +189,21 @@ void test_good_main() {
           v.find("saved_at")->as_string() == kMainAt && v.find("checksum")->type() == json::Value::Type::Int);
 }
 
+// The last battle rides beside the farm: whatever it is, the farm is read (record.hpp reads it).
+void test_last_battle_beside_the_farm() {
+    json::Value battle = json::Value::object();
+    battle.set("offer", "title_0");
+    const std::string text = write_save(slice_farm(), 1, kMainAt, &battle);
+    const LoadPlan p = plan(text, good_backup());
+    CHECK(p.outcome == LoadOutcome::Loaded && p.farm == slice_farm() && p.last_battle && *p.last_battle == battle);
+    CHECK(!plan(good_main(), good_backup()).last_battle);
+    CHECK(plan(std::string("{"), text).last_battle);  // the backup's, with its farm
+    const LoadPlan odd = plan(edited(text, [](json::Value& v) { v.set("last_battle", int64_t(3)); }), good_backup());
+    CHECK(odd.outcome == LoadOutcome::LoadedEdited && odd.farm == slice_farm());
+    const LoadPlan old = plan(edited(good_main(), [](json::Value& v) { v.set("version", int64_t(14)); }), good_backup());
+    CHECK(old.outcome == LoadOutcome::Migrated && old.farm == slice_farm() && !old.last_battle);
+}
+
 void test_edited_outside() {
     const std::string hand = edited(good_main(), [](json::Value& v) { set_digimon_field(v, "satiety", int64_t(2)); });
     const LoadPlan p = plan(hand, good_backup());
@@ -338,7 +353,7 @@ void test_v4_to_v5() {
     CHECK(p.outcome == LoadOutcome::Migrated && p.copy_before_migration == 4);
     CHECK(p.farm.items == (std::map<std::string, uint32_t>{{"shot_a", 20}, {"memory_card_32", 1}, {"normal_meat", 10}}));
     CHECK(p.farm.kit == std::vector<std::string>{"shot_a"});
-    CHECK(kSaveVersion == 14);
+    CHECK(kSaveVersion == 15);
 }
 
 // v6 -> v7 (docs/desenho-remake-cuidado-completo.md, "Dados e save"): the renown is the bond, the stress the fatigue.
@@ -623,6 +638,7 @@ void test_unknown_species_kept() {
 
 int main() {
     test_good_main();
+    test_last_battle_beside_the_farm();
     test_edited_outside();
     test_migration();
     test_v1_to_v2();

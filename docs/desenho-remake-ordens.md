@@ -37,7 +37,8 @@ escolhidos, não um controle do Digimon. O que decide uma luta continua sendo o 
 - **Trocar a estratégia no meio da luta.** `Battle::set_strategy` existe, mas a estratégia é a preparação, e o plano não
   a lista entre as ordens.
 - **Guardar lutas no save** para rever depois de fechar o jogo, e voltar no tempo dentro do rever (arrastar a linha do
-  tempo). Rever usa a última luta, na memória.
+  tempo). Rever usa a última luta, na memória. (A última luta passou a ir no save depois: "Rever depois de fechar", no
+  fim.)
 - **Uma opção para desligar as ordens.** O remake ainda não tem menu de opções; quem quiser a luta do original só não
   dá ordens, e a luta é a mesma.
 - **Som** (o remake ainda não toca som) e efeitos próprios por ordem além de um balão e partículas simples.
@@ -161,7 +162,7 @@ Nunca dão ordens nem têm medidor, como no original.
 - A tela de resultado ganha **Rever**. A luta revista não dá recompensa, não mexe na fazenda nem no relógio, mostra as
   ordens como aconteceram (o balão e a linha do registro) e não tem menu de ordens. Tem 1×, 2× e 4×, pausar, pular e
   voltar ao resultado.
-- O registro fica na memória da fazenda até a próxima luta ou até fechar o jogo; o menu de lutas pode oferecer "Rever
+- O registro fica na memória da fazenda até a próxima luta (e, desde o save v15, também no save: "Rever depois de fechar"); o menu de lutas pode oferecer "Rever
   a última luta" enquanto ele existir. Só uma luta que chegou a `finish_battle` vira a última; uma abandonada, não.
 - Rever usa a mesma cena da luta, num modo só de ver.
 
@@ -240,3 +241,26 @@ Nada muda: o medidor e as ordens vivem só na luta, e o registro, na memória. O
 - A tecla e o botão do controle do menu de ordens, sem colidir com os da fazenda nem com os da luta.
 - O desenho do menu (lista ou radial) e do balão, dentro do tema da interface.
 - A ordem das tarefas, desde que o resumo da luta sem ordens seja gravado antes da primeira mudança no núcleo.
+
+## Rever depois de fechar
+
+A última luta terminada vai no save (v15), ao lado da fazenda: `last_battle`, com a montagem da luta (os dois lados, o
+campo, a semente), as ordens dadas e como ela acabou. Rever e Revanche, no menu de lutas, valem também depois de
+fechar o jogo.
+
+- **A mesma luta, ou nenhuma.** Ao abrir o save, o jogo joga a luta até o fim sem mostrá-la (menos de 1 ms) e compara o
+  resultado, o tempo e o HP e o TP de cada um com os guardados. Se um pacote ou uma versão nova a mudaria, ela não é
+  oferecida; fica no save como está, e volta quando os dados voltam.
+- **Nunca custa a fazenda.** O registro tem um esquema próprio (`battle_record.schema.json`), lido à parte: um registro
+  estragado é largado, e o save abre como antes.
+- **Revanche no menu.** O botão fica ao lado de Rever, com a inscrição quando há, só quando a luta pode recomeçar agora;
+  um evento entra pela sua linha, e o desafio de uma carta é uma vez só.
+- **No meio de um evento** o save é a fazenda de antes dele, e a última luta também.
+- **Quem saiu da fazenda.** Vendido ou fundido um Digimon, os outros mudam de lugar na lista, e o registro muda com eles;
+  quem saiu fica sem lugar, e a Revanche não aparece.
+- **Outra fazenda.** Um jogo novo ou outro espaço de save não herda a luta de antes.
+- **Versão do save.** Sobe para v15 porque uma versão anterior do jogo tomaria o campo novo por um save estragado; assim
+  ela diz que o save é de uma versão mais nova.
+
+Conferido em `remake_core_record`, `remake_core_save` e `test_kept_battle.gd`. Com os dados da ROM, 12 lutas (livres, de
+treino e contra um amigo) voltaram iguais depois de fechar; uma do campeonato não foi conferida com esses dados.

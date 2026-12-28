@@ -47,6 +47,8 @@ void settle(Farm& f) {
         if (!stands(w.cage)) w.cage = kWaitingRoom;
 }
 
+}  // namespace
+
 std::string hex16(uint64_t v) {
     static const char* const digits = "0123456789abcdef";
     std::string out(16, '0');
@@ -59,8 +61,6 @@ uint64_t from_hex16(const std::string& s) {  // the schema has checked 16 lower-
     for (const char c : s) v = v << 4 | uint64_t(c <= '9' ? c - '0' : c - 'a' + 10);
     return v;
 }
-
-}  // namespace
 
 void apply_species(Digimon& d, const SpeciesTable& table) {
     if (const Species* s = table.find(d.species)) {

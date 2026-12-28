@@ -358,21 +358,28 @@ bool v13_to_v14(json::Value& save, std::string& error) {
     return true;
 }
 
+// v14 -> v15 (docs/desenho-remake-ordens.md, "Rever depois de fechar"): the last battle may ride beside the farm; a
+// farm of before has none.
+bool v14_to_v15(json::Value&, std::string&) { return true; }
+
 }  // namespace
 
 const Migrations& migrations() {
     static const Migrations chain = {{1, v1_to_v2}, {2, v2_to_v3}, {3, v3_to_v4}, {4, v4_to_v5}, {5, v5_to_v6},
                                      {6, v6_to_v7}, {7, v7_to_v8}, {8, v8_to_v9}, {9, v9_to_v10},
-                                     {10, v10_to_v11}, {11, v11_to_v12}, {12, v12_to_v13}, {13, v13_to_v14}};
+                                     {10, v10_to_v11}, {11, v11_to_v12}, {12, v12_to_v13}, {13, v13_to_v14},
+                                     {14, v14_to_v15}};
     return chain;
 }
 
-std::string write_save(const Farm& farm, int64_t data_version, std::string_view saved_at) {
+std::string write_save(const Farm& farm, int64_t data_version, std::string_view saved_at,
+                       const json::Value* last_battle) {
     json::Value save = json::Value::object();
     save.set("version", kSaveVersion);
     save.set("data_version", data_version);
     save.set("saved_at", std::string(saved_at));
     save.set("farm", farm_to_json(farm));
+    if (last_battle) save.set("last_battle", *last_battle);
     json::Value out = json::Value::object();  // the checksum second, after the version, for whoever opens the file
     out.set("version", kSaveVersion);
     out.set("checksum", int64_t(checksum_of(save)));
@@ -418,6 +425,7 @@ SaveRead read_save(std::string_view text, const SpeciesTable& table, const Migra
     r.saved_at = save->find("saved_at")->as_string();
     r.farm = farm_from_json(*save->find("farm"), table, error);
     if (!r.farm) return invalid(r, error);
+    if (const json::Value* battle = save->find("last_battle")) r.last_battle = *battle;
     r.status = migrated ? SaveStatus::Migrated : sum_ok ? SaveStatus::Ok : SaveStatus::EditedOutside;
     return r;
 }
@@ -430,6 +438,7 @@ LoadPlan plan_load(std::optional<std::string_view> main, std::optional<std::stri
         if (r.farm) {
             plan.farm = *r.farm;
             plan.saved_at = r.saved_at;
+            plan.last_battle = r.last_battle;
             switch (r.status) {
                 case SaveStatus::Ok: plan.outcome = LoadOutcome::Loaded; break;
                 case SaveStatus::EditedOutside: plan.outcome = LoadOutcome::LoadedEdited; break;
@@ -449,6 +458,7 @@ LoadPlan plan_load(std::optional<std::string_view> main, std::optional<std::stri
             plan.outcome = LoadOutcome::RestoredBackup;
             plan.farm = *r.farm;
             plan.saved_at = r.saved_at;
+            plan.last_battle = r.last_battle;
             return plan;
         }
         plan.keep_backup = true;

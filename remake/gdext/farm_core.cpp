@@ -260,6 +260,7 @@ void FarmCore::reload_growth() {
     const auto fusions = fusions_text_ ? core::load_fusions(*fusions_text_, table(), error) : core::load_fusions(table(), error);
     if (!fusions) last_error_ = str(error);
     fusions_ = fusions.value_or(std::vector<core::Fusion>{});
+    recall_battle();
     pack_said_ = {};
     for (const auto& [folder, list] : pack_fusions_) {
         const core::PackFusions said = core::add_fusions(fusions_, list, table());
@@ -349,6 +350,7 @@ void FarmCore::reload_battle() {
     }
     // a battle under way keeps the data it started with
     battle_data_ = std::make_shared<const core::BattleData>(std::move(*data));
+    recall_battle();
 }
 
 const core::SpeciesTable& FarmCore::table() {
@@ -364,6 +366,8 @@ void FarmCore::start_new() {
     std::optional<core::Farm> f = core::new_game(table(), error);
     if (!f) last_error_ = godot::String::utf8(error.c_str());
     farm_ = f ? *f : core::Farm{};
+    last_battle_.reset();
+    kept_battle_.reset();
     pending_ = 0.0;
     started_ = true;
     entered();
@@ -418,9 +422,12 @@ godot::Dictionary FarmCore::start(const godot::String& save_dir) {
         if (!godot::FileAccess::file_exists(copy)) godot::DirAccess::copy_absolute(save_dir.path_join("farm.json"), copy);
     }
     farm_ = p.farm;
+    last_battle_.reset();
+    kept_battle_ = p.last_battle;
     pending_ = 0.0;
     started_ = true;
     save_dir_ = save_dir;
+    recall_battle();  // before entered(), which may save
     entered();
     return summary(p);
 }
@@ -445,13 +452,19 @@ bool FarmCore::fail(const std::string& error) {
     return false;
 }
 
+std::optional<core::json::Value> FarmCore::battle_to_keep() const {
+    return last_battle_ ? std::optional(core::record_to_json(*last_battle_)) : kept_battle_;
+}
+
 bool FarmCore::save() {
     if (!started_ || save_dir_.is_empty()) return false;
     godot::DirAccess::make_dir_recursive_absolute(save_dir_);  // a failure shows when the .tmp is written
     const godot::String saved_at = godot::Time::get_singleton()->get_datetime_string_from_system(true);  // UTC
     // an event under way is not saved: the farm of before it (invented: docs/desenho-remake-campeonato.md)
     const core::Farm& farm = event_ ? event_->before : farm_;
-    const std::string text = core::write_save(farm, table().data_version(), utf8(saved_at));
+    const std::optional<core::json::Value> battle = event_ ? event_->battle_before : battle_to_keep();
+    const std::string text =
+        core::write_save(farm, table().data_version(), utf8(saved_at), battle ? &*battle : nullptr);
     const godot::String main = save_dir_.path_join("farm.json");
     const godot::String tmp = save_dir_.path_join("farm.json.tmp");
     {
@@ -1175,8 +1188,7 @@ godot::Dictionary FarmCore::finish_practice(BattleCore* battle, godot::Dictionar
     out["fighters"] = fighters;
     out["rank"] = farm_.rank;
     // rever: kept as any battle's (invented: docs/desenho-remake-ordens.md, "Rever"); the menu names it
-    last_battle_ = LastBattle{battle->data(), setup, battle->given_orders(), battle->labels(), battle->offer(), "",
-                              result.player_won, {}};
+    remember(battle, result, "", {});
     for (const core::Event& e : r.events) {
         godot::Dictionary one;
         one["kind"] = event_name(e.kind);
@@ -1302,9 +1314,8 @@ godot::Dictionary FarmCore::finish_battle(BattleCore* battle) {
     out["rank_up"] = std::any_of(r.events.begin(), r.events.end(),
                                  [](const core::Event& e) { return e.kind == core::EventKind::RankUp; });
     out["qualified"] = qualified_name(r.events);
-    // rever: the last battle finished, kept for this session (invented: docs/desenho-remake-ordens.md, "Rever")
-    last_battle_ = LastBattle{battle->data(), battle->battle_setup(), battle->given_orders(), battle->labels(),
-                              battle->offer(), offer ? offer->name : battle->offer(), result.player_won, day};
+    // rever: the last battle finished, kept in the save (invented: docs/desenho-remake-ordens.md, "Rever")
+    remember(battle, result, offer ? offer->name : battle->offer(), day);
     for (const core::Event& e : r.events) {
         godot::Dictionary one;
         one["kind"] = event_name(e.kind);
@@ -1378,7 +1389,7 @@ BattleCore* FarmCore::begin_event(const godot::String& offer, const godot::Packe
         last_error_ = entry_refusal_name(why);
         return nullptr;
     }
-    EventUnderWay e{*run, farm_, std::nullopt, {}, battle_data_};
+    EventUnderWay e{*run, farm_, battle_to_keep(), std::nullopt, {}, battle_data_};
     e.next = core::prepare_round(farm_, *battle_data_, e.run);
     if (!e.next) {
         farm_ = e.before;
@@ -1438,8 +1449,7 @@ godot::Dictionary FarmCore::finish_round(BattleCore* battle) {
     }
     out["fighters"] = fighters;
     // rever: each round is the last battle (invented: docs/desenho-remake-campeonato.md)
-    last_battle_ = LastBattle{battle->data(), battle->battle_setup(), battle->given_orders(), battle->labels(),
-                              battle->offer(), data ? data->name : battle->offer(), result.player_won, {}};
+    remember(battle, result, data ? data->name : battle->offer(), {});
     emit_events(r.events, before);
     if (!event_->run.over) {
         event_->next = core::prepare_round(farm_, *event_->data, event_->run);  // the next opponent, drawn now
@@ -1584,12 +1594,53 @@ godot::Dictionary FarmCore::event_state() const {
     return out;
 }
 
+void FarmCore::remember(BattleCore* battle, const core::BattleResult& result, std::string name,
+                        std::pair<uint32_t, uint32_t> day) {
+    LastBattle b;
+    b.setup = battle->battle_setup();
+    b.orders = battle->given_orders();
+    b.offer = battle->offer();
+    b.name = std::move(name);
+    b.day = day;
+    b.result = result;
+    b.data = battle->data();
+    b.labels = battle->labels();
+    last_battle_ = std::move(b);
+    kept_battle_.reset();
+}
+
+void FarmCore::recall_battle() {
+    if (!kept_battle_ || !started_ || !growth_ || !battle_data_ || !battle_data_->loaded()) return;
+    std::string error;
+    std::optional<core::BattleRecord> r = core::record_from_json(*kept_battle_, error);
+    if (!r) {
+        last_error_ = str(error);
+        kept_battle_.reset();
+        return;
+    }
+    if (!core::plays_the_same(*r, *battle_data_, growth_->rules())) return;
+    std::vector<BattleCore::Label> labels = labels_of(r->setup);
+    last_battle_ = LastBattle{std::move(*r), battle_data_, std::move(labels)};
+    kept_battle_.reset();
+}
+
+void FarmCore::gone_from_battle(int digimon) {
+    if (last_battle_) core::left_the_farm(*last_battle_, digimon);
+    if (!kept_battle_) return;
+    std::string error;
+    std::optional<core::BattleRecord> r = core::record_from_json(*kept_battle_, error);
+    kept_battle_.reset();
+    if (!r) return;
+    core::left_the_farm(*r, digimon);
+    kept_battle_ = core::record_to_json(*r);
+}
+
 godot::Dictionary FarmCore::last_battle() const {
     godot::Dictionary out;
     if (!last_battle_) return out;
     out["offer"] = str(last_battle_->offer);
     out["name"] = str(last_battle_->name);
-    out["won"] = last_battle_->won;
+    out["won"] = last_battle_->result.player_won;
     out["orders"] = int64_t(last_battle_->orders.size());
     return out;
 }
@@ -1966,6 +2017,7 @@ godot::String FarmCore::accept_letter(int index) {
         case core::LetterRefusal::LastDigimon: return "last_digimon";
         case core::LetterRefusal::Battle: return "battle";
     }
+    if (farm_.digimon.size() < had) gone_from_battle(sold);
     save();
     if (farm_.digimon.size() < had) emit_signal("left", sold);
     emit_signal("snapshot_updated", snapshot());
@@ -2473,6 +2525,7 @@ godot::Dictionary FarmCore::fuse(int keep, int join) {
     before.erase(before.begin() + join);
     const core::FusionResult r = core::fuse(farm_, uint32_t(keep), uint32_t(join), fusions_, *growth_);
     out["digimon"] = int64_t(r.digimon);
+    gone_from_battle(join);
     save();
     emit_signal("left", join);
     emit_events(r.events, before);

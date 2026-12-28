@@ -11,6 +11,7 @@
     "checksum": {"description": "CRC-32 of the canonical form of the save without this member", "type": "integer", "minimum": 0, "maximum": 4294967295},
     "data_version": {"description": "data.json's data_version when it was saved", "type": "integer", "minimum": 1},
     "saved_at": {"description": "local time, ISO 8601, only to show", "type": "string"},
-    "farm": {"type": "object"}
+    "farm": {"type": "object"},
+    "last_battle": {"description": "the last battle finished, if any; checked by battle_record.schema.json when it is read, and left out when it does not pass"}
   }
 }

@@ -175,6 +175,12 @@ visible = false
 layout_mode = 2
 text = "REPLAY_LAST"
 
+[node name="Rematch" type="Button" parent="Panel/Column/Footer"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "REMATCH"
+
 [node name="Back" type="Button" parent="Panel/Column/Footer"]
 unique_name_in_owner = true
 layout_mode = 2

@@ -25,6 +25,7 @@
 #include "hunt_core.hpp"
 #include "hunt_data.hpp"
 #include "mail.hpp"
+#include "record.hpp"
 #include "save.hpp"
 #include "shop.hpp"
 #include "species.hpp"
@@ -173,7 +174,7 @@ public:
     // "tp", "max_tp"}]}. The team's numbers are the ones the next round starts with (its prepared battle: the HP full,
     // core::player_side), or the records' while a round is under way.
     godot::Dictionary event_state() const;
-    // The last battle that went through finish_battle (this session only: docs/desenho-remake-ordens.md, "Rever"):
+    // The last battle that went through finish_battle, or the save's (docs/desenho-remake-ordens.md, "Rever depois de fechar"):
     // {} or {"offer", "name", "won", "orders" (how many were given)}.
     godot::Dictionary last_battle() const;
     // That battle again, with its orders, as a replay: token 0, so finish_battle refuses it ("no_battle") and
@@ -357,19 +358,22 @@ private:
     godot::String cage_command(bool with_shop, const Command&);
     uint64_t hunt_token_ = 0;  // the hunt under way (0: none)
     uint64_t next_hunt_token_ = 1;
-    struct LastBattle {
+    struct LastBattle : core::BattleRecord {
         std::shared_ptr<const core::BattleData> data;  // the data it was fought on, even after a reload
-        core::BattleSetup setup;
-        std::vector<core::Order> orders;
         std::vector<BattleCore::Label> labels;
-        std::string offer, name;
-        bool won = false;
-        std::pair<uint32_t, uint32_t> day;  // the year and day it began on
     };
     std::optional<LastBattle> last_battle_;
+    // The save's, while the data to play it is not here or plays another battle: it is not offered, and the next saves
+    // keep it as it is.
+    std::optional<core::json::Value> kept_battle_;
+    std::optional<core::json::Value> battle_to_keep() const;  // what a save holds of the last battle
+    void recall_battle();  // kept_battle_ into last_battle_, when it can be played again as it was
+    void remember(BattleCore*, const core::BattleResult&, std::string name, std::pair<uint32_t, uint32_t> day);
+    void gone_from_battle(int digimon);  // it left the farm: the last battle names the others by their new places
     struct EventUnderWay {
         core::EventRun run;
         core::Farm before;                       // the farm of before the entry: what save() writes meanwhile
+        std::optional<core::json::Value> battle_before;  // and its last battle
         std::optional<core::BattleSetup> next;   // the round to fight, prepared (its opponent drawn)
         std::vector<std::string> foes;           // the team drawn for each round so far
         std::shared_ptr<const core::BattleData> data;

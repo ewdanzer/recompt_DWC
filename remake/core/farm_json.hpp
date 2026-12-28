@@ -25,4 +25,8 @@ std::optional<Farm> farm_from_json(const json::Value&, const SpeciesTable&, std:
 // docs/rom-facts.md); its next_hunger 360 is 720 minutes after the save's start.
 std::optional<Farm> new_game(const SpeciesTable&, std::string& error);
 
+// A 64-bit number (a generator's state, a seed) as the saves hold it: 16 lower-case hex digits, checked by the schema.
+std::string hex16(uint64_t v);
+uint64_t from_hex16(const std::string& s);
+
 }  // namespace remake::core
