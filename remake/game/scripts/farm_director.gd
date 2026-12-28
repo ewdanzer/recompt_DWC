@@ -326,6 +326,19 @@ func sprite_at(pos: Vector2) -> int:
 	return hit
 
 
+## What a click at `pos` (viewport pixels) is on, the one nearest the camera: [the Digimon's index, ""], [-1, the cage whose
+## waste or food gone bad it is], or [-1, ""] for neither.
+func under(pos: Vector2) -> Array:
+	var hit := sprite_at(pos)
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var dirt := mess.dirt_at(pos, camera) if mess and camera and not hidden else []
+	if dirt.is_empty():
+		return [hit, ""]
+	if hit >= 0 and camera.global_position.distance_to(pen_sprites()[hit].global_position) < camera.global_position.distance_to(dirt[1]):
+		return [hit, ""]
+	return [-1, dirt[0]]
+
+
 ## A sprite's box on screen: a click inside it hits the sprite. It comes from the current frame (the billboard faces
 ## the camera, which does not turn sideways, so the quad stays in the node's XY plane).
 static func _screen_rect(sprite: DigimonSprite, camera: Camera3D) -> Rect2:

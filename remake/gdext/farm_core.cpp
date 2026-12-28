@@ -1693,6 +1693,14 @@ godot::String FarmCore::clean(int digimon) {
     return refusal_name(r.refusal);
 }
 
+godot::String FarmCore::clean_cage(const godot::String& cage) {
+    if (!started_) return refusal_name(core::Refusal::NothingToClean);
+    const core::CommandResult r = farm_.clean_cage(utf8(cage));
+    emit_events(r.events);
+    if (r.refusal == core::Refusal::None) emit_signal("snapshot_updated", snapshot());
+    return refusal_name(r.refusal);
+}
+
 godot::String FarmCore::feed_protein(int digimon) {
     if (!started_ || digimon < 0) return refusal_name(core::Refusal::NoSuchDigimon);
     const core::CommandResult r = farm_.feed_protein(uint32_t(digimon));
@@ -2665,6 +2673,7 @@ void FarmCore::_bind_methods() {
     ClassDB::bind_method(D_METHOD("snapshot"), &FarmCore::snapshot);
     ClassDB::bind_method(D_METHOD("feed", "digimon"), &FarmCore::feed);
     ClassDB::bind_method(D_METHOD("clean", "digimon"), &FarmCore::clean);
+    ClassDB::bind_method(D_METHOD("clean_cage", "cage"), &FarmCore::clean_cage);
     ClassDB::bind_method(D_METHOD("feed_protein", "digimon"), &FarmCore::feed_protein);
     ClassDB::bind_method(D_METHOD("cure", "digimon", "item"), &FarmCore::cure);
     ClassDB::bind_method(D_METHOD("pet", "digimon"), &FarmCore::pet);

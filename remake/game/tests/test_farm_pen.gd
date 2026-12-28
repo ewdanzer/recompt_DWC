@@ -44,9 +44,16 @@ func _write_farm(dir: String, species: Array) -> Dictionary:
 
 
 ## The farm scene on the core over those layers, loading and saving in a fresh folder whose farm has `species`.
-func _farm(name: String, species: Array) -> Node:
+func _farm(name: String, species: Array, edits := {}) -> Node:
 	var dir := Files._fresh("pen_" + name)
 	var paths := _write_farm(dir, species)
+	if not edits.is_empty():
+		var text := FileAccess.get_file_as_string(dir.path_join("farm.json"))
+		for key: String in edits:
+			text = text.replace(key, edits[key])
+		var f := FileAccess.open(dir.path_join("farm.json"), FileAccess.WRITE)
+		f.store_string(text)
+		f.close()
 	var farm: Node = load("res://scenes/farm.tscn").instantiate()
 	farm.get_node("OracleBridge").dwc_native_path = "/nonexistent/dwc-native"
 	var core: FarmCore = farm.get_node("FarmCore")
@@ -74,6 +81,16 @@ func _click(viewport: Viewport, at: Vector2) -> void:
 		event.global_position = at
 		event.pressed = pressed
 		viewport.push_input(event, true)
+
+
+## Moves the mouse there: whether the cursor is a hand.
+func _move(farm: Node, at: Vector2) -> bool:
+	var event := InputEventMouseMotion.new()
+	event.position = at
+	event.global_position = at
+	farm.get_viewport().push_input(event, true)
+	farm._process(0.0)
+	return farm.hand
 
 
 func test_three_digimon_drawn() -> bool:
@@ -192,3 +209,70 @@ func test_they_look_where_they_walk() -> bool:
 				ok = ok and sprite.flip_h == (sprite.position.x > before[k])
 	farm.free()
 	return ok and steps > 100
+
+
+## What a click finds: the waste or the food gone bad, and its cage; not good food; a Digimon only when in front of it.
+func test_what_is_under_the_mouse() -> bool:
+	var farm: Node = await _farm("click_clean", ["koromon", "tokomon"])
+	var director: FarmDirector = farm.get_node("FarmDirector")
+	var mess: FarmMess = farm.get_node("Mess")
+	(farm.get_node("FarmCore") as FarmCore).paused = true
+	director.wander = false
+	var s: Dictionary = farm.get_node("FarmCore").snapshot()
+	s["cages"] = [{"id": "waiting_room", "name": "Waiting Room", "cells": 4, "waste": 1}, {"id": "lot", "name": "Lot", "cells": 1, "waste": 1}]
+	s["digimon"][0].merge({"home": "waiting_room", "portions": 1, "rotten": false}, true)
+	s["digimon"][1].merge({"home": "waiting_room", "portions": 1, "rotten": true}, true)
+	director.apply_snapshot(s)
+	for sprite in director.pen_sprites():
+		sprite.position = Vector3(9, 0, 5)
+	var camera: Camera3D = farm.get_node("Camera")
+	var on := func(p: Vector3) -> Vector2: return camera.unproject_position(p + Vector3(0, 0.1, 0))
+	var shown := mess.shown()
+	var by_cage := {}
+	for p: Vector3 in shown["waste"]:
+		by_cage[director.under(on.call(p))[1]] = p
+	var ok: bool = by_cage.size() == 2 and by_cage.has("waiting_room") and by_cage.has("lot")
+	ok = ok and director.under(on.call(shown["rotten"][0])) == [-1, "waiting_room"]
+	ok = ok and director.under(on.call(shown["food"][0])) == [-1, ""]
+	if not ok:
+		print("click clean: %s %s" % [by_cage, shown])
+	# whoever is nearer the camera is the one clicked
+	var at: Vector2 = on.call(by_cage["waiting_room"])
+	var sprite := director.pen_sprites()[1]
+	ok = ok and director.under(at) == [-1, "waiting_room"] and director.under(Vector2(5, 5)) == [-1, ""]
+	sprite.position = by_cage["waiting_room"] + Vector3(0, 0, 0.1)
+	ok = ok and director.under(at) == [1, ""]
+	sprite.position = by_cage["waiting_room"] - Vector3(0, 0, 0.1)
+	ok = ok and director.under(at) == [-1, "waiting_room"]
+	if not ok:
+		print("click clean: under %s" % [director.under(at)])
+	farm.free()
+	return ok
+
+
+## The whole way, on a farm that is dirty: the click, the core, and the ground clean again.
+func test_click_cleans_for_real() -> bool:
+	var farm: Node = await _farm("click_real", ["koromon"], {'"waste": []':
+		'"waste": [{"digimon": 0, "species": "koromon", "minutes": 1, "cage": "waiting_room"}]'})
+	var director: FarmDirector = farm.get_node("FarmDirector")
+	var mess: FarmMess = farm.get_node("Mess")
+	(farm.get_node("FarmCore") as FarmCore).paused = true
+	director.wander = false
+	director.pen_sprites()[0].position = Vector3(9, 0, 5)
+	var ok: bool = mess.shown()["waste"].size() == 1
+	if ok:
+		var at := (farm.get_node("Camera") as Camera3D).unproject_position(mess.shown()["waste"][0] + Vector3(0, 0.1, 0))
+		ok = _move(farm, at) and not _move(farm, Vector2(5, 300)) and _move(farm, at)
+		_click(farm.get_viewport(), at)
+	ok = ok and mess.shown()["waste"].is_empty() and not farm.get_node("Hud/StatusMenu").visible
+	farm._process(0.0)
+	ok = ok and not farm.hand  # nothing is under the still mouse now
+	var sprite := director.pen_sprites()[0]
+	ok = ok and _move(farm, (farm.get_node("Camera") as Camera3D).unproject_position(sprite.position + Vector3(0, 0.2, 0)))
+	farm.open_status(0)
+	farm._process(0.0)
+	ok = ok and not farm.hand  # over a menu it is an arrow
+	if not ok:
+		print("click cleans: %s" % [mess.shown()])
+	farm.free()
+	return ok

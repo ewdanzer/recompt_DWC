@@ -83,4 +83,6 @@ ROM.
 - A sujeira de um cercado sem ninguém também aparece.
 - Quem come vai até a comida sem sair do cercado, mais depressa do que passeia, e fica ao lado dela até acabar. Num
   cercado comprido, ou com o relógio acelerado, a primeira mordida pode vir antes de ele chegar: o andar não segue o relógio.
-- Fica de fora: clicar na sujeira para limpar.
+- Um clique na sujeira ou na carne estragada limpa aquele cercado inteiro, como o Limpar da ficha, e também um cercado sem ninguém, que
+  a ficha não alcança. O cursor vira uma mão sobre o que se pode clicar. Entre a sujeira e um Digimon, vale o que está na frente. Com o
+  controle, vale o Limpar da ficha.

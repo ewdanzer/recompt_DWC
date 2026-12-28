@@ -16,6 +16,9 @@ const FIELD := Vector2(24.0, 16.0)
 const POST_SPACING := 2.0
 const OVERVIEW_M := 26.5  ## from the field's middle to the camera that shows all of it
 
+var hand := false  ## the cursor is a hand now
+var _mouse := Vector2(-1, -1)  ## where it last moved to
+
 @onready var digimon: DigimonSprite = $Digimon
 @onready var director: FarmDirector = $FarmDirector
 @onready var bridge: OracleBridge = $OracleBridge
@@ -316,6 +319,7 @@ func _on_challenge_accepted(offer: Dictionary) -> void:
 func _process(_delta: float) -> void:
 	_play_song()
 	_run_clock()
+	_point()
 	if source != "core" or _menu_open():
 		return
 	var due := core.mail_due()
@@ -423,6 +427,31 @@ func _notification(what: int) -> void:
 		core.save()
 
 
+## The cursor is a hand over what a click does something to: looked at in every frame, as the mouse may be still and what
+## is under it not, and the menus and buttons keep the mouse's moves to themselves.
+func _point() -> void:
+	var on := false
+	if not _menu_open() and get_viewport().gui_get_hovered_control() == null:
+		on = director.under(_mouse) != [-1, ""]
+	_hand(on)
+
+
+func _hand(on: bool) -> void:
+	if hand == on:
+		return
+	hand = on
+	Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if on else Input.CURSOR_ARROW)
+
+
+func _exit_tree() -> void:
+	_hand(false)
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		_mouse = event.position
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if battle_scene != null or hunt_scene != null:
 		return
@@ -457,9 +486,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		open_options()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		var hit := director.sprite_at(event.position)
-		if hit >= 0:
-			open_status(hit)
+		var under := director.under(event.position)
+		if under[0] >= 0:
+			open_status(under[0])
+			get_viewport().set_input_as_handled()
+		elif under[1] != "" and not _menu_open():
+			core.clean_cage(under[1])
 			get_viewport().set_input_as_handled()
 
 

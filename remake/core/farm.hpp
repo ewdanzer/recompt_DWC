@@ -163,6 +163,8 @@ public:
     Refusal can_pet(uint32_t digimon) const;
     // Takes away every waste and the food gone bad of the cage it lives in, as the original's waste tool does one by one.
     CommandResult clean(uint32_t digimon);
+    // The same for a cage by its ID, also one where nobody lives; its event tells of no Digimon (-1).
+    CommandResult clean_cage(const std::string& cage);
     // One training session in a facility of the farm (docs/desenho-remake-ciclo-treino.md, "Treino"; training.cpp).
     // Refused, in this order: no such Digimon, no such facility on the farm, an egg, injured/sick/near death, resting,
     // HP not above max_hp / 10, a facility kind with no training (or not in `growth`).

@@ -17,6 +17,7 @@ const BONE := Color(0.95, 0.92, 0.82)
 
 var _shown := {"waste": [], "food": [], "rotten": []}
 var _held := {}  ## cage -> {thing: its place}
+var _dirt := []  ## [its cage, where it is] of what can be cleaned
 var _served := {}  ## farm.digimon index -> (the number of its oldest portion, how many): the oldest is eaten first
 
 
@@ -33,12 +34,15 @@ func _init() -> void:
 ## Draws what is on the ground of `cages` and of who lives there (the snapshot's), at the places `plots` has for them.
 func apply(cages: Array, digimon: Array, plots: FarmPlots) -> void:
 	var served := {}
+	var dirt := []
+	var cage_of := {}  # thing -> its cage, of what can be cleaned
 	var here := {}  # where it lies -> {what it is, one key for each thing: its kind}
 	for c: Dictionary in cages:
 		var id := String(c["id"])
 		var things: Dictionary = here.get_or_add(plots.drawn_as(id), {})
 		for i in mini(int(c.get("waste", 0)), MOST):
 			things["%s|waste|%d" % [id, i]] = "waste"
+			cage_of["%s|waste|%d" % [id, i]] = id
 		for d in digimon.size():
 			if digimon[d].get("home", "") == id:
 				var count := mini(int(digimon[d].get("portions", 0)), MOST)
@@ -46,6 +50,8 @@ func apply(cages: Array, digimon: Array, plots: FarmPlots) -> void:
 				served[d] = Vector2i(had.x + maxi(had.y - count, 0) if count > 0 else 0, count)
 				for i in range(served[d].x, served[d].x + count):
 					things["%d|food|%d" % [d, i]] = "rotten" if digimon[d].get("rotten", false) else "food"
+					if digimon[d].get("rotten", false):
+						cage_of["%d|food|%d" % [d, i]] = id
 	var now := {"waste": [], "food": [], "rotten": []}
 	var held := {}
 	for id: String in here:
@@ -55,8 +61,11 @@ func apply(cages: Array, digimon: Array, plots: FarmPlots) -> void:
 		for key: String in here[id]:
 			if held[id].has(key):
 				now[here[id][key]].append(held[id][key])
+				if cage_of.has(key):
+					dirt.append([cage_of[key], held[id][key]])
 	_held = held
 	_served = served
+	_dirt = dirt
 	if now == _shown:
 		return
 	_shown = now
@@ -83,6 +92,23 @@ static func _settle(things: Dictionary, held: Dictionary, places: Array[Vector3]
 ## kind ("waste", "food", "rotten") -> where each one is.
 func shown() -> Dictionary:
 	return _shown
+
+
+## The waste, or the food gone bad, under `pos` (viewport pixels), the nearest to it: [its cage, where it is], [] for none.
+func dirt_at(pos: Vector2, camera: Camera3D) -> Array:
+	var out := []
+	var nearest := INF
+	for one: Array in _dirt:
+		var middle: Vector3 = one[1] + Vector3(0, 0.12, 0)
+		if camera.is_position_behind(middle):
+			continue
+		var at := camera.unproject_position(middle)
+		var reach := at.distance_to(camera.unproject_position(middle + camera.global_basis.x * (REACH + 0.05)))
+		var far := pos.distance_to(at)
+		if far <= reach and far < nearest:
+			nearest = far
+			out = one
+	return out
 
 
 ## Where the portion farm.digimon[index] eats now lies: the one that goes next. Vector3.INF with none drawn.

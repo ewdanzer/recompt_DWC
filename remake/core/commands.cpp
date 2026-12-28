@@ -35,12 +35,20 @@ CommandResult Farm::feed_protein(uint32_t index) {
 CommandResult Farm::clean(uint32_t index) {
     if (index >= digimon.size()) return CommandResult{Refusal::NoSuchDigimon, {}};
     // the whole cage at once: invented, docs/desenho-remake-fazenda.md, "Regras"
-    const std::string home = digimon[index].home;
-    if (dirt_of(*this, index) == 0) return CommandResult{Refusal::NothingToClean, {}};
+    CommandResult out = clean_cage(std::string(digimon[index].home));
+    for (Event& e : out.events) e.digimon = int32_t(index);
+    return out;
+}
+
+CommandResult Farm::clean_cage(const std::string& cage) {
+    size_t gone = std::erase_if(waste, [&](const Waste& w) { return w.cage == cage; });
     for (Digimon& d : digimon)
-        if (d.home == home && rotten(d)) drop_food(d);  // the same tool takes the food gone bad (ov018)
-    std::erase_if(waste, [&](const Waste& w) { return w.cage == home; });
-    return CommandResult{Refusal::None, {Event{EventKind::Cleaned, int32_t(index), clock.minutes}}};
+        if (d.home == cage && rotten(d)) {  // the same tool takes the food gone bad (ov018)
+            drop_food(d);
+            gone++;
+        }
+    if (gone == 0) return CommandResult{Refusal::NothingToClean, {}};
+    return CommandResult{Refusal::None, {Event{EventKind::Cleaned, -1, clock.minutes}}};
 }
 
 }  // namespace remake::core

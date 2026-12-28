@@ -226,6 +226,15 @@ void test_cage_waste() {
     CHECK(f.clean(0).refusal == Refusal::None && f.waste.size() == 1 && f.clean(1).refusal == Refusal::NothingToClean);
     // it stays in the cage when its maker moves
     CHECK(move_home(f, 2, "waiting_room") == CageRefusal::None && dirt_of(f, 2) == 0);
+    CHECK(f.waste.size() == 1);
+    const CommandResult r = f.clean_cage("playground");  // by its ID, also with nobody there
+    CHECK(r.refusal == Refusal::None && f.waste.empty() && r.events.size() == 1);
+    CHECK(r.events[0].kind == EventKind::Cleaned && r.events[0].digimon == -1);
+    CHECK(f.clean_cage("playground").refusal == Refusal::NothingToClean && f.clean_cage("none").refusal == Refusal::NothingToClean);
+    f.digimon[1].food_on_floor = 4;  // food gone bad goes, good food stays
+    f.digimon[1].food_age = 100000;
+    f.digimon[0].food_on_floor = 4;
+    CHECK(f.clean_cage("waiting_room").refusal == Refusal::None && f.digimon[1].food_on_floor == 0 && f.digimon[0].food_on_floor == 4);
     // the Zoo feeds from the stock and leaves no waste
     Farm z = farm({"koromon"});
     z.facilities.push_back({"zoo", 0, true});
