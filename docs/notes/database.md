@@ -17,6 +17,11 @@ Desenho: docs/desenho-remake-database.md. A lista sai de `album` (`remake/core/g
 - `ctest --preset dev -R remake_core_fusion` (`test_the_album`): quem entra na lista e o que conta como visto e percorrido.
 - `remake_godot` (`test_album_panel`): a ponte, as páginas pelo controle, e a ida ao guia e a volta.
 
+## Onde vive
+
+`habitats` (`remake/core/hunt.cpp`) junta as listas da caça por portão; o Database as escreve embaixo da espécie vista. Testes:
+`remake_core_hunt` (`habitats_by_gate`) e `test_album_panel` (`test_where_it_lives`). Com a ROM, 142 espécies vivem em algum portão.
+
 ## Achar uma espécie
 
 "Mostrar" troca entre todas, as vistas e as que têm caminhos por percorrer; a busca procura nos nomes das vistas, em todos os
@@ -27,4 +32,4 @@ O teclado do sistema, no Steam Deck, não foi testado.
 
 ## Ficou de fora
 
-As descrições do original; onde cada espécie vive; prêmios por completar.
+As descrições do original; prêmios por completar.

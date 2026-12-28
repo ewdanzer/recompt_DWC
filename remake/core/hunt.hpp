@@ -33,6 +33,13 @@ struct GateView {
 
 // The gates in table order, open or not and day or night now.
 std::vector<GateView> gates(const Farm&, const HuntData&);
+// Where a species lives: a gate and, for its days [0] and its nights [1], the seasons whose list has it (bit 0 spring).
+struct Habitat {
+    const Gate* gate = nullptr;  // of the HuntData
+    std::array<uint8_t, 2> seasons{};
+};
+// In table order, open or not; the odds do not count.
+std::vector<Habitat> habitats(const HuntData&, std::string_view species);
 // Night at the gate in this minute of the day: the world turns once in the played day (07:00 to 22:00) and the gate is on
 // its dark half (invented, after the globe of ov012:0x02114C10: docs/desenho-remake-caca.md, "A noite").
 bool is_night(const Gate&, uint32_t minute_of_day);

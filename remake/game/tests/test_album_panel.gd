@@ -79,6 +79,33 @@ func test_the_pages() -> bool:
 	return ok
 
 
+func test_where_it_lives() -> bool:
+	TranslationServer.set_locale("pt")
+	var ok := true
+	for want: Array in [[[], "Não aparece na caça"], [[{"gate": "A", "day": 15, "night": 15}], "Vive em: A"],
+			[[{"gate": "A", "day": 15, "night": 0}, {"gate": "B", "day": 0, "night": 8}], "Vive em: A (dia), B (noite: inverno)"],
+			[[{"gate": "A", "day": 3, "night": 3}], "Vive em: A (primavera, verão)"],
+			[[{"gate": "A", "day": 1, "night": 15}], "Vive em: A (dia: primavera; noite)"]]:
+		ok = _check(AlbumPanel.lives_text(want[0]) == want[1], AlbumPanel.lives_text(want[0])) and ok
+	var dir := Files._fresh("album_lives")
+	var core := Layers.core_as(dir, "koromon", 2)
+	core.save()
+	var text := Files._read(dir.path_join("farm.json"))
+	var at := text.find('"seen": [')
+	Files._write(dir.path_join("farm.json"), text.substr(0, at) + '"seen": ["botamon", "koromon", "numemon"]' + text.substr(text.find("]", at) + 1))
+	core.start(dir)
+	var album := await _album(core)
+	var seen := false
+	for e: Dictionary in core.album():
+		if e["seen"]:
+			seen = seen or not (e["lives"] as Array).is_empty()
+			ok = _check(album._about(e).ends_with("\n" + AlbumPanel.lives_text(e["lives"])), e) and ok
+	ok = _check(seen, "one lives somewhere") and ok
+	album.get_parent().free()
+	core.free()
+	return ok
+
+
 ## A seen one opens its paths on the guide, and Back returns from them; one not seen stays shut.
 func test_choosing() -> bool:
 	var core := Layers.core_as(Files._fresh("album_choose"), "koromon", 2)

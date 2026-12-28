@@ -145,6 +145,19 @@ HuntRefusal can_hunt(const Farm& f, const HuntData* h, const SpeciesTable& speci
     return HuntRefusal::None;
 }
 
+std::vector<Habitat> habitats(const HuntData& data, std::string_view species) {
+    std::vector<Habitat> out;
+    for (const Gate& g : data.gates()) {
+        Habitat h{&g, {}};
+        for (size_t night = 0; night < 2; night++)
+            for (size_t season = 0; season < 4; season++)
+                for (const WildEntry& e : g.lists[night][season].entries)
+                    if (e.species == species) h.seasons[night] |= uint8_t(1u << season);
+        if (h.seasons[0] || h.seasons[1]) out.push_back(h);
+    }
+    return out;
+}
+
 std::vector<std::string> draw_wild(const WildList& list, const SpeciesTable& species, Rng& rng) {
     // ov000:0x021216A4: the list expanded by weight; each draw (channel 0xB4) takes an index of it not taken yet, or any
     // index once 100 draws have been made; a Petimon is created only when a draw of channel 0xB2 modulo 10 is 7 (else

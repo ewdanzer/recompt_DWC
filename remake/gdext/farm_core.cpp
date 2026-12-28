@@ -2312,6 +2312,16 @@ godot::Array FarmCore::album() const {
             one["families"] = families;
             one["paths"] = int64_t(e.paths);
             one["taken"] = int64_t(e.taken);
+            godot::Array lives;
+            if (hunt_data_)
+                for (const core::Habitat& h : core::habitats(*hunt_data_, e.species->id)) {
+                    godot::Dictionary at;
+                    at["gate"] = str(h.gate->name);
+                    at["day"] = int64_t(h.seasons[0]);
+                    at["night"] = int64_t(h.seasons[1]);
+                    lives.push_back(at);
+                }
+            one["lives"] = lives;
         }
         out.push_back(one);
     }

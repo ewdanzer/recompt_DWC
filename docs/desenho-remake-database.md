@@ -20,6 +20,12 @@ No guia de evolução, botão **Database**, ao lado de Fusões. Uma página por 
 embaixo, a grade com imagem e nome; no pé, os dados da escolhida. Escolher uma vista abre os caminhos dela no guia, e Voltar
 retorna de lá à espécie de onde o guia partiu. A fazenda espera com a tela aberta.
 
+## Onde vive
+
+Embaixo dos dados de uma espécie vista, os portões da caça em que ela aparece, na ordem da tela de portões, com a hora e as estações
+só quando não é em todas. São as listas da ROM, que a caça sorteia; as chances não são ditas. Os portões fechados também aparecem: a
+tela da caça já mostra o nome deles e o que os abre. Das espécies não vistas nada se diz.
+
 ## Achar uma espécie
 
 Uma linha acima dos estágios, com dois campos:
@@ -42,4 +48,4 @@ O título continua contando a fazenda toda, e os dois campos voltam ao começo q
 
 ## Fora
 
-As descrições do original; onde cada espécie vive; prêmios.
+As descrições do original; prêmios.

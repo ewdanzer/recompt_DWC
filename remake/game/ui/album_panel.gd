@@ -77,7 +77,7 @@ func open(core: FarmCore, species := "") -> void:
 	for id: String in _pictures.keys():
 		if _pictures[id] == null:  # it may have been extracted since
 			_pictures.erase(id)
-	_detail.custom_minimum_size.y = 2 * _detail.get_line_height() + _detail.get_theme_constant("line_spacing")  # or the panel would move as the text wraps
+	_detail.custom_minimum_size.y = 3 * _detail.get_line_height() + 2 * _detail.get_theme_constant("line_spacing")  # or the panel would move as the text wraps
 	_back.text = tr("BACK")
 	var seen := _list.filter(func(e: Dictionary) -> bool: return e["seen"]).size()
 	_title.text = tr("ALBUM_TITLE") % [seen, _list.size()]
@@ -308,4 +308,32 @@ func _about(e: Dictionary) -> String:
 	if not families.is_empty():
 		parts.append(tr("INFO_FAMILY") % ", ".join(families))
 	parts.append(tr("ALBUM_PATHS") % [int(e["taken"]), int(e["paths"])] if int(e["paths"]) > 0 else tr("ALBUM_NO_PATHS"))
-	return " · ".join(parts)
+	return " · ".join(parts) + "\n" + lives_text(e["lives"])
+
+
+## "Vive em: Meadow (dia; primavera), Hills". The time and the seasons are told only when it is not there in all of them.
+static func lives_text(lives: Array) -> String:
+	if lives.is_empty():
+		return TranslationServer.translate("ALBUM_NOT_WILD")
+	var out := PackedStringArray()
+	for at: Dictionary in lives:
+		var times: Array = [["GATE_DAY", int(at["day"])], ["GATE_NIGHT", int(at["night"])]].filter(func(t: Array) -> bool: return t[1] != 0)
+		var notes := PackedStringArray()
+		if times.size() == 2 and times[0][1] == times[1][1]:
+			notes.append(_seasons(times[0][1]))
+		else:
+			for t: Array in times:
+				var when := String(TranslationServer.translate(t[0])).to_lower()
+				var seasons := _seasons(t[1])
+				notes.append(when if seasons.is_empty() else "%s: %s" % [when, seasons])
+		var note := "; ".join(notes)
+		out.append(String(at["gate"]) + (" (%s)" % note if not note.is_empty() else ""))
+	return TranslationServer.translate("ALBUM_LIVES") % ", ".join(out)
+
+
+## The seasons of a mask, "" for all four.
+static func _seasons(mask: int) -> String:
+	if mask == 15:
+		return ""
+	return ", ".join(PackedStringArray(range(4).filter(func(i: int) -> bool: return mask >> i & 1).map(
+			func(i: int) -> String: return TranslationServer.translate("SEASON_%d" % i))))

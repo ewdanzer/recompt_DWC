@@ -789,3 +789,9 @@ HINT_ALBUM_FILTER,Confirm: another selection.,Confirmar: outra seleção.
 ALBUM_SEARCH,Search by name,Buscar pelo nome
 HINT_ALBUM_SEARCH,"Finds the ones seen, in every stage.","Acha as vistas, em todos os estágios."
 ALBUM_FOUND,Found: %d,Achadas: %d
+ALBUM_LIVES,Lives in: %s,Vive em: %s
+ALBUM_NOT_WILD,Not found on hunts,Não aparece na caça
+SEASON_0,spring,primavera
+SEASON_1,summer,verão
+SEASON_2,autumn,outono
+SEASON_3,winter,inverno

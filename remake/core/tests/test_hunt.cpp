@@ -933,8 +933,24 @@ void capacity_helpers() {
 
 }  // namespace
 
+// Where a species lives: the gates in table order, each with the times and the seasons its lists have it in.
+void habitats_by_gate() {
+    std::string error;
+    const auto h = load_hunt(hunt_base_layer(), error);
+    if (!h) return;
+    const auto numemon = habitats(*h, "numemon");
+    CHECK(numemon.size() >= 2 && numemon[0].gate->id == "gate_0" && numemon[1].gate->id == "gate_1");
+    // on the Meadow: the days of spring, and the nights but winter's, which has none
+    CHECK((numemon[0].seasons == std::array<uint8_t, 2>{0b0001, 0b0111}));
+    CHECK((numemon[1].seasons == std::array<uint8_t, 2>{0b1111, 0b1111}));
+    const auto punimon = habitats(*h, "punimon");
+    CHECK(punimon.size() == 1 && (punimon[0].seasons == std::array<uint8_t, 2>{0b0001, 0}));
+    CHECK(habitats(*h, "botamon").empty() && habitats(*h, "nobody").empty());
+}
+
 int main() {
     load_joins_layers();
+    habitats_by_gate();
     load_refuses_unknown_species();
     load_refuses_bad_layer();
     gates_open_by_rank_and_title();
