@@ -94,6 +94,8 @@ bool BattleCore::setup(std::shared_ptr<const core::BattleData> data, const core:
     pending_ = 0.0;
     told_over_ = false;
     replay_ = false;
+    replay_start_.reset();
+    length_ = 0;
     return true;
 }
 
@@ -101,6 +103,22 @@ void BattleCore::make_replay(std::vector<core::Order> orders) {
     if (!battle_) return;
     battle_->schedule(std::move(orders));
     replay_ = true;
+    replay_start_ = battle_;
+    core::Battle whole = *battle_;
+    whole.run_to_end();
+    length_ = whole.ticks();
+}
+
+godot::Array BattleCore::seek(int tick) {
+    godot::Array past;
+    if (!replay_start_ || length_ == 0) return past;
+    battle_ = replay_start_;  // a battle plays the same from its start: there is no way back but that
+    pending_ = 0.0;
+    told_over_ = false;
+    const uint32_t to = std::min(uint32_t(std::max(tick, 0)), length_ - 1);
+    while (battle_->ticks() < to)
+        for (const core::BattleEvent& e : battle_->tick()) past.push_back(told(e));
+    return past;
 }
 
 godot::String BattleCore::order_refusal(const godot::String& kind, int fighter, int target) const {
@@ -164,7 +182,8 @@ void BattleCore::skip() {
 }
 
 void BattleCore::play(uint32_t ticks) {
-    for (uint32_t k = 0; k < ticks && !battle_->over(); k++) emit(battle_->tick());
+    for (uint32_t k = 0; k < ticks && !battle_->over(); k++)
+        for (const core::BattleEvent& e : battle_->tick()) emit_signal("battle_event", told(e));
     if (battle_->over() && !told_over_) {
         told_over_ = true;
         pending_ = 0.0;
@@ -172,25 +191,23 @@ void BattleCore::play(uint32_t ticks) {
     }
 }
 
-void BattleCore::emit(const std::vector<core::BattleEvent>& events) {
-    for (const core::BattleEvent& e : events) {
-        godot::Dictionary d;
-        d["kind"] = kind_name(e.kind);
-        d["tick"] = e.tick;
-        d["actor"] = e.actor;
-        d["target"] = e.target;
-        d["move"] = str(e.move);
-        const core::Move* m = e.move.empty() ? nullptr : data_->move(e.move);
-        d["move_name"] = m ? str(m->name) : godot::String();
-        d["element"] = element_name(m ? m->element : core::Element::None);
-        d["amount"] = e.amount;
-        d["critical"] = e.critical;
-        if (e.kind == core::BattleEventKind::Order) {
-            d["order"] = str(e.move);
-            d["obeyed"] = e.amount != 0;
-        }
-        emit_signal("battle_event", d);
+godot::Dictionary BattleCore::told(const core::BattleEvent& e) const {
+    godot::Dictionary d;
+    d["kind"] = kind_name(e.kind);
+    d["tick"] = e.tick;
+    d["actor"] = e.actor;
+    d["target"] = e.target;
+    d["move"] = str(e.move);
+    const core::Move* m = e.move.empty() ? nullptr : data_->move(e.move);
+    d["move_name"] = m ? str(m->name) : godot::String();
+    d["element"] = element_name(m ? m->element : core::Element::None);
+    d["amount"] = e.amount;
+    d["critical"] = e.critical;
+    if (e.kind == core::BattleEventKind::Order) {
+        d["order"] = str(e.move);
+        d["obeyed"] = e.amount != 0;
     }
+    return d;
 }
 
 godot::Dictionary BattleCore::snapshot() const {
@@ -278,6 +295,8 @@ void BattleCore::_bind_methods() {
     ClassDB::bind_method(D_METHOD("meter"), &BattleCore::meter);
     ClassDB::bind_method(D_METHOD("costs"), &BattleCore::costs);
     ClassDB::bind_method(D_METHOD("is_replay"), &BattleCore::is_replay);
+    ClassDB::bind_method(D_METHOD("length"), &BattleCore::length);
+    ClassDB::bind_method(D_METHOD("seek", "tick"), &BattleCore::seek);
     ADD_PROPERTY(PropertyInfo(Variant::INT, "speed"), "set_speed", "get_speed");
     ADD_SIGNAL(godot::MethodInfo("battle_event", PropertyInfo(Variant::DICTIONARY, "event")));
     ADD_SIGNAL(godot::MethodInfo("battle_over", PropertyInfo(Variant::DICTIONARY, "result")));

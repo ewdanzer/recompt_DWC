@@ -8,7 +8,7 @@ extends Node3D
 ## with a mark at each order's cost, and Orders (E or Y), whose menu pauses the battle; an order shows a balloon over
 ## the Digimon and a line in the log. At the end FarmCore.finish_battle changes the farm and BattleResult shows what it
 ## did; Continue sends finished, Replay (replay) plays the same battle again from FarmCore.replay_battle, without
-## orders, with Pause, 1x/2x/4x, Skip and Back, and comes back to the same result. start_replay shows the last battle
+## orders, with Pause, 1x/2x/4x, Skip, Back and a timeline to go back and forth (seek), and comes back to the same result. start_replay shows the last battle
 ## from the match menu: it holds on its end, and Back sends finished({}). The environment rides on the camera (no WorldEnvironment), so the scene
 ## can open over the farm, hidden meanwhile, without two of them. b3 (docs/desenho-remake-campeonato.md): an event's
 ## rounds follow one another here: FarmCore.finish_round at each end, RoundPanel between them ("Next round",
@@ -24,6 +24,7 @@ signal round_starting(battle: BattleCore)
 
 const METERS_PER_UNIT := 0.5  ## a core unit is 16 original pixels; an original texel is 1/32 m
 const ARENA_UNITS := Vector2(16.0, 10.0)  ## remake/core/battle.cpp, Pace::width and height
+const SEEK_SECONDS := 5  ## what left and right on the timeline move
 const SPEEDS := [1, 2, 4]
 const LOG_LINES := 5
 const NUMBER_SECONDS := 0.9
@@ -49,6 +50,9 @@ var battle: BattleCore
 @onready var _pause: Button = %Pause
 @onready var _back: Button = %Back
 @onready var _replay_tag: Label = %ReplayTag
+@onready var _timeline_box: Control = %TimelineBox
+@onready var _timeline: HSlider = %Timeline
+@onready var _time: Label = %Time
 @onready var _round_panel: RoundPanel = %RoundPanel
 
 var _core: FarmCore
@@ -70,6 +74,7 @@ var _balloons: Array = []  ## [PanelContainer (its Label inside), seconds left, 
 var _finale: Finale  ## the championship's finale while it is on
 var _ballooned: Array[int] = []  ## fighters given a balloon by give_order whose order event has not come yet
 var _paused := false  ## a replay's Pause
+var _dragging := false  ## the mouse holds the timeline: the replay waits for it
 var _replay_from := ""  ## "result" (Replay on the result screen) or "menu" (start_replay); "" in a battle
 var _farm_was_paused := false  ## the farm's clock before a replay from the result screen (it waits meanwhile)
 var _hunt: HuntCore  ## a hunt's fight: its hunt
@@ -85,9 +90,23 @@ func _ready() -> void:
 	_result_panel.rematch_requested.connect(rematch)
 	_pause.pressed.connect(toggle_pause)
 	_back.pressed.connect(leave_replay)
+	_timeline.value_changed.connect(func(value: float) -> void: seek(int(value)))
+	_timeline.drag_started.connect(func() -> void: _dragging = true)
+	_timeline.drag_ended.connect(func(_changed: bool) -> void: _dragging = false)
+	_timeline.gui_input.connect(_on_timeline_input)
+	_timeline.focus_neighbor_bottom = _timeline.get_path_to(_pause)
+	_timeline.focus_neighbor_top = _timeline.get_path_to(_timeline)
+	var frame := _pill(Color(0.05, 0.06, 0.1, 0.85))
+	frame.border_color = Color(1.0, 0.8, 0.3)
+	_timeline_box.add_theme_stylebox_override("panel", frame)
+	_timeline.focus_entered.connect(frame.set_border_width_all.bind(3))
+	_timeline.focus_exited.connect(frame.set_border_width_all.bind(0))
+	for button: Button in [_pause, _speed, _skip, _back]:
+		button.focus_neighbor_top = button.get_path_to(_timeline)
 	_menu.order_chosen.connect(func(kind: String, fighter: int, target: int) -> void: give_order(kind, fighter, target))
 	_menu.closed.connect(_on_menu_closed)
 	MenuFocus.cover($Hud/Controls, [_menu, _result_panel, _round_panel])
+	MenuFocus.cover(_timeline_box, [_menu, _result_panel, _round_panel])
 	_round_panel.next_requested.connect(next_round)
 	_round_panel.give_up_requested.connect(give_up)
 	_speed.focus_neighbor_right = _speed.get_path_to(_skip)
@@ -184,6 +203,36 @@ func toggle_pause() -> void:
 	_pause.text = tr("REPLAY_RESUME") if _paused else tr("REPLAY_PAUSE")
 
 
+## A replay at `tick` (BattleCore.seek), playing or paused as it was: the log of then, and nothing left in the air.
+func seek(tick: int) -> void:
+	if battle == null or not battle.is_replay() or _result_panel.visible:
+		return
+	var past := battle.seek(tick)
+	_clear_effects()
+	_log.clear()
+	for k in range(past.size() - 1, -1, -1):  # the last lines are enough
+		var line := event_line(past[k])
+		if not line.is_empty():
+			_log.push_front(line)
+		if _log.size() == LOG_LINES:
+			break
+	_log_label.text = "\n".join(_log)
+	_pause.disabled = false
+	_skip.disabled = false
+	_skipping = true  # a move already under way has no sound
+	_refresh()
+	_skipping = false
+
+
+## Left and right on the timeline: SEEK_SECONDS back or forth.
+func _on_timeline_input(event: InputEvent) -> void:
+	var way := 1 if event.is_action_pressed("ui_right", true) else -1 if event.is_action_pressed("ui_left", true) else 0
+	if way == 0 or battle == null:
+		return
+	seek(int(battle.snapshot()["ticks"]) + way * SEEK_SECONDS * 60)
+	_timeline.accept_event()
+
+
 ## A replay's Back: the result screen again (from Replay), or finished({}) (from the match menu).
 func leave_replay() -> void:
 	if battle == null or not battle.is_replay():
@@ -229,6 +278,10 @@ func _attach(a_battle: BattleCore) -> void:
 	_pause.visible = replaying
 	_back.visible = replaying
 	_replay_tag.visible = replaying
+	_dragging = false
+	_timeline.set_value_no_signal(0)  # the last replay's, past a shorter one's end, would seek
+	_timeline.max_value = maxi(1, battle.length())
+	_timeline_box.visible = replaying
 	_pause.disabled = false
 	_skip.disabled = false
 	_speed.focus_neighbor_left = _speed.get_path_to(_pause if replaying else _orders)
@@ -245,10 +298,7 @@ func _detach() -> void:
 		remove_child(battle)
 		battle.queue_free()
 		battle = null
-	for list in [_numbers, _bursts, _balloons]:
-		for item in list:
-			item[0].queue_free()
-		list.clear()
+	_clear_effects()
 	for node in _sprites:
 		node.queue_free()
 	for node in _bar_boxes:
@@ -261,13 +311,20 @@ func _detach() -> void:
 	_log_label.text = ""
 
 
+func _clear_effects() -> void:
+	for list in [_numbers, _bursts, _balloons]:
+		for item in list:
+			item[0].queue_free()
+		list.clear()
+
+
 ## Plays `delta` seconds of the battle at its speed and moves what is on screen.
 func advance(delta: float) -> void:
 	if battle == null:
 		return
 	# the orders' menu pauses the battle (its orders' lengths with it); a replay has Pause; nothing plays under the
 	# result screen
-	if not _orders_open and not _paused and not _result_panel.visible and not _round_panel.visible:
+	if not _orders_open and not _paused and not _dragging and not _result_panel.visible and not _round_panel.visible:
 		battle.advance(delta)
 	_age(delta)
 	_refresh()
@@ -334,7 +391,8 @@ func shown() -> Dictionary:
 		"meter": battle.meter() if battle != null else 0, "orders_open": _orders_open,
 		"balloons": _balloons.map(func(b: Array) -> String: return (b[0].get_child(0) as Label).text),
 		"names": Array(_names),
-		"replay": battle != null and battle.is_replay(), "paused": _paused, "round_panel": _round_panel.shown(),
+		"replay": battle != null and battle.is_replay(), "paused": _paused,
+		"timeline": _time.text if _timeline_box.visible else "", "round_panel": _round_panel.shown(),
 		"event": _core.event_state() if _core != null else {}, "finale": _finale.shown() if _finale != null else {}}
 
 
@@ -662,6 +720,10 @@ func _refresh() -> void:
 	_meter.value = int(s.get("meter", 0))
 	var seconds := int(s.get("seconds_left", 0))
 	_clock.text = "%d:%02d" % [seconds / 60, seconds % 60]
+	if battle.is_replay():
+		var at := int(s.get("ticks", 0))
+		_timeline.set_value_no_signal(at)
+		_time.text = "%d:%02d / %d:%02d" % [at / 3600, at / 60 % 60, battle.length() / 3600, battle.length() / 60 % 60]
 	var fighters: Array = s.get("fighters", [])
 	for i in mini(fighters.size(), _sprites.size()):
 		var f: Dictionary = fighters[i]

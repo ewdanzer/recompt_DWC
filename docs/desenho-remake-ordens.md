@@ -37,8 +37,7 @@ escolhidos, não um controle do Digimon. O que decide uma luta continua sendo o 
 - **Trocar a estratégia no meio da luta.** `Battle::set_strategy` existe, mas a estratégia é a preparação, e o plano não
   a lista entre as ordens.
 - **Guardar lutas no save** para rever depois de fechar o jogo, e voltar no tempo dentro do rever (arrastar a linha do
-  tempo). Rever usa a última luta, na memória. (A última luta passou a ir no save depois: "Rever depois de fechar", no
-  fim.)
+  tempo). Rever usa a última luta, na memória. (Os dois foram feitos depois: as duas últimas seções.)
 - **Uma opção para desligar as ordens.** O remake ainda não tem menu de opções; quem quiser a luta do original só não
   dá ordens, e a luta é a mesma.
 - **Som** (o remake ainda não toca som) e efeitos próprios por ordem além de um balão e partículas simples.
@@ -264,3 +263,16 @@ fechar o jogo.
 
 Conferido em `remake_core_record`, `remake_core_save` e `test_kept_battle.gd`. Com os dados da ROM, 12 lutas (livres, de
 treino e contra um amigo) voltaram iguais depois de fechar; uma do campeonato não foi conferida com esses dados.
+
+## Voltar no tempo
+
+O rever tem uma linha do tempo sobre os botões, com o ponto atual e a duração. O mouse arrasta; com o foco nela (para
+cima, a partir dos botões), esquerda e direita pulam 5 segundos. A luta não tem linha do tempo: só o rever.
+
+- **Como volta.** A luta é refeita do começo até o ponto pedido (`BattleCore.seek`), sem som nem números: uma luta inteira
+  leva menos de 1 ms. O estado em cada ponto é o mesmo de quem assistiu até ali, e o registro mostra as linhas de então.
+- **Pausado continua pausado**, e tocando continua tocando; enquanto o mouse segura a linha, a luta espera.
+- **O fim não se alcança arrastando:** a linha para um instante antes, e o fim é tocado. Do fim, no rever aberto pelo menu
+  de lutas, dá para voltar; no aberto pela tela de resultado, o fim mostra o resultado, como antes.
+
+Conferido em `test_replay_seek.gd` e numa imagem com os dados da ROM.

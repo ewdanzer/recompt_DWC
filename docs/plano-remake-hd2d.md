@@ -880,4 +880,5 @@ O foco começa no botão Fechar.
    - as máquinas se mexem na hora da ronda (feito: docs/desenho-remake-rotina.md, "No campo");
    - uma luz sobre quem evolui, se funde ou nasce (feito: docs/desenho-remake-fazenda.md);
    - a última luta vai no save, para rever depois de fechar o jogo (feito: docs/desenho-remake-ordens.md, "Rever depois de fechar");
+   - voltar no tempo dentro do rever (feito: docs/desenho-remake-ordens.md, "Voltar no tempo");
    - Windows, e a web se o M0 aprovar.

@@ -52,6 +52,11 @@ public:
     int meter() const { return battle_ ? int(battle_->meter()) : 0; }
     godot::Dictionary costs() const;  // {"focus": 40, ...}
     bool is_replay() const { return replay_; }
+    // A replay's time (docs/desenho-remake-ordens.md, "Voltar no tempo"). length: its ticks, start to end; 0 when it is
+    // not a replay. seek: puts it at `tick`, back or forth, from 0 to the last one before its end, without a signal;
+    // the events from the start to there, as battle_event tells them ([] when it is not a replay).
+    int length() const { return int(length_); }
+    godot::Array seek(int tick);
     godot::Dictionary result() const;  // battle_over's dictionary; {} until over
     void _process(double delta) override;
 
@@ -73,7 +78,7 @@ protected:
 
 private:
     void play(uint32_t ticks);
-    void emit(const std::vector<core::BattleEvent>& events);
+    godot::Dictionary told(const core::BattleEvent&) const;  // battle_event's dictionary
 
     std::shared_ptr<const core::BattleData> data_;  // the battle keeps pointers into it
     std::optional<core::Battle> battle_;
@@ -85,6 +90,8 @@ private:
     double pending_ = 0.0;  // ticks due and not played yet
     bool told_over_ = false;
     bool replay_ = false;
+    std::optional<core::Battle> replay_start_;  // a replay at its start, with its orders
+    uint32_t length_ = 0;
 };
 
 }  // namespace remake
