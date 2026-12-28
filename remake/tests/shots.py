@@ -39,7 +39,7 @@ def movie(godot, project, scene, out, frames=120, args=(), keep=(), log=None):
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
     # --render-1080p: the screen here cannot fit a 1920x1080 window, and the movie writer would scale a smaller render.
-    cmd = [godot, "--audio-driver", "Dummy", "--path", str(project), "--resolution", "1920x1080", "--write-movie", str(out / "frame.png"),
+    cmd = [godot, "--disable-vsync", "--audio-driver", "Dummy", "--path", str(project), "--resolution", "1920x1080", "--write-movie", str(out / "frame.png"),
            "--fixed-fps", "60", "--quit-after", str(frames), scene, "--", "--render-1080p", *args]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
     pictures = sorted(out.glob("frame*.png"))
@@ -287,7 +287,7 @@ def battle(godot, project, work):
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
     # No movie writer: hundreds of 1080p frames would be gigabytes; the scene saves its own eleven pictures.
-    cmd = [godot, "--audio-driver", "Dummy", "--path", str(project), "--resolution", "1920x1080", "--fixed-fps", "60",
+    cmd = [godot, "--disable-vsync", "--audio-driver", "Dummy", "--path", str(project), "--resolution", "1920x1080", "--fixed-fps", "60",
            "res://tests/battle_shots.tscn", "--", "--render-1080p", "--shots-dir", str(work)]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
     if r.returncode == 77:
@@ -326,7 +326,7 @@ def hunt(godot, project, work):
     PNGs."""
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
-    cmd = [godot, "--audio-driver", "Dummy", "--path", str(project), "--resolution", "1920x1080", "--fixed-fps", "60",
+    cmd = [godot, "--disable-vsync", "--audio-driver", "Dummy", "--path", str(project), "--resolution", "1920x1080", "--fixed-fps", "60",
            "res://tests/hunt_shots.tscn", "--", "--render-1080p", "--shots-dir", str(work)]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
     if r.returncode == 77:
@@ -371,7 +371,7 @@ def shop(godot, project, work):
     saves them as PNGs."""
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
-    cmd = [godot, "--audio-driver", "Dummy", "--path", str(project), "--resolution", "1920x1080", "--fixed-fps", "60",
+    cmd = [godot, "--disable-vsync", "--audio-driver", "Dummy", "--path", str(project), "--resolution", "1920x1080", "--fixed-fps", "60",
            "res://tests/shop_shots.tscn", "--", "--render-1080p", "--shots-dir", str(work)]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
     if r.returncode == 77:
@@ -411,7 +411,7 @@ def mail(godot, project, work):
     """The letters' pictures (docs/plano-remake-cartas.md, task 6): res://tests/mail_shots.tscn saves them as PNGs."""
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
-    cmd = [godot, "--audio-driver", "Dummy", "--path", str(project), "--resolution", "1920x1080", "--fixed-fps", "60",
+    cmd = [godot, "--disable-vsync", "--audio-driver", "Dummy", "--path", str(project), "--resolution", "1920x1080", "--fixed-fps", "60",
            "res://tests/mail_shots.tscn", "--", "--render-1080p", "--shots-dir", str(work)]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
     if r.returncode == 77:
@@ -451,7 +451,7 @@ def sheet_pictures(godot, project, work, scene, names, panels, what):
     """Pictures of the farm's sheet and panels that res://tests/<scene>.tscn saves as PNGs."""
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
-    cmd = [godot, "--audio-driver", "Dummy", "--path", str(project), "--resolution", "1920x1080", "--fixed-fps", "60",
+    cmd = [godot, "--disable-vsync", "--audio-driver", "Dummy", "--path", str(project), "--resolution", "1920x1080", "--fixed-fps", "60",
            f"res://tests/{scene}.tscn", "--", "--render-1080p", "--shots-dir", str(work)]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
     if r.returncode == 77:
@@ -504,7 +504,7 @@ def cages(godot, project, work):
     them as PNGs."""
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
-    cmd = [godot, "--audio-driver", "Dummy", "--path", str(project), "--resolution", "1920x1080", "--fixed-fps", "60",
+    cmd = [godot, "--disable-vsync", "--audio-driver", "Dummy", "--path", str(project), "--resolution", "1920x1080", "--fixed-fps", "60",
            "res://tests/cage_shots.tscn", "--", "--render-1080p", "--shots-dir", str(work)]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
     if r.returncode == 77:
@@ -545,7 +545,7 @@ def practice(godot, project, work):
     as PNGs."""
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
-    cmd = [godot, "--audio-driver", "Dummy", "--path", str(project), "--resolution", "1920x1080", "--fixed-fps", "60",
+    cmd = [godot, "--disable-vsync", "--audio-driver", "Dummy", "--path", str(project), "--resolution", "1920x1080", "--fixed-fps", "60",
            "res://tests/practice_shots.tscn", "--", "--render-1080p", "--shots-dir", str(work)]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
     if r.returncode == 77:

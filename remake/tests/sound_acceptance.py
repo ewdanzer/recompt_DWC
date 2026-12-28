@@ -33,7 +33,7 @@ def main():
     before = [listing(d) for d in theirs], (player / "settings.cfg").exists()
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
-    cmd = [godot, "--audio-driver", "Dummy", "--path", str(project), "--resolution", "1920x1080",
+    cmd = [godot, "--disable-vsync", "--audio-driver", "Dummy", "--path", str(project), "--resolution", "1920x1080",
            "res://tests/sound_acceptance.tscn", "--", "--render-1080p", "--shots-dir", str(work)]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=200)
     if r.returncode == 77:

@@ -50,7 +50,7 @@ def main():
             return 77
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
-    cmd = [godot, "--audio-driver", "Dummy", "--path", str(project), "--resolution", "1920x1080",
+    cmd = [godot, "--disable-vsync", "--audio-driver", "Dummy", "--path", str(project), "--resolution", "1920x1080",
            "-s", "res://tests/launch.gd", "--", "--script", "res://tests/acceptance.gd",
            "--render-1080p", "--acceptance-dir", str(work)]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=300)

@@ -36,7 +36,7 @@ def listing(folder):
 
 def run(godot, project, work, save, which):
     """One run of save_acceptance.gd; its summary, or None (the reason checked)."""
-    cmd = [godot, "--audio-driver", "Dummy", "--path", str(project), "--resolution", "1920x1080",
+    cmd = [godot, "--disable-vsync", "--audio-driver", "Dummy", "--path", str(project), "--resolution", "1920x1080",
            "-s", "res://tests/launch.gd", "--", "--script", "res://tests/save_acceptance.gd",
            "--render-1080p", "--save-dir", str(save), "--run", which, "--out", str(work)]
     log_path = work / f"{which}.log"
