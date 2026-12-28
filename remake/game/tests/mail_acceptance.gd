@@ -28,6 +28,11 @@ func _hunt(farm: Node, core: FarmCore) -> Dictionary:
 	var m := {}
 	var menu: MailMenu = farm.mail_menu
 	m["button"] = (farm.get_node("Hud/MailButton") as Button).text
+	var typed := InputEventKey.new()  # as if the person typed while the window has the focus: launch.gd keeps it out
+	typed.keycode = KEY_ESCAPE
+	typed.pressed = true
+	Input.parse_input_event(typed)
+	await process_frame
 	await _tap(JOY_BUTTON_LEFT_SHOULDER)
 	m["opened"] = menu.shown()
 	await _tap(JOY_BUTTON_A)

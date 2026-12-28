@@ -19,11 +19,13 @@ func _become(path: String) -> void:
 		printerr("ERROR: the test does not load: '%s'" % path)
 		quit(1)
 		return
-	# The person's own mouse stays out of the window: one pixel of it over a list takes the focus from the test. What a
-	# test sends with push_input does not come this way. (`window`, not `root`: this script is about to be replaced.)
+	# The person's own mouse, keyboard and controller stay out of the window: one pixel of the mouse over a list takes the
+	# focus from the test, and one key typed for another program opens a menu. What a test sends with push_input does not
+	# come this way; what it sends with Input.parse_input_event does, with the meta "test".
+	# (`window`, not `root`: this script is about to be replaced.)
 	var window := root
 	DisplayServer.window_set_input_event_callback(func(event: InputEvent) -> void:
-		if not event is InputEventMouse:
+		if event.has_meta("test"):
 			window.push_input(event))
 	set_script.call_deferred(script)
 	call_deferred("_initialize")

@@ -86,6 +86,7 @@ func _press_joypad(button: JoyButton) -> void:
 		event.device = 0
 		event.button_index = button
 		event.pressed = pressed
+		event.set_meta("test", true)  # or launch.gd takes it for the person's
 		Input.parse_input_event(event)
 
 
@@ -94,4 +95,5 @@ func _press_key(keycode: Key) -> void:
 		var event := InputEventKey.new()
 		event.keycode = keycode
 		event.pressed = pressed
+		event.set_meta("test", true)  # or launch.gd takes it for the person's
 		Input.parse_input_event(event)
