@@ -479,7 +479,8 @@ func _open_fight() -> void:
 	_clear_shots()
 	_fight = preload("res://scenes/battle.tscn").instantiate()
 	add_child(_fight)
-	_fight.show_weather(_field.get_meta("weather"))
+	_fight.show_field(String(_gate.get("terrain", "")), hash(String(_gate.get("id", ""))), bool(_field.get_meta("night")),
+			_field.get_meta("weather"))
 	_fight.start_hunt_fight(hunt, battle, _wild_name(_target))
 	_fight.finished.connect(_on_fight_finished)
 	_show_field(false)

@@ -12,9 +12,12 @@ O ano do jogo tem quatro estações de 8 dias, e elas mudam quem aparece na caç
 - **Na caça:** o verde dos campos, das florestas e dos pântanos segue a estação. Chove ou neva como na fazenda, menos na mina,
   na fábrica, no esgoto, no deserto, no vulcão e nas ruínas; no gelo só neva. O que cai acompanha o domador.
 - **Nos cercados:** a neve cobre o chão de todos, menos os quentes (vulcão e fontes).
-- **Na luta:** a grama, a luz e o que cai são os do dia; na luta da caça, os do campo do portão. A arena continua de terra, para os
+- **Na luta:** a grama, a luz e o que cai são os do dia. A arena continua de terra, para os
   lutadores se lerem bem. O rever usa o clima de hoje, porque a luta não guarda o dela.
 
+- **Na luta da caça** o chão, as peças, o céu e a luz são os do portão (`BattleScene.show_field`), e a arena é um tom mais escuro do mesmo
+  chão. As peças que cairiam na arena vão para o fundo. À noite, a luta é mais clara que a caça e a luz vem da frente, para os
+  lutadores se lerem.
 - **O som da chuva** (`rain_sound.gd`) é um ruído feito pelo remake, porque não vem da ROM: 2 segundos que se repetem, uns 17 dB abaixo
   das músicas, no volume dos efeitos. Entra e sai em 1 segundo com a cena que o jogador vê. A neve não tem som.
 

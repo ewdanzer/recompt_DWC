@@ -23,6 +23,9 @@ signal finished(result: Dictionary)
 signal round_starting(battle: BattleCore)
 
 const METERS_PER_UNIT := 0.5  ## a core unit is 16 original pixels; an original texel is 1/32 m
+const BEHIND := -4.3  ## metres from the arena's middle: where a field's pieces may stand (show_field)
+const BESIDE := 6.5
+const IN_FRONT := 2.8
 const ARENA_UNITS := Vector2(16.0, 10.0)  ## remake/core/battle.cpp, Pace::width and height
 const SEEK_SECONDS := 5  ## what left and right on the timeline move
 const SPEEDS := [1, 2, 4]
@@ -146,6 +149,34 @@ func show_weather(weather: Dictionary) -> void:
 	sky.sky_horizon_color = s["sky_horizon"]
 	sky.ground_horizon_color = s["sky_horizon"]
 	$Camera.environment = environment
+
+
+## The ground of a hunt's fight, before it starts: the gate's field (FieldBuilder.build's arguments) in the place of the
+## grass, the sun and the sky. No piece stands on the arena nor between it and the
+## camera.
+func show_field(terrain: String, field_seed: int, night: bool, weather: Dictionary) -> void:
+	var field := FieldBuilder.build(terrain, field_seed, night, weather)
+	for piece: Node3D in field.get_node("Pieces").get_children():
+		var at := piece.position
+		if at.z >= BEHIND and absf(at.x) <= BESIDE:
+			piece.position.z = BEHIND - 0.7 - absf(at.z) / 4.0  # to the back, which is what the camera sees
+		elif at.z >= IN_FRONT:
+			piece.free()
+	add_child(field)
+	$Ground.visible = false
+	$Sun.visible = false
+	var ground: MeshInstance3D = field.get_node("Area")
+	var arena: StandardMaterial3D = ground.material_override.duplicate()
+	arena.albedo_color = arena.albedo_color.darkened(0.16)
+	$Arena.set_surface_override_material(0, arena)
+	var falls: String = field.get_meta("weather")["kind"]
+	_camera.environment = FieldBuilder.environment(String(field.get_meta("theme")), night, falls)
+	if night:  # brighter than the hunt's, and from the front, for the fighters to be told apart
+		var moon: DirectionalLight3D = field.get_node("Light")
+		moon.rotation = $Sun.rotation
+		moon.light_energy = maxf(0.6, moon.light_energy * 2.5)
+		_camera.environment.ambient_light_energy = 0.7
+	Weather.fall(self, falls)
 
 
 ## Shows `battle` (just begun by FarmCore.begin_battle for `offer`) and plays it from the next frame.

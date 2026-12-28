@@ -35,14 +35,21 @@ def check(ok, what):
 
 def movie(godot, project, scene, out, frames=120, args=(), keep=(), log=None):
     """Runs `scene` for `frames` frames at a fixed 60 fps and returns the path of the last picture; the frames whose
-    numbers are in `keep` stay too (frame<NNNNNNNN>.png). `log`: a list that receives Godot's standard output lines."""
-    shutil.rmtree(out, ignore_errors=True)
-    out.mkdir(parents=True)
+    numbers are in `keep` stay too (frame<NNNNNNNN>.png). `log`: a list that receives Godot's standard output lines.
+    A run whose window is closed ends well but early, on a picture of the loading: it is made again, once."""
     # --render-1080p: the screen here cannot fit a 1920x1080 window, and the movie writer would scale a smaller render.
     cmd = [godot, "--disable-vsync", "--audio-driver", "Dummy", "--path", str(project), "--resolution", "1920x1080", "--write-movie", str(out / "frame.png"),
            "--fixed-fps", "60", "--quit-after", str(frames), scene, "--", "--render-1080p", *args]
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
-    pictures = sorted(out.glob("frame*.png"))
+    for again in (True, False):
+        shutil.rmtree(out, ignore_errors=True)
+        out.mkdir(parents=True)
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+        pictures = sorted(out.glob("frame*.png"))
+        if r.returncode != 0 or len(pictures) == frames:
+            break
+        print(f"info: {out.name}: the game closed after {len(pictures)} of {frames} pictures", flush=True)
+        if not again:
+            raise RuntimeError(f"godot closed twice before its {frames} pictures (was its window closed?)")
     if r.returncode != 0 or not pictures:
         print(r.stdout[-2000:], r.stderr[-2000:])
         raise RuntimeError(f"godot exited {r.returncode} with {len(pictures)} pictures")

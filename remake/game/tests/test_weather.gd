@@ -137,6 +137,8 @@ func test_the_hunt_under_the_rain() -> bool:
 				scene.input_override = {"act": act}
 				scene._physics_process(1.0 / 60.0)
 			ok = _check(scene.fight_scene() != null and scene.fight_scene().get_node_or_null("Falling") != null, "the fight") and ok
+			var ground: Node = scene.fight_scene().get_node_or_null("Field")
+			ok = _check(ground != null and ground.get_meta("theme") == "meadow", "the gate's ground") and ok
 			ok = _check(not falling.is_visible_in_tree(), "one rain at a time") and ok
 		core.finish_hunt(hunt, PackedInt32Array())
 		scene.free()
@@ -216,6 +218,35 @@ func test_a_fight_in_the_hunt() -> bool:
 	for want: Array in [["Grass", {"season": 2, "kind": "rain"}], ["Mine", {"season": 0, "kind": ""}], ["Ice", {"season": 0, "kind": "snow"}]]:
 		var got := Weather.at(want[0], {"season": 2, "kind": "rain"})
 		ok = _check(got == want[1], [want, got]) and ok
+	return ok
+
+
+## A hunt's fight is on the gate's own ground, with nothing standing on the arena nor between it and the camera.
+func test_the_ground_of_a_hunts_fight() -> bool:
+	var ok := true
+	for terrain in ["Grass", "Forest", "Damp", "Seaside", "Canyon", "Mine", "Ice", "Volcano"]:
+		var night: bool = terrain == "Mine"
+		var fight: BattleScene = load("res://scenes/battle.tscn").instantiate()
+		(Engine.get_main_loop() as SceneTree).root.add_child(fight)
+		fight.show_field(terrain, 7, night, {"season": 2, "kind": "rain"})
+		var field: Node3D = fight.get_node_or_null("Field")
+		var theme := FieldBuilder.theme_of(terrain)
+		ok = _check(field != null and field.get_meta("theme") == theme and field.get_meta("night") == night, terrain) and ok
+		ok = _check(not fight.get_node("Ground").visible and not fight.get_node("Sun").visible, "one ground, one sun") and ok
+		var pieces := field.get_node("Pieces").get_children()
+		for piece: Node3D in pieces:
+			var at := piece.position
+			ok = _check(at.z < -4.0 or (absf(at.x) > 6.0 and at.z < 2.8), [terrain, piece.name, at]) and ok
+		var seen := pieces.filter(func(p: Node3D) -> bool: return absf(p.position.x) < 6.5 and p.position.z > -10.0)
+		ok = _check(seen.size() >= 4, [terrain, "behind the arena", seen.size()]) and ok
+		var sun: DirectionalLight3D = field.get_node("Light")
+		ok = _check(sun.light_energy >= 0.6 and -sun.global_basis.z.z < 0.0, [terrain, "the fighters are lit from the front"]) and ok
+		var falls: String = Weather.at(terrain, {"season": 2, "kind": "rain"})["kind"]
+		ok = _check((fight.get_node_or_null("Falling") != null) == (falls != ""), [terrain, falls]) and ok
+		var sky: ProceduralSkyMaterial = (fight.get_node("Camera") as Camera3D).environment.sky.sky_material
+		var want: ProceduralSkyMaterial = FieldBuilder.environment(theme, night, falls).sky.sky_material
+		ok = _check(sky.sky_top_color == want.sky_top_color, [terrain, "the sky"]) and ok
+		fight.free()
 	return ok
 
 
