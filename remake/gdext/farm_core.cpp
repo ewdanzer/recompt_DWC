@@ -2315,9 +2315,14 @@ godot::Array FarmCore::routine() const {
         one["price"] = level < core::kTopMachine ? core::machine_price(machine, level) : 0u;
         one["rank"] = core::machine_rank(level);
         one["refusal"] = machine_refusal_name(core::can_improve(farm_, machine));
-        godot::PackedInt32Array rounds;
-        for (uint32_t i = 0; i < next; i++) rounds.push_back(int32_t(core::rounds_of(machine)[i]));
+        godot::PackedInt32Array rounds, now;  // at its next level; at the one it has
+        for (uint32_t i = 0; i < next; i++) {
+            rounds.push_back(int32_t(core::rounds_of(machine)[i]));
+            if (i < level) now.push_back(int32_t(core::rounds_of(machine)[i]));
+        }
         rounds.sort();
+        now.sort();
+        one["now"] = now;
         one["rounds"] = rounds;
         out.push_back(one);
     }

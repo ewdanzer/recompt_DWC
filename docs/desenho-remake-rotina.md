@@ -46,6 +46,10 @@ Cada máquina comprada aparece ao lado do celeiro, no canto da Waiting Room por 
 lixeira com a vassoura e o boneco de treino. Três luzes num poste mostram o nível; em pausa, ficam apagadas. São caixas feitas por
 código (`remake/game/scripts/farm_machines.gd`), sem arte da ROM.
 
+Na hora da ronda ela se mexe por uns dois segundos: a tampa do depósito abre e fecha, a vassoura varre, o boneco balança. A hora vem
+do relógio da fazenda, então ela se mexe também quando não havia nada a fazer. A ronda que passou há mais de uma
+hora de uma vez só (uma caça longa, a noite) não é mostrada.
+
 ## Descartado
 
 - Uma máquina por cercado: mais compras e uma tela a mais para o mesmo efeito.

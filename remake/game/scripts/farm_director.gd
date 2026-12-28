@@ -239,7 +239,7 @@ func _apply(s: Dictionary) -> void:
 	if plots:
 		plots.apply(s.get("cages", []))
 	if machines and _core:
-		machines.apply(_core.routine())
+		machines.apply(_core.routine(), int(s.get("minutes", 0)))
 	if mess and plots:
 		mess.apply(s.get("cages", []), list, plots)
 	_apply_pen(list)
