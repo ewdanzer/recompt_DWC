@@ -44,6 +44,12 @@ static func on(terrain: String, kind: String) -> String:
 	return kind
 
 
+## `weather` as it is on a gate's `terrain`: the season only where things grow, and what falls there.
+static func at(terrain: String, weather: Dictionary) -> Dictionary:
+	return {"season": weather["season"] if FieldBuilder.theme_of(terrain) in FieldBuilder.GROWS else 0,
+		"kind": on(terrain, weather["kind"])}
+
+
 ## The colour of the grass (or of the leaves) in a season.
 static func green(color: Color, season: int, leaves := false) -> Color:
 	var tint: Array = TINTS[season]
@@ -54,20 +60,42 @@ static func under_snow(color: Color) -> Color:
 	return color.lerp(SNOW, 0.8)
 
 
-## The farm's grass in a weather; `grass` itself on a clear day of spring, and under the rain.
+## The grass in a weather; `grass` itself in the spring without snow.
 static func ground(grass: Texture2D, weather: Dictionary) -> Texture2D:
 	var season: int = weather["season"]
-	if season == 0:
+	var snow: bool = weather["kind"] == "snow"
+	if season == 0 and not snow:
 		return grass
-	var image := grass.get_image()
+	return _painted(grass, func(color: Color) -> Color:
+		var out := green(color, season)
+		return under_snow(out) if snow else out)
+
+
+## The dirt under the snow, to be tinted.
+static func snowed(dirt: Texture2D) -> Texture2D:
+	return _painted(dirt, under_snow)
+
+
+static func _painted(texture: Texture2D, paint: Callable) -> Texture2D:
+	var image := texture.get_image()
 	image.clear_mipmaps()
 	image.convert(Image.FORMAT_RGBA8)
 	for y in image.get_height():
 		for x in image.get_width():
-			var color := green(image.get_pixel(x, y), season)
-			image.set_pixel(x, y, under_snow(color) if weather["kind"] == "snow" else color)
+			image.set_pixel(x, y, paint.call(image.get_pixel(x, y)))
 	image.generate_mipmaps()
 	return ImageTexture.create_from_image(image)
+
+
+## Makes `kind` fall in `parent`, instead of what fell before.
+static func fall(parent: Node3D, kind: String) -> void:
+	var old := parent.get_node_or_null("Falling")
+	if old:
+		parent.remove_child(old)
+		old.queue_free()
+	var now := falling(kind)
+	if now:
+		parent.add_child(now)
 
 
 ## The rain or the snow, named "Falling", over `area` metres round its node; null for "". It is opaque: what is blended is

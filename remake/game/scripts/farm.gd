@@ -367,6 +367,7 @@ func _on_battle_started(battle: BattleCore, offer: Dictionary) -> void:
 	_extract_missing(battle.snapshot().get("fighters", []))
 	battle_scene = preload("res://scenes/battle.tscn").instantiate()
 	get_tree().root.add_child(battle_scene)
+	battle_scene.show_weather(Weather.now(core.snapshot()))
 	battle_scene.start(core, battle, offer)
 	battle_scene.finished.connect(_on_battle_finished)
 	battle_scene.round_starting.connect(_on_round_starting)
@@ -387,6 +388,7 @@ func _on_replay_started(battle: BattleCore) -> void:
 	core.paused = true
 	battle_scene = preload("res://scenes/battle.tscn").instantiate()
 	get_tree().root.add_child(battle_scene)
+	battle_scene.show_weather(Weather.now(core.snapshot()))  # today's: the battle does not keep its own
 	battle_scene.start_replay(core, battle)
 	battle_scene.finished.connect(func(_result: Dictionary) -> void:
 		core.paused = was_paused
@@ -420,13 +422,8 @@ func _show_weather(weather: Dictionary) -> void:
 		material.albedo_texture = Weather.ground(material.albedo_texture, weather)
 		_grounds[look] = material
 	ground.set_surface_override_material(0, _grounds[look])
-	var old := get_node_or_null("Falling")
-	if old:
-		remove_child(old)
-		old.queue_free()
-	var falling := Weather.falling(weather["kind"])
-	if falling:
-		add_child(falling)
+	$Plots.snowy = weather["kind"] == "snow"
+	Weather.fall(self, weather["kind"])
 
 
 ## Back on the end of the hunt: to the farm, which finish_hunt already changed (the ones kept) and saved.

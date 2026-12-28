@@ -125,6 +125,29 @@ func _ready() -> void:
 	_replay_tag.add_theme_color_override("font_color", Color(1.0, 0.92, 0.55))
 
 
+## The weather over the arena (docs/desenho-remake-clima.md), before it starts: the grass, the light and what falls.
+func show_weather(weather: Dictionary) -> void:
+	var kind: String = weather["kind"]
+	var ground: MeshInstance3D = $Ground
+	var grass: StandardMaterial3D = ground.get_active_material(0).duplicate()
+	grass.albedo_texture = Weather.ground(grass.albedo_texture, weather)
+	ground.set_surface_override_material(0, grass)
+	Weather.fall(self, kind)
+	if kind.is_empty():
+		return
+	var environment: Environment = $Camera.environment.duplicate(true)  # the scene's own is every battle's
+	var sky: ProceduralSkyMaterial = environment.sky.sky_material
+	var s := FarmSky.overcast({"sun_energy": $Sun.light_energy, "sun_color": $Sun.light_color,
+		"ambient_color": environment.ambient_light_color, "sky_top": sky.sky_top_color, "sky_horizon": sky.sky_horizon_color}, kind)
+	$Sun.light_energy = s["sun_energy"]
+	$Sun.light_color = s["sun_color"]
+	environment.ambient_light_color = s["ambient_color"]
+	sky.sky_top_color = s["sky_top"]
+	sky.sky_horizon_color = s["sky_horizon"]
+	sky.ground_horizon_color = s["sky_horizon"]
+	$Camera.environment = environment
+
+
 ## Shows `battle` (just begun by FarmCore.begin_battle for `offer`) and plays it from the next frame.
 func start(core: FarmCore, a_battle: BattleCore, offer: Dictionary) -> void:
 	_core = core

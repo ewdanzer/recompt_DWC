@@ -11,8 +11,11 @@ O ano do jogo tem quatro estações de 8 dias, e elas mudam quem aparece na caç
   cinza. As folhas e os vaga-lumes não aparecem no inverno, nem com chuva ou neve.
 - **Na caça:** o verde dos campos, das florestas e dos pântanos segue a estação. Chove ou neva como na fazenda, menos na mina,
   na fábrica, no esgoto, no deserto, no vulcão e nas ruínas; no gelo só neva. O que cai acompanha o domador.
+- **Nos cercados:** a neve cobre o chão de todos, menos os quentes (vulcão e fontes).
+- **Na luta:** a grama, a luz e o que cai são os do dia; na luta da caça, os do campo do portão. A arena continua de terra, para os
+  lutadores se lerem bem. O rever usa o clima de hoje, porque a luta não guarda o dela.
 
 ## O que ficou de fora
 
 - Efeitos nas regras: o texto de ajuda do original fala do clima, mas as listas da caça não dependem dele.
-- O som da chuva, a neve que se acumula ou derrete aos poucos, o chão dos cercados e a cena de luta.
+- O som da chuva e a neve que se acumula ou derrete aos poucos.

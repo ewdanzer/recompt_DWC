@@ -96,9 +96,92 @@ func test_the_hunt_under_the_rain() -> bool:
 		ok = _check((falling != null) == (kind == "rain"), [day, kind, falling]) and ok
 		if falling:
 			ok = _check(falling.position == Vector3(5, Weather.HIGH, -3), falling.position) and ok
+			scene.wander = false
+			var wild := scene.wild_sprites()
+			for i in wild.size():
+				wild[i].position = Vector3(6.5, 0, -3) if i == 0 else Vector3(-20, 0, -14 + i)
+			for act in [false, true]:
+				scene.input_override = {"act": act}
+				scene._physics_process(1.0 / 60.0)
+			ok = _check(scene.fight_scene() != null and scene.fight_scene().get_node_or_null("Falling") != null, "the fight") and ok
 		core.finish_hunt(hunt, PackedInt32Array())
 		scene.free()
 		core.free()
+	return ok
+
+
+## Snow lies on the cages too, but for the warm ones, and is gone with it.
+func test_the_cages_under_the_snow() -> bool:
+	var plots := FarmPlots.new()
+	plots.apply([{"id": "waiting_room", "name": "a", "cells": 4}, {"id": "mini_volcano", "name": "b", "cells": 1}])
+	var room := plots.ground_color("waiting_room")
+	var volcano := plots.ground_color("mini_volcano")
+	plots.snowy = true
+	var ok := _check(plots.ground_color("waiting_room").v > room.v and plots.ground_color("mini_volcano") == volcano, "snow")
+	plots.apply([{"id": "waiting_room", "name": "a", "cells": 4}])
+	ok = _check(plots.ground_color("waiting_room").v > room.v, "a new cage in the snow") and ok
+	plots.snowy = false
+	ok = _check(plots.ground_color("waiting_room") == room, "melted") and ok
+	plots.free()
+	return ok
+
+
+## A battle has the weather it is told, and leaves the scene's own look as it is for the next.
+func test_a_battle_in_the_weather() -> bool:
+	var ok := true
+	var suns := []
+	for weather: Dictionary in [{"season": 0, "kind": ""}, {"season": 2, "kind": "rain"}, {"season": 3, "kind": "snow"}, {"season": 0, "kind": ""}]:
+		var scene: BattleScene = load("res://scenes/battle.tscn").instantiate()
+		(Engine.get_main_loop() as SceneTree).root.add_child(scene)
+		scene.show_weather(weather)
+		var falling := scene.get_node_or_null("Falling")
+		ok = _check((falling != null) == (weather["kind"] != "") and (falling == null or falling.get_meta("kind") == weather["kind"]),
+			[weather, falling]) and ok
+		var grass: StandardMaterial3D = (scene.get_node("Ground") as MeshInstance3D).get_active_material(0)
+		ok = _check((grass.albedo_texture == load("res://art/tiles/grass.png")) == (weather["season"] == 0), [weather, "grass"]) and ok
+		var sky: ProceduralSkyMaterial = (scene.get_node("Camera") as Camera3D).environment.sky.sky_material
+		suns.append([(scene.get_node("Sun") as DirectionalLight3D).light_energy, sky.sky_top_color])
+		scene.free()
+	ok = _check(suns[0] == suns[3] and suns[1][0] < suns[0][0] and suns[2][0] < suns[0][0] and suns[1][1] != suns[0][1], suns) and ok
+	return ok
+
+
+## The farm and the hunt tell a battle the weather of the day: here, the year's first rain.
+func test_the_battles_of_a_rainy_day() -> bool:
+	var tree := Engine.get_main_loop() as SceneTree
+	var day := range(1, 8).filter(func(d: int) -> bool: return Weather.of(0, d)["kind"] == "rain")[0] as int
+	var dir := Files._fresh("weather_battles")
+	Layers.core_with(dir, 1, {'"minutes": 520': '"minutes": %d' % (day * 1440 + 600)}).free()
+	var farm: Node = load("res://scenes/farm.tscn").instantiate()
+	var core: FarmCore = farm.get_node("FarmCore")
+	core.species_json = dir.path_join("layers/species.json")
+	core.set_growth_json(dir.path_join("layers/evolutions.json"), dir.path_join("layers/facilities.json"),
+		dir.path_join("layers/rules.json"))
+	farm.source = "core"
+	farm.save_dir = dir
+	tree.root.add_child(farm)
+	await tree.process_frame
+	core.paused = true
+	var ok := _check(farm.get_node_or_null("Falling") != null, "the farm")
+	var battle := BattleCore.new()
+	farm._on_battle_started(battle, {})
+	ok = _check(farm.battle_scene.get_node_or_null("Falling") != null, "a battle") and ok
+	farm._on_battle_finished({})
+	battle = BattleCore.new()
+	farm._on_replay_started(battle)
+	ok = _check(farm.battle_scene.get_node_or_null("Falling") != null, "a replay") and ok
+	farm._on_battle_finished({})
+	farm.queue_free()
+	await tree.process_frame
+	return ok
+
+
+## What a hunt's fight is under: what falls on its field.
+func test_a_fight_in_the_hunt() -> bool:
+	var ok := true
+	for want: Array in [["Grass", {"season": 2, "kind": "rain"}], ["Mine", {"season": 0, "kind": ""}], ["Ice", {"season": 0, "kind": "snow"}]]:
+		var got := Weather.at(want[0], {"season": 2, "kind": "rain"})
+		ok = _check(got == want[1], [want, got]) and ok
 	return ok
 
 

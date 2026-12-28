@@ -51,8 +51,9 @@ static func theme_of(terrain: String) -> String:
 static func build(terrain: String, seed: int, night: bool, weather := Weather.CLEAR) -> Node3D:
 	var theme := theme_of(terrain)
 	var look: Dictionary = THEMES[theme]
-	var season: int = weather["season"] if theme in GROWS else 0
-	var kind := Weather.on(terrain, weather["kind"])
+	var here := Weather.at(terrain, weather)
+	var season: int = here["season"]
+	var kind: String = here["kind"]
 	var ground_color := Weather.green(look["ground"], season)
 	if kind == "snow":
 		ground_color = Weather.under_snow(ground_color)
@@ -60,7 +61,7 @@ static func build(terrain: String, seed: int, night: bool, weather := Weather.CL
 	field.name = "Field"
 	field.set_meta("theme", theme)
 	field.set_meta("night", night)
-	field.set_meta("falls", kind)
+	field.set_meta("weather", here)
 
 	var ground := MeshInstance3D.new()
 	ground.name = "Ground"

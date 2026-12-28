@@ -160,7 +160,7 @@ func start(core: FarmCore, a_hunt: HuntCore, gate: Dictionary) -> void:
 	var night := bool(snap.get("night", gate.get("night", false)))
 	_field = FieldBuilder.build(String(gate.get("terrain", "")), hash(id), night, Weather.now(core.snapshot()))
 	_world.add_child(_field)
-	var falls := String(_field.get_meta("falls"))
+	var falls := String(_field.get_meta("weather")["kind"])
 	_falling = Weather.falling(falls)
 	if _falling:
 		_world.add_child(_falling)
@@ -469,6 +469,7 @@ func _open_fight() -> void:
 	_clear_shots()
 	_fight = preload("res://scenes/battle.tscn").instantiate()
 	add_child(_fight)
+	_fight.show_weather(_field.get_meta("weather"))
 	_fight.start_hunt_fight(hunt, battle, _wild_name(_target))
 	_fight.finished.connect(_on_fight_finished)
 	_show_field(false)

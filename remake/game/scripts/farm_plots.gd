@@ -24,6 +24,18 @@ const GROUND := {"volcano": Color(0.55, 0.2, 0.12), "beach": Color(0.93, 0.82, 0
 const DIRT := Color(0.6, 0.48, 0.32)
 const DIRT_MEAN := Color(0.573, 0.426, 0.282)  ## the mean colour of res://art/tiles/dirt.png, which the ground wears tinted
 
+const WARM := ["volcano", "springs"]  ## the cages where no snow lies
+
+## Snow on the ground of every cage but the WARM ones.
+var snowy := false:
+	set(value):
+		if value != snowy:
+			snowy = value
+			for id: String in _floors:
+				_paint(id)
+
+var _floors := {}  ## cage id -> its ground's material
+var _snowed: Texture2D  ## the dirt under the snow, made when first shown
 var _cells := {}  ## cage id -> Array[Vector2i]
 var _drawn := []  ## the cages drawn, as apply got them
 
@@ -35,6 +47,7 @@ func apply(cages: Array) -> void:
 		return
 	_drawn = now
 	_cells.clear()
+	_floors.clear()
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()
@@ -162,9 +175,8 @@ func _draw_cage(id: String, title: String) -> void:
 		post.size = Vector3(0.12, 0.42, 0.12)
 		fence.append_from(post, 0, Transform3D(Basis(), _at(corner, 0.21)))
 	var colour := StandardMaterial3D.new()
-	var g := _ground(id)
-	colour.albedo_texture = preload("res://art/tiles/dirt.png")
-	colour.albedo_color = Color(g.r / DIRT_MEAN.r, g.g / DIRT_MEAN.g, g.b / DIRT_MEAN.b)
+	_floors[id] = colour
+	_paint(id)
 	colour.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS_ANISOTROPIC
 	colour.uv1_scale = Vector3(CELL.x, CELL.y, 1)
 	colour.roughness = 0.95
@@ -187,6 +199,31 @@ func _draw_cage(id: String, title: String) -> void:
 	sign_label.pixel_size = 0.009
 	sign_label.position = _at(Vector2(front.position.x + CELL.x / 2.0, front.end.y - 0.05), 0.5)
 	add_child(sign_label)
+
+
+## The colour one sees on cage `id`'s ground, on the average.
+func ground_color(id: String) -> Color:
+	var color := _ground(id)
+	return color.lerp(Weather.SNOW, 0.6) if _snow_on(id) else color
+
+
+func _snow_on(id: String) -> bool:
+	return snowy and not WARM.any(func(word: String) -> bool: return id.contains(word))
+
+
+## The ground of cage `id`: the dirt, or the snow over it, tinted to ground_color.
+func _paint(id: String) -> void:
+	var dirt: Texture2D = preload("res://art/tiles/dirt.png")
+	var mean := DIRT_MEAN
+	if _snow_on(id):
+		if _snowed == null:
+			_snowed = Weather.snowed(dirt)
+		dirt = _snowed
+		mean = Weather.under_snow(mean)
+	var g := ground_color(id)
+	var material: StandardMaterial3D = _floors[id]
+	material.albedo_texture = dirt
+	material.albedo_color = Color(g.r / mean.r, g.g / mean.g, g.b / mean.b)
 
 
 func _add_mesh(mesh: Mesh, material: Material) -> MeshInstance3D:
