@@ -1,6 +1,7 @@
 // Stress, sickness, injury and the edge of death (docs/rom-facts.md, "Saúde e estresse"; docs/desenho-remake-cuidado-
 // completo.md). The commands (feed_protein, cure, pet) are Farm's.
 #pragma once
+#include <string_view>
 #include <cstdint>
 #include <optional>
 #include <vector>
@@ -25,6 +26,7 @@ uint32_t portions_of(const Digimon&);
 void drop_food(Digimon&);
 // What bothers it at home: the cage's waste and the portions gone bad of all who live there.
 uint32_t dirt_of(const Farm&, uint32_t digimon);
+uint32_t dirt_in(const Farm&, std::string_view cage);  // the same by the cage's ID
 // Out of 100 (ov018:0x0211DE98; tables ov018:0x0212DFF8 and ov018:0x0212DFC0); 0 for an egg.
 uint32_t cure_chance(Cure, uint32_t stage);
 // Its HP alone keeps it near death: it leaves by itself as the HP comes back.

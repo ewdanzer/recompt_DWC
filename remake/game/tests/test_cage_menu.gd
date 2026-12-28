@@ -207,3 +207,29 @@ func test_the_opening_button_does_not_close_it() -> bool:
 	var ok := menu.visible
 	menu.free()
 	return ok
+
+
+## The dirty cages say so, and Clean cleans the chosen one, also one where nobody lives; with the controller.
+func test_clean_from_the_menu() -> bool:
+	var core := _core("clean", 1, {'"waste": []': '"waste": [{"digimon": 0, "species": "koromon", "minutes": 1, "cage": "waiting_room"},'
+		+ '{"digimon": 0, "species": "koromon", "minutes": 2, "cage": "playground"},'
+		+ '{"digimon": 0, "species": "koromon", "minutes": 3, "cage": "playground"}]'})
+	var menu: CageMenu = await _open("res://ui/cage_menu.tscn", core)
+	var s := menu.shown()
+	var ok := _check(s["cages"] == ["Waiting Room  1/8 · Sujeira: 1", "Empty Lot  0/2", "Playground  0/4 · Sujeira: 2",
+		"Mini Infirmary  0/2"] and not s["clean_disabled"], s)
+	await _press(menu, JOY_BUTTON_DPAD_DOWN)
+	ok = _check(menu.shown()["selected"] == "empty_lot" and menu.shown()["clean_disabled"], menu.shown()) and ok
+	await _press(menu, JOY_BUTTON_DPAD_DOWN)
+	await _press(menu, JOY_BUTTON_DPAD_RIGHT)  # the Digimon
+	await _press(menu, JOY_BUTTON_DPAD_DOWN)  # the buttons, Clean first
+	await _press(menu, JOY_BUTTON_A)
+	s = menu.shown()
+	ok = _check(s["cages"][2] == "Playground  0/4" and s["cages"][0] == "Waiting Room  1/8 · Sujeira: 1" and s["clean_disabled"] and
+		s["told"] == "Playground está limpo", s) and ok
+	await _press(menu, JOY_BUTTON_DPAD_RIGHT)  # the focus is still there, and goes on to Store it
+	await _press(menu, JOY_BUTTON_A)
+	ok = _check(menu.shown()["cages"][3] == "Playground (guardado)" or menu.shown()["cages"][2] == "Playground (guardado)", menu.shown()) and ok
+	menu.free()
+	core.free()
+	return ok

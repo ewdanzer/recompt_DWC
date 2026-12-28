@@ -51,7 +51,7 @@ uma regra que a tela não mostra.
 - **Loja**, aba nova **Fazenda**: os cercados à venda e os que se podem melhorar, com espaço, lotação, quem gosta e o que
   treina. Comprar compra ou melhora.
 - **Cercados** (botão novo no HUD, tecla G, e no controle o ombro direito): à esquerda os cercados e a lotação; à direita o que ele
-  faz, guardar ou pôr, e os Digimon: um toque muda a casa para o cercado escolhido.
+  faz, limpar, guardar ou pôr, e os Digimon: um toque muda a casa para o cercado escolhido.
 - **Ficha**: linha "Casa" com o cercado, quantos moram e o que incomoda (lotado, apertado, sozinho, doente ao lado).
 
 ```
@@ -85,4 +85,5 @@ ROM.
   cercado comprido, ou com o relógio acelerado, a primeira mordida pode vir antes de ele chegar: o andar não segue o relógio.
 - Um clique na sujeira ou na carne estragada limpa aquele cercado inteiro, como o Limpar da ficha, e também um cercado sem ninguém, que
   a ficha não alcança. O cursor vira uma mão sobre o que se pode clicar. Entre a sujeira e um Digimon, vale o que está na frente. Com o
-  controle, vale o Limpar da ficha.
+  controle, vale o Limpar da ficha ou o do menu dos cercados, que limpa o cercado escolhido, também sem ninguém; a lista diz quais
+  têm sujeira.

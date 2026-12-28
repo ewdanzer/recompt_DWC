@@ -523,6 +523,8 @@ CAGES_FIXED,Always on the farm,Fica sempre na fazenda
 CAGES_NO_SPACE,"No space: it takes %d, and %d is free. Store another cage first.",Sem espaço: ocupa %d e há %d livre. Guarde outro cercado antes.
 CAGES_STORED_NOW,%s was stored. Who lived there is now in the %s.,%s foi guardado. Quem morava lá está em %s.
 CAGES_PLACED_NOW,%s is on the farm,%s está na fazenda
+CAGES_DIRT,Waste: %d,Sujeira: %d
+CAGES_CLEANED,%s is clean,%s está limpo
 CAGES_MOVED,%s now lives in %s,%s agora mora em %s
 CAGES_FULL_NOW,"%s now lives in %s, which is overcrowded","%s agora mora em %s, que está lotado"
 CAGE_LEVEL,Level %d of %d,Nível %d de %d

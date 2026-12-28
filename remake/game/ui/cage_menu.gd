@@ -1,7 +1,8 @@
 class_name CageMenu
 extends Control
 ## The farm's cages (docs/desenho-remake-fazenda.md, "Tela"): on the left each one with how many live in it, on the right
-## what the chosen one is, the farm's Digimon (choosing one moves it there) and storing it or putting it on the farm.
+## what the chosen one is, the farm's Digimon (choosing one moves it there) and cleaning it, storing it or putting it
+## on the farm.
 ## The farm's clock waits while it is open.
 ## Controller and keyboard: up and down walk the cages, right goes to the Digimon and the buttons, left back to the
 ## cages, A (ui_accept) does what the button says, B (ui_cancel) closes. With the mouse, a cage is chosen
@@ -19,6 +20,7 @@ const REFUSALS := {"no_data": "REFUSAL_NO_DATA", "busy": "HUNT_BUSY"}
 @onready var _living: Label = %Living
 @onready var _digimon: GridContainer = %Digimon
 @onready var _told: Label = %Told
+@onready var _clean: Button = %Clean
 @onready var _place: Button = %Place
 @onready var _back: Button = %Back
 
@@ -30,6 +32,7 @@ var _selected := ""
 
 func _ready() -> void:
 	visible = false
+	_clean.pressed.connect(clean)
 	_place.pressed.connect(place_or_store)
 	_back.pressed.connect(close)
 
@@ -62,7 +65,7 @@ func shown() -> Dictionary:
 	var texts := func(b: Button) -> String: return b.text
 	return {"visible": visible, "space": _space.text, "cages": _cages.get_children().map(texts), "selected": _selected,
 		"name": _name.text, "description": _description.text, "digimon": _digimon.get_children().map(texts),
-		"place": _place.text, "place_disabled": _place.disabled, "told": _told.text}
+		"clean_disabled": _clean.disabled, "place": _place.text, "place_disabled": _place.disabled, "told": _told.text}
 
 
 ## Chooses cage `id`: what it is, and who can move there, on the right.
@@ -88,6 +91,18 @@ func bring(index: int) -> void:
 		_told.text = tr(REFUSALS.get(refusal, refusal))
 		Sound.ui("refuse")
 	(_digimon.get_child(index) as Button).grab_focus()
+
+
+## Cleans the chosen cage, also with nobody there.
+func clean() -> void:
+	var refusal := _core.clean_cage(_selected)
+	if refusal.is_empty():
+		_told.text = tr("CAGES_CLEANED") % String(_row(_selected)["name"])
+	else:
+		_told.text = tr("REFUSAL_NOTHING_TO_CLEAN")
+		Sound.ui("refuse")
+	_refresh()
+	_clean.grab_focus()
 
 
 func place_or_store() -> void:
@@ -149,6 +164,8 @@ func _refresh() -> void:
 			button.text += "  %d" % int(c["living"])
 		if int(c["level"]) > 0:
 			button.text += " · " + tr("CAGE_LEVEL") % [int(c["level"]), ShopMenu.TOP_CAGE_LEVEL]
+		if int(c["dirt"]) > 0:
+			button.text += " · " + tr("CAGES_DIRT") % int(c["dirt"])
 		button.focus_entered.connect(select.bind(id))
 	_show()
 
@@ -173,6 +190,7 @@ func _show() -> void:
 		button.visible = c["placed"]
 		button.pressed.connect(bring.bind(i))
 	_place.text = tr("CAGES_STORE" if c["placed"] else "CAGES_PLACE")
+	_clean.disabled = int(c["dirt"]) == 0
 	var why := _why_not(c)
 	_place.disabled = not why.is_empty()
 	if not why.is_empty() and _told.text.is_empty():
@@ -214,13 +232,15 @@ func _link_focus() -> void:
 	var right: Array = _digimon.get_children().filter(func(b: Button) -> bool: return b.visible)
 	var columns := _digimon.columns
 	var chosen := _cage_button(_selected)
+	var first := _place if _clean.disabled else _clean  # of the buttons below
 	for i in cages.size():
-		_link(cages[i], cages[i - 1], cages[(i + 1) % cages.size()], cages[i], right[0] if not right.is_empty() else _place)
+		_link(cages[i], cages[i - 1], cages[(i + 1) % cages.size()], cages[i], right[0] if not right.is_empty() else first)
 	for i in right.size():
-		_link(right[i], right[i - columns] if i >= columns else _back, right[i + columns] if i + columns < right.size() else _place,
+		_link(right[i], right[i - columns] if i >= columns else _back, right[i + columns] if i + columns < right.size() else first,
 				chosen if i % columns == 0 else right[i - 1], right[mini(i + 1, right.size() - 1)])
 	var above: Control = right[-1] if not right.is_empty() else _back
-	_link(_place, above, right[0] if not right.is_empty() else _place, chosen, _back)
+	_link(_clean, above, right[0] if not right.is_empty() else _clean, chosen, _place)
+	_link(_place, above, right[0] if not right.is_empty() else _place, chosen if _clean.disabled else _clean, _back)
 	_link(_back, above, right[0] if not right.is_empty() else _back, _place, _back)
 
 

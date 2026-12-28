@@ -52,10 +52,13 @@ void drop_food(Digimon& d) {
 }
 
 uint32_t dirt_of(const Farm& f, uint32_t index) {
-    const std::string& home = f.digimon[index].home;
-    uint32_t dirt = uint32_t(std::count_if(f.waste.begin(), f.waste.end(), [&](const Waste& w) { return w.cage == home; }));
+    return dirt_in(f, f.digimon[index].home);
+}
+
+uint32_t dirt_in(const Farm& f, std::string_view cage) {
+    uint32_t dirt = uint32_t(std::count_if(f.waste.begin(), f.waste.end(), [&](const Waste& w) { return w.cage == cage; }));
     for (const Digimon& d : f.digimon)
-        if (d.home == home && rotten(d)) dirt += portions_of(d);
+        if (d.home == cage && rotten(d)) dirt += portions_of(d);
     return dirt;
 }
 

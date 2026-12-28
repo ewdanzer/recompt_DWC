@@ -2196,6 +2196,7 @@ godot::Dictionary FarmCore::cage_row(const core::FacilityKind* kind, const std::
     one["owned"] = owned != nullptr;
     one["level"] = owned ? owned->level : 0u;
     one["placed"] = owned && owned->placed;
+    one["dirt"] = core::dirt_in(farm_, id);  // the waste and the food gone bad in it
     one["price"] = good ? good->price : 0u;
     one["upgrade"] = good && owned ? core::upgrade_price(*good, owned->level) : 0u;
     const std::optional<uint32_t> rank = owned && growth_ ? core::upgrade_rank(*growth_, owned->level) : std::nullopt;

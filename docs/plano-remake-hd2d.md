@@ -876,5 +876,5 @@ O foco começa no botão Fechar.
    - quem come vai até a comida (feito: docs/desenho-remake-fazenda.md);
    - os Digimon olham para onde andam e para quem enfrentam, na fazenda, na luta e na caça: as folhas do original olham para a
      esquerda, e o remake supunha a direita (feito: `DigimonSprite.look`);
-   - um clique na sujeira limpa o cercado (feito: docs/desenho-remake-fazenda.md);
+   - um clique na sujeira, ou o Limpar do menu dos cercados, limpa o cercado (feito: docs/desenho-remake-fazenda.md);
    - Windows, e a web se o M0 aprovar.
