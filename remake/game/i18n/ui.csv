@@ -602,6 +602,8 @@ TEXT_SIZE_2,Larger,Maior
 HINT_TEXT,The letters of every screen,As letras de todas as telas
 OPTIONS_COLORS,Colours for the colour-blind,Cores para daltônicos
 HINT_COLORS,"Bars, states, elements and the radar in colours everyone can tell apart","Barras, estados, elementos e radar em cores que todos distinguem"
+OPTIONS_ORDERS,Orders in battle,Ordens na luta
+HINT_NO_ORDERS,"Off, the Digimon fight on their own, as in the original","Desligado, os Digimon lutam sozinhos, como no original"
 OPTIONS_CONTROLS,Controls,Controles
 HINT_CONTROLS,Which key or button does each thing,Que tecla ou botão faz cada coisa
 CONTROLS_KEYBOARD,Keyboard,Teclado

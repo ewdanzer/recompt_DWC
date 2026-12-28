@@ -122,6 +122,11 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 56)
 layout_mode = 2
 
+[node name="Orders" type="CheckButton" parent="Panel/Column"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+
 [node name="Language" type="Button" parent="Panel/Column"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 56)

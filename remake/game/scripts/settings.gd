@@ -83,6 +83,11 @@ var safe_colors := false:
 	set(value):
 		safe_colors = value
 		_touch()
+## Whether the player gives orders in a battle; off, it is the original's: the Digimon alone.
+var orders := true:
+	set(value):
+		orders = value
+		_touch()
 ## One of LANGUAGES, or "" for the system's (never chosen).
 var language := "":
 	set(value):
@@ -164,6 +169,8 @@ func load_settings() -> void:
 	text_size = size if size is int else 0
 	var safe: Variant = file.get_value("comfort", "safe_colors", false)
 	safe_colors = safe is bool and safe
+	var kept_orders: Variant = file.get_value("comfort", "orders", true)
+	orders = kept_orders if kept_orders is bool else true
 	var kept_language: Variant = file.get_value("comfort", "language", "")
 	language = kept_language if kept_language is String else ""
 	_put_defaults()
@@ -207,6 +214,7 @@ func save_settings() -> void:
 	file.set_value("comfort", "clock_speed", clock_speed)
 	file.set_value("comfort", "text_size", text_size)
 	file.set_value("comfort", "safe_colors", safe_colors)
+	file.set_value("comfort", "orders", orders)
 	if not language.is_empty():
 		file.set_value("comfort", "language", language)
 	if file.has_section("controls"):

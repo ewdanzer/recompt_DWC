@@ -87,6 +87,26 @@ func _menu(scene: BattleScene) -> OrdersMenu:
 	return scene.find_child("OrdersMenu", true, false) as OrdersMenu
 
 
+## With the orders off, the battle is the original's: no meter, no button, and the key does nothing.
+func test_a_battle_without_orders() -> bool:
+	var core := _koromon("off")
+	Settings.orders = false
+	var scene := await _scene(core)
+	Settings.orders = true
+	var ok := not (scene.get_node("%Orders") as Control).visible and not (scene.get_node("%Meter") as Control).visible
+	scene.open_orders()
+	ok = ok and not scene.shown()["orders_open"]
+	var speed: Control = scene.get_node("%Speed")
+	speed.grab_focus()
+	for side in [SIDE_LEFT, SIDE_RIGHT]:
+		var next := speed.find_valid_focus_neighbor(side)
+		ok = ok and (next == null or next.is_visible_in_tree())
+	ok = ok and speed.get_node(speed.focus_neighbor_left).visible
+	scene.free()
+	core.free()
+	return ok
+
+
 ## Review Focus 5: the menu pauses the battle at any speed; speed and skip do nothing while it is open.
 func test_the_menu_pauses_the_battle() -> bool:
 	TranslationServer.set_locale("pt")

@@ -1,7 +1,7 @@
 class_name OptionsMenu
 extends Control
 ## The options, over the title or the farm (docs/desenho-remake-som.md, docs/desenho-remake-conforto.md): the volumes,
-## the mute and, when there is no sound, why; the size of the text, the safe colours, the controls' page; and, on the
+## the mute and, when there is no sound, why; the size of the text, the safe colours, the orders in a battle, the controls' page; and, on the
 ## farm, the way back to the title.
 ## Controller, keyboard and mouse: up and down walk the lines, left and right change a volume or the text, ui_accept
 ## turns what turns;
@@ -22,6 +22,7 @@ const PROBLEMS := {"loading": "SOUND_LOADING", "no_rom": "SOUND_NO_ROM", "failed
 @onready var _back: Button = %Back
 @onready var _text: Button = %TextSize
 @onready var _colors: CheckButton = %Colors
+@onready var _orders: CheckButton = %Orders
 @onready var _language: Button = %Language
 @onready var _controls_button: Button = %ControlsButton
 @onready var _controls: ControlsMenu = %Controls
@@ -62,6 +63,8 @@ func _ready() -> void:
 	_language.pressed.connect(_next_language)
 	_colors.text = tr("OPTIONS_COLORS")
 	_colors.toggled.connect(func(on: bool) -> void: Settings.safe_colors = on)
+	_orders.text = tr("OPTIONS_ORDERS")
+	_orders.toggled.connect(func(on: bool) -> void: Settings.orders = on)
 	_controls_button.text = tr("OPTIONS_CONTROLS")
 	_controls_button.pressed.connect(_controls.open)
 	_controls.closed.connect(func() -> void: _controls_button.grab_focus())
@@ -71,11 +74,11 @@ func _ready() -> void:
 	MenuFocus.cover($Panel, [_controls, _packs])
 	_leave.text = tr("OPTIONS_LEAVE")
 	_leave.pressed.connect(_on_leave)
-	for pair: Array in [[_text, "HINT_TEXT"], [_colors, "HINT_COLORS"], [_language, "HINT_LANGUAGE"], [_controls_button, "HINT_CONTROLS"],
+	for pair: Array in [[_text, "HINT_TEXT"], [_colors, "HINT_COLORS"], [_orders, "HINT_NO_ORDERS"], [_language, "HINT_LANGUAGE"], [_controls_button, "HINT_CONTROLS"],
 			[_packs_button, "HINT_PACKS"],
 			[_leave, "HINT_LEAVE"]]:
 		(pair[0] as Control).focus_entered.connect(func() -> void: _hint.text = tr(pair[1]))
-	ring.append_array([_mute, _text, _colors, _language, _controls_button, _packs_button, _leave, _back])
+	ring.append_array([_mute, _text, _colors, _orders, _language, _controls_button, _packs_button, _leave, _back])
 	_ring = ring
 
 
@@ -129,6 +132,7 @@ func refresh() -> void:
 	_mute.set_pressed_no_signal(Sound.muted)
 	_text.text = "%s: %s" % [tr("OPTIONS_TEXT"), tr("TEXT_SIZE_%d" % Settings.text_size)]
 	_colors.set_pressed_no_signal(Settings.safe_colors)
+	_orders.set_pressed_no_signal(Settings.orders)
 	_language.text = "%s: %s" % [tr("OPTIONS_LANGUAGE"), tr("LANGUAGE_NAME")]
 	_problem.text = tr(PROBLEMS[Sound.problem]) if PROBLEMS.has(Sound.problem) else ""
 	_problem.visible = not _problem.text.is_empty()
@@ -137,7 +141,7 @@ func refresh() -> void:
 ## The texts on the screen: what the player reads.
 func shown() -> Dictionary:
 	return {"values": _values.values().map(func(l: Label) -> String: return l.text), "muted": _mute.button_pressed,
-		"text": _text.text, "colors": _colors.button_pressed, "language": _language.text, "leave": _leave.visible, "problem": _problem.text, "hint": _hint.text}
+		"text": _text.text, "colors": _colors.button_pressed, "orders": _orders.button_pressed, "language": _language.text, "leave": _leave.visible, "problem": _problem.text, "hint": _hint.text}
 
 
 func _on_volume(value: float, bus: String) -> void:

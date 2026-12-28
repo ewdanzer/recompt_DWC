@@ -39,7 +39,8 @@ escolhidos, não um controle do Digimon. O que decide uma luta continua sendo o 
 - **Guardar lutas no save** para rever depois de fechar o jogo, e voltar no tempo dentro do rever (arrastar a linha do
   tempo). Rever usa a última luta, na memória. (Os dois foram feitos depois: as duas últimas seções.)
 - **Uma opção para desligar as ordens.** O remake ainda não tem menu de opções; quem quiser a luta do original só não
-  dá ordens, e a luta é a mesma.
+  dá ordens, e a luta é a mesma. (Feita depois: "Ordens na luta", nas opções. Desligada, a luta não mostra o medidor
+  nem o botão, e a tecla não faz nada; vale a partir da luta seguinte.)
 - **Som** (o remake ainda não toca som) e efeitos próprios por ordem além de um balão e partículas simples.
 - **O b3** (eliminatórias, campeonato, títulos de várias rodadas). As ordens valem em qualquer luta que o b3 trouxer.
 

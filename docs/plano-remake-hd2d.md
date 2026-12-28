@@ -886,4 +886,5 @@ O foco começa no botão Fechar.
      docs/desenho-remake-cartas.md);
    - quem come chega à comida antes da primeira mordida, em qualquer velocidade do relógio (feito: docs/desenho-remake-fazenda.md);
    - as estações e o clima na fazenda e no campo de caça (feito: docs/desenho-remake-clima.md);
+   - a opção de lutar sem ordens, como no original (feito: docs/desenho-remake-ordens.md);
    - Windows, e a web se o M0 aprovar.

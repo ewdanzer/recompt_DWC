@@ -2,7 +2,7 @@ extends SceneTree
 ## The comfort end to end (docs/plano-remake-conforto.md, task 7), driven by remake/tests/comfort_acceptance.py, with the
 ## controller only and the settings in a file of the test's own:
 ##   --run first: New game in the first slot; the clock at 4x; Skip until something happens; the options over the farm:
-##     larger text, safe colours, and the shop on another button, which then opens it; back to the title, a new game in
+##     larger text, safe colours, no orders in a battle, and the shop on another button, which then opens it; back to the title, a new game in
 ##     the second slot; the window is closed.
 ##   --run second: Continue opens the second slot, with everything as it was set.
 ##   --run third: on the title, the second save is copied to the third slot, which is deleted; then the language.
@@ -68,15 +68,16 @@ func _first(title: Title) -> Dictionary:
 	await _tap(JOY_BUTTON_B)
 	var options: OptionsMenu = farm.options_menu
 	m["options"] = [options.visible, core.paused]
-	for i in 4:
-		await _tap(JOY_BUTTON_DPAD_DOWN)
+	await _down_to(options, "%TextSize")
 	await _tap(JOY_BUTTON_A)
 	await _tap(JOY_BUTTON_A)
-	await _tap(JOY_BUTTON_DPAD_DOWN)
+	await _down_to(options, "%Colors")
 	await _tap(JOY_BUTTON_A)
-	m["look"] = [options.shown()["text"], options.shown()["colors"]]
+	await _down_to(options, "%Orders")
+	await _tap(JOY_BUTTON_A)
+	m["look"] = [options.shown()["text"], options.shown()["colors"], options.shown()["orders"]]
 	await _picture("options")
-	await _tap(JOY_BUTTON_DPAD_DOWN)
+	await _down_to(options, "%ControlsButton")
 	await _tap(JOY_BUTTON_A)
 	var controls: ControlsMenu = options.get_node("%Controls")
 	for i in 30:  # down to the shop's line, wherever it is
@@ -129,7 +130,7 @@ func _first(title: Title) -> Dictionary:
 
 
 func _second(title: Title) -> Dictionary:
-	var m := {"settings": [Settings.clock_speed, Settings.text_size, Settings.safe_colors]}
+	var m := {"settings": [Settings.clock_speed, Settings.text_size, Settings.safe_colors, Settings.orders]}
 	await _tap(JOY_BUTTON_A)
 	var farm := await _farm()
 	if farm == null:
@@ -166,8 +167,7 @@ func _third(title: Title) -> Dictionary:
 	await _tap(JOY_BUTTON_DPAD_DOWN)
 	await _tap(JOY_BUTTON_DPAD_DOWN)
 	await _tap(JOY_BUTTON_A)
-	for i in 6:
-		await _tap(JOY_BUTTON_DPAD_DOWN)
+	await _down_to(title.get_node("%Options"), "%Language")
 	await _tap(JOY_BUTTON_A)
 	await process_frame
 	var english := current_scene as Title
@@ -186,6 +186,14 @@ func _farm() -> Node:
 			await process_frame
 			return current_scene
 	return null
+
+
+## Down, with the controller, to a line of the options, wherever it is.
+func _down_to(options: OptionsMenu, line: String) -> void:
+	for i in 20:
+		if options.get_node(line) == root.gui_get_focus_owner():
+			return
+		await _tap(JOY_BUTTON_DPAD_DOWN)
 
 
 func _picture(name: String) -> void:

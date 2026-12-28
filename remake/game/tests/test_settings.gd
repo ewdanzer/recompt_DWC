@@ -106,6 +106,7 @@ func test_it_is_kept_beside_the_sound() -> bool:
 	s.clock_speed = 4.0
 	s.text_size = 2
 	s.safe_colors = true
+	s.orders = false
 	s.assign("open_shop", key(KEY_B))
 	s.assign("hunt_act", button(JOY_BUTTON_X))
 	s.save_settings()
@@ -119,18 +120,18 @@ func test_it_is_kept_beside_the_sound() -> bool:
 	Sound.load_settings()
 	s.restore_controls()
 	s.load_settings()
-	ok = ok and s.clock_speed == 4.0 and s.text_size == 2 and s.safe_colors and s.shown("open_shop", false) == "B" \
+	ok = ok and s.clock_speed == 4.0 and s.text_size == 2 and s.safe_colors and not s.orders and s.shown("open_shop", false) == "B" \
 			and s.shown("hunt_act", true) == "X" and s.shown("hunt_use", true) != "X"
 	return _done(ok)
 
 
 func test_a_strange_file_is_the_default() -> bool:
 	var ok := true
-	for text in ["[comfort]\nclock_speed=\"x\"\ntext_size=99\nsafe_colors=3\n", "[comfort]\nclock_speed=1e9\ntext_size=-4\n",
+	for text in ["[comfort]\nclock_speed=\"x\"\ntext_size=99\nsafe_colors=3\norders=0\n", "[comfort]\nclock_speed=1e9\ntext_size=-4\n",
 			"[controls]\nui_accept_key=[]\nui_accept_pad=[\"b99\", \"a77\", 5]\nui_cancel_pad=\"b1\"\nopen_shop_key=[-1, \"b2\", null]\n",
 			"[controls]\nopen_shop_key=[70]\n", "[controls]\nui_cancel_pad=[\"b0\"]\n"]:
 		var s := _fresh(text)
-		ok = ok and s.clock_speed == 1.0 and s.text_size in [0, 2] and s.shown("ui_accept", true) == "A" \
+		ok = ok and s.orders and s.clock_speed == 1.0 and s.text_size in [0, 2] and s.shown("ui_accept", true) == "A" \
 				and s.shown("ui_cancel", true) == "B" and s.shown("open_shop", false) == "L" and s.conflicts().is_empty()
 	return _done(ok)
 

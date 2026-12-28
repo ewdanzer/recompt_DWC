@@ -70,6 +70,7 @@ var _bursts: Array = []  ## [CPUParticles3D, seconds left]
 var _log: Array[String] = []
 var _art: ArtPacks
 var _orders_open := false
+var _with_orders := true  ## Settings.orders when the battle began; never in a replay
 var _balloons: Array = []  ## [PanelContainer (its Label inside), seconds left, fighter]
 var _finale: Finale  ## the championship's finale while it is on
 var _ballooned: Array[int] = []  ## fighters given a balloon by give_order whose order event has not come yet
@@ -273,8 +274,9 @@ func _attach(a_battle: BattleCore) -> void:
 	_replay_tag.text = tr("REPLAY")
 	var replaying := battle.is_replay()
 	_paused = false
-	_orders.visible = not replaying
-	_meter.visible = not replaying
+	_with_orders = Settings.orders and not replaying
+	_orders.visible = _with_orders
+	_meter.visible = _with_orders
 	_pause.visible = replaying
 	_back.visible = replaying
 	_replay_tag.visible = replaying
@@ -284,7 +286,7 @@ func _attach(a_battle: BattleCore) -> void:
 	_timeline_box.visible = replaying
 	_pause.disabled = false
 	_skip.disabled = false
-	_speed.focus_neighbor_left = _speed.get_path_to(_pause if replaying else _orders)
+	_speed.focus_neighbor_left = _speed.get_path_to(_pause if replaying else _orders if _with_orders else _skip)
 	_moves.clear()
 	_play_song()
 	_meter_marks()
@@ -355,9 +357,10 @@ func skip() -> void:
 		_refresh()
 
 
-## Opens the orders' menu, which pauses the battle; nothing once it is over, in a replay or with the result up.
+## Opens the orders' menu, which pauses the battle; nothing once it is over, in a replay, with the
+## result up or with the orders off.
 func open_orders() -> void:
-	if battle == null or battle.is_over() or battle.is_replay() or _orders_open or _result_panel.visible \
+	if battle == null or battle.is_over() or not _with_orders or _orders_open or _result_panel.visible \
 			or _round_panel.visible:
 		return
 	_orders_open = true

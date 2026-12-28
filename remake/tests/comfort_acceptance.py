@@ -52,7 +52,7 @@ def story(m, again, save):
     kinds, minutes, told = m.get("skipped", [[], 0, ""])
     check(bool(kinds) and "" not in kinds and minutes > 0, f"Skip ran {minutes} minutes until {kinds} ({told!r})")
     check(m.get("options") == [True, True], f"B opens the options and the clock waits ({m.get('options')})")
-    check(m.get("look") == ["Tamanho do texto: Maior", True], f"larger text and safe colours ({m.get('look')})")
+    check(m.get("look") == ["Tamanho do texto: Maior", True, False], f"larger text, safe colours and no orders ({m.get('look')})")
     check(m.get("waiting") == "open_shop" and m.get("given") == ["L", "L3"], f"the shop on L3 ({m.get('given')})")
     check(m.get("old_button") is False and m.get("new_button") is True, "only the new button opens the shop")
     check(m.get("title") is True and "Continuar" in m.get("continue", ""), f"the title again ({m.get('continue')!r})")
@@ -60,7 +60,7 @@ def story(m, again, save):
     check("Digimon: 1" in lines[0] and "Vazio" in lines[1] and "Vazio" in lines[2], f"the three saves ({lines})")
     check(m.get("second_dir") == str(save / "slot_2"), f"the new game is in the second slot ({m.get('second_dir')})")
     check((save / "farm.json").is_file() and (save / "slot_2" / "farm.json").is_file(), "both are on the disk")
-    check(again.get("settings") == [4, 2, True], f"opened again: the settings ({again.get('settings')})")
+    check(again.get("settings") == [4, 2, True, False], f"opened again: the settings ({again.get('settings')})")
     check(again.get("dir") == str(save / "slot_2") and again.get("speed") == "4×" and again.get("new_button") is True,
           f"Continue opens the last saved, at 4x, the shop on L3 ({again})")
 
