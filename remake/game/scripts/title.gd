@@ -81,9 +81,17 @@ func _ready() -> void:
 	_new_game.pressed.connect(_on_new_game)
 	_slots.chosen.connect(_on_slot)
 	_slots.closed.connect(func() -> void: (_new_game if _picking_new else _load).grab_focus())
+	MenuFocus.cover($Panel, [_options, _slots, _rom])
+	MenuFocus.cover(_slots, [_rom])
 	_options_button.pressed.connect(_options.open)
 	_options.closed.connect(func() -> void: _options_button.grab_focus())
-	_rom.closed.connect(func() -> void: (_continue if has_save() else _new_game).grab_focus())
+	_rom.closed.connect(func() -> void:
+		if _slots.visible:  # it was asked from there
+			var slot := _slot_of(farm_dir)
+			refresh()  # a new game may be there now
+			_slots.open(_summaries, _slots.is_loading(), slot)
+		else:
+			(_continue if has_save() else _new_game).grab_focus())
 	_rom.done.connect(func() -> void:
 		Sound.prepare()
 		if _to_farm:
@@ -159,7 +167,8 @@ func refresh() -> void:
 	for i in shown.size():
 		shown[i].focus_neighbor_top = shown[i].get_path_to(shown[i - 1])
 		shown[i].focus_neighbor_bottom = shown[i].get_path_to(shown[(i + 1) % shown.size()])
-	(_continue if has_save() else _new_game).grab_focus()
+	if not _slots.visible:  # it is over this one, and has the focus
+		(_continue if has_save() else _new_game).grab_focus()
 
 
 ## True when there is a save to go back to (the main one, migrated or edited, or the backup).

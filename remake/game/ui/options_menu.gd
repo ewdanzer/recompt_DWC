@@ -68,6 +68,7 @@ func _ready() -> void:
 	_packs_button.text = tr("OPTIONS_PACKS")
 	_packs_button.pressed.connect(_packs.open)
 	_packs.closed.connect(func() -> void: _packs_button.grab_focus())
+	MenuFocus.cover($Panel, [_controls, _packs])
 	_leave.text = tr("OPTIONS_LEAVE")
 	_leave.pressed.connect(_on_leave)
 	for pair: Array in [[_text, "HINT_TEXT"], [_colors, "HINT_COLORS"], [_language, "HINT_LANGUAGE"], [_controls_button, "HINT_CONTROLS"],

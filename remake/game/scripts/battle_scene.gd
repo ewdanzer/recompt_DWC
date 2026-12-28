@@ -87,6 +87,7 @@ func _ready() -> void:
 	_back.pressed.connect(leave_replay)
 	_menu.order_chosen.connect(func(kind: String, fighter: int, target: int) -> void: give_order(kind, fighter, target))
 	_menu.closed.connect(_on_menu_closed)
+	MenuFocus.cover($Hud/Controls, [_menu, _result_panel, _round_panel])
 	_round_panel.next_requested.connect(next_round)
 	_round_panel.give_up_requested.connect(give_up)
 	_speed.focus_neighbor_right = _speed.get_path_to(_skip)

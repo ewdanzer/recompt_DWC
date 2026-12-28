@@ -109,6 +109,7 @@ func _ready() -> void:
 		digimon_joined.emit(gone, index)
 		_panel_closed())
 	_care_panel.closed.connect(_panel_closed)
+	MenuFocus.cover(_panel, [_training, _guide_panel, _care_panel])
 	_link_focus()
 
 

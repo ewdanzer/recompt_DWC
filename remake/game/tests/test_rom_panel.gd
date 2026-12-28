@@ -196,3 +196,36 @@ func test_a_rom_that_went_away() -> Variant:
 	panel.free()
 	_end()
 	return ok
+
+
+## Asked from the list of saves: the list behind takes no focus, and has it again on Back, on the same slot.
+func test_asked_over_the_slots() -> bool:
+	_begin()
+	var root := Title.save_dir
+	Title.save_dir = ROOT.path_join("save")
+	var core := FarmCore.new()
+	var ok := _check(core.start_new_game(Title.slot_dir(2, Title.save_dir)), "a save")
+	core.free()
+	var title: Title = load("res://scenes/title.tscn").instantiate()
+	_tree().root.add_child(title)
+	await _tree().process_frame
+	title.get_node("%Load").pressed.emit()
+	var slots: SlotsMenu = title.get_node("%Slots")
+	var panel: RomPanel = title.get_node("%Rom")
+	slots.choose(2)
+	for i in 3:
+		await _tree().process_frame
+	ok = _check(panel.visible and slots.visible, "both") and ok
+	for control: Control in panel.find_children("*", "Control", true, false):
+		if not control.is_visible_in_tree() or control.get_focus_mode_with_override() != Control.FOCUS_ALL:
+			continue
+		for side: Side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+			var to := control.find_valid_focus_neighbor(side)
+			ok = _check(to == null or panel.is_ancestor_of(to), [control.name, side, to]) and ok
+	panel.close()
+	var owner := _tree().root.gui_get_focus_owner()
+	ok = _check(owner != null and slots.is_ancestor_of(owner) and slots._lines[1] == owner, owner) and ok
+	title.free()
+	Title.save_dir = root
+	_end()
+	return ok

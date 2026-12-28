@@ -15,3 +15,14 @@ static func show_row(row: Control) -> void:
 		parent = parent.get_parent()
 	if parent != null:
 		(parent as ScrollContainer).ensure_control_visible(row)
+
+
+## While one of `panels` is open over `under`, nothing in `under` takes the focus: a direction with nowhere to go in the
+## panel stays there, instead of reaching a button nobody sees.
+static func cover(under: Control, panels: Array[Control]) -> void:
+	var tell := func() -> void:
+		under.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED \
+				if panels.any(func(p: Control) -> bool: return p.visible) else Control.FOCUS_BEHAVIOR_INHERITED
+	for panel in panels:
+		panel.visibility_changed.connect(tell)
+	tell.call()

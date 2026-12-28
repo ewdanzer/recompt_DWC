@@ -867,4 +867,5 @@ O foco começa no botão Fechar.
    - ver a arte de um pacote antes de ligá-lo, e removê-lo pelo jogo (feito: docs/notes/pacotes.md);
    - prêmios do Database pelas espécies vistas (feito: docs/notes/database.md);
    - os times de amigos já colados ficam guardados (feito: docs/notes/codigos.md);
+   - o foco do controle não sai do painel aberto (feito: docs/desenho-remake-cursor.md);
    - Windows, e a web se o M0 aprovar.
