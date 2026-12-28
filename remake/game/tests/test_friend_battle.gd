@@ -256,7 +256,7 @@ func test_the_kept_teams_on_the_page() -> bool:
 	var kept: Button = menu.get_node("%KeptTeam")
 	var ok := not kept.visible
 	menu.paste_code()
-	ok = ok and not kept.visible  # one alone: nothing to turn
+	ok = ok and kept.visible and kept.text == "Time guardado: 1 de 1"
 	clip[0] = two
 	menu.paste_code()
 	ok = ok and kept.visible and kept.text == "Time guardado: 1 de 2"
@@ -349,4 +349,183 @@ func test_a_kept_file_that_is_not_as_written() -> bool:
 	ok = ok and blind.codes == PackedStringArray(["DWC1NEW"]) and Files._read(path).contains("DWC1-49")
 	if not ok:
 		push_error("friends odd: %s %s" % [kept.codes, blind.codes])
+	return ok
+
+
+func test_the_names_on_the_disk() -> bool:
+	var path := Files._fresh("friend_names").path_join("friends.txt")
+	var kept := FriendTeams.new(path)
+	kept.keep("DWC1-A")
+	kept.keep("DWC1-B")
+	kept.rename("dwc1-a", "  Ana\tMaria\n ")
+	var ok := FriendTeams.new(path).name_of("DWC1-A") == "Ana Maria" and kept.name_of("DWC1-B") == ""
+	kept.keep("DWC1-A")  # again: first, with its name
+	ok = ok and FriendTeams.new(path).codes == PackedStringArray(["DWC1A", "DWC1B"]) and kept.name_of("DWC1-A") == "Ana Maria"
+	kept.rename("DWC1-B", "x".repeat(50))
+	ok = ok and FriendTeams.new(path).name_of("DWC1-B").length() == FriendTeams.NAME_TOP
+	kept.rename("DWC1-NOT-KEPT", "Zed")
+	ok = ok and FriendTeams.new(path).codes.size() == 2 and kept.name_of("DWC1-NOT-KEPT") == ""
+	var other := FriendTeams.new(path)  # another window
+	other.keep("DWC1-C")
+	kept.forget("DWC1-A")
+	var now := FriendTeams.new(path)
+	ok = ok and now.codes == PackedStringArray(["DWC1C", "DWC1B"]) and now.name_of("DWC1-A") == ""
+	var memory := FriendTeams.new("")
+	memory.keep("DWC1-A")
+	memory.rename("DWC1-A", "Ana")
+	ok = ok and memory.name_of("DWC1-A") == "Ana"
+	memory.forget("DWC1-A")
+	ok = ok and memory.codes.is_empty()
+	if not ok:
+		push_error("friend names: %s %s" % [Files._read(path), kept.codes])
+	return ok
+
+
+func _key(menu: Control, code: Key, letter := "") -> void:
+	for pressed in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = code
+		event.physical_keycode = code
+		event.unicode = letter.unicode_at(0) if not letter.is_empty() else 0
+		event.pressed = pressed
+		menu.get_viewport().push_input(event)
+	await _tree().process_frame
+
+
+## The field beside the kept team writes its name, Cancel puts back the one there was, and removing asks once.
+func test_name_and_remove_on_the_page() -> bool:
+	TranslationServer.set_locale("pt")
+	var core := _two("name_page")
+	var path := Files._fresh("friend_name_file").path_join("friends.txt")
+	var one := core.team_code([0], [])
+	var two := core.team_code([0, 1], [])
+	var clip := [one]
+	var menu := await _menu(core, clip, path)
+	var field: LineEdit = menu.get_node("%TeamName")
+	var kept: Button = menu.get_node("%KeptTeam")
+	var ok := not field.visible and not kept.visible
+	menu.paste_code()
+	clip[0] = two
+	menu.paste_code()
+	field.grab_focus()
+	await _key(menu, KEY_A, "A")
+	await _key(menu, KEY_N, "n")
+	await _key(menu, KEY_ENTER)
+	ok = ok and field.visible and FriendTeams.new(path).name_of(two) == "An" and menu.visible
+	if not ok:
+		push_error("friend name: %s %s" % [field.text, Files._read(path)])
+	await _key(menu, KEY_X, "x")
+	await _key(menu, KEY_ESCAPE)  # the name of before, and the page stays
+	var same: bool = field.text == "An" and FriendTeams.new(path).name_of(two) == "An" and menu.shown()["page"] == "friend"
+	if not same:
+		push_error("friend name, cancelled: %s %s" % [field.text, menu.shown()["page"]])
+	(menu.get_node("%FieldButton") as Button).mouse_entered.emit()
+	field.mouse_entered.emit()  # passing over the field does not begin to write
+	ok = ok and not field.is_editing()
+	field.grab_focus()
+	await _key(menu, KEY_X, "x")
+	(menu.get_node("%PasteCode") as Button).mouse_entered.emit()  # the mouse passing does not stop who writes
+	ok = ok and same and field.is_editing()
+	kept.grab_focus()  # leaving the field keeps what it has
+	ok = ok and FriendTeams.new(path).name_of(two) == "Anx"
+	menu.next_kept()
+	ok = ok and field.text == "" and menu.shown()["rivals"].size() == 1
+	menu.next_kept()
+	ok = ok and field.text == "Anx"
+	await _key(menu, KEY_DELETE)
+	ok = ok and FriendTeams.new(path).codes.size() == 2 and "Anx" in String(menu.shown()["hint"])
+	menu.next_kept()  # another team: asks again
+	menu.next_kept()
+	await _key(menu, KEY_DELETE)
+	ok = ok and FriendTeams.new(path).codes.size() == 2
+	await _key(menu, KEY_DELETE)
+	ok = ok and FriendTeams.new(path).codes == PackedStringArray([FriendTeams.plain(one)])
+	ok = ok and menu.shown()["rivals"].size() == 1 and kept.text == "Time guardado: 1 de 1" and kept.has_focus()
+	await _key(menu, KEY_DELETE)
+	await _key(menu, KEY_DELETE)
+	ok = ok and FriendTeams.new(path).codes.is_empty() and menu.shown()["rivals"].is_empty() and menu.shown()["fight_disabled"]
+	ok = ok and not kept.visible and not field.visible and (menu.get_node("%PasteCode") as Button).has_focus()
+	if not ok:
+		push_error("friend remove: %s %s" % [Files._read(path), menu.shown()])
+	menu.free()
+	core.free()
+	return ok
+
+
+## What the keyboard does in the name: a held Enter only ends it, Cancel on a letter writes it, Ctrl with that letter does
+## not cancel; and the mouse's cross asks too.
+func test_the_name_and_the_keys() -> bool:
+	TranslationServer.set_locale("pt")
+	var core := _two("name_keys")
+	var path := Files._fresh("friend_keys_file").path_join("friends.txt")
+	var one := core.team_code([0], [])
+	var menu := await _menu(core, [one], path)
+	var field: LineEdit = menu.get_node("%TeamName")
+	var kept: Button = menu.get_node("%KeptTeam")
+	menu.paste_code()
+	kept.grab_focus()
+	var hint := String(menu.shown()["hint"])
+	var ok := _said("one alone", "outro time" not in hint and "apagar" in hint, hint)
+	field.grab_focus()
+	await _key(menu, KEY_A, "A")
+	for echo in [false, true, true]:
+		var enter := InputEventKey.new()
+		enter.keycode = KEY_ENTER
+		enter.physical_keycode = KEY_ENTER
+		enter.pressed = true
+		enter.echo = echo
+		menu.get_viewport().push_input(enter)
+	ok = _said("held Enter", not field.is_editing() and field.text == "A", field.text) and ok
+	var letter := InputEventKey.new()
+	letter.keycode = KEY_V
+	InputMap.action_add_event("ui_cancel", letter)
+	kept.grab_focus()
+	field.grab_focus()
+	await _key(menu, KEY_V, "v")
+	ok = _said("Cancel's letter", field.text == "Av" and field.is_editing(), field.text) and ok
+	var control := letter.duplicate()
+	control.ctrl_pressed = true
+	control.pressed = true
+	menu.get_viewport().push_input(control)
+	ok = _said("Ctrl and Cancel's letter", field.text.begins_with("Av") and field.is_editing(), field.text) and ok
+	InputMap.action_erase_event("ui_cancel", letter)
+	var name := field.text
+	var cross: Button = menu.get_node("%ForgetTeam")
+	cross.pressed.emit()
+	cross.pressed.emit()  # a double click asks only
+	ok = _said("the cross", FriendTeams.new(path).name_of(one) == name.strip_edges().left(FriendTeams.NAME_TOP).strip_edges(),
+			Files._read(path)) and ok
+	await _tree().create_timer(0.45).timeout
+	cross.pressed.emit()
+	ok = _said("the cross, again", FriendTeams.new(path).codes.is_empty(), Files._read(path)) and ok
+	menu.free()
+	core.free()
+	return ok
+
+
+## Another window of the game deleted the team on this page: the others are still at hand when the page opens again.
+func test_a_team_another_window_deleted() -> bool:
+	var core := _two("name_gone")
+	var path := Files._fresh("friend_gone_file").path_join("friends.txt")
+	var one := core.team_code([0], [])
+	var two := core.team_code([0, 1], [])
+	var clip := [one]
+	var menu := await _menu(core, clip, path)
+	menu.paste_code()
+	clip[0] = two
+	menu.paste_code()
+	FriendTeams.new(path).forget(two)
+	menu.friends.rename(two, "Ana")  # as its field does
+	menu.back()
+	menu.choose("friend")
+	var ok := _said("the other one", (menu.get_node("%KeptTeam") as Button).visible and menu.shown()["rivals"].size() == 1,
+			menu.shown()["rivals"])
+	menu.free()
+	core.free()
+	return ok
+
+
+func _said(what: String, ok: bool, now: Variant) -> bool:
+	if not ok:
+		push_error("friend keys: %s: %s" % [what, now])
 	return ok

@@ -15,7 +15,7 @@ const FILTERS := ["ALL", "SEEN", "LEFT"]
 @onready var _title: Label = %Title
 @onready var _stage: Button = %Stage
 @onready var _filter: Button = %Filter
-@onready var _search: LineEdit = %Search
+@onready var _search: WriteField = %Search
 @onready var _grid: GridContainer = %Grid
 @onready var _detail: Label = %Detail
 @onready var _hint: Label = %Hint
@@ -62,7 +62,6 @@ func _ready() -> void:
 		_sift())
 	_filter.focus_entered.connect(_say.bind("HINT_ALBUM_FILTER"))
 	_search.focus_entered.connect(_say.bind("HINT_ALBUM_SEARCH"))
-	_search.gui_input.connect(_on_search_input)
 	_search.text_changed.connect(func(_text: String) -> void: _sift())
 	_search.text_submitted.connect(func(_text: String) -> void:
 		if not _page.is_empty():
@@ -153,7 +152,8 @@ func shown() -> Dictionary:
 
 
 func _input(event: InputEvent) -> void:
-	if visible and _writes(event):
+	if visible and _search.writes(event):
+		_sift()
 		get_viewport().set_input_as_handled()
 	elif visible and event.is_action_pressed("ui_cancel"):
 		if _search.text.is_empty():
@@ -163,36 +163,6 @@ func _input(event: InputEvent) -> void:
 			_sift()
 			_search.grab_focus()
 		get_viewport().set_input_as_handled()
-
-
-## The field has the focus but does not write yet: Confirm begins, and so does a letter, which it then takes.
-func _on_search_input(event: InputEvent) -> void:
-	if _search.is_editing() or not event.is_pressed():
-		return
-	if event.is_action("ui_accept"):
-		_search.edit()
-		_search.accept_event()
-	elif event is InputEventKey and event.unicode >= 32 and not (event.ctrl_pressed or event.alt_pressed or event.meta_pressed):
-		_search.edit()
-
-
-## A key that is Cancel (the player may choose it) and also writes: in the field it writes. True when it did.
-func _writes(event: InputEvent) -> bool:
-	if not (event is InputEventKey and event.pressed and _search.is_editing() and event.is_action("ui_cancel")) \
-			or event.keycode == KEY_ESCAPE:
-		return false
-	if event.keycode == KEY_BACKSPACE:
-		if _search.has_selection():
-			_search.delete_text(_search.get_selection_from_column(), _search.get_selection_to_column())
-			_search.deselect()
-		else:
-			_search.delete_char_at_caret()
-	elif event.unicode >= 32 and event.unicode != 127:
-		_search.insert_text_at_caret(char(event.unicode))
-	else:
-		return false
-	_sift()
-	return true
 
 
 func _process(_delta: float) -> void:

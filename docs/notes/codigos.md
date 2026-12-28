@@ -11,6 +11,7 @@ Desenho e formato: docs/desenho-remake-codigos.md. O texto está em `remake/core
 - **A lista de Digimon** do menu de lutas rola a partir do quinto, em todas as páginas de time.
 - **Times guardados:** os 8 últimos códigos colados ficam em `friends.txt`, ao lado de `settings.cfg`
   (`remake/game/scripts/friend_teams.gd`); o botão ao lado do campo passa por eles, e o último colado já está na página quando o jogo abre.
+  Cada um pode ter um nome, e dá para apagá-lo.
 - O save não muda.
 
 ## Como é conferido
@@ -22,4 +23,4 @@ Desenho e formato: docs/desenho-remake-codigos.md. O texto está em `remake/core
 
 ## Ficou de fora
 
-Digitar o código com o controle; dar nome a um time guardado ou apagá-lo; QR; nome do jogador; os dois verem a mesma luta.
+Digitar o código com o controle; QR; nome do jogador; os dois verem a mesma luta.

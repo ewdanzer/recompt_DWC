@@ -18,4 +18,4 @@ Desenho: docs/desenho-remake-fusao.md. O núcleo está em `remake/core/fusion.{h
 
 ## Ficou de fora
 
-Desfazer; receitas em pacotes; espécies novas; animação própria.
+Desfazer; espécies novas; animação própria. As receitas em pacotes vieram depois (docs/desenho-remake-fusao.md).

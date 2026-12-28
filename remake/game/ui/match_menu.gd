@@ -12,7 +12,8 @@ extends Control
 ## strategy, the two teams' summary and the field (A turns it), each picked Digimon marked ▲ or ▼ when the field
 ## favors or hinders it; Fight calls FarmCore.begin_practice. The friend's battle (docs/desenho-remake-codigos.md): the
 ## team page with a field to pick and two buttons, one that copies the team's code to the clipboard and one that reads a
-## friend's from it, and with two or more kept (FriendTeams) one that goes round them; Fight calls FarmCore.begin_friend.
+## friend's from it; the kept ones (FriendTeams) have a button that goes round them, where pack_remove twice deletes the one
+## on the page, and a field with its name; Fight calls FarmCore.begin_friend.
 
 signal closed
 ## Fight started a battle: the scene of the battle plays it (FarmCore.finish_battle or abandon_battle ends it).
@@ -54,6 +55,8 @@ const MARKS := {1: "▲", -1: "▼"}
 @onready var _field_row: HBoxContainer = %FieldRow
 @onready var _field_button: Button = %FieldButton
 @onready var _kept_team: Button = %KeptTeam
+@onready var _forget_team: Button = %ForgetTeam
+@onready var _team_name: WriteField = %TeamName
 @onready var _code_buttons: HBoxContainer = %CodeButtons
 @onready var _copy_code: Button = %CopyCode
 @onready var _paste_code: Button = %PasteCode
@@ -81,6 +84,7 @@ var _practice_field := 0  ## the practice's field, from 0
 var _friend_code := ""  ## the friend's team on the page
 ## The friends' teams pasted before; the tests put their own.
 var friends := FriendTeams.new()
+var _forgetting := -1  ## when the team on the page was asked to go (ticks); -1: not asked
 var _asked := {}  ## the codes whose pictures were asked for (rivals_read)
 ## The clipboard, for the tests to put another in its place.
 var read_clipboard := func() -> String: return DisplayServer.clipboard_get()
@@ -101,24 +105,45 @@ func _ready() -> void:
 	_replay.focus_neighbor_right = _replay.get_path_to(_back)
 	_field_button.pressed.connect(cycle_field)
 	_field_button.focus_entered.connect(func() -> void: _hint.text = Settings.say("HINT_PRACTICE_FIELD"))
-	_field_button.mouse_entered.connect(_field_button.grab_focus)
+	_field_button.mouse_entered.connect(_on_hover.bind(_field_button))
 	# the ends of the rows stay where they are: the farm is behind, with buttons of its own
 	for button: Button in [_field_button, _copy_code]:
 		button.focus_neighbor_left = button.get_path_to(button)
-	for button: Button in [_field_button, _kept_team, _paste_code]:
+	for button: Control in [_field_button, _team_name, _paste_code]:
 		button.focus_neighbor_right = button.get_path_to(button)
 	_kept_team.pressed.connect(next_kept)
-	_kept_team.focus_entered.connect(func() -> void: _hint.text = Settings.say("HINT_KEPT_TEAM"))
-	_kept_team.mouse_entered.connect(_kept_team.grab_focus)
+	_kept_team.focus_entered.connect(_say_kept)
+	_kept_team.focus_exited.connect(func() -> void: _forgetting = -1)
+	_kept_team.gui_input.connect(func(event: InputEvent) -> void:
+		if event.is_action_pressed("pack_remove"):
+			_kept_team.accept_event()
+			forget_kept())
+	_forget_team.pressed.connect(func() -> void:
+		_kept_team.grab_focus()
+		if _forgetting < 0 or Time.get_ticks_msec() - _forgetting > 400:  # not a double click
+			forget_kept())
+	_team_name.focus_entered.connect(func() -> void: _hint.text = Settings.say("HINT_TEAM_NAME"))
+	_team_name.editing_toggled.connect(func(writing: bool) -> void:
+		if not writing:
+			_keep_name())
+	_team_name.focus_neighbor_left = _team_name.get_path_to(_kept_team)
+	_kept_team.focus_neighbor_right = _kept_team.get_path_to(_team_name)
+	_kept_team.mouse_entered.connect(_on_hover.bind(_kept_team))
 	_kept_team.focus_neighbor_left = _kept_team.get_path_to(_field_button)
 	_copy_code.pressed.connect(copy_code)
 	_paste_code.pressed.connect(paste_code)
 	_copy_code.focus_entered.connect(func() -> void: _hint.text = tr("HINT_COPY_CODE"))
 	_paste_code.focus_entered.connect(func() -> void: _hint.text = tr("HINT_PASTE_CODE"))
 	for button: Button in [_copy_code, _paste_code]:
-		button.mouse_entered.connect(button.grab_focus)
+		button.mouse_entered.connect(_on_hover.bind(button))
 	_copy_code.focus_neighbor_right = _copy_code.get_path_to(_paste_code)
 	_paste_code.focus_neighbor_left = _paste_code.get_path_to(_copy_code)
+
+
+## The mouse over a button takes the focus there, unless the player is writing.
+func _on_hover(control: Control) -> void:
+	if not _team_name.is_editing():
+		control.grab_focus()
 
 
 ## Opens the list of today's battles of `core`'s farm.
@@ -320,7 +345,7 @@ func paste_code() -> void:
 func _put_friend(code: String, rivals: Array) -> void:
 	_friend_code = code
 	_offer["rivals"] = rivals
-	if not _asked.has(FriendTeams.plain(code)):
+	if not code.is_empty() and not _asked.has(FriendTeams.plain(code)):
 		_ask_pictures(code, rivals)
 	_build_rivals()
 	_teams.text = tr("CODE_PASTED")
@@ -337,10 +362,49 @@ func next_kept() -> void:
 	var kept := _kept_codes()
 	if _core == null or _page != "friend" or kept.is_empty():
 		return
+	_forgetting = -1
 	var code := kept[(kept.find(FriendTeams.plain(_friend_code)) + 1) % kept.size()]
 	_put_friend(code, _core.read_team_code(code)["rivals"])
 	_refresh_fight()
 	_fit_panel.call_deferred()
+	if _kept_team.has_focus():
+		_say_kept()
+
+
+func _say_kept() -> void:
+	_hint.text = Settings.say("HINT_KEPT_TEAM" if _kept_codes().size() > 1 else "HINT_KEPT_ONE")
+
+
+## Asks, and the second time the team on the page is no longer kept: the one after it takes its place, or none.
+func forget_kept() -> void:
+	var at := _kept_codes().find(FriendTeams.plain(_friend_code))
+	if _page != "friend" or at < 0:
+		return
+	if _forgetting < 0:
+		_forgetting = Time.get_ticks_msec()
+		var name := friends.name_of(_friend_code)
+		_hint.text = tr("KEPT_FORGET") % (tr("KEPT_THIS") if name.is_empty() else name)
+		return
+	friends.forget(_friend_code)
+	_forgetting = -1
+	var kept := _kept_codes()
+	if kept.is_empty():
+		_paste_code.grab_focus()
+		_put_friend("", [])
+		_teams.text = tr("CODE_ABOUT")
+	else:
+		var code := kept[at % kept.size()]
+		_put_friend(code, _core.read_team_code(code)["rivals"])
+	_hint.text = tr("KEPT_FORGOTTEN")
+	_refresh_fight()
+	_fit_panel.call_deferred()
+
+
+func _keep_name() -> void:
+	if _friend_code.is_empty() or _team_name.text == friends.name_of(_friend_code):
+		return
+	friends.rename(_friend_code, _team_name.text)
+	_team_name.put(friends.name_of(_friend_code))
 
 
 ## Those this game can read now.
@@ -354,9 +418,13 @@ func _kept_codes() -> PackedStringArray:
 
 func _show_kept() -> void:
 	var kept := _kept_codes()
-	_kept_team.visible = kept.size() > 1
+	var at := kept.find(FriendTeams.plain(_friend_code))
+	for node: Control in [_kept_team, _forget_team, _team_name]:
+		node.visible = at >= 0
+	_team_name.put(friends.name_of(_friend_code))
+	_team_name.placeholder_text = tr("KEPT_NAME")
 	_field_button.focus_neighbor_right = _field_button.get_path_to(_kept_team if _kept_team.visible else _field_button)
-	_kept_team.text = tr("KEPT_TEAM") % [kept.find(FriendTeams.plain(_friend_code)) + 1, kept.size()]
+	_kept_team.text = tr("KEPT_TEAM") % [at + 1, kept.size()]
 	_paste_code.focus_neighbor_top = _paste_code.get_path_to(_kept_team if _kept_team.visible else _field_button)
 
 
@@ -422,8 +490,14 @@ func close() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if visible and event.is_action_pressed("ui_cancel"):
-		back()
+	if visible and _team_name.writes(event):
+		get_viewport().set_input_as_handled()
+	elif visible and event.is_action_pressed("ui_cancel"):
+		if _team_name.is_editing():
+			_team_name.put(friends.name_of(_friend_code))
+			_team_name.unedit()
+		else:
+			back()
 		get_viewport().set_input_as_handled()
 
 
@@ -454,7 +528,7 @@ func _show_offers() -> void:
 		button.focus_entered.connect(func() -> void:
 			_last_offer = id
 			_hint.text = refusal if not refusal.is_empty() else tr("HINT_OFFER"))
-		button.mouse_entered.connect(button.grab_focus)
+		button.mouse_entered.connect(_on_hover.bind(button))
 		button.pressed.connect(func() -> void: choose(id))
 		_offers.add_child(button)
 		buttons.append(button)
@@ -537,13 +611,13 @@ func _build_members() -> void:
 				toggle(i)
 				member.set_pressed_no_signal(_team.has(i)))
 			member.focus_entered.connect(func() -> void: _hint.text = tr("HINT_MEMBER"))
-		member.mouse_entered.connect(member.grab_focus)
+		member.mouse_entered.connect(_on_hover.bind(member))
 		var strategy := Button.new()
 		strategy.text = tr(STRATEGY_KEYS[_strategy.get(i, "normal")])
 		strategy.custom_minimum_size = Vector2(220, 0)
 		strategy.pressed.connect(func() -> void: cycle_strategy(i))
 		strategy.focus_entered.connect(func() -> void: _hint.text = tr("HINT_STRATEGY"))
-		strategy.mouse_entered.connect(strategy.grab_focus)
+		strategy.mouse_entered.connect(_on_hover.bind(strategy))
 		row.add_child(member)
 		row.add_child(strategy)
 		_members.add_child(row)
@@ -562,6 +636,8 @@ func _build_members() -> void:
 	if _page == "friend":  # beside Copy: the same way up and down
 		_kept_team.focus_neighbor_top = _kept_team.get_path_to(walk[-3]) if walk.size() > 2 else _kept_team.get_path_to(_fight)
 		_kept_team.focus_neighbor_bottom = _kept_team.get_path_to(_paste_code)
+		_team_name.focus_neighbor_top = _team_name.get_path_to(_kept_team.get_node(_kept_team.focus_neighbor_top))
+		_team_name.focus_neighbor_bottom = _team_name.get_path_to(_paste_code)
 		_paste_code.focus_neighbor_bottom = _paste_code.get_path_to(_fight)
 	# the strategy column walks with its row
 	for i in _strategy_buttons.size():
@@ -674,8 +750,8 @@ func _open_practice() -> void:
 
 ## The friend's page: the team page with the friend's team (the one last seen here, or the last kept), a field to pick and the code's buttons.
 func _open_friend() -> void:
-	if _friend_code.is_empty():
-		var kept := _kept_codes()
+	var kept := _kept_codes()
+	if not kept.has(FriendTeams.plain(_friend_code)):  # none yet, or another window of the game deleted it
 		_friend_code = kept[0] if not kept.is_empty() else ""
 	var read := _core.read_team_code(_friend_code)
 	_offer["rivals"] = read["rivals"]
@@ -713,7 +789,8 @@ func _show_practice_nodes(practice: bool) -> void:
 	_field.visible = not practice
 	_teams.visible = practice
 	_field_row.visible = practice
-	_kept_team.visible = false
+	for node: Control in [_kept_team, _forget_team, _team_name]:
+		node.visible = false
 	_field_button.focus_neighbor_right = _field_button.get_path_to(_field_button)
 	_code_buttons.visible = false
 

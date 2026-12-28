@@ -869,4 +869,5 @@ O foco começa no botão Fechar.
    - os times de amigos já colados ficam guardados (feito: docs/notes/codigos.md);
    - o foco do controle não sai do painel aberto (feito: docs/desenho-remake-cursor.md);
    - receitas de fusão em pacotes (feito: docs/desenho-remake-fusao.md);
+   - nome e remoção dos times de amigos guardados (feito: docs/notes/codigos.md);
    - Windows, e a web se o M0 aprovar.

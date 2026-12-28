@@ -28,9 +28,13 @@ Um código de três Digimon tem centenas de letras: digitá-lo no controle seria
 
 - Todo código bom que se cola fica guardado, o mais novo primeiro, até 8; ao entrar o nono, o mais antigo sai. Colar de novo o mesmo
   o traz para a frente.
-- Ao lado do campo, **Time guardado: 1 de 3** passa para o próximo. Só aparece com dois ou mais.
+- Ao lado do campo, **Time guardado: 1 de 3** passa para o próximo.
+- **Nome:** o campo ao lado guarda até 20 letras para o time da página. Colar de novo o mesmo código mantém o nome. Cancelar enquanto se
+  escreve volta ao nome de antes.
+- **Apagar:** com o foco no time guardado, a ação de remover (Delete, ou X no controle) duas vezes, ou o ✕ com o mouse. Fica na página o
+  próximo time, ou nenhum.
 - Com o jogo aberto de novo, a página já traz o último colado.
-- Ficam em `friends.txt`, junto das configurações, um código por linha, e valem para todas as fazendas. Um time com uma espécie
+- Ficam em `friends.txt`, junto das configurações, um time por linha (o código e, depois de um tab, o nome), e valem para todas as fazendas. Um time com uma espécie
   que esta versão do jogo não conhece continua no arquivo, sem aparecer.
 
 ## O formato
@@ -55,7 +59,7 @@ o código do próprio jogo sempre seja lido.
 
 ## Fora
 
-Digitar o código com o controle; dar nome a um time guardado ou apagá-lo; QR; nome do jogador; luta ao vivo.
+Digitar o código com o controle; QR; nome do jogador; luta ao vivo.
 
 ## Plano
 

@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://ui/match_menu.gd" id="1"]
+[ext_resource type="Script" path="res://ui/write_field.gd" id="write_field"]
 
 [node name="MatchMenu" type="Control"]
 layout_mode = 3
@@ -116,6 +117,23 @@ layout_mode = 2
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
+
+[node name="ForgetTeam" type="Button" parent="Panel/Column/TeamPage/FieldRow"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(64, 0)
+layout_mode = 2
+focus_mode = 0
+text = "✕"
+
+[node name="TeamName" type="LineEdit" parent="Panel/Column/TeamPage/FieldRow"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(300, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+max_length = 20
+script = ExtResource("write_field")
 
 [node name="CodeButtons" type="HBoxContainer" parent="Panel/Column/TeamPage"]
 unique_name_in_owner = true

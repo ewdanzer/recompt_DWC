@@ -47,6 +47,8 @@ func _process(_delta: float) -> void:
 			friend.read_clipboard = func() -> String: return code
 			friend.choose("friend")
 			friend.paste_code()
+			friend.friends.rename(code, "Time da Ana")
+			friend.next_kept()
 		14:
 			await _shot("friend_page")
 			_report("friend_panel", _farm.match_menu.get_node("%Panel"))

@@ -623,7 +623,7 @@ ACTION_UI_ACCEPT,Confirm,Confirmar
 ACTION_UI_CANCEL,Go back,Voltar
 ACTION_SHEET_PREV,Previous tab or Digimon,Aba ou Digimon anterior
 ACTION_SHEET_NEXT,Next tab or Digimon,Próxima aba ou Digimon
-ACTION_PACK_REMOVE,Remove an art pack,Remover um pacote de arte
+ACTION_PACK_REMOVE,Remove (pack or team),Remover (pacote ou time)
 ACTION_SOUND_MUTE,Mute,Sem som
 ACTION_OPEN_STATUS,Digimon's sheet,Ficha do Digimon
 ACTION_OPEN_MATCH,Battles,Lutas
@@ -808,4 +808,10 @@ ALBUM_PRIZE_READY,Take the prize: %d bits,Receber o prêmio: %d bits
 HINT_ALBUM_PRIZE,Each prize is given once per farm.,Cada prêmio é dado uma vez por fazenda.
 ALBUM_WAITS,Database (prize),Database (prêmio)
 KEPT_TEAM,Kept team: %d of %d,Time guardado: %d de %d
-HINT_KEPT_TEAM,{ui_accept}: another team you pasted before,{ui_accept}: outro time que você já colou
+HINT_KEPT_TEAM,{ui_accept}: another team you pasted before. {pack_remove}: delete this one.,{ui_accept}: outro time que você já colou. {pack_remove}: apagar este.
+HINT_KEPT_ONE,{pack_remove}: delete this team,{pack_remove}: apagar este time
+HINT_TEAM_NAME,{ui_accept}: write a name for this team,{ui_accept}: escrever um nome para este time
+KEPT_NAME,Name of this team,Nome deste time
+KEPT_THIS,this team,este time
+KEPT_FORGET,"Delete %s? Again to delete, Cancel to leave.","Apagar %s? De novo para apagar, Cancelar para sair."
+KEPT_FORGOTTEN,The kept team was deleted.,O time guardado foi apagado.

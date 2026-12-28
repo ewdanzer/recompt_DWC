@@ -1,6 +1,7 @@
 [gd_scene load_steps=2 format=3]
 
 [ext_resource type="Script" path="res://ui/album_panel.gd" id="1"]
+[ext_resource type="Script" path="res://ui/write_field.gd" id="write_field"]
 
 [node name="AlbumPanel" type="Control"]
 layout_mode = 3
@@ -60,6 +61,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 max_length = 30
 clear_button_enabled = true
+script = ExtResource("write_field")
 
 [node name="Stage" type="Button" parent="Panel/Column"]
 unique_name_in_owner = true
