@@ -8,7 +8,8 @@ no git.
 
 No título, *Opções → Pacotes de arte*: **Instalar .zip** (ou arraste o `.zip` para a janela), ligar e desligar com Confirmar, e
 mudar a ordem com esquerda e direita. Vale o de cima. O `.zip` tem o `pack.json` na raiz ou dentro de uma única pasta; dele só
-saem o `pack.json`, os arquivos que ele lista e o relevo e o brilho dessas espécies. Para remover um pacote, apague a pasta dele.
+saem o `pack.json`, os arquivos que ele lista e o relevo e o brilho dessas espécies. Abaixo da lista aparecem
+retratos do pacote em foco. Delete, ou X no controle (trocáveis em *Controles*), duas vezes, manda o pacote para a lixeira do sistema.
 
 ## Onde ficam
 

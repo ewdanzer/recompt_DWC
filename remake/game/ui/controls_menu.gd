@@ -10,7 +10,7 @@ signal closed
 const WAIT := 10.0  ## seconds
 ## The lines, by the screen they are for.
 const GROUPS := {
-	"CONTROLS_MENUS": ["ui_accept", "ui_cancel", "sheet_prev", "sheet_next", "sound_mute"],
+	"CONTROLS_MENUS": ["ui_accept", "ui_cancel", "sheet_prev", "sheet_next", "pack_remove", "sound_mute"],
 	"CONTROLS_FARM": ["open_status", "open_match", "open_hunt", "open_shop", "open_mail", "open_cages", "clock_slower",
 		"clock_faster", "clock_pause", "clock_skip"],
 	"CONTROLS_BATTLE": ["battle_orders", "battle_speed"],

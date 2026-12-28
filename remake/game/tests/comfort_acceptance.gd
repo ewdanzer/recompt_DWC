@@ -79,7 +79,9 @@ func _first(title: Title) -> Dictionary:
 	await _tap(JOY_BUTTON_DPAD_DOWN)
 	await _tap(JOY_BUTTON_A)
 	var controls: ControlsMenu = options.get_node("%Controls")
-	for i in 8:
+	for i in 30:  # down to the shop's line, wherever it is
+		if (controls._cells["open_shop"] as Array).has(root.gui_get_focus_owner()):
+			break
 		await _tap(JOY_BUTTON_DPAD_DOWN)
 	await _tap(JOY_BUTTON_A)
 	m["waiting"] = controls.shown()["waiting"]

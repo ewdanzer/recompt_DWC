@@ -92,6 +92,49 @@ static func move(folder: String, way: int) -> bool:
 	return _keep(order, _kept("off"))
 
 
+## The system's trash: what goes there can be brought back. The tests put their own.
+static var trash: Callable = OS.move_to_trash
+
+
+## Takes a pack's folder to the trash; false when it stays.
+static func remove(folder: String) -> bool:
+	var order := folders()
+	if not order.has(folder) or trash.call(ProjectSettings.globalize_path(packs_dir.path_join(folder))) != OK:
+		return false
+	order.remove_at(order.find(folder))
+	_keep(order, _kept("off"))
+	return true
+
+
+const PICTURE_SIDE := 192  ## of the pictures in a menu, at most: a cell may be thousands of pixels wide
+
+
+## Pictures of a pack, on or off, to show in a menu: the first cell of each of its species that opens, `count` at most.
+## `wanted`: asked before each one, which may take long (this runs on a thread).
+static func pictures(pack: Dictionary, count: int, wanted: Callable) -> Array[Image]:
+	var out: Array[Image] = []
+	for id: String in pack.get("species", []):
+		if out.size() >= count or not wanted.call():
+			break
+		var dir := packs_dir.path_join(pack["folder"]).path_join("species").path_join(id)
+		var art := load_sheet(dir.path_join("albedo.png"), dir.path_join("anim.json"), false)
+		if not art.has("error") and not (art["anim"]["cells"] as Array).is_empty():
+			var image := _first_cell(art)
+			var side := maxi(image.get_width(), image.get_height())
+			if side > PICTURE_SIDE:
+				image.resize(maxi(1, image.get_width() * PICTURE_SIDE / side), maxi(1, image.get_height() * PICTURE_SIDE / side),
+						Image.INTERPOLATE_LANCZOS)
+			out.append(image)
+	return out
+
+
+static func _first_cell(art: Dictionary) -> Image:
+	var scale := int(art["anim"]["scale"])
+	var c: Dictionary = art["anim"]["cells"][0]
+	return (art["image"] as Image).get_region(
+			Rect2i(int(c["x"]) * scale, int(c["y"]) * scale, int(c["w"]) * scale, int(c["h"]) * scale))
+
+
 static func _kept(key: String) -> PackedStringArray:
 	var read := _read(packs_dir.path_join(ORDER_FILE), MAX_TEXT_BYTES)
 	var json := JSON.new()
@@ -400,11 +443,7 @@ func portrait(species_id: String, sprite_base: String, cache_dir: String) -> Tex
 		found = load_sheet(dir.path_join("sheet.png"), dir.path_join("anim.json"), true)
 	if found.is_empty() or found.has("error") or (found["anim"]["cells"] as Array).is_empty():
 		return null
-	var scale := int(found["anim"]["scale"])
-	var c: Dictionary = found["anim"]["cells"][0]
-	var image: Image = found["image"]
-	return ImageTexture.create_from_image(image.get_region(
-			Rect2i(int(c["x"]) * scale, int(c["y"]) * scale, int(c["w"]) * scale, int(c["h"]) * scale)))
+	return ImageTexture.create_from_image(_first_cell(found))
 
 
 ## The first cell of the species' art from a pack or the ROM cache (never extracted here), for a portrait in a menu;

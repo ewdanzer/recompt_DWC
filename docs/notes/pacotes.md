@@ -55,7 +55,6 @@ Item 3 da fila pós-fatia de `docs/plano-remake-hd2d.md`. O formato, para quem f
 
 - Ferramentas para criar pacotes em `remake/packs/tools/`. O verificador já existe: `--check-pack` (`ArtPacks.check`; regras em
   `remake/packs/README.md`).
-- Remover um pacote pelo jogo, e ver a arte antes de ligar.
 - Pacotes no navegador: a versão web do remake ainda não existe.
 
 ## Para conferir com os olhos
@@ -79,3 +78,13 @@ soltas quando ninguém mais as mostra; as da ROM ainda são uma por sprite.
 
 `ctest --preset dev -R remake_relief` desenha e compara: relevo neutro igual ao sprite sem mapa, luz do lado certo também com o
 sprite virado, brilho no escuro. Nenhum pacote de verdade com relevo foi testado, só arte feita por código.
+
+## Ver e remover um pacote
+
+- **Arte:** abaixo da lista, até seis retratos do pacote em foco, ligado ou não (a primeira célula de cada espécie que abre).
+  `ArtPacks.pictures` roda numa thread, um pacote por vez, e desiste quando o foco muda: uma imagem grande leva um segundo.
+- **Remover:** a ação `pack_remove` (Delete e X, trocáveis nos controles) ou o ✕ da linha, duas vezes. A pasta vai para a **lixeira do sistema**
+  (`OS.move_to_trash`), nunca é apagada de vez. Se a lixeira recusa, o pacote fica e o painel diz. Cancelar, ou sair da linha,
+  desfaz a pergunta. Por ser mais nova que o arquivo de opções de quem já joga, a ação cede: se o botão dela já é de outra, vai
+  para um livre (`Settings.LATER`), em vez de os controles todos voltarem ao padrão. Um pacote posto de volta volta ligado.
+- Os testes trocam `ArtPacks.trash`; a lixeira real foi conferida à mão no Linux, com um `XDG_DATA_HOME` temporário.

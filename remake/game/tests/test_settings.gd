@@ -135,6 +135,15 @@ func test_a_strange_file_is_the_default() -> bool:
 	return _done(ok)
 
 
+## An action newer than the player's file, whose button the player already uses, takes another: the rest stays.
+func test_a_new_action_does_not_undo_the_players_buttons() -> bool:
+	var s := _fresh("[controls]\nui_accept_pad=[\"b2\"]\nsheet_next_key=[%d]\nopen_shop_key=[%d]\n" % [KEY_DELETE, KEY_B])
+	var ok := s.shown("ui_accept", true) == "X" and s.shown("open_shop", false) == "B" and s.conflicts().is_empty()
+	ok = ok and s.shown("pack_remove", true) not in ["X", "—"] and s.shown("pack_remove", false) not in ["Delete", "—"]
+	s = _fresh()
+	return _done(ok and s.shown("pack_remove", true) == "X" and s.shown("pack_remove", false) == "Delete")
+
+
 func test_the_hints_name_the_button_of_now() -> bool:
 	var s := _fresh()
 	var locale := TranslationServer.get_locale()

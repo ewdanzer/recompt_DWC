@@ -47,7 +47,7 @@ theme_type_variation = &"Title"
 
 [node name="Scroll" type="ScrollContainer" parent="Panel/Column"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 460)
+custom_minimum_size = Vector2(0, 360)
 layout_mode = 2
 follow_focus = true
 horizontal_scroll_mode = 0
@@ -57,6 +57,12 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 8
+
+[node name="Pictures" type="HBoxContainer" parent="Panel/Column"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 96)
+layout_mode = 2
+theme_override_constants/separation = 14
 
 [node name="Hint" type="Label" parent="Panel/Column"]
 unique_name_in_owner = true

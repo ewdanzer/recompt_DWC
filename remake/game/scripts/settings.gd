@@ -34,7 +34,7 @@ const SAFE_COLORS := {"hp": Color("f0e442"), "tp": Color("56b4e9"),
 ## key may do two things only on different screens. "menu" is any menu; "farm" is the farm with none open.
 const ACTIONS := {
 	"ui_accept": ["menu", "battle"], "ui_cancel": ["menu", "farm", "battle", "hunt"],
-	"sheet_prev": ["menu"], "sheet_next": ["menu"],
+	"sheet_prev": ["menu"], "sheet_next": ["menu"], "pack_remove": ["menu"],
 	"open_status": ["farm", "menu"], "open_match": ["farm"], "open_hunt": ["farm"], "open_shop": ["farm"],
 	"open_mail": ["farm"], "open_cages": ["farm"],
 	"clock_slower": ["farm"], "clock_faster": ["farm"], "clock_pause": ["farm"], "clock_skip": ["farm"],
@@ -42,6 +42,9 @@ const ACTIONS := {
 	"hunt_up": ["hunt"], "hunt_down": ["hunt"], "hunt_left": ["hunt"], "hunt_right": ["hunt"],
 	"hunt_act": ["hunt"], "hunt_target": ["hunt"], "hunt_use": ["hunt"], "hunt_kit": ["hunt"], "hunt_menu": ["hunt"],
 	"sound_mute": ["menu", "farm", "battle", "hunt"]}
+## Newer than the files of some players: where the player already uses its button, it takes the first free of SPARE.
+const LATER := ["pack_remove"]
+const SPARE := [KEY_DELETE, KEY_BACKSPACE, KEY_INSERT, KEY_F9, KEY_F10, KEY_F11, "b2", "b7", "b8", "b4", "b6", "b3"]
 ## Always as they are, so that nobody gets stuck: these keys of any action stay and go to no other.
 const FIXED_KEYS := [KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE]
 ## What walks: fixed too, but the farm with no menu open does not walk and may use them.
@@ -175,11 +178,23 @@ func load_settings() -> void:
 	stick = kept_stick if kept_stick is String else "left"
 	var slack: Variant = file.get_value("controls", "stick_slack", 0)
 	stick_slack = slack if slack is int else 0
+	for action: String in LATER:
+		for pad: bool in [false, true]:
+			if not file.has_section_key("controls", action + ("_pad" if pad else "_key")):
+				_make_room(action, pad)
 	if not conflicts().is_empty():  # a file edited by hand: two actions on one key
 		_put_defaults()
 	_loading = false
 	_dirty = false
 	changed.emit()
+
+
+func _make_room(action: String, pad: bool) -> void:
+	for code: Variant in [null] + SPARE:
+		if conflicts().all(func(c: Array) -> bool: return not action in c):
+			return
+		if code != null and pad == (code is String):
+			_replace(action, pad, [_from_code(code)])
 
 
 ## Keeps what changed, with whatever else is in the file.

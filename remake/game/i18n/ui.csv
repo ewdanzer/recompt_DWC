@@ -623,6 +623,7 @@ ACTION_UI_ACCEPT,Confirm,Confirmar
 ACTION_UI_CANCEL,Go back,Voltar
 ACTION_SHEET_PREV,Previous tab or Digimon,Aba ou Digimon anterior
 ACTION_SHEET_NEXT,Next tab or Digimon,Próxima aba ou Digimon
+ACTION_PACK_REMOVE,Remove an art pack,Remover um pacote de arte
 ACTION_SOUND_MUTE,Mute,Sem som
 ACTION_OPEN_STATUS,Digimon's sheet,Ficha do Digimon
 ACTION_OPEN_MATCH,Battles,Lutas
@@ -770,15 +771,18 @@ PACKS_INSTALL,Install .zip,Instalar .zip
 PACKS_FOLDER,Open the folder,Abrir a pasta
 PACKS_NONE,"No pack yet. Install a .zip, or drop it on this window.","Nenhum pacote ainda. Instale um .zip ou arraste-o para esta janela."
 HINT_PACKS_INSTALL,"Chooses a pack's .zip. You can also drop it on this window.","Escolhe o .zip de um pacote. Também dá para arrastá-lo para esta janela."
-HINT_PACKS_FOLDER,"Where the packs are: to remove one, delete its folder.","Onde os pacotes ficam: para remover um, apague a pasta dele."
-HINT_PACK_LINE,"Confirm: on or off. ← →: up or down the list; the pack above wins. The Digimon change on the next farm.","Confirmar: liga ou desliga. ← →: sobe ou desce; vale o de cima. Os Digimon mudam na próxima fazenda."
+HINT_PACKS_FOLDER,Where the packs are.,Onde os pacotes ficam.
+HINT_PACK_LINE,"Confirm: on or off. ← →: up or down the list; the pack above wins. {pack_remove}: remove. The Digimon change on the next farm.","Confirmar: liga ou desliga. ← →: sobe ou desce; vale o de cima. {pack_remove}: remove. Os Digimon mudam na próxima fazenda."
 PACK_LINE,"%s %s, by %s (Digimon: %d, songs: %d)","%s %s, de %s (Digimon: %d, músicas: %d)"
 PACK_LINE_BROKEN,%s (cannot be read),%s (não dá para ler)
+PACK_REMOVE,"Remove %s? It goes to the system's trash. Again to remove, Cancel to keep it.","Remover %s? Vai para a lixeira do sistema. De novo para remover, Cancelar para manter."
+PACK_REMOVED,"%s went to the trash.","%s foi para a lixeira."
+PACK_NOT_REMOVED,"It could not go to the trash. Delete it in the packs' folder.","Não deu para mandar para a lixeira. Apague-o na pasta dos pacotes."
 PACK_INSTALLED,Installed: %s,Instalado: %s
 PACK_NOT_PACK,That .zip does not have one pack inside.,Esse .zip não tem um pacote dentro (só um).
 PACK_BROKEN,The pack.json in that .zip is damaged or not from this game.,O pack.json desse .zip está estragado ou não é deste jogo.
 PACK_LARGE,A file in that .zip is too large.,Um arquivo desse .zip é grande demais.
-PACK_EXISTS,That pack is already installed. Delete its folder first to put another in its place.,Esse pacote já está instalado. Apague a pasta dele antes de pôr outro no lugar.
+PACK_EXISTS,That pack is already installed. Remove it first to put another in its place.,Esse pacote já está instalado. Remova-o antes de pôr outro no lugar.
 PACK_DISK,It could not be kept: is the disk full?,Não deu para guardar: o disco está cheio?
 PACK_INCOMPLETE,"A file of that pack is missing or damaged. Download it again.","Falta um arquivo desse pacote, ou ele está estragado. Baixe-o de novo."
 PACK_INSTALLING,Installing…,Instalando…

@@ -864,4 +864,5 @@ O foco começa no botão Fechar.
    - pausar cada máquina da fazenda (feito: docs/notes/rotina.md);
    - relevo e brilho na arte dos pacotes (feito: docs/notes/pacotes.md);
    - um verificador para quem faz pacotes, `--check-pack` (feito: docs/notes/pacotes.md);
+   - ver a arte de um pacote antes de ligá-lo, e removê-lo pelo jogo (feito: docs/notes/pacotes.md);
    - Windows, e a web se o M0 aprovar.
