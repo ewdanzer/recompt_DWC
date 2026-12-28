@@ -171,8 +171,8 @@ func show_field(terrain: String, field_seed: int, night: bool, weather: Dictiona
 	$Ground.visible = false
 	$Sun.visible = false
 	var ground: MeshInstance3D = field.get_node("Area")
-	var arena: StandardMaterial3D = ground.material_override.duplicate()
-	arena.albedo_color = arena.albedo_color.darkened(0.16)
+	var arena := FieldBuilder.lay(ground.get_meta("grain"), ($Arena.mesh as PlaneMesh).size)
+	arena.albedo_color = Color.WHITE.darkened(0.16)
 	$Arena.set_surface_override_material(0, arena)
 	var falls: String = field.get_meta("weather")["kind"]
 	_camera.environment = FieldBuilder.environment(String(field.get_meta("theme")), night, falls)

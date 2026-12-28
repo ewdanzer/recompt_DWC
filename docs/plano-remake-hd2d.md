@@ -894,4 +894,5 @@ O foco começa no botão Fechar.
    - o domador da caça, com desenho próprio (feito: docs/desenho-remake-caca.md, "O domador");
    - os itens da caça com o desenho do original no campo (feito: docs/desenho-remake-icones.md, "No campo da caça");
    - a neve que se acumula e derrete (feito: docs/desenho-remake-clima.md);
+   - chão e peças em pixel art no campo da caça (feito: docs/desenho-remake-caca.md, "O chão e as peças");
    - Windows, e a web se o M0 aprovar.

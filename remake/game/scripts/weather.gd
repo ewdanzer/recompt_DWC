@@ -147,6 +147,23 @@ static func snowed(dirt: Texture2D, lies: int) -> Texture2D:
 	return _painted(dirt, under_snow.bind(lies))
 
 
+## The average colour of a texture.
+static func mean(texture: Texture2D) -> Color:
+	var image := texture.get_image()
+	var sum := Color(0, 0, 0)
+	for y in range(0, image.get_height(), maxi(1, image.get_height() / 32)):
+		for x in range(0, image.get_width(), maxi(1, image.get_width() / 32)):
+			sum += image.get_pixel(x, y)
+	return sum / sum.a if sum.a > 0.0 else sum
+
+
+## `tile` with `color` for its average.
+static func tinted(tile: Texture2D, color: Color) -> Texture2D:
+	var m := mean(tile)
+	var by := Color(color.r / m.r, color.g / m.g, color.b / m.b)
+	return _painted(tile, func(c: Color) -> Color: return (c * by).clamp())
+
+
 static func _painted(texture: Texture2D, paint: Callable) -> Texture2D:
 	var image: Image = texture.get_image().duplicate()  # without a screen it is the texture's own
 	image.clear_mipmaps()

@@ -8,8 +8,8 @@ O ano do jogo tem quatro estações de 8 dias, e elas mudam quem aparece na caç
   nada vai para o save e nenhuma regra da fazenda, da caça ou da luta depende dele. O primeiro dia de um jogo novo é limpo.
 - **As chances são inventadas:** chuva em 25% dos dias da primavera, 15% do verão e 30% do outono; neve em 45% dos do inverno.
 - **A neve se acumula e derrete** em três passos: um dia de neve soma dois, um dia sem ela tira um, e o resto some nos primeiros dias da
-  primavera. Também sai só do calendário. Pouca neve fica em manchas sobre a grama da fazenda e da luta; no campo da caça e nos
-  cercados, que têm cor lisa, ela clareia o chão aos poucos. Os passos são inventados.
+  primavera. Também sai só do calendário. Pouca neve fica em manchas sobre a grama da fazenda e da luta e no
+  campo da caça; nos cercados, ela clareia o chão aos poucos. Os passos são inventados.
 - **Na fazenda:** a grama muda com a estação e fica branca sob a neve; a chuva e a neve caem, o sol enfraquece e o céu fica
   cinza. As folhas e os vaga-lumes não aparecem no inverno, nem com chuva ou neve.
 - **Na caça:** o verde dos campos, das florestas e dos pântanos segue a estação. Chove ou neva como na fazenda, menos na mina,

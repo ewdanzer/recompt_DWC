@@ -35,3 +35,30 @@ func test_field_themes() -> bool:
 	for field in [a, b, c]:
 		field.free()
 	return ok
+
+
+## Each theme's ground is a tile in its colour, laid from the field's middle, so that the plane beyond the edge and a
+## fight's arena go on from it; the leaves and the rocks have theirs.
+func test_the_ground_has_a_tile() -> bool:
+	var ok := true
+	for terrain: String in FieldBuilder.TERRAINS:
+		var field := FieldBuilder.build(terrain, 7, false)
+		var area: MeshInstance3D = field.get_node("Area")
+		var ground: MeshInstance3D = field.get_node("Ground")
+		var material: StandardMaterial3D = area.material_override
+		var want: Color = (FieldBuilder.THEMES[FieldBuilder.theme_of(terrain)]["ground"] as Color).lightened(0.08)
+		var mean := Weather.mean(material.albedo_texture)
+		if absf(mean.r - want.r) + absf(mean.g - want.g) + absf(mean.b - want.b) > 0.06:
+			push_error("field: %s: %s, not %s" % [terrain, mean, want])
+			ok = false
+		for node in [area, ground]:
+			var m: StandardMaterial3D = node.material_override
+			var size: Vector2 = (node.mesh as PlaneMesh).size
+			var middle := Vector2(0.5, 0.5) * Vector2(m.uv1_scale.x, m.uv1_scale.y) + Vector2(m.uv1_offset.x, m.uv1_offset.y)
+			ok = ok and middle.is_zero_approx() and is_equal_approx(m.uv1_scale.x / size.x, m.uv1_scale.y / size.y)
+		for piece in field.get_node("Pieces").get_children():
+			var top: MeshInstance3D = piece.get_child(-1)
+			var has: bool = (top.material_override as StandardMaterial3D).albedo_texture != null
+			ok = ok and has == (piece.get_meta("kind") in ["tree", "bush", "rock", "pillar"])
+		field.free()
+	return ok

@@ -694,7 +694,7 @@ func _touch(i: int, item: Dictionary) -> void:
 		_wild[i]["caught"] = true
 		(_wild[i]["sprite"] as Node3D).visible = false
 		for part: String in ["shut", "bars"]:
-			HuntArt.burst(self, item["id"], part, Vector3(done_at.x, 0.0, done_at.y))
+			HuntArt.burst(_ground, item["id"], part, Vector3(done_at.x, 0.0, done_at.y))
 		_flash_at(done_at, 1.0)
 		_ground.remove(item)
 		Sound.effect("STRM_JINGLE_ME_S_002_3")
@@ -721,7 +721,7 @@ func _touch(i: int, item: Dictionary) -> void:
 
 ## The explosion of `id`, reaching `size` metres: the ROM's drawing, else a light.
 func _go_off(id: String, at: Vector2, size: float) -> void:
-	if not HuntArt.burst(self, id, "boom", Vector3(at.x, 0.0, at.y + 0.1), size * BOOM):
+	if not HuntArt.burst(_ground, id, "boom", Vector3(at.x, 0.0, at.y + 0.1), size * BOOM):
 		_flash_at(at, size)
 
 
@@ -832,7 +832,7 @@ func _show_items(delta: float) -> void:
 		if float(shot["t"]) >= 1.0:
 			_wild[i]["flash"] = FLASH_SECONDS
 			for part: String in ["hit", "smoke"]:
-				HuntArt.burst(self, shot["id"], part, node.position + Vector3(0, -0.4, 0.1))
+				HuntArt.burst(_ground, shot["id"], part, node.position + Vector3(0, -0.4, 0.1))
 			node.queue_free()
 			_shots.erase(shot)
 	for i in _wild.size():

@@ -110,6 +110,8 @@ func test_the_bomb_goes_off() -> bool:
 		if bursts.size() == 1:
 			var burst: DigimonSprite = bursts[0]
 			ok = _check(not burst.sprite_frames.get_animation_loop(burst.animation) and is_equal_approx(burst.scale.x, HuntScene.BLAST_M * HuntScene.BOOM), "once, by its reach") and ok
+			scene._show_field(false)
+			ok = _check(not burst.is_visible_in_tree(), "not over a fight") and ok
 			burst.animation_finished.emit()
 			ok = _check(burst.is_queued_for_deletion(), "and it is gone") and ok
 		hunt._done(parts)

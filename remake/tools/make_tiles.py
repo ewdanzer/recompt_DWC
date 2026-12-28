@@ -69,6 +69,71 @@ def dirt(rng):
     return px
 
 
+def grey(v):
+    return (v, v, v, 255)
+
+
+def sand(rng):
+    """In greys, as stone, snow and leaves: the hunt's field gives each theme's colour. Fine grain and wind ripples."""
+    px = grid(grey(206))
+    for y in range(SIZE):
+        for x in range(SIZE):
+            r = rng.random()
+            px[y][x] = grey(196 if r < 0.14 else 216 if r < 0.28 else 206)
+    for row in (3, 14, 24):
+        start, length = rng.randrange(SIZE), rng.randrange(12, 20)
+        for i in range(length):
+            x, y = (start + i) % SIZE, row + (1 if i % 11 > 5 else 0)
+            px[y][x] = grey(224)
+            px[y + 1][x] = grey(184)
+    return px
+
+
+def stone(rng):
+    """Slabs of rock: the nearest of a few points, with a dark crack where two meet and a light upper edge."""
+    points = [(rng.randrange(SIZE), rng.randrange(SIZE), rng.choice((190, 200, 208, 216))) for _ in range(9)]
+
+    def near(x, y):
+        def far(p):
+            dx, dy = abs(p[0] - x) % SIZE, abs(p[1] - y) % SIZE
+            return min(dx, SIZE - dx) ** 2 + min(dy, SIZE - dy) ** 2
+        return min(points, key=far)
+
+    px = grid(grey(200))
+    for y in range(SIZE):
+        for x in range(SIZE):
+            here = near(x, y)
+            if near((x + 1) % SIZE, y) != here or near(x, (y + 1) % SIZE) != here:
+                px[y][x] = grey(158)
+            elif near(x, (y - 1) % SIZE) != here:
+                px[y][x] = grey(226)
+            else:
+                px[y][x] = grey(here[2] + (-8 if rng.random() < 0.15 else 0))
+    return px
+
+
+def snow(rng):
+    px = grid(grey(226))
+    for _ in range(26):  # soft hollows
+        x, y = rng.randrange(SIZE), rng.randrange(SIZE)
+        for i in range(rng.randrange(2, 5)):
+            px[y][(x + i) % SIZE] = grey(200)
+    for _ in range(10):
+        px[rng.randrange(SIZE)][rng.randrange(SIZE)] = grey(246)
+    return px
+
+
+def leaves(rng):
+    """Tufts one over another: a light top, a dark foot."""
+    px = grid(grey(182))
+    for _ in range(46):
+        x, y = rng.randrange(SIZE), rng.randrange(SIZE)
+        for dy, (width, tone) in enumerate(((2, 236), (4, 214), (4, 198), (2, 150))):
+            for i in range(width):
+                px[(y + dy) % SIZE][(x + i - width // 2) % SIZE] = grey(tone)
+    return px
+
+
 def fence(rng):
     """Wooden planks running across, for the posts and rails."""
     light, mid, dark, line = (hexcolor(h) for h in ("c99a62", "b3854f", "946a3c", "5c3f22"))
@@ -139,7 +204,8 @@ def firefly(_rng):
 
 def main():
     art = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else pathlib.Path(__file__).resolve().parents[1] / "game" / "art"
-    for folder, items in (("tiles", (("grass", grass, 1), ("dirt", dirt, 2), ("fence", fence, 3), ("roof", roof, 4))),
+    for folder, items in (("tiles", (("grass", grass, 1), ("dirt", dirt, 2), ("fence", fence, 3), ("roof", roof, 4),
+                                     ("sand", sand, 7), ("stone", stone, 8), ("snow", snow, 9), ("leaves", leaves, 10))),
                           ("particles", (("leaf", leaf, 5), ("firefly", firefly, 6)))):
         out = art / folder
         out.mkdir(parents=True, exist_ok=True)

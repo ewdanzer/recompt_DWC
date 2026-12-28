@@ -11,6 +11,13 @@ const CLEAR_RADIUS := 4.0
 const MARGIN := 1.5  ## no piece on the field's edge
 const PIECES := 46
 
+const GRASS := preload("res://art/tiles/grass.png")
+const SAND := preload("res://art/tiles/sand.png")
+const STONE := preload("res://art/tiles/stone.png")
+const LEAVES := preload("res://art/tiles/leaves.png")
+## theme -> the ground's tile (remake/tools/make_tiles.py), in the theme's colour: the grass 1 m wide, as the farm's, the others 2
+const TILES := {"meadow": GRASS, "forest": GRASS, "swamp": GRASS, "coast": SAND, "rock": STONE, "mine": STONE,
+		"snow": preload("res://art/tiles/snow.png"), "heat": SAND}
 const GROWS := ["meadow", "forest", "swamp"]  ## the themes whose green follows the seasons
 
 ## terrain -> theme
@@ -33,7 +40,7 @@ const THEMES := {
 		"pieces": [["rock", 4, Color(0.6, 0.42, 0.3)], ["pillar", 3, Color(0.55, 0.38, 0.28)], ["bush", 1, Color(0.45, 0.5, 0.3)]]},
 	"mine": {"ground": Color(0.34, 0.32, 0.32), "sky": Color(0.36, 0.38, 0.44),
 		"pieces": [["pillar", 4, Color(0.45, 0.45, 0.5)], ["rock", 3, Color(0.36, 0.34, 0.33)], ["crystal", 2, Color(0.55, 0.75, 0.95)]]},
-	"snow": {"ground": Color(0.9, 0.93, 0.97), "sky": Color(0.7, 0.8, 0.92),
+	"snow": {"ground": Color(0.74, 0.8, 0.88), "sky": Color(0.7, 0.8, 0.92),
 		"pieces": [["crystal", 3, Color(0.7, 0.85, 1.0)], ["rock", 2, Color(0.8, 0.84, 0.9)], ["tree", 2, Color(0.25, 0.4, 0.35)]]},
 	"heat": {"ground": Color(0.78, 0.56, 0.32), "sky": Color(0.9, 0.7, 0.5),
 		"pieces": [["rock", 4, Color(0.5, 0.3, 0.22)], ["pillar", 3, Color(0.72, 0.6, 0.45)], ["pool", 1, Color(0.95, 0.4, 0.12)]]},
@@ -55,7 +62,6 @@ static func build(terrain: String, seed: int, night: bool, weather := Weather.CL
 	var season: int = here["season"]
 	var kind: String = here["kind"]
 	var lies: int = here["lies"]
-	var ground_color := Weather.under_snow(Weather.green(look["ground"], season), lies)
 	var field := Node3D.new()
 	field.name = "Field"
 	field.set_meta("theme", theme)
@@ -67,7 +73,12 @@ static func build(terrain: String, seed: int, night: bool, weather := Weather.CL
 	var plane := PlaneMesh.new()
 	plane.size = SIZE + Vector2(16, 16)  # beyond the edge, so the camera never sees the void
 	ground.mesh = plane
-	ground.material_override = _material(ground_color)
+	var grain := StandardMaterial3D.new()
+	grain.albedo_texture = Weather.tinted(TILES[theme], (look["ground"] as Color).lightened(0.08))
+	grain.uv1_scale = Vector3.ONE if TILES[theme] == GRASS else Vector3(0.5, 0.5, 1)
+	Weather.dress(grain, here)
+	ground.material_override = lay(grain, plane.size)
+	(ground.material_override as StandardMaterial3D).albedo_color = Color(0.92, 0.92, 0.92)
 	field.add_child(ground)
 	var edge := MeshInstance3D.new()  # the field itself, a shade lighter than what lies beyond
 	edge.name = "Area"
@@ -75,7 +86,8 @@ static func build(terrain: String, seed: int, night: bool, weather := Weather.CL
 	area.size = SIZE
 	edge.mesh = area
 	edge.position.y = 0.004
-	edge.material_override = _material(ground_color.lightened(0.08))
+	edge.material_override = lay(grain, SIZE)
+	edge.set_meta("grain", grain)
 	field.add_child(edge)
 
 	var pieces := Node3D.new()
@@ -145,9 +157,26 @@ static func environment(theme: String, night: bool, falls := "") -> Environment:
 	return env
 
 
-static func _material(color: Color) -> StandardMaterial3D:
+## `grain` (a tile and how much of it is in a metre) on a flat plane of `size`, laid from its middle.
+static func lay(grain: StandardMaterial3D, size: Vector2) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = grain.albedo_texture
+	m.uv1_scale = grain.uv1_scale * Vector3(size.x, size.y, 1)
+	m.uv1_offset = Vector3(-m.uv1_scale.x / 2.0, -m.uv1_scale.y / 2.0, 0)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS_ANISOTROPIC
+	m.roughness = 0.95
+	return m
+
+
+static func _material(color: Color, tile: Texture2D = null) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
+	if tile != null:
+		var mean := Weather.mean(tile)
+		m.albedo_color = Color(color.r / mean.r, color.g / mean.g, color.b / mean.b)
+		m.albedo_texture = tile
+		m.uv1_triplanar = true
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
 	m.roughness = 0.9
 	return m
 
@@ -155,6 +184,7 @@ static func _material(color: Color) -> StandardMaterial3D:
 static func _piece(kind: String, color: Color, scale: float) -> Node3D:
 	var piece := Node3D.new()
 	piece.name = kind.capitalize()
+	piece.set_meta("kind", kind)
 	match kind:
 		"tree":
 			var trunk := CylinderMesh.new()
@@ -165,20 +195,20 @@ static func _piece(kind: String, color: Color, scale: float) -> Node3D:
 			var crown := SphereMesh.new()
 			crown.radius = 0.9 * scale
 			crown.height = 1.6 * scale
-			_add(piece, crown, color, Vector3(0, trunk.height + crown.height * 0.35, 0))
+			_add(piece, crown, color, Vector3(0, trunk.height + crown.height * 0.35, 0), LEAVES)
 		"bush":
 			var ball := SphereMesh.new()
 			ball.radius = 0.5 * scale
 			ball.height = 0.8 * scale
-			_add(piece, ball, color, Vector3(0, ball.height * 0.4, 0))
+			_add(piece, ball, color, Vector3(0, ball.height * 0.4, 0), LEAVES)
 		"rock":
 			var box := BoxMesh.new()
 			box.size = Vector3(1.0, 0.6, 0.8) * scale
-			_add(piece, box, color, Vector3(0, box.size.y / 2.0, 0))
+			_add(piece, box, color, Vector3(0, box.size.y / 2.0, 0), STONE)
 		"pillar":
 			var tall := BoxMesh.new()
 			tall.size = Vector3(0.6, 2.2, 0.6) * scale
-			_add(piece, tall, color, Vector3(0, tall.size.y / 2.0, 0))
+			_add(piece, tall, color, Vector3(0, tall.size.y / 2.0, 0), STONE)
 		"crystal":
 			var cone := CylinderMesh.new()
 			cone.top_radius = 0.0
@@ -194,9 +224,9 @@ static func _piece(kind: String, color: Color, scale: float) -> Node3D:
 	return piece
 
 
-static func _add(piece: Node3D, mesh: Mesh, color: Color, at: Vector3) -> void:
+static func _add(piece: Node3D, mesh: Mesh, color: Color, at: Vector3, tile: Texture2D = null) -> void:
 	var node := MeshInstance3D.new()
 	node.mesh = mesh
-	node.material_override = _material(color)
+	node.material_override = _material(color, tile)
 	node.position = at
 	piece.add_child(node)

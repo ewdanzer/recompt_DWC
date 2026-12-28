@@ -318,5 +318,7 @@ func test_the_field_in_season() -> bool:
 	return ok
 
 
+## The colour one sees on the ground, on the average.
 static func _ground(field: Node3D) -> Color:
-	return ((field.get_node("Ground") as MeshInstance3D).material_override as StandardMaterial3D).albedo_color
+	var material: StandardMaterial3D = (field.get_node("Ground") as MeshInstance3D).material_override
+	return Weather.mean(material.albedo_texture) * material.albedo_color

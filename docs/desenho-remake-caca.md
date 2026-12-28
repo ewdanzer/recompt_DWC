@@ -333,3 +333,9 @@ o relógio, o pouco tempo antes das 22:00, a fazenda durante a caça e as espéc
 O original não mostra o domador: na ROM só há a mão e a caneta do tutorial. No remake ele era uma cápsula vermelha; agora é um desenho
 próprio (`remake/tools/make_tamer.py`, que grava `remake/game/art/tamer/tamer.png`): visto de frente, de lado e de costas, parado e em
 dois passos, na mesma escala dos Digimon. Vira para onde anda, dá um passo a cada 0,9 m e fica parado ao escanear (`tamer_sprite.gd`).
+
+## O chão e as peças
+
+O campo era de cor lisa. Agora cada tema tem um ladrilho em pixel art na sua cor: grama (a da fazenda), areia, pedra e neve, desenhados por
+`remake/tools/make_tiles.py` em tons de cinza e coloridos por `FieldBuilder`. As copas têm folhas, e as rochas e pilares, pedra. A arena da
+luta da caça continua o mesmo chão, um tom mais escura. O cristal e o lago seguem lisos.
