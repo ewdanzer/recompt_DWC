@@ -17,6 +17,7 @@ inline std::string letters_layer() {
         if (buy) attachment = R"({"kind": "buy", "value": 0})";
         if (found && n < 190) attachment = R"({"kind": "money", "value": )" + std::to_string(10 * (n - 184)) + "}";
         if (found && n >= 190) attachment = R"({"kind": "item", "value": 1})";
+        if (n >= 109 && n <= 116) attachment = R"({"kind": "digimon", "value": 0})";
         if (battle) {
             const std::string fight = std::to_string(n < 173 ? 101 + (n - 123) : 151);
             attachment = R"({"kind": "battle", "value": )" + fight + R"(, "challenge": "challenge_)" + fight + "\"}";

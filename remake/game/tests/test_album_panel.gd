@@ -99,7 +99,7 @@ func test_where_it_lives() -> bool:
 	for e: Dictionary in core.album():
 		if e["seen"]:
 			seen = seen or not (e["lives"] as Array).is_empty()
-			ok = _check(album._about(e).ends_with("\n" + AlbumPanel.lives_text(e["lives"])), e) and ok
+			ok = _check(album._about(e).ends_with("\n" + AlbumPanel.lives_text(e["lives"]) + AlbumPanel.gift_text(e["gift"])), e) and ok
 	ok = _check(seen, "one lives somewhere") and ok
 	album.get_parent().free()
 	core.free()
@@ -107,6 +107,11 @@ func test_where_it_lives() -> bool:
 
 
 ## A seen one opens its paths on the guide, and Back returns from them; one not seen stays shut.
+func test_who_comes_by_letter() -> bool:
+	return _check(AlbumPanel.gift_text([]) == "" and AlbumPanel.gift_text(["PANDAMON", "MONZAEMON", "KOROMON"])
+		== "\nPresente de quem vence Pandamon, Monzaemon e Koromon numa luta com amigo", AlbumPanel.gift_text(["A", "B", "C"]))
+
+
 func test_choosing() -> bool:
 	var core := Layers.core_as(Files._fresh("album_choose"), "koromon", 2)
 	var guide := await _guide(core)

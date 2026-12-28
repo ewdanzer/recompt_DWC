@@ -39,6 +39,10 @@ const BattleData& battle() {
     }();
     return d;
 }
+GrowthData growth(int capacity = 64) {
+    std::string error;
+    return GrowthData::load(kGrowthEvolutions, kGrowthFacilities, growth_rules(25, 7, capacity), table(), error).value();
+}
 const MailData& mail() {
     static const MailData d = [] {
         std::string error;
@@ -362,6 +366,57 @@ void test_president() {
     CHECK(came > 0);
 }
 
+// The famous teams (docs/desenho-remake-cartas.md, "Presente por vencer um time famoso"), over invented ones.
+void test_gifts() {
+    std::string error;
+    const std::string rules = R"({"format": 1, "left_out": [], "gifts": [
+        {"record": 109, "team": ["koromon", "numemon", "monzaemon"], "digimon": "tokomon"},
+        {"record": 110, "team": ["numemon", "numemon", "koromon"], "digimon": "andromon"}]})";
+    const auto data = MailData::load(letters_layer(), rules, error);
+    CHECK(data);
+    if (!data) return;
+    const GrowthData g = growth();
+    CHECK(data->gift_for({"monzaemon", "koromon", "numemon"})->record == 109);  // whatever the order
+    CHECK(data->gift_for({"numemon", "koromon", "numemon"})->digimon == "andromon");
+    CHECK(!data->gift_for({"koromon", "koromon", "numemon"}) && !data->gift_for({"koromon", "numemon"}));
+    Farm f = farm(1, 485);
+    std::vector<Event> events;
+    CHECK(!send_gift(f, *data, {"numemon", "numemon", "numemon"}, events) && events.empty());
+    CHECK(send_gift(f, *data, {"monzaemon", "koromon", "numemon"}, events));
+    CHECK(records(f) == std::vector<uint32_t>{109} && f.mail.letters[0].species == "tokomon");
+    CHECK(events.size() == 1 && events[0].kind == EventKind::Letter && due(f, *data) == 0);
+    CHECK(!send_gift(f, *data, {"monzaemon", "koromon", "numemon"}, events));  // one at a time
+    // it stays in the box until it is answered, and across the save
+    read_letter(f, *data, 0);
+    Farm later = f;
+    play(later, 600, nullptr, *data, battle());
+    CHECK(std::count_if(later.mail.letters.begin(), later.mail.letters.end(),
+                        [](const Letter& l) { return l.record == 109; }) == 1);
+    // no room: refused, and the letter waits
+    CHECK(accept_letter(f, *data, 0) == LetterRefusal::NoData);  // without the growth data nothing can be made
+    const Farm full = f;
+    const GrowthData small = growth(1);
+    CHECK(accept_letter(f, *data, 0, &small) == LetterRefusal::NoRoom && f == full);
+    CHECK(accept_letter(f, *data, 0, &g) == LetterRefusal::None && f.digimon.size() == 3 && f.mail.letters.empty());
+    const Digimon& d = f.digimon[2];
+    CHECK(d.species == "tokomon" && d.hp == d.max_hp && d.max_hp > 0 && d.satiety == d.care.max_satiety && f.money == full.money);
+    CHECK(std::find(f.guide.seen.begin(), f.guide.seen.end(), "tokomon") != f.guide.seen.end());
+    // it lives on the farm: no other comes (ov019:0x02115B38)
+    CHECK(!send_gift(f, *data, {"monzaemon", "koromon", "numemon"}, events) && f.mail.letters.empty());
+    // the box is full: lost, as any fifth letter; the team can be beaten again
+    f.mail.letters = {Letter{3, 300}, Letter{4, 300}, Letter{5, 300}, Letter{6, 300}};
+    CHECK(!send_gift(f, *data, {"numemon", "numemon", "koromon"}, events) && f.mail.letters.size() == 4);
+    // the game's own list: the eight of the original, each with its letter
+    CHECK(mail().gifts().size() == 8 && mail().gift_for({"warumonzaemon", "monzaemon", "pandamon"})->digimon == "yukiagumon");
+    std::set<uint32_t> kept;
+    for (const Gift& one : mail().gifts()) kept.insert(one.record);
+    CHECK(*kept.begin() == 109 && *kept.rbegin() == 116 && kept.size() == 8);
+    // a rule for a letter that is no gift
+    CHECK(!MailData::load(letters_layer(), R"({"format": 1, "left_out": [], "gifts": [
+        {"record": 3, "team": ["koromon", "numemon", "monzaemon"], "digimon": "tokomon"}]})", error));
+    CHECK(error.find("gifts[0].record") != std::string::npos);
+}
+
 // Let go (docs/desenho-remake-fazenda.md, "Despedir-se"): whoever it is, but never the last one.
 void test_let_go() {
     Farm f = farm(1, 485);
@@ -453,6 +508,7 @@ int main() {
     test_offer_after_a_title();
     test_challenges();
     test_president();
+    test_gifts();
     test_let_go();
     test_answers();
     test_save();

@@ -1090,13 +1090,20 @@ godot::Dictionary FarmCore::read_team_code(const godot::String& code) {
     godot::Dictionary out;
     godot::Array rivals;
     out["rivals"] = rivals;
+    out["gift"] = godot::String();
     if (!battle_data_ || !battle_data_->loaded()) {
         out["refusal"] = "no_data";
         return out;
     }
     const core::ReadTeam read = core::read_team_code(utf8(code), *battle_data_);
     out["refusal"] = code_refusal_name(read.refusal);
-    for (const core::Combatant& c : read.team) rivals.push_back(rival_row(c.species));
+    std::vector<std::string> team;
+    for (const core::Combatant& c : read.team) {
+        rivals.push_back(rival_row(c.species));
+        team.push_back(c.species);
+    }
+    const core::Gift* gift = mail_data_ ? mail_data_->gift_for(team) : nullptr;
+    out["gift"] = gift && !core::owns(farm_, gift->digimon) ? species_label(gift->digimon) : godot::String();
     return out;
 }
 
@@ -1156,7 +1163,14 @@ godot::Dictionary FarmCore::finish_practice(BattleCore* battle, godot::Dictionar
     const bool with_friend = battle->offer() == core::kFriendOffer;
     core::CommandResult r = (with_friend ? core::finish_friend : core::finish_practice)(
         farm_, *battle_data_, *growth_, battle->battle_setup(), result, &after_rewards);
-    if (r.refusal == core::Refusal::None) mail_home(r.events);
+    if (r.refusal == core::Refusal::None) {
+        if (with_friend && result.player_won && mail_data_) {  // before the letters of coming home, or the box could be full
+            std::vector<std::string> beaten;
+            for (const core::Combatant& c : battle->battle_setup().sides[1]) beaten.push_back(c.species);
+            core::send_gift(farm_, *mail_data_, beaten, r.events);
+        }
+        mail_home(r.events);
+    }
     battle_token_ = 0;
     paused_ = false;
     out["refusal"] = refusal_name(r.refusal);
@@ -1962,6 +1976,11 @@ void FarmCore::mail_home(std::vector<core::Event>& events) {
     if (mail_data_) core::back_home(farm_, *mail_data_, battle_or_none(), events);
 }
 
+godot::String FarmCore::species_label(const std::string& id) const {
+    const core::Species* s = table_ ? table_->find(table_->resolve(id)) : nullptr;
+    return s ? str(s->name) : str(id);
+}
+
 godot::Array FarmCore::mail() {
     godot::Array out;
     if (!mail_data_ || !started_) return out;
@@ -1984,6 +2003,9 @@ godot::Array FarmCore::mail() {
             case core::Attached::Buy:
                 kind = "buy";
                 amount = l.price;
+                break;
+            case core::Attached::Gift:
+                kind = "gift";
                 break;
             case core::Attached::Battle:
                 kind = "battle";
@@ -2027,12 +2049,15 @@ godot::String FarmCore::accept_letter(int index) {
     if (busy()) return "busy";
     const size_t had = farm_.digimon.size();
     const int sold = index >= 0 && size_t(index) < farm_.mail.letters.size() ? farm_.mail.letters[size_t(index)].digimon : -1;
-    switch (index < 0 ? core::LetterRefusal::NoSuchLetter : core::accept_letter(farm_, *mail_data_, size_t(index))) {
+    switch (index < 0 ? core::LetterRefusal::NoSuchLetter : core::accept_letter(farm_, *mail_data_, size_t(index),
+                                                                                              growth_ ? &*growth_ : nullptr)) {
         case core::LetterRefusal::None: break;
         case core::LetterRefusal::NoSuchLetter: return "no_such_letter";
         case core::LetterRefusal::Nothing: return "nothing";
         case core::LetterRefusal::LastDigimon: return "last_digimon";
         case core::LetterRefusal::Battle: return "battle";
+        case core::LetterRefusal::NoRoom: return "no_room";
+        case core::LetterRefusal::NoData: return "no_data";
     }
     if (farm_.digimon.size() < had) gone_from_battle(sold);
     save();
@@ -2488,6 +2513,12 @@ godot::Array FarmCore::album() const {
                     lives.push_back(at);
                 }
             one["lives"] = lives;
+            godot::Array gift;
+            if (mail_data_)
+                for (const core::Gift& g : mail_data_->gifts())
+                    if (g.digimon == e.species->id)
+                        for (const std::string& id : g.team) gift.push_back(species_label(id));
+            one["gift"] = gift;
         }
         out.push_back(one);
     }

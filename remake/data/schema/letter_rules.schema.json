@@ -6,8 +6,23 @@
   "type": "object",
   "required": ["format", "left_out"],
   "additionalProperties": false,
+  "$defs": {"id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"}},
   "properties": {
     "format": {"const": 1},
-    "left_out": {"type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 999}}
+    "left_out": {"type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 999}},
+    "gifts": {
+      "description": "The famous teams, the letter beating one in a friend's battle brings, and the Digimon in it (docs/desenho-remake-cartas.md, Presente por vencer um time famoso).",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["record", "team", "digimon"],
+        "additionalProperties": false,
+        "properties": {
+          "record": {"type": "integer", "minimum": 0, "maximum": 999},
+          "team": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"$ref": "#/$defs/id"}},
+          "digimon": {"$ref": "#/$defs/id"}
+        }
+      }
+    }
   }
 }

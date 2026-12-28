@@ -882,4 +882,6 @@ O foco começa no botão Fechar.
    - a última luta vai no save, para rever depois de fechar o jogo (feito: docs/desenho-remake-ordens.md, "Rever depois de fechar");
    - voltar no tempo dentro do rever (feito: docs/desenho-remake-ordens.md, "Voltar no tempo");
    - despedir-se de um Digimon pela ficha, para abrir lugar na fazenda (feito: docs/desenho-remake-fazenda.md, "Despedir-se");
+   - vencer um time famoso numa luta com amigo traz um Digimon por carta, como nas senhas do original (feito:
+     docs/desenho-remake-cartas.md);
    - Windows, e a web se o M0 aprovar.

@@ -237,7 +237,7 @@ public:
     // data. improve_routine buys the next level: "", "no_data", "busy", "no_such_machine", or the refusal.
     godot::Array routine() const;
     // The Database (core/guide.hpp, album), each {species, name, sprite_base, stage, seen, attribute: "" when the layer
-    // lacks it, families, paths, taken}; of a species not seen, only the id, the stage and "seen".
+    // lacks it, families, paths, taken, lives, gift: the names of the famous team whose letter brings it}; of a species not seen, only the id, the stage and "seen".
     godot::Array album() const;
     // The Database's next prize: {seen: how many it asks for, money, ready}; {} when all were taken. Taking it: the bits
     // it gave, 0 when it is not ready or there is no farm.
@@ -319,6 +319,7 @@ private:
     std::vector<std::string> species_now() const;
     godot::Dictionary offer_row(const core::Offer&);  // offers()'s
     void mail_home(std::vector<core::Event>&);        // core::back_home, with the letters' data
+    godot::String species_label(const std::string& id) const;  // its name in the layer, or the id
     const core::BattleData& battle_or_none() const;
     godot::Dictionary rival_row(const std::string& species);
     // Starts a battle that costs and pays nothing (busy, the farm paused), under `offer`.

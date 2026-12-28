@@ -5,6 +5,7 @@ extends RefCounted
 const Hunt := preload("res://tests/hunt_layers.gd")
 const TIP := {"record": 3, "minutes": 300, "read": false}
 const GIFT := {"record": 185, "minutes": 200, "read": false, "species": "koromon"}
+const DIGIMON := {"record": 109, "minutes": 0, "read": false, "species": "tokomon"}
 const OFFER := {"record": 94, "minutes": 100, "read": false, "digimon": 1, "price": 900}
 const CHALLENGE := {"record": 123, "minutes": 60, "read": false, "challenge": "challenge_101", "field": 1}
 const PRESIDENT := {"record": 173, "minutes": 0, "read": false, "challenge": "challenge_151", "field": 0}
@@ -20,6 +21,10 @@ static func letters_layer() -> String:
 			one["sender"] = 5
 			one["text"] = "Letter %d: [5] for [4]" % n
 			one["attachment"] = {"kind": "buy", "value": 0}
+		elif n >= 109 and n <= 116:
+			one["forced"] = true
+			one["minutes"] = 0
+			one["attachment"] = {"kind": "digimon", "value": 0}
 		elif n >= 123 and n <= 174:
 			var fight := 151 if n >= 173 else n - 22
 			one["sender"] = 1 if n >= 173 else 5 + (n - 123) / 10

@@ -825,3 +825,9 @@ FAREWELL_TEXT,"%s leaves the farm for good, and you get nothing for it. This can
 FAREWELL_STAY,Stay together,Continuar juntos
 FAREWELL_BUSY,Not now,Agora não
 NOTICE_FAREWELL,%s left the farm,%s deixou a fazenda
+MAIL_BRINGS_GIFT,With the letter: %s,Vem com a carta: %s
+MAIL_JOINED,%s now lives on the farm,%s agora mora na fazenda
+MAIL_NO_ROOM,%s does not fit on the farm: make room and come back to this letter,%s não cabe na fazenda: abra lugar e volte a esta carta
+ALBUM_GIFT,"A gift to who beats %s, %s and %s in a friend's battle","Presente de quem vence %s, %s e %s numa luta com amigo"
+CODE_FAMOUS,A famous team! Beat it and %s comes by letter.,Um time famoso! Vença e %s chega por carta.
+LETTER_113,"Here, take this! It just came out of the DigiEgg of a legendary Digimon, said to be the ancestor of all Dramon. Be careful with its power!","Tome, é seu! Acabou de sair do Digitama de um Digimon lendário, que dizem ser o ancestral de todos os Dramon. Cuidado com o poder dele!"

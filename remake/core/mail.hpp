@@ -22,7 +22,7 @@ inline constexpr size_t kMailBox = 4;  // arm9:0x0208B73C: a fifth letter is los
 inline constexpr uint32_t kPresidentLetter = 173, kRematchLetter = 174;
 inline constexpr uint32_t kStressedAt = 90;  // ov018:0x0212DB38 (+0x404)
 
-enum class Attached : uint8_t { None, Money, Buy, Battle, Other };  // Other: what the remake has no use for
+enum class Attached : uint8_t { None, Money, Buy, Battle, Gift, Other };  // Other: what the remake has no use for
 
 struct LetterDef {
     uint32_t record = 0, sender = 0, minutes = 0;
@@ -33,6 +33,13 @@ struct LetterDef {
     std::string challenge;  // Battle
 };
 
+// A famous team and what beating it brings (docs/desenho-remake-cartas.md, "Presente por vencer um time famoso").
+struct Gift {
+    uint32_t record = 0;               // the letter
+    std::array<std::string, 3> team;   // the species, sorted
+    std::string digimon;               // the species given
+};
+
 class MailData {
 public:
     // The base layer (letters.schema.json) and the records the remake leaves out (letter_rules.schema.json). nullopt
@@ -41,6 +48,8 @@ public:
     // The same with the compiled-in remake/data/remake/letters.json.
     static std::optional<MailData> load(std::string_view base, std::string& error);
 
+    const std::vector<Gift>& gifts() const { return gifts_; }
+    const Gift* gift_for(std::vector<std::string> team) const;  // whatever the order; nullptr: not a famous team
     const LetterDef* letter(uint32_t record) const;  // nullptr: not in the layer
     const std::string& sender(uint32_t sender) const;  // "" for 0 and past the last
     bool left_out(uint32_t record) const;            // unknown records too
@@ -51,6 +60,7 @@ private:
     std::map<uint32_t, LetterDef> letters_;
     std::vector<std::string> senders_;
     std::vector<uint32_t> left_out_;
+    std::vector<Gift> gifts_;
     std::map<std::string, uint32_t, std::less<>> prices_;
     std::array<uint32_t, 10> stages_{};
 };
@@ -63,15 +73,22 @@ std::vector<Event> play(Farm&, uint32_t minutes, const GrowthData*, const MailDa
 // the letters' (invented: docs/desenho-remake-cartas.md, "Regras do remake").
 void back_home(Farm&, const MailData&, const BattleData&, std::vector<Event>& events);
 
+bool owns(const Farm&, std::string_view species);  // one of it lives on the farm
+// A friend's battle was won against `beaten`: a famous team sends its Digimon by letter (ov019:0x02115C90). false, and
+// nothing changes: not one of them, its Digimon lives on the farm already, its letter waits, or the box is full.
+bool send_gift(Farm&, const MailData&, const std::vector<std::string>& beaten, std::vector<Event>& events);
+
 int due(const Farm&, const MailData&);  // the letter that opens by itself and has not yet; -1 without one
 // Marks it read; a first-time letter or the President's does not come again (arm9:0x0208CAA4).
 void read_letter(Farm&, const MailData&, size_t index);
 
-enum class LetterRefusal { None, NoSuchLetter, Nothing, LastDigimon, Battle };
+enum class LetterRefusal { None, NoSuchLetter, Nothing, LastDigimon, Battle, NoRoom, NoData };
 // Takes the money, or sells the Digimon (arm9:0x0208BA54), and the letter goes. Nothing: it carries nothing to accept.
 // LastDigimon: the farm's only one is not sold (invented). Battle: a challenge is accepted by fighting it (titles.hpp
 // challenge_offer); nothing changes here.
-LetterRefusal accept_letter(Farm&, const MailData&, size_t index);
+// A gift joins the farm as a caught one does; NoRoom: it does not fit, and the letter waits. NoData: no growth data, or
+// the species is not in it.
+LetterRefusal accept_letter(Farm&, const MailData&, size_t index, const GrowthData* = nullptr);
 bool drop_letter(Farm&, size_t index);  // refused or done with; false: no such letter
 // Takes a Digimon off the farm: its waste and the offers for it go, the indexes past it move down.
 void remove_digimon(Farm&, uint32_t digimon);

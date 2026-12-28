@@ -531,7 +531,10 @@ Lido no código (decompilação e desmontagem); nada aqui foi sondado no port.
   carregador de save a grava.
 - **A luta de uma carta** (`arm9:0x0208BB74`): tipo 2 (fama 1, sem título), uma rodada, prêmio do anexo. O campo é
   sorteado entre 7 dos 11 (não 6, 8, 9 e 10) e pode ser trocado; o da 151 é sempre o 6 (`ov010:0x0211A94C`).
-- Os registros 109 a 116 (Digimon de presente) só saem do tipo de luta 4. Dos 106 a 108 e 117 a 122 não achei quem mande.
+- Os registros 109 a 116 (Digimon de presente) só saem do tipo de luta 4 (por senha). `ov019:0x02115C90` [A], no fim: numa vitória
+  com o byte `estado + 0x1F4` em 0, compara os três rivais (`estado + 0x1AC`), na ordem, com oito times escritos no código e grava o
+  registro em `estado + 0x1020`. Antes, `ov019:0x02115B38` [A] recusa quando a espécie do presente já mora na fazenda ou não cabe na
+  capacidade do rank. A espécie é o `+0x10` do anexo; no 113 ele é 0 (ovo) e o `+0x14` diz quem nasce. Dos 106 a 108 e 117 a 122 não achei quem mande.
 
 ### Estado da fazenda para o remake
 

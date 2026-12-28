@@ -83,6 +83,7 @@ var _blue: Array[int] = []  ## the practice's teams, in farm order
 var _red: Array[int] = []
 var _practice_field := 0  ## the practice's field, from 0
 var _friend_code := ""  ## the friend's team on the page
+var _gift := ""  ## whom beating it brings by letter, when it is a famous team (FarmCore.read_team_code)
 ## The friends' teams pasted before; the tests put their own.
 var friends := FriendTeams.new()
 var _forgetting := -1  ## when the team on the page was asked to go (ticks); -1: not asked
@@ -366,20 +367,23 @@ func paste_code() -> void:
 	var refusal := String(read["refusal"])
 	if refusal.is_empty():
 		friends.keep(code)
-		_put_friend(code, read["rivals"])
+		_put_friend(code, read)
 	else:
 		_teams.text = tr(CODE_REFUSALS.get(refusal, "ENTRY_NO_DATA"))
 	_refresh_fight()
 	_fit_panel.call_deferred()
 
 
-func _put_friend(code: String, rivals: Array) -> void:
+## `read` is what FarmCore.read_team_code says of `code`.
+func _put_friend(code: String, read: Dictionary) -> void:
+	var rivals: Array = read["rivals"]
 	_friend_code = code
+	_gift = read["gift"]
 	_offer["rivals"] = rivals
 	if not code.is_empty() and not _asked.has(FriendTeams.plain(code)):
 		_ask_pictures(code, rivals)
 	_build_rivals()
-	_teams.text = tr("CODE_PASTED")
+	_teams.text = _friend_line()
 	_show_kept()
 
 
@@ -395,7 +399,7 @@ func next_kept() -> void:
 		return
 	_forgetting = -1
 	var code := kept[(kept.find(FriendTeams.plain(_friend_code)) + 1) % kept.size()]
-	_put_friend(code, _core.read_team_code(code)["rivals"])
+	_put_friend(code, _core.read_team_code(code))
 	_refresh_fight()
 	_fit_panel.call_deferred()
 	if _kept_team.has_focus():
@@ -421,11 +425,10 @@ func forget_kept() -> void:
 	var kept := _kept_codes()
 	if kept.is_empty():
 		_paste_code.grab_focus()
-		_put_friend("", [])
-		_teams.text = tr("CODE_ABOUT")
+		_put_friend("", {"rivals": [], "gift": ""})
 	else:
 		var code := kept[at % kept.size()]
-		_put_friend(code, _core.read_team_code(code)["rivals"])
+		_put_friend(code, _core.read_team_code(code))
 	_hint.text = tr("KEPT_FORGOTTEN")
 	_refresh_fight()
 	_fit_panel.call_deferred()
@@ -459,10 +462,17 @@ func _show_kept() -> void:
 	_paste_code.focus_neighbor_top = _paste_code.get_path_to(_kept_team if _kept_team.visible else _field_button)
 
 
+## What the page says of the friend's team: what it is for, that it is there, or that it is a famous one.
+func _friend_line() -> String:
+	if _friend_code.is_empty():
+		return tr("CODE_ABOUT")
+	return tr("CODE_PASTED") if _gift.is_empty() else tr("CODE_FAMOUS") % GrowthText.display_name(_gift)
+
+
 ## The code copied is not this team's any more.
 func _team_changed() -> void:
 	if _page == "friend":
-		_teams.text = tr("CODE_ABOUT") if _friend_code.is_empty() else tr("CODE_PASTED")
+		_teams.text = _friend_line()
 	_refresh_fight()
 
 
@@ -803,7 +813,8 @@ func _open_friend() -> void:
 	_show_kept()
 	_code_buttons.visible = true
 	_teams.visible = true
-	_teams.text = tr("CODE_ABOUT") if _friend_code.is_empty() else tr("CODE_PASTED")
+	_gift = read["gift"]
+	_teams.text = _friend_line()
 	_refresh_friend()
 
 

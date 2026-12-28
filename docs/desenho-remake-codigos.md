@@ -18,6 +18,7 @@ remake troca um texto, sem servidor.
 - O rival entra com HP e TP cheios e sem a força da proteína.
 - As regras do fim são as da luta de treino (tipo 5), só para o seu time: a luta e a vitória contam, com o cansaço e o
   ferimento em casa. Sem inscrição, prêmio, fama, título ou rank. Assim, um código inventado não rende dinheiro.
+  A exceção são os times famosos (docs/desenho-remake-cartas.md, "Presente por vencer um time famoso").
 - Quem entra: as recusas da luta livre (estágio 2 ou mais, saudável, acordado).
 - O time colado fica guardado (abaixo, "Times guardados"). O save não muda.
 - Rever e Revanche funcionam. A revanche leva o mesmo time do amigo.

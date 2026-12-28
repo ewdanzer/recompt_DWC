@@ -40,6 +40,8 @@ func test_the_core_there_and_back() -> bool:
 	var ok: bool = o.get("friend", false) and o["refusal"] == "" and o["team"] == PackedInt32Array([0]) and o["fields"] == 3
 	var code := core.team_code([0, 1], ["special"])
 	var read := core.read_team_code(code)
+	if read.get("gift") != "":
+		return false  # no famous team
 	ok = ok and code.begins_with("DWC1-") and read["refusal"] == "" and read["rivals"].size() == 2
 	ok = ok and read["rivals"][0]["species"] == "koromon" and core.team_code([], []) == "" and core.team_code([9], []) == ""
 	ok = ok and core.read_team_code("hello")["refusal"] == "not_a_code" and core.read_team_code("")["refusal"] == "empty"

@@ -84,7 +84,7 @@ func open(core: FarmCore, species := "") -> void:
 	for id: String in _pictures.keys():
 		if _pictures[id] == null:  # it may have been extracted since
 			_pictures.erase(id)
-	_detail.custom_minimum_size.y = 3 * _detail.get_line_height() + 2 * _detail.get_theme_constant("line_spacing")  # or the panel would move as the text wraps
+	_detail.custom_minimum_size.y = 4 * _detail.get_line_height() + 3 * _detail.get_theme_constant("line_spacing")  # or the panel would move as the text wraps
 	_back.text = tr("BACK")
 	var seen := _list.filter(func(e: Dictionary) -> bool: return e["seen"]).size()
 	_title.text = tr("ALBUM_TITLE") % [seen, _list.size()]
@@ -310,7 +310,14 @@ func _about(e: Dictionary) -> String:
 	if not families.is_empty():
 		parts.append(tr("INFO_FAMILY") % ", ".join(families))
 	parts.append(tr("ALBUM_PATHS") % [int(e["taken"]), int(e["paths"])] if int(e["paths"]) > 0 else tr("ALBUM_NO_PATHS"))
-	return " · ".join(parts) + "\n" + lives_text(e["lives"])
+	return " · ".join(parts) + "\n" + lives_text(e["lives"]) + gift_text(e["gift"])
+
+
+## The famous team whose letter brings it (docs/desenho-remake-cartas.md), on a line of its own; "" when there is none.
+static func gift_text(team: Array) -> String:
+	if team.is_empty():
+		return ""
+	return "\n" + TranslationServer.translate("ALBUM_GIFT") % team.map(func(n: String) -> String: return GrowthText.display_name(n))
 
 
 ## "Vive em: Meadow (dia; primavera), Hills". The time and the seasons are told only when it is not there in all of them.

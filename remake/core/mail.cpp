@@ -6,7 +6,9 @@
 #include "calendar.hpp"
 #include "data_files.hpp"
 #include "events.hpp"
+#include "evolution.hpp"
 #include "health.hpp"
+#include "hunt.hpp"
 #include "json.hpp"
 #include "rng.hpp"
 #include "schema.hpp"
@@ -277,6 +279,8 @@ std::optional<MailData> MailData::load(std::string_view base, std::string_view r
             } else if (kind == "battle" && challenge) {
                 d.attached = Attached::Battle;
                 d.challenge = challenge->as_string();
+            } else if (kind == "digimon") {
+                d.attached = Attached::Gift;
             } else {
                 d.attached = Attached::Other;
             }
@@ -292,6 +296,19 @@ std::optional<MailData> MailData::load(std::string_view base, std::string_view r
     const auto& stages = layer->find("challenge_stages")->items();
     for (size_t r = 0; r < out.stages_.size(); r++) out.stages_[r] = uint32_t(stages[r].as_int());
     for (const json::Value& r : remake->find("left_out")->items()) out.left_out_.push_back(uint32_t(r.as_int()));
+    if (const json::Value* gifts = remake->find("gifts"))
+        for (size_t i = 0; i < gifts->items().size(); i++) {
+            const json::Value& e = gifts->items()[i];
+            Gift g{uint32_t(e.find("record")->as_int()), {}, e.find("digimon")->as_string()};
+            for (size_t k = 0; k < g.team.size(); k++) g.team[k] = e.find("team")->items()[k].as_string();
+            std::sort(g.team.begin(), g.team.end());
+            const LetterDef* def = out.letter(g.record);
+            if (def && def->attached != Attached::Gift) {
+                error = "remake letters: gifts[" + std::to_string(i) + "].record: " + std::to_string(g.record) + " brings no Digimon";
+                return std::nullopt;
+            }
+            out.gifts_.push_back(std::move(g));
+        }
     return out;
 }
 
@@ -299,6 +316,13 @@ std::optional<MailData> MailData::load(std::string_view base, std::string& error
     return load(base, data_file("remake/letters.json"), error);
 }
 
+const Gift* MailData::gift_for(std::vector<std::string> team) const {
+    std::sort(team.begin(), team.end());
+    const auto it = std::find_if(gifts_.begin(), gifts_.end(), [&](const Gift& g) {
+        return std::equal(team.begin(), team.end(), g.team.begin(), g.team.end());
+    });
+    return it != gifts_.end() ? &*it : nullptr;
+}
 const LetterDef* MailData::letter(uint32_t record) const {
     const auto it = letters_.find(record);
     return it != letters_.end() ? &it->second : nullptr;
@@ -346,6 +370,20 @@ void back_home(Farm& f, const MailData& data, const BattleData& battle, std::vec
     post.first_times(happened);
 }
 
+bool owns(const Farm& f, std::string_view species) {
+    return std::any_of(f.digimon.begin(), f.digimon.end(), [&](const Digimon& d) { return d.species == species; });
+}
+
+bool send_gift(Farm& f, const MailData& data, const std::vector<std::string>& beaten, std::vector<Event>& events) {
+    const Gift* gift = data.gift_for(beaten);
+    // ov019:0x02115B38: not one that lives here already
+    if (!gift || in_box(f, gift->record) || owns(f, gift->digimon)) return false;
+    Letter l{gift->record};
+    l.species = gift->digimon;
+    static const BattleData none;
+    return Post{f, data, none, events}.send(std::move(l));
+}
+
 int due(const Farm& f, const MailData& data) {
     for (size_t i = 0; i < f.mail.letters.size(); i++) {
         const LetterDef* def = data.letter(f.mail.letters[i].record);
@@ -362,12 +400,23 @@ void read_letter(Farm& f, const MailData&, size_t index) {
     if (once && !was_told(f, l.record)) f.mail.told.push_back(l.record);
 }
 
-LetterRefusal accept_letter(Farm& f, const MailData& data, size_t index) {
+LetterRefusal accept_letter(Farm& f, const MailData& data, size_t index, const GrowthData* growth) {
     if (index >= f.mail.letters.size()) return LetterRefusal::NoSuchLetter;
     const Letter l = f.mail.letters[index];
     const LetterDef* def = data.letter(l.record);
     const Attached attached = def ? def->attached : Attached::None;
     if (attached == Attached::Battle) return LetterRefusal::Battle;
+    if (attached == Attached::Gift) {
+        if (l.species.empty()) return LetterRefusal::Nothing;
+        const Species* s = growth ? growth->species().find(l.species) : nullptr;
+        if (!s) return LetterRefusal::NoData;
+        if (capacity_taken(f, *growth) + s->size > capacity_of(f, *growth)) return LetterRefusal::NoRoom;
+        Rng rng{f.rng};
+        f.digimon.push_back(arrival(wild_record(*s, *growth, rng), *s));
+        f.guide.see(s->id);
+        drop_letter(f, index);
+        return LetterRefusal::None;
+    }
     if (attached == Attached::Buy) {
         if (l.digimon < 0 || size_t(l.digimon) >= f.digimon.size()) return LetterRefusal::Nothing;
         if (f.digimon.size() < 2) return LetterRefusal::LastDigimon;

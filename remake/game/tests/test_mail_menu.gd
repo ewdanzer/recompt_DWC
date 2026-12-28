@@ -112,6 +112,34 @@ func test_selling() -> bool:
 	return ok
 
 
+## A famous team's Digimon (docs/desenho-remake-cartas.md, "Presente por vencer um time famoso").
+func test_a_digimon_by_letter() -> bool:
+	var core := _core("gift", 1, [Layers.DIGIMON])
+	var ok := _check(core.mail_due() == 0, "it opens by itself")
+	var menu := await _menu(core)
+	var s := menu.shown()
+	ok = _check(s["accept"] == "Receber" and s["refuse"] == "Recusar" and s["brings"] == "Vem com a carta: Tokomon" and
+		s["time"] == "Espera a sua resposta", s) and ok
+	menu.close()
+	ok = _check(core.mail().size() == 1, "closing does not throw it away") and ok
+	menu.open(core, 0)
+	menu.accept()
+	var farm: Array = core.snapshot()["digimon"]
+	ok = _check(farm.size() == 2 and farm[1]["species"] == "tokomon" and core.mail().is_empty() and
+		menu.shown()["message"] == "Tokomon agora mora na fazenda", [farm.size(), menu.shown()]) and ok
+	menu.free()
+	core.free()
+	# no room: the letter waits for some
+	var full := _core("gift_full", 12, [Layers.DIGIMON])
+	menu = await _menu(full)
+	menu.accept()
+	ok = _check(full.snapshot()["digimon"].size() == 12 and full.mail().size() == 1 and
+		menu.shown()["message"] == "Tokomon não cabe na fazenda: abra lugar e volte a esta carta", menu.shown()) and ok
+	menu.free()
+	full.free()
+	return ok
+
+
 func test_challenge_to_the_team() -> bool:
 	var core := _core("team", 2, [Layers.CHALLENGE])
 	var menu := await _menu(core)

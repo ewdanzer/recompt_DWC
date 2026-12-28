@@ -46,7 +46,8 @@ luta automática (…) Luta em 2× e 4×, pular e rever" (P1). O b1 entrega a lu
 - **O que o título destrava fora da luta:** itens novos na loja e portões de caça. O remake ainda não tem loja nem
   caça; o save guarda o título vencido, e quem fizer a loja e a caça lê dali.
 - **Bônus de times especiais:** o original dá algo a mais quando vence com certos trios de espécies
-  (`ov019:0x02115C90`, final). Fica anotado.
+  (`ov019:0x02115C90`, final). Fica anotado. (Lido depois: são times **adversários** por senha, e o que dão é um Digimon por carta;
+  feito em docs/desenho-remake-cartas.md, "Presente por vencer um time famoso".)
 - **O sorteio depois da vitória** que escreve `+0xD4` do estado (talvez um Digimon que se junta ao time). Não foi
   entendido.
 - **Som e música:** o remake ainda não toca som.

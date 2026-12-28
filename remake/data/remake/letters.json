@@ -1,5 +1,15 @@
 {
   "format": 1,
   "left_out": [7, 19, 29, 34, 40, 44, 45, 47, 50, 52, 54, 56, 59, 60, 62, 64, 65,
-    190, 191, 192, 193, 194, 195]
+    190, 191, 192, 193, 194, 195],
+  "gifts": [
+    {"record": 109, "team": ["pandamon", "monzaemon", "warumonzaemon"], "digimon": "yukiagumon"},
+    {"record": 110, "team": ["picklemon", "fantomon", "crescemon"], "digimon": "guilmon"},
+    {"record": 111, "team": ["holyangemon", "ladydevimon", "angewomon"], "digimon": "angemon"},
+    {"record": 112, "team": ["metalgreymon_va", "cyberdramon", "vdramon"], "digimon": "vdramon"},
+    {"record": 113, "team": ["brakedramon", "warglaymon", "metalseadramon"], "digimon": "petimon"},
+    {"record": 114, "team": ["slayerdramon", "wingdramon", "wingdramon"], "digimon": "wingdramon"},
+    {"record": 115, "team": ["miragegaogamon", "metalgarurumon_va", "metalgarurumon_vi"], "digimon": "machgaogamon"},
+    {"record": 116, "team": ["victorygreymon", "zeedgarurumon", "yatagaramon"], "digimon": "victorygreymon"}
+  ]
 }

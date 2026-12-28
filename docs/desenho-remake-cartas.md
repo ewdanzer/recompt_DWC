@@ -28,7 +28,7 @@ luta do jogo, e hoje o remake termina sem ela.
 - **"Achou proteína, remédio ou curativo"**: não têm uso no remake. As outras conversas continuam.
 - **Dicas falsas aqui** (corda, caneta, troca de gaiola, comida estragada e outras): a lista fica em
   `remake/data/remake/letters.json`, só com os números dos registros. O contador as pula.
-- **Digimon de presente** e os registros que ninguém manda.
+- Os registros que ninguém manda. (Os Digimon de presente vieram depois: abaixo, "Presente por vencer um time famoso".)
 - **Trocar o campo** antes de um desafio: vale o sorteado.
 
 ## Abordagens
@@ -87,3 +87,20 @@ aviso. A migração da 5 põe a caixa do jogo novo.
 - Os testes do núcleo cobrem cada remetente, o prazo, a fila cheia, a venda e o President.
 - O aceite em Godot, com a ROM: uma carta chega, o jogo fecha e abre com ela, um desafio é aceito, lutado e pago.
 - As imagens da caixa são conferidas a olho.
+
+## Presente por vencer um time famoso
+
+No original, oito times de três, enfrentados por senha, rendem uma carta com um Digimon. No remake a senha é o código de time, então
+eles valem na **Luta com amigo**.
+
+- Os oito times e os presentes são os do original (`remake/data/remake/letters.json`, `gifts`). A ordem dos três não importa aqui: quem
+  cola um código não a escolhe.
+- Vencer manda a carta (109 a 116), que se abre sozinha e espera a resposta. **Receber** põe o Digimon na fazenda, com a ficha de quem
+  chega da caça; **Recusar** a joga fora, e o time pode ser vencido de novo.
+- Não vem carta se um Digimon daquela espécie já mora na fazenda (regra do original) nem com a caixa cheia.
+- Sem lugar na fazenda, a carta espera (inventado: o original não a manda). Despedir-se de alguém abre o lugar.
+- **Como se descobre:** a página da luta com amigo diz quando o time colado é famoso e quem ele traz; e o Database, na página de uma
+  espécie já vista que vem assim, diz quais três vencer.
+- O registro 113 traria um ovo; aqui o Digimon já chega nascido, com um texto nosso.
+- Um código inventado, com um time fraco, também serve. É um jogo de um jogador só, sem placar, e conferir a força recusaria times
+  honestos; fica assim.

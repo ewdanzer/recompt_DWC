@@ -13,6 +13,7 @@ signal sold(index: int)  ## the Digimon that left, by its place in the farm befo
 
 const REFUSALS := {"no_data": "MAIL_GONE", "busy": "HUNT_BUSY", "no_such_letter": "MAIL_GONE", "nothing": "MAIL_GONE",
 		"last_digimon": "MAIL_LAST_DIGIMON"}
+const NO_ROOM := "no_room"  ## a gift that does not fit: the letter waits
 
 @onready var _panel: PanelContainer = %Panel
 @onready var _rows: VBoxContainer = %Rows
@@ -112,7 +113,8 @@ func accept() -> void:
 		_:
 			refusal = _core.accept_letter(l["index"])
 	if not refusal.is_empty():
-		_message.text = tr(REFUSALS.get(refusal, refusal))
+		_message.text = tr("MAIL_NO_ROOM") % GrowthText.display_name(l["name"]) if refusal == NO_ROOM \
+				else tr(REFUSALS.get(refusal, refusal))
 		Sound.ui("refuse")
 		return
 	var said := ""
@@ -121,6 +123,8 @@ func accept() -> void:
 	elif l["kind"] == "buy":
 		sold.emit(int(l["digimon"]))
 		said = tr("MAIL_SOLD") % [GrowthText.display_name(l["name"]), int(l["amount"])]
+	elif l["kind"] == "gift":
+		said = tr("MAIL_JOINED") % GrowthText.display_name(l["name"])
 	_answered(said)
 
 
@@ -194,7 +198,7 @@ func _time_of(l: Dictionary) -> String:
 ## The letter on the right; {} with none.
 func _show(l: Dictionary) -> void:
 	_accept.visible = not l.is_empty()
-	_refuse.visible = not l.is_empty() and l["kind"] in ["buy", "battle"]
+	_refuse.visible = not l.is_empty() and l["kind"] in ["buy", "battle", "gift"]
 	_brings.text = ""
 	if l.is_empty():
 		_sender.text = ""
@@ -213,6 +217,9 @@ func _show(l: Dictionary) -> void:
 		"buy":
 			_brings.text = tr("MAIL_BRINGS_BUY") % [GrowthText.display_name(l["name"]), int(l["digimon"]) + 1]
 			_accept.text = tr("MAIL_SELL") % int(l["amount"])
+		"gift":
+			_brings.text = tr("MAIL_BRINGS_GIFT") % GrowthText.display_name(l["name"])
+			_accept.text = tr("MAIL_TAKE")
 		"battle":
 			var o: Dictionary = l["offer"]
 			if not o.is_empty():
