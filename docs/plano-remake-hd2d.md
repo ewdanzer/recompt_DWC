@@ -884,4 +884,5 @@ O foco começa no botão Fechar.
    - despedir-se de um Digimon pela ficha, para abrir lugar na fazenda (feito: docs/desenho-remake-fazenda.md, "Despedir-se");
    - vencer um time famoso numa luta com amigo traz um Digimon por carta, como nas senhas do original (feito:
      docs/desenho-remake-cartas.md);
+   - quem come chega à comida antes da primeira mordida, em qualquer velocidade do relógio (feito: docs/desenho-remake-fazenda.md);
    - Windows, e a web se o M0 aprovar.

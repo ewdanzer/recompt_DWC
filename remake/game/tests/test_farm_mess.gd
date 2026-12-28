@@ -217,6 +217,20 @@ func test_it_goes_to_its_food() -> bool:
 		for i in 50:
 			director._process(0.1)
 		ok = _check(sprite.position == there, "left its food") and ok
+		# from the farthest corner it is there before the first bite, however fast the clock runs: 5 seconds after it is
+		# served at 1x, 1.25 at 4x
+		var far := there
+		for cell in plots.area("waiting_room"):
+			for corner: Vector2 in [cell.position, cell.end, Vector2(cell.position.x, cell.end.y), Vector2(cell.end.x, cell.position.y)]:
+				var at := Vector3(corner.x, there.y, corner.y)
+				far = at if at.distance_to(food) > far.distance_to(food) else far
+		for pace: float in [0.5, 1.0, 2.0, 4.0]:
+			on.time_scale = pace
+			sprite.position = far
+			for i in 60:
+				director._process(5.0 / maxf(pace, 1.0) / 60.0)
+			ok = _check(sprite.position.distance_to(food) < 0.6, [who, pace, far, sprite.position, food]) and ok
+		on.time_scale = 1.0
 		s["digimon"][who].merge({"portions": 0, "eating": false}, true)
 		director.apply_snapshot(s)
 		for i in 200:

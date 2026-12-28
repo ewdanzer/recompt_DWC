@@ -9,7 +9,8 @@ extends Node
 signal time_changed(minute_of_day: int)
 
 const SPEED := 0.6  ## metres a second
-const TO_FOOD := 1.5  ## and to its food: a hungry one bites 5 seconds after it is served, at 1x
+const TO_FOOD := 2.0  ## and to its food: a hungry one bites 5 seconds after it is served at 1x, and that is a cage's length
+const SKIP_PACE := 50.0  ## how many times faster it goes to its food while the time is skipped (FarmCore's own is 50)
 const BESIDE := Vector3(0.4, 0.0, -0.1)  ## from the food to who eats it, on either side: the food is in front
 const WALK_AREA := Rect2(-10.0, -6.0, 20.0, 12.0)  ## inside the 24 x 16 m fence, 2 m from it
 ## The farm of the slice save, for pictures without the game (--offline).
@@ -613,6 +614,14 @@ func _walk_pen(delta: float) -> void:
 		sprite.look(to.x)
 
 
+## How many times faster than at 1x the farm's clock runs: who is called to eat keeps up with it. Never slower: at a
+## slower clock it only arrives earlier.
+func _pace() -> float:
+	if _core == null:
+		return 1.0
+	return SKIP_PACE if _core.skipping() else maxf(_core.time_scale, 1.0)
+
+
 ## Takes farm.digimon[index] to the food it eats, on the side it comes from, and keeps it there, looking at it. False when it
 ## is not eating, or its food is not where it is.
 func _walk_to_food(index: int, sprite: DigimonSprite, delta: float) -> bool:
@@ -625,7 +634,7 @@ func _walk_to_food(index: int, sprite: DigimonSprite, delta: float) -> bool:
 		return false
 	var side := 1.0 if sprite.position.x > food.x else -1.0
 	var to := food + BESIDE * Vector3(side, 1.0, 1.0)
-	var step := TO_FOOD * delta
+	var step := TO_FOOD * _pace() * delta
 	while step > 0.0 and sprite.position != to:
 		var next := plots.way(cage, sprite.position, to)
 		var far := sprite.position.distance_to(next)
