@@ -60,6 +60,7 @@ func _ready() -> void:
 		_panel.visible = false
 		_album_panel.open(_core, _stack[-1]))
 	_album_panel.closed.connect(func() -> void:
+		_name_album()
 		_panel.visible = true
 		_album.grab_focus())
 	_album_panel.chosen.connect(func(species: String) -> void:
@@ -77,7 +78,6 @@ func open(core: FarmCore, digimon_index: int, species := "") -> void:
 	_digimon = digimon_index
 	_back.text = tr("BACK")
 	_fusions.text = tr("FUSIONS")
-	_album.text = tr("ALBUM")
 	_fusions.visible = not core.fusions().is_empty()
 	_back.focus_neighbor_left = _back.get_path_to(_fusions if _fusions.visible else _album)
 	_album.focus_neighbor_right = _album.get_path_to(_fusions if _fusions.visible else _back)
@@ -85,6 +85,11 @@ func open(core: FarmCore, digimon_index: int, species := "") -> void:
 	_panel.visible = true
 	visible = true
 	_show()
+
+
+## The Database's button tells when a prize waits there.
+func _name_album() -> void:
+	_album.text = tr("ALBUM_WAITS" if _core.album_prize().get("ready", false) else "ALBUM")
 
 
 ## Where the guide's panel is, in the canvas's coordinates.
@@ -145,6 +150,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _show() -> void:
+	_name_album()
 	var species := _stack[-1]
 	_view = _core.guide(_digimon, species)
 	_title.text = tr("GUIDE_TITLE") % GrowthText.display_name(String(_view.get("name", species)))

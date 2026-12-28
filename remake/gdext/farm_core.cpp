@@ -2310,6 +2310,36 @@ godot::String FarmCore::turn_routine(const godot::String& id, bool on) {
     return "no_such_machine";
 }
 
+namespace {
+// {seen, all} of the Database.
+std::pair<uint32_t, uint32_t> album_count(const std::vector<core::AlbumEntry>& album) {
+    return {uint32_t(std::count_if(album.begin(), album.end(), [](const core::AlbumEntry& e) { return e.seen; })),
+            uint32_t(album.size())};
+}
+}  // namespace
+
+godot::Dictionary FarmCore::album_prize() const {
+    godot::Dictionary out;
+    if (!growth_) return out;
+    const auto [seen, all] = album_count(core::album(farm_, fusions_, *growth_));
+    if (const std::optional<core::AlbumPrize> p = core::next_prize(farm_, all)) {
+        out["seen"] = int64_t(p->seen);
+        out["money"] = int64_t(p->money);
+        out["ready"] = seen >= p->seen;
+    }
+    return out;
+}
+
+int64_t FarmCore::claim_album_prize() {
+    if (!started_ || !growth_ || busy()) return 0;
+    const auto [seen, all] = album_count(core::album(farm_, fusions_, *growth_));
+    const uint32_t money = core::claim_prize(farm_, seen, all);
+    if (money == 0) return 0;
+    save();
+    emit_signal("snapshot_updated", snapshot());
+    return money;
+}
+
 godot::Array FarmCore::album() const {
     godot::Array out;
     if (!growth_) return out;
@@ -2652,6 +2682,8 @@ void FarmCore::_bind_methods() {
     ClassDB::bind_method(D_METHOD("routine"), &FarmCore::routine);
     ClassDB::bind_method(D_METHOD("set_fusions_json", "path"), &FarmCore::set_fusions_json);
     ClassDB::bind_method(D_METHOD("album"), &FarmCore::album);
+    ClassDB::bind_method(D_METHOD("album_prize"), &FarmCore::album_prize);
+    ClassDB::bind_method(D_METHOD("claim_album_prize"), &FarmCore::claim_album_prize);
     ClassDB::bind_method(D_METHOD("fusions"), &FarmCore::fusions);
     ClassDB::bind_method(D_METHOD("can_fuse", "keep", "join"), &FarmCore::can_fuse);
     ClassDB::bind_method(D_METHOD("fuse", "keep", "join"), &FarmCore::fuse);

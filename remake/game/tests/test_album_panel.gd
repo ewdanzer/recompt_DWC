@@ -368,3 +368,87 @@ func test_cancel_on_a_key_one_writes_with() -> bool:
 	album.get_parent().free()
 	core.free()
 	return ok
+
+
+## A Koromon farm that has seen every species the fixture's Database counts.
+func _whole(name: String) -> FarmCore:
+	var core := Layers.core_as(Files._fresh(name), "koromon", 2)
+	var ids: Array = core.album().map(func(e: Dictionary) -> String: return '"%s"' % e["species"])
+	core.free()
+	return Layers.core_as(Files._fresh(name), "koromon", 2, {'"seen": [': '"seen": [%s, ' % ", ".join(ids)})
+
+
+func test_a_prize_not_reached_yet() -> bool:
+	var core := Layers.core_as(Files._fresh("album_prize_far"), "koromon", 2)
+	var album := await _album(core)
+	var prize: Button = album.get_node("%Prize")
+	var money := int(core.snapshot()["money"])
+	var all := core.album().size()
+	var ok := _check(core.album_prize() == {"seen": all, "money": 300000, "ready": false}, core.album_prize())
+	ok = _check(prize.visible and prize.text == "Prêmio com %d vistos: 300000 bits" % all, prize.text) and ok
+	(album.get_node("%Back") as Button).grab_focus()
+	await _press(JOY_BUTTON_DPAD_LEFT)
+	ok = _check(prize.has_focus(), "left of Back") and ok
+	await _press(JOY_BUTTON_A)
+	ok = _check(int(core.snapshot()["money"]) == money and prize.visible and album.visible, "nothing given") and ok
+	await _press(JOY_BUTTON_DPAD_RIGHT)
+	ok = _check((album.get_node("%Back") as Button).has_focus(), "right to Back") and ok
+	album.get_parent().free()
+	core.free()
+	return ok
+
+
+func test_taking_a_prize() -> bool:
+	var core := _whole("album_prize")
+	var guide := await _guide(core)
+	var open: Button = guide.get_node("%Album")
+	var ok := _check(open.text == "Database (prêmio)", open.text)
+	open.pressed.emit()
+	await _tree().process_frame
+	var album: AlbumPanel = guide.get_node("%AlbumPanel")
+	var prize: Button = album.get_node("%Prize")
+	var money := int(core.snapshot()["money"])
+	ok = _check(prize.text == "Receber o prêmio: 300000 bits", prize.text) and ok
+	prize.grab_focus()
+	await _press(JOY_BUTTON_A)
+	ok = _check(int(core.snapshot()["money"]) == money + 300000, core.snapshot()["money"]) and ok
+	ok = _check(core.album_prize().is_empty() and not prize.visible, "the last one") and ok
+	ok = _check((album.get_node("%Back") as Button).has_focus() and "300000" in album.shown()["hint"], album.shown()["hint"]) and ok
+	ok = _check(core.claim_album_prize() == 0, "once") and ok
+	await _press(JOY_BUTTON_B)
+	ok = _check(open.text == "Database", open.text) and ok
+	guide.free()
+	core.free()
+	return ok
+
+
+## The Digimon's sheet stays behind the Database, with buttons of its own: left and right never reach them.
+func test_the_footer_keeps_the_focus() -> bool:
+	var ok := true
+	for whole: bool in [false, true]:
+		var core := _whole("album_footer") if whole else Layers.core_as(Files._fresh("album_footer"), "koromon", 2)
+		if whole:
+			core.claim_album_prize()  # no prize left: Back is alone
+		var album := await _album(core)
+		var back: Button = album.get_node("%Back")
+		var prize: Button = album.get_node("%Prize")
+		var behind: Array[Button] = []
+		for x: float in [0.0, album.get_viewport_rect().size.x - 40.0]:
+			var button := Button.new()
+			_tree().root.add_child(button)
+			button.size = Vector2(40, 40)
+			button.global_position = Vector2(x, back.global_position.y)
+			behind.append(button)
+		await _tree().process_frame
+		var first := back if whole else prize
+		first.grab_focus()
+		await _press(JOY_BUTTON_DPAD_LEFT)
+		ok = _check(first.has_focus(), ["left", whole]) and ok
+		back.grab_focus()
+		await _press(JOY_BUTTON_DPAD_RIGHT)
+		ok = _check(back.has_focus(), ["right", whole]) and ok
+		for button in behind:
+			button.free()
+		album.get_parent().free()
+		core.free()
+	return ok

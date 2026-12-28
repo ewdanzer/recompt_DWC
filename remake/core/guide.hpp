@@ -52,4 +52,13 @@ struct AlbumEntry {
 };
 std::vector<AlbumEntry> album(const Farm&, const std::vector<Fusion>&, const GrowthData&);
 
+// The Database's prizes, in bits: for 10, 25, 50, 100 and 150 species seen, and for all `total` of them. One after the
+// other, each once a farm.
+struct AlbumPrize {
+    uint32_t seen = 0;  // what it asks for
+    uint32_t money = 0;
+};
+std::optional<AlbumPrize> next_prize(const Farm&, uint32_t total);  // nullopt: all taken
+uint32_t claim_prize(Farm&, uint32_t seen, uint32_t total);  // the bits it gave, 0: not yet
+
 }  // namespace remake::core

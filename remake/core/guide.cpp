@@ -1,6 +1,7 @@
 #include "guide.hpp"
 
 #include <algorithm>
+#include <array>
 #include <set>
 
 #include "evolution.hpp"
@@ -108,6 +109,35 @@ std::vector<AlbumEntry> album(const Farm& f, const std::vector<Fusion>& fusions,
         out.push_back(e);
     }
     return out;
+}
+
+namespace {
+
+constexpr std::array<AlbumPrize, 5> kPrizes = {{{10, 2000}, {25, 5000}, {50, 15000}, {100, 50000}, {150, 100000}}};
+constexpr uint32_t kWholePrize = 300000;  // the championship's
+constexpr uint64_t kMoneyTop = 2147483647;
+
+// The first prize not taken that a Database of `total` species can give; kPrizes.size() is the whole one's.
+size_t prize_at(const Farm& f, uint32_t total) {
+    size_t i = f.guide.prizes;
+    while (i < kPrizes.size() && kPrizes[i].seen >= total) i++;
+    return i;
+}
+
+}  // namespace
+
+std::optional<AlbumPrize> next_prize(const Farm& f, uint32_t total) {
+    const size_t i = prize_at(f, total);
+    if (total == 0 || i > kPrizes.size()) return std::nullopt;
+    return i < kPrizes.size() ? kPrizes[i] : AlbumPrize{total, kWholePrize};
+}
+
+uint32_t claim_prize(Farm& f, uint32_t seen, uint32_t total) {
+    const std::optional<AlbumPrize> p = next_prize(f, total);
+    if (!p || seen < p->seen) return 0;
+    f.guide.prizes = uint32_t(prize_at(f, total)) + 1;
+    f.money = uint32_t(std::min(uint64_t(f.money) + p->money, kMoneyTop));
+    return p->money;
 }
 
 }  // namespace remake::core

@@ -4,7 +4,7 @@ extends Control
 ## the picture and the name of those this farm has seen; under the grid, what is known of the chosen one. Choosing a seen
 ## one shows its paths on the guide. The farm waits meanwhile.
 ## Controller, keyboard and mouse: left and right on the top line turn the page; below, the four directions walk the
-## grid; above, which ones are shown, and a search by name; ui_cancel or Back closes.
+## grid; above, which ones are shown, and a search by name; ui_cancel or Back closes, and beside Back is the next prize.
 
 signal closed
 signal chosen(species: String)
@@ -19,6 +19,7 @@ const FILTERS := ["ALL", "SEEN", "LEFT"]
 @onready var _grid: GridContainer = %Grid
 @onready var _detail: Label = %Detail
 @onready var _hint: Label = %Hint
+@onready var _prize: Button = %Prize
 @onready var _back: Button = %Back
 
 var _core: FarmCore
@@ -42,6 +43,13 @@ func _ready() -> void:
 	_silhouette = ImageTexture.create_from_image(DigimonSprite.silhouette_image(Color(0.3, 0.34, 0.44)))
 	_back.pressed.connect(close)
 	_back.focus_entered.connect(_say.bind("HINT_BACK_TO_GUIDE"))
+	_prize.focus_entered.connect(_say.bind("HINT_ALBUM_PRIZE"))
+	_prize.pressed.connect(_take_prize)
+	# left and right stay here: the Digimon's sheet is behind, with buttons of its own
+	_prize.focus_neighbor_left = _prize.get_path_to(_prize)
+	_prize.focus_neighbor_right = _prize.get_path_to(_back)
+	_back.focus_neighbor_right = _back.get_path_to(_back)
+	_prize.focus_neighbor_bottom = _prize.get_path_to(_filter)
 	_stage.focus_entered.connect(_say.bind("HINT_ALBUM_STAGE"))
 	_stage.pressed.connect(turn.bind(1))
 	_stage.gui_input.connect(func(event: InputEvent) -> void:
@@ -81,6 +89,7 @@ func open(core: FarmCore, species := "") -> void:
 	_back.text = tr("BACK")
 	var seen := _list.filter(func(e: Dictionary) -> bool: return e["seen"]).size()
 	_title.text = tr("ALBUM_TITLE") % [seen, _list.size()]
+	_show_prize()
 	_search.placeholder_text = tr("ALBUM_SEARCH")
 	_search.text = ""
 	_show_only = 0
@@ -208,6 +217,27 @@ func _leave() -> bool:
 	return true
 
 
+## The next prize, for how many species seen; none left, no button.
+func _show_prize() -> void:
+	var next := _core.album_prize()
+	_prize.visible = not next.is_empty()
+	_back.focus_neighbor_left = _back.get_path_to(_prize if _prize.visible else _back)
+	if _prize.visible:
+		_prize.text = tr("ALBUM_PRIZE_READY") % int(next["money"]) if next["ready"] \
+				else tr("ALBUM_PRIZE") % [int(next["seen"]), int(next["money"])]
+
+
+func _take_prize() -> void:
+	var money := _core.claim_album_prize()
+	if money == 0:
+		Sound.ui("refuse")
+		return
+	_show_prize()
+	if not _prize.visible:
+		_back.grab_focus()
+	_hint.text = tr("MAIL_TAKEN") % money
+
+
 func _say(key: String) -> void:
 	_hint.text = tr(key)
 	_detail.text = ""
@@ -235,6 +265,7 @@ func _show() -> void:
 	if _page.is_empty():
 		_stage.focus_neighbor_bottom = _stage.get_path_to(_back)
 		_back.focus_neighbor_top = _back.get_path_to(_stage)
+		_prize.focus_neighbor_top = _prize.get_path_to(_stage)
 		return
 	var cells: Array[Button] = []
 	for e: Dictionary in _page:
@@ -252,6 +283,7 @@ func _show() -> void:
 		c.focus_neighbor_bottom = c.get_path_to(_back if last else cells[mini(i + COLUMNS, cells.size() - 1)])
 	_stage.focus_neighbor_bottom = _stage.get_path_to(cells[0])
 	_back.focus_neighbor_top = _back.get_path_to(cells[(cells.size() - 1) / COLUMNS * COLUMNS])
+	_prize.focus_neighbor_top = _prize.get_path_to(cells[(cells.size() - 1) / COLUMNS * COLUMNS])
 
 
 func _cell(e: Dictionary) -> Button:

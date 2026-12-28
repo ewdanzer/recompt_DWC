@@ -30,6 +30,13 @@ estágios. Uma espécie não vista nunca sai numa busca. Testes: `test_album_pan
 `Input.parse_input_event`: o `push_input` não diz ao `Input` o que está apertado, e escondia que o controle não começava a escrever.
 O teclado do sistema, no Steam Deck, não foi testado.
 
+## Prêmios
+
+Bits ao chegar a 10, 25, 50, 100, 150 e todas as espécies vistas, um de cada vez e uma vez por fazenda. Pegam-se no botão ao lado de
+Voltar; o do guia avisa quando há um à espera. A regra é `claim_prize` (`remake/core/guide.cpp`); o save (versão 14) guarda quantos já
+saíram. Testes: `remake_core_guide` (`test_album_prizes`), `remake_core_save` (`test_v13_to_v14`) e `test_album_panel`
+(`test_a_prize_not_reached_yet`, `test_taking_a_prize`). Os valores são escolha nossa, sem uma partida longa que os prove.
+
 ## Ficou de fora
 
-As descrições do original; prêmios por completar.
+As descrições do original; prêmios por caminhos percorridos.

@@ -233,6 +233,10 @@ public:
     // The Database (core/guide.hpp, album), each {species, name, sprite_base, stage, seen, attribute: "" when the layer
     // lacks it, families, paths, taken}; of a species not seen, only the id, the stage and "seen".
     godot::Array album() const;
+    // The Database's next prize: {seen: how many it asks for, money, ready}; {} when all were taken. Taking it: the bits
+    // it gave, 0 when it is not ready or there is no farm.
+    godot::Dictionary album_prize() const;
+    int64_t claim_album_prize();
     // The fusions (core/fusion.hpp), each {a, b: species ids, a_name, b_name, to, name, sprite_base, seen: whether the
     // farm has seen the form}. can_fuse: "", "no_data", "busy", "no_such_digimon", "no_pair", "unwell", "low_bond",
     // "rank_too_low", "no_room". fuse: {"refusal", "digimon": where the one that stays is now}; done, the farm is saved.

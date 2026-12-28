@@ -86,6 +86,7 @@ struct Facility {
 struct Guide {
     std::vector<std::string> seen;
     std::vector<std::pair<std::string, std::string>> paths;
+    uint32_t prizes = 0;  // the Database's, taken so far (guide.hpp, next_prize)
     void see(const std::string& species);                      // once (guide.cpp)
     void take(const std::string& from, const std::string& to);  // once
     bool operator==(const Guide&) const = default;

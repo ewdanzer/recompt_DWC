@@ -192,6 +192,7 @@ json::Value farm_to_json(const Farm& f) {
     json::Value guide = json::Value::object();
     guide.set("seen", seen);
     guide.set("paths", paths);
+    guide.set("prizes", int64_t(f.guide.prizes));
     out.set("guide", guide);
     json::Value titles = json::Value::array();
     for (const TitleWin& t : f.titles_won) {
@@ -336,6 +337,7 @@ std::optional<Farm> farm_from_json(const json::Value& v, const SpeciesTable& tab
     for (const json::Value& e : guide.find("paths")->items())
         f.guide.paths.emplace_back(table.resolve(e.find("from")->as_string()),
                                    table.resolve(e.find("to")->as_string()));
+    f.guide.prizes = u(guide, "prizes");
     for (const json::Value& e : v.find("titles_won")->items())
         f.titles_won.push_back(TitleWin{e.find("id")->as_string(), u(e, "year")});
     for (const json::Value& e : v.find("items")->items())

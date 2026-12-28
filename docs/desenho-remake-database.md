@@ -12,7 +12,7 @@ um álbum: o que já viveu na sua fazenda, e quanto falta.
   caça não basta.
 - Cada espécie vista diz o atributo, a família e quantos dos seus caminhos já foram percorridos. Das outras só aparecem a silhueta
   e "???": o Database não conta nada que o guia esconda.
-- Nenhum prêmio por completar. O save não muda.
+- Há prêmios pelas espécies vistas (abaixo, "Prêmios").
 
 ## Na tela
 
@@ -38,6 +38,29 @@ Uma linha acima dos estágios, com dois campos:
 
 O título continua contando a fazenda toda, e os dois campos voltam ao começo quando o Database abre de novo.
 
+## Prêmios
+
+O original não dá nada pelo Database; isto é do remake.
+
+| Espécies vistas | Bits |
+|---:|---:|
+| 10 | 2 000 |
+| 25 | 5 000 |
+| 50 | 15 000 |
+| 100 | 50 000 |
+| 150 | 100 000 |
+| todas | 300 000 |
+
+- Um de cada vez, na ordem, e cada um uma só vez por fazenda. O último vale o mesmo que ganhar o campeonato.
+- É preciso ir buscar: o botão do prêmio fica ao lado de Voltar e diz o próximo. Com um à espera, o botão do Database no guia diz
+  "Database (prêmio)". Depois do último, o botão some.
+- Uma fazenda antiga que já viu muitas recebe todos os que alcançou, um por vez.
+- Se o jogo tiver menos espécies do que um degrau pede (um pacote de dados menor), o degrau é pulado; o de todas fica. Quem o recebe
+  assim não volta aos pulados.
+- O save guarda quantos já foram dados (`guide.prizes`, versão 14). Uma espécie nova que entre depois não devolve o prêmio de todas.
+
+Só bits, e não itens: um item escolhido por nós furaria a ordem em que a loja os libera por rank e título.
+
 ## Caminhos considerados
 
 | Caminho | Contra | Decisão |
@@ -48,4 +71,4 @@ O título continua contando a fazenda toda, e os dois campos voltam ao começo q
 
 ## Fora
 
-As descrições do original; prêmios.
+As descrições do original; prêmios por caminhos percorridos.

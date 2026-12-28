@@ -130,10 +130,11 @@
     },
     "guide": {
       "type": "object",
-      "required": ["seen", "paths"],
+      "required": ["seen", "paths", "prizes"],
       "additionalProperties": false,
       "properties": {
         "seen": {"type": "array", "items": {"$ref": "#/$defs/id"}},
+        "prizes": {"description": "the Database's, taken so far", "type": "integer", "minimum": 0, "maximum": 6},
         "paths": {
           "type": "array",
           "items": {

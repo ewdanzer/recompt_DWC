@@ -128,9 +128,39 @@ void test_rank_and_other_species() {
     CHECK(guide_view(f, std::nullopt, "nothing", w.growth).paths.empty());
 }
 
+// The Database's prizes (docs/desenho-remake-database.md, "Prêmios"): one after the other, each once.
+void test_album_prizes() {
+    Farm f = farm_on(world());
+    f.money = 100;
+    CHECK(f.guide.prizes == 0);
+    CHECK(!next_prize(f, 0) && claim_prize(f, 0, 0) == 0);  // a Database with nothing in it
+    std::optional<AlbumPrize> p = next_prize(f, 216);
+    CHECK(p && p->seen == 10 && p->money == 2000);
+    CHECK(claim_prize(f, 9, 216) == 0 && f.money == 100 && f.guide.prizes == 0);
+    CHECK(claim_prize(f, 10, 216) == 2000 && f.money == 2100 && f.guide.prizes == 1);
+    CHECK(claim_prize(f, 10, 216) == 0 && f.money == 2100);
+    // a farm that is far already takes them one at a time
+    CHECK(claim_prize(f, 160, 216) == 5000 && claim_prize(f, 160, 216) == 15000 && claim_prize(f, 160, 216) == 50000 &&
+          claim_prize(f, 160, 216) == 100000);
+    p = next_prize(f, 216);
+    CHECK(p && p->seen == 216 && p->money == 300000);
+    CHECK(claim_prize(f, 215, 216) == 0 && claim_prize(f, 216, 216) == 300000);
+    CHECK(!next_prize(f, 216) && claim_prize(f, 216, 216) == 0 && f.guide.prizes == 6);
+    // fewer species than a step asks for: those above are skipped, the last one stays
+    Farm small = farm_on(world());
+    small.guide.prizes = 1;
+    p = next_prize(small, 20);
+    CHECK(p && p->seen == 20 && p->money == 300000);
+    CHECK(claim_prize(small, 20, 20) == 300000 && small.guide.prizes == 6 && !next_prize(small, 20));
+    Farm rich = farm_on(world());
+    rich.money = 2147483647 - 5;
+    CHECK(claim_prize(rich, 10, 216) == 2000 && rich.money == 2147483647);
+}
+
 }  // namespace
 
 int main() {
+    test_album_prizes();
     test_new_botamon();
     test_met_requirement_shows_its_value();
     test_taken_path_shows_every_value();

@@ -803,3 +803,7 @@ ROUTINE_ON,On,Funcionando
 ROUTINE_OFF,Off,Em pausa
 HINT_SHOP_MACHINE,{ui_accept}: next level. Left/right: off/on. {sheet_prev}/{sheet_next}: tabs. {ui_cancel}: close.,{ui_accept}: próximo nível. Esquerda/direita: pausar/ligar. {sheet_prev}/{sheet_next}: abas. {ui_cancel}: fechar.
 PLAN_OFF,"The Trainer is off: turn it on in the shop's Farm tab.","O Treinador está em pausa: volte a ligá-lo na aba Fazenda da loja."
+ALBUM_PRIZE,Prize at %d seen: %d bits,Prêmio com %d vistos: %d bits
+ALBUM_PRIZE_READY,Take the prize: %d bits,Receber o prêmio: %d bits
+HINT_ALBUM_PRIZE,Each prize is given once per farm.,Cada prêmio é dado uma vez por fazenda.
+ALBUM_WAITS,Database (prize),Database (prêmio)
