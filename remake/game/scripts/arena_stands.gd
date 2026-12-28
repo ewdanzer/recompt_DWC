@@ -3,7 +3,7 @@ extends Node3D
 ## What stands round a match's arena (docs/desenho-remake-batalha.md, "A arena"): a low wall, the two sides' flags, and
 ## steps behind it with spectators, who cheer at what they see. The people are the remake's own (make_tamer.py).
 
-const ARENA := Vector2(8.6, 5.6)  ## battle.tscn's
+const ARENA := Vector2(9.6, 5.6)  ## battle.tscn's
 const STONE := Color(0.62, 0.6, 0.56)
 const BLUE := Color(0.2, 0.42, 0.85)  ## the player's side, on the left
 const RED := Color(0.82, 0.24, 0.2)

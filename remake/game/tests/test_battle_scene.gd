@@ -297,6 +297,9 @@ func test_the_stands() -> bool:
 	if ok:
 		var crowd: MultiMeshInstance3D = stands.get_node("Crowd")
 		ok = crowd.multimesh.instance_count > 40 and stands.cheering() == 0.0
+		# a fighter at the arena's edge has room for its body before the wall
+		ok = ok and ArenaStands.ARENA.x / 2.0 >= BattleScene.ARENA_UNITS.x / 2.0 * BattleScene.METERS_PER_UNIT + 0.7
+		ok = ok and (scene.get_node("Arena").mesh as PlaneMesh).size == ArenaStands.ARENA
 		scene._on_event({"kind": "hit", "target": 0, "actor": 1, "amount": 3, "critical": false})
 		ok = ok and stands.cheering() == 0.0
 		scene._on_event({"kind": "hit", "target": 0, "actor": 1, "amount": 3, "critical": true})

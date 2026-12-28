@@ -206,6 +206,8 @@ Nova cena principal (`title.tscn`). Controle, teclado e mouse, em pt e en, no pa
 
 - O nome mostrado é o `config/name` do projeto (`DWC Remake`). O título completo do original fica de fora, porque o
   plano não deixa material da Bandai no repositório nem num lançamento.
+- Atrás do painel há uma campina (`title_backdrop.gd`) na estação, no tempo e na hora do save de **Continuar**, com até seis
+  Digimon dele andando, só os que já têm desenho no cache ou num pacote. Sem save, é um dia claro de primavera, sem ninguém.
 - Sem save, **Continuar** não aparece e o foco começa em **Novo jogo**.
 - No navegador, **Sair** não aparece.
 - Os avisos do carregamento (reserva restaurada, editado fora do jogo, save estragado guardado) aparecem numa linha

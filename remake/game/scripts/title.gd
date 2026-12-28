@@ -6,6 +6,7 @@ extends Control
 ## over a save asks first, and keeps that save as the backup. There are three saves (SlotsMenu): Continue opens the last
 ## saved, Load any, and New game asks where once there is one. In the browser there is no Quit. Options opens over it.
 ## Continue and New game ask for the ROM first (RomPanel) when the farm could not start on the original's data.
+## Behind it, a field in the save's season, weather and hour, with its Digimon (TitleBackdrop).
 ## User arguments: --save-dir DIR (the save's folder instead of user://save, for the tests), --rom FILE (the ROM, without
 ## asking), --play (straight to the last save's farm, or to a new game), --check-pack DIR (tells what is wrong with the art
 ## pack in the folder and ends, with exit code 1 when something is), --make-art FRAMES OUT [--scale N] [--replace] (PackMaker:
@@ -37,6 +38,7 @@ var _deleting := false  ## the question on the screen is about deleting _new_slo
 var _to_farm := false  ## the ROM was asked for on the way to the farm
 var _on_language := false  ## opens on the options' language, just changed
 
+@onready var _backdrop: TitleBackdrop = %Backdrop
 @onready var _name: Label = %Name
 @onready var _warning: Label = %Warning
 @onready var _continue: Button = %Continue
@@ -73,7 +75,8 @@ func _ready() -> void:
 	for pair in [[_continue, "HINT_CONTINUE"], [_load, "HINT_LOAD"], [_new_game, "HINT_NEW_GAME"],
 			[_options_button, "HINT_OPTIONS"], [_quit, "HINT_QUIT"]]:
 		var hint: String = pair[1]
-		pair[0].focus_entered.connect(func() -> void: _hint.text = tr(hint))
+		pair[0].focus_entered.connect(func() -> void:
+			_hint.text = tr("HINT_FIRST_GAME" if hint == "HINT_NEW_GAME" and not _load.visible else hint))
 	_continue.pressed.connect(_open_farm)
 	_load.pressed.connect(func() -> void:
 		_picking_new = false
@@ -188,6 +191,7 @@ func refresh() -> void:
 		if SlotsMenu.holds(s) and (not SlotsMenu.holds(best) or String(s["saved_at"]) > String(best["saved_at"])):
 			last = slot
 	summary = _summaries[last - 1]
+	_backdrop.show_farm(summary if has_save() else {})
 	farm_dir = slot_dir(last, save_dir)
 	_load.visible = _summaries.any(func(s: Dictionary) -> bool: 
 		return String(s.get("outcome", "new_game")) != "new_game" or s.get("replaced", false))

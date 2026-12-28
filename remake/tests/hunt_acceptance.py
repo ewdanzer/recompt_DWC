@@ -30,7 +30,8 @@ def one_pass(godot, project, work):
     shutil.rmtree(work, ignore_errors=True)
     save = work / "save"
     save.mkdir(parents=True)
-    run = lambda which: battle_acceptance.run(godot, project, work, save, which, "hunt_acceptance")  # noqa: E731
+    run = lambda which: battle_acceptance.run(godot, project, work, save, which, "hunt_acceptance",  # noqa: E731
+                                                   ("--fixed-fps", "60"))  # one physics step a frame, however fast
     where = work.name
     first = run("first")
     if first is None:

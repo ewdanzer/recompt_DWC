@@ -51,6 +51,7 @@ TITLE_CONTINUE,"Continue (Day %d, %02d:%02d)","Continuar (Dia %d, %02d:%02d)"
 TITLE_NEW_GAME,New game,Novo jogo
 TITLE_QUIT,Quit,Sair
 HINT_CONTINUE,Back to the farm where you left it,Voltar à fazenda de onde parou
+HINT_FIRST_GAME,Start a farm,Começar uma fazenda
 HINT_NEW_GAME,"Start over; a save you have is kept as the backup","Começar de novo; o save atual fica como reserva"
 HINT_QUIT,Close the game,Fechar o jogo
 TITLE_CONFIRM,Start a new game? The save here can be recovered on the Load screen.,Começar um jogo novo? O save daqui pode ser recuperado na tela Carregar.

@@ -404,6 +404,8 @@ godot::Dictionary FarmCore::summary(const core::LoadPlan& p) const {
     out["day"] = int64_t(p.farm.clock.minutes / 1440 + 1);  // FarmDirector.day_index + 1
     out["minute_of_day"] = int64_t(core::minute_of_day(p.farm.clock));
     out["money"] = int64_t(p.farm.money);
+    out["year"] = p.farm.clock.year;  // with "minutes", the season and the weather
+    out["minutes"] = p.farm.clock.minutes;
     godot::PackedStringArray species;
     for (const core::Digimon& d : p.farm.digimon) species.push_back(str(d.species));
     out["species"] = species;

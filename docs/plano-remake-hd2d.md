@@ -896,4 +896,5 @@ O foco começa no botão Fechar.
    - a neve que se acumula e derrete (feito: docs/desenho-remake-clima.md);
    - chão e peças em pixel art no campo da caça (feito: docs/desenho-remake-caca.md, "O chão e as peças");
    - a arena das lutas, com bandeiras e plateia (feito: docs/desenho-remake-batalha.md, "A arena");
+   - o cenário atrás do título (feito: docs/desenho-remake-especies-save.md, "Tela de título");
    - Windows, e a web se o M0 aprovar.

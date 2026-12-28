@@ -66,6 +66,7 @@ func test_without_a_save_new_game_has_the_focus() -> bool:
 	var ok: bool = not title.get_node("%Continue").visible and title.get_node("%NewGame").has_focus()
 	ok = ok and title.get_node("%Quit").visible and not title.get_node("%Warning").visible
 	ok = ok and title.get_node("%Name").text == "DWC Remake"
+	ok = ok and title.get_node("%Hint").text == tr("HINT_FIRST_GAME") and tr("HINT_FIRST_GAME") != "HINT_FIRST_GAME"
 	_done(title)
 	return ok
 
@@ -168,4 +169,32 @@ func test_the_language_changes_on_the_title() -> bool:
 	TranslationServer.set_locale("pt")
 	_done(fresh)
 	_remove_tree(dir)
+	return ok
+
+
+## Behind the title is a field: by day without a save; with one, its hour and as many of its Digimon as have art.
+func test_the_field_behind_the_title() -> bool:
+	var title := await _title(_fresh("field"))
+	var behind: TitleBackdrop = title.get_node("%Backdrop")
+	var ok: bool = behind.get_node("Field").get_meta("night") == false and behind.walkers.is_empty()
+	ok = ok and title.get_node_or_null("Background") == null
+	_done(title)
+	var dir := _fresh("field_night")
+	var clock := RegEx.create_from_string("\"minutes\": *[0-9]+")
+	Files._write(dir.path_join("farm.json"), clock.sub(_save_at(dir, 600), "\"minutes\": 1320"))  # 22:00
+	title = await _title(dir)
+	behind = title.get_node("%Backdrop")
+	ok = ok and behind.get_node("Field").get_meta("night") == true and title.summary.has("year") and title.summary.has("minutes")
+	var sprite := DigimonSprite.new()
+	sprite.show_silhouette()
+	var before := behind.walkers.size()
+	behind.let_in(sprite)
+	for i in 600:
+		behind._process(0.1)
+		ok = ok and absf(sprite.position.x) <= TitleBackdrop.WALK.x and sprite.position.z >= TitleBackdrop.NEAR \
+				and sprite.position.z <= TitleBackdrop.NEAR + TitleBackdrop.WALK.y
+	var field := behind.get_node("Field")
+	title.refresh()  # the same save: the same field
+	ok = ok and behind.get_node("Field") == field and behind.walkers.size() == before + 1
+	_done(title)
 	return ok
