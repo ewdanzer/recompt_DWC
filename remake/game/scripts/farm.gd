@@ -49,6 +49,7 @@ var save_dir := ""
 var shown_warning := ""
 ## The player's pause: the clock stands until they ask again. It is not kept.
 var held := false
+var _roofs := {}  ## the barn's roof under each depth of snow, made when first shown
 var _grounds := {}  ## the grass of each season, and the snow, made when first shown
 
 const BUTTON_WIDTH := 184.0
@@ -423,7 +424,22 @@ func _show_weather(weather: Dictionary) -> void:
 		_grounds[look] = material
 	ground.set_surface_override_material(0, _grounds[look])
 	$Plots.snow = Weather.lying(weather)
+	$Woods.dress(weather)
+	_snow_the_roof(Weather.lying(weather))
 	Weather.fall(self, weather["kind"])
+
+
+## The barn's roof under `lies` of snow; its own again without any.
+func _snow_the_roof(lies: int) -> void:
+	var roof: MeshInstance3D = $Barn/Roof
+	if lies == 0:
+		roof.set_surface_override_material(0, null)
+		return
+	if not _roofs.has(lies):
+		var material: StandardMaterial3D = roof.mesh.surface_get_material(0).duplicate()
+		material.albedo_texture = Weather.snowed(material.albedo_texture, lies)
+		_roofs[lies] = material
+	roof.set_surface_override_material(0, _roofs[lies])
 
 
 ## Back on the end of the hunt: to the farm, which finish_hunt already changed (the ones kept) and saved.

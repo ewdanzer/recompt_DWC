@@ -13,6 +13,7 @@
 [ext_resource type="PackedScene" path="res://scenes/particles/fireflies.tscn" id="11"]
 [ext_resource type="PackedScene" path="res://ui/hud.tscn" id="12"]
 [ext_resource type="Script" path="res://scripts/farm_plots.gd" id="13"]
+[ext_resource type="Script" path="res://scripts/farm_woods.gd" id="woods"]
 [ext_resource type="Script" path="res://scripts/farm_machines.gd" id="machines"]
 [ext_resource type="Script" path="res://scripts/farm_mess.gd" id="mess"]
 [ext_resource type="Script" path="res://scripts/farm_glow.gd" id="glow"]
@@ -138,6 +139,9 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.005, 0)
 mesh = SubResource("dirt_patch")
 
 [node name="Fence" type="Node3D" parent="."]
+
+[node name="Woods" type="Node3D" parent="."]
+script = ExtResource("woods")
 
 [node name="Plots" type="Node3D" parent="."]
 script = ExtResource("13")

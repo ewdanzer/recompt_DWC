@@ -116,6 +116,8 @@ func test_the_farm_follows_the_calendar() -> bool:
 		looks[ground.albedo_texture] = true
 		want[[w["season"], w["lies"]]] = true
 		ok = _check((farm.get_node("Plots") as FarmPlots).snow == w["lies"], [day, "cages"]) and ok
+		var roof: BaseMaterial3D = (farm.get_node("Barn/Roof") as MeshInstance3D).get_active_material(0)
+		ok = _check((roof.albedo_texture == load("res://art/tiles/roof.png")) == (w["lies"] == 0), [day, "roof"]) and ok
 	ok = _check(looks.size() == want.size() and want.size() > 4, "one for each season and snow: %s" % [want]) and ok
 	var grass: BaseMaterial3D = load("res://art/materials/grass.tres")
 	ok = _check(grass.albedo_texture == load("res://art/tiles/grass.png"), "the resource stays as it is") and ok

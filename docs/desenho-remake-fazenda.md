@@ -107,3 +107,9 @@ caça, com os Digimon da fazenda (docs/notes/caca.md); aqui ele fica na ficha, a
   última luta guardada seguem com quem fica, e o save é gravado na hora.
 - O único Digimon da fazenda não sai, como na venda, e ninguém sai durante uma luta, um torneio ou uma caça.
 - No jogo recompilado o botão não aparece: a ficha só lê.
+
+## O entorno
+
+Fora da cerca há 44 árvores, arbustos e pedras (`remake/game/scripts/farm_woods.gd`), as mesmas peças do campo da caça, atrás e dos
+lados; nenhuma fica na frente da câmera. Estão sempre no mesmo lugar, mudam de cor com a estação e ficam brancas com a neve, como o
+telhado do celeiro. São só cenário.
