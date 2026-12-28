@@ -28,7 +28,8 @@ Desenho: docs/desenho-remake-database.md. A lista sai de `album` (`remake/core/g
 estágios. Uma espécie não vista nunca sai numa busca. Testes: `test_album_panel` (`test_the_selections`,
 `test_the_search`, `test_the_keyboard_writes_at_once`, `test_cancel_on_a_key_one_writes_with`). Os da busca usam
 `Input.parse_input_event`: o `push_input` não diz ao `Input` o que está apertado, e escondia que o controle não começava a escrever.
-O teclado do sistema, no Steam Deck, não foi testado.
+O teclado do sistema, no Steam Deck, não foi testado. Cada letra refaz a grade: com as 220 espécies achadas, até 28 ms de uma vez no
+computador de desenvolvimento (2026-12-27); no Steam Deck, não medido.
 
 ## Prêmios
 
