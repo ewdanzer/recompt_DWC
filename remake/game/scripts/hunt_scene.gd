@@ -66,6 +66,7 @@ var wander := true
 @onready var _world: Node3D = $World
 @onready var _wild_root: Node3D = $Wild
 @onready var _tamer: Node3D = $Tamer
+@onready var _tamer_body: TamerSprite = $Tamer/Body
 @onready var _hud: CanvasLayer = $Hud
 @onready var _clock: Label = %Clock
 @onready var _gate_label: Label = %Gate
@@ -243,7 +244,7 @@ func set_tamer(at: Vector2, facing: Vector2) -> void:
 	_tamer.position = Vector3(at.x, 0, at.y)
 	if facing.length() > 0.01:
 		_facing = facing.normalized()
-	_tamer.rotation.y = atan2(-_facing.y, _facing.x)
+	_tamer_body.look(_facing)
 	_camera.position = _tamer.position + CAMERA_OFFSET
 	if _falling:
 		_falling.position = Vector3(at.x, Weather.HIGH, at.y)
@@ -316,6 +317,7 @@ func _physics_process(delta: float) -> void:
 	_item_wait = maxf(0.0, _item_wait - delta)
 	if _scan_frames > 0:
 		_scan_frames -= 1
+		_tamer_body.stand()
 		if _scan_frames == 0:
 			_scanned()
 	else:
@@ -394,7 +396,9 @@ func _walk_tamer(move: Vector2, delta: float) -> void:
 	if move.length() > 1.0:
 		move = move.normalized()
 	if move.length() < 0.2:
+		_tamer_body.stand()
 		return
+	_tamer_body.walk(move.length() * TAMER_SPEED * delta)
 	var at := Vector2(_tamer.position.x, _tamer.position.z) + move * TAMER_SPEED * delta
 	at = at.clamp(-FieldBuilder.SIZE / 2.0 + Vector2.ONE, FieldBuilder.SIZE / 2.0 - Vector2.ONE)
 	set_tamer(at, move)

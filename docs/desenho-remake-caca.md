@@ -327,3 +327,9 @@ o relógio, o pouco tempo antes das 22:00, a fazenda durante a caça e as espéc
 - O desenho das telas e do campo, no estilo do b1 e do b2.
 - Os números calibrados da corda (dentro da meta de 8 a 15 s) e as longitudes.
 - Como as sondas chegam ao campo, a partir de `remake/tools/` e `tools/player.py`.
+
+## O domador
+
+O original não mostra o domador: na ROM só há a mão e a caneta do tutorial. No remake ele era uma cápsula vermelha; agora é um desenho
+próprio (`remake/tools/make_tamer.py`, que grava `remake/game/art/tamer/tamer.png`): visto de frente, de lado e de costas, parado e em
+dois passos, na mesma escala dos Digimon. Vira para onde anda, dá um passo a cada 0,9 m e fica parado ao escanear (`tamer_sprite.gd`).

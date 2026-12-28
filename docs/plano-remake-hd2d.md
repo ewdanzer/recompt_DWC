@@ -891,4 +891,5 @@ O foco começa no botão Fechar.
    - o som da chuva (feito: docs/desenho-remake-clima.md);
    - a luta da caça no terreno do portão (feito: docs/desenho-remake-clima.md);
    - um efeito próprio para cada ordem da luta (feito: docs/desenho-remake-ordens.md, "Os efeitos de cada ordem");
+   - o domador da caça, com desenho próprio (feito: docs/desenho-remake-caca.md, "O domador");
    - Windows, e a web se o M0 aprovar.
