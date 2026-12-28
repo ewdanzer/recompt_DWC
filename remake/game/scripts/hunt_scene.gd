@@ -232,6 +232,7 @@ func set_tamer(at: Vector2, facing: Vector2) -> void:
 	_camera.position = _tamer.position + CAMERA_OFFSET
 	if _partner != null:
 		_partner.position = _tamer.position - Vector3(_facing.x, 0, _facing.y) * PARTNER_BEHIND_M
+		_partner.look(_facing.x)
 
 
 ## The menu's answer: Yes ends the hunt, No goes back to it.
@@ -839,6 +840,7 @@ func _walk_partner(delta: float) -> void:
 	var step := TAMER_SPEED * 1.25 * delta
 	at = goal if at.distance_to(goal) <= step else at + (goal - at).normalized() * step
 	_partner.position = Vector3(at.x, 0, at.y)
+	_partner.look(_facing.x)
 	var down := bool(hunt.snapshot().get("partner", {}).get("down", false))
 	_partner.modulate = Color(0.55, 0.55, 0.6) if down else Color(1, 1, 1)
 
@@ -851,7 +853,7 @@ func _walk_wild(delta: float) -> void:
 	var tamer := Vector2(_tamer.position.x, _tamer.position.z)
 	for i in _wild.size():
 		var w: Dictionary = _wild[i]
-		var sprite: Node3D = w["sprite"]
+		var sprite: DigimonSprite = w["sprite"]
 		w["moving"] = 0.0
 		if w["caught"] or w["down"] or i == _scan_wild:
 			continue
@@ -893,6 +895,7 @@ func _walk_wild(delta: float) -> void:
 				else:
 					at = _step(i, at, goal, float(w["speed"]), delta)
 		at = at.clamp(-FieldBuilder.SIZE / 2.0 + Vector2.ONE, FieldBuilder.SIZE / 2.0 - Vector2.ONE)
+		sprite.look((at.x - sprite.position.x) / maxf(delta, 0.0001))
 		sprite.position = Vector3(at.x, 0, at.y)
 		if w["caught"]:
 			continue

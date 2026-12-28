@@ -674,7 +674,7 @@ func _refresh() -> void:
 			_moves[i] = f["move"]
 			if not _skipping and not battle.is_over():
 				Sound.move_sound(_moves[i], "cast")
-		sprite.flip_h = _foe_x(fighters, i) < float(f["x"])  # the sheets face right
+		sprite.look(_foe_x(fighters, i) - float(f["x"]))
 		sprite.modulate = Color(1, 1, 1, 0.55) if f.get("down", false) else Color(1, 1, 1, 1)
 		var box := _bar_boxes[i]
 		var hp: ProgressBar = box.get_child(0)

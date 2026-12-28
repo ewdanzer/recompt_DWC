@@ -873,4 +873,7 @@ O foco começa no botão Fechar.
    - as máquinas da rotina no campo (feito: docs/notes/rotina.md);
    - montar a arte de um pacote a partir de imagens soltas (feito: docs/notes/pacotes.md);
    - a comida e a sujeira no chão da fazenda (feito: docs/desenho-remake-fazenda.md);
+   - quem come vai até a comida (feito: docs/desenho-remake-fazenda.md);
+   - os Digimon olham para onde andam e para quem enfrentam, na fazenda, na luta e na caça: as folhas do original olham para a
+     esquerda, e o remake supunha a direita (feito: `DigimonSprite.look`);
    - Windows, e a web se o M0 aprovar.

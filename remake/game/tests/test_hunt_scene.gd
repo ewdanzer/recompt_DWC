@@ -247,6 +247,9 @@ func test_partner_follows() -> bool:
 	var ok: bool = placed.distance_to(Vector2(5, 0.5)) < 0.01
 	ok = ok and s["tamer"].x > 10.0 and s["partner_at"].distance_to(s["tamer"]) < 2.5
 	ok = ok and s["partner_at"].x < s["tamer"].x and s["partner"]["species"] == "koromon"
+	ok = ok and scene._partner.flip_h  # the sheets face left: it looks where the tamer goes
+	_run(scene, {"move": Vector2(-1, 0)}, 30)
+	ok = ok and not scene._partner.flip_h
 	if not ok:
 		print("hunt follows: %s, placed at %s" % [s, placed])
 	_done(parts)
@@ -297,13 +300,34 @@ func test_scared_one_leaves_the_corner() -> bool:
 	scene.wander = false
 	var corner := Vector3(FieldBuilder.SIZE.x / 2.0 - 1.0, 0, FieldBuilder.SIZE.y / 2.0 - 1.0)
 	scene.set_tamer(Vector2(corner.x - 2.0, corner.z - 2.0), Vector2(1, 1))
-	var sprite: Node3D = scene.wild_sprites()[0]
+	var sprite: DigimonSprite = scene.wild_sprites()[0]
 	sprite.position = corner
 	scene._scare(0, 2.0)
+	var ok := true
 	_run(scene, {"move": Vector2.ZERO}, 120)
-	var ok := sprite.position.distance_to(corner) >= 3.0
+	ok = ok and sprite.position.distance_to(corner) >= 3.0
 	if not ok:
 		print("hunt corner: %s from %s" % [sprite.position, corner])
+	_done(parts)
+	return ok
+
+
+## A wild one looks where it runs, also in the short steps of a fast screen.
+func test_a_wild_one_looks_where_it_runs() -> bool:
+	var parts: Array = await _scene("looks")
+	var scene: HuntScene = parts[2]
+	scene.wander = false
+	var sprite: DigimonSprite = scene.wild_sprites()[0]
+	var ok := true
+	for right: bool in [true, false]:
+		sprite.position = Vector3.ZERO
+		scene.set_tamer(Vector2(-2.0 if right else 2.0, 0.0), Vector2(1, 0))
+		scene._scare(0, 2.0)
+		for i in 60:
+			scene._walk_wild(1.0 / 5000.0)
+		ok = ok and (sprite.position.x > 0.0) == right and sprite.flip_h == right
+	if not ok:
+		print("hunt looks: %s %s" % [sprite.position, sprite.flip_h])
 	_done(parts)
 	return ok
 

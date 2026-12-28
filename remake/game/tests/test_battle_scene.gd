@@ -67,6 +67,25 @@ func test_the_scene_opens_with_the_fighters() -> bool:
 	return ok
 
 
+## The original's sheets face left: whoever has its foes to the right is turned round.
+func test_the_fighters_face_each_other() -> bool:
+	var core := _koromon("faces")
+	var scene := await _scene(core)
+	_frames(scene, 1)
+	var fighters: Array = scene.battle.snapshot()["fighters"]
+	var ok := scene._sprites.size() == 4
+	for i in fighters.size():
+		var foe := fighters.filter(func(f: Dictionary) -> bool: return f["side"] != fighters[i]["side"])
+		var right := foe.all(func(f: Dictionary) -> bool: return f["x"] > fighters[i]["x"])
+		var left := foe.all(func(f: Dictionary) -> bool: return f["x"] < fighters[i]["x"])
+		ok = ok and (right or left) and scene._sprites[i].flip_h == right
+	if not ok:
+		print("battle faces: %s" % [fighters.map(func(f: Dictionary) -> Array: return [f["side"], f["x"]])])
+	scene.free()
+	core.free()
+	return ok
+
+
 func test_4x_to_the_end_shows_what_skip_gives() -> bool:
 	TranslationServer.set_locale("pt")
 	var reference := _reference("4x_ref")

@@ -9,6 +9,8 @@ extends Node
 signal time_changed(minute_of_day: int)
 
 const SPEED := 0.6  ## metres a second
+const TO_FOOD := 1.5  ## and to its food: a hungry one bites 5 seconds after it is served, at 1x
+const BESIDE := Vector3(0.4, 0.0, -0.1)  ## from the food to who eats it, on either side: the food is in front
 const WALK_AREA := Rect2(-10.0, -6.0, 20.0, 12.0)  ## inside the 24 x 16 m fence, 2 m from it
 ## The farm of the slice save, for pictures without the game (--offline).
 const DEMO_SNAPSHOT := {"minute_of_day": 530, "minutes": 530, "scene": 3, "year": 0, "money": 10000, "days": 0,
@@ -523,6 +525,9 @@ func _process(delta: float) -> void:
 	_walk_pen(delta)
 	if current_species.is_empty() or _egg_on_farm():
 		return
+	if _walk_to_food(0, digimon, delta):
+		_target = digimon.position
+		return
 	if _pause > 0.0:
 		_pause -= delta
 		return
@@ -534,8 +539,7 @@ func _process(delta: float) -> void:
 		_target = _next_point(0, _rng, digimon.position)
 		return
 	digimon.position += to.normalized() * step
-	if absf(to.x) > 0.01:
-		digimon.flip_h = to.x < 0.0  # the sheets face right
+	digimon.look(to.x)
 
 
 ## The other Digimon's walks, as the first one's: to a drawn point, a pause, the next point. An egg does not walk.
@@ -544,10 +548,13 @@ func _walk_pen(delta: float) -> void:
 		var p: Dictionary = _pen[k]
 		if p["egg"]:
 			continue
+		var sprite: DigimonSprite = p["sprite"]
+		if _walk_to_food(k + 1, sprite, delta):
+			p["target"] = sprite.position
+			continue
 		if p["pause"] > 0.0:
 			p["pause"] -= delta
 			continue
-		var sprite: DigimonSprite = p["sprite"]
 		var rng: RandomNumberGenerator = p["rng"]
 		var to: Vector3 = p["target"] - sprite.position
 		var step := SPEED * delta
@@ -557,8 +564,31 @@ func _walk_pen(delta: float) -> void:
 			p["target"] = _next_point(k + 1, rng, sprite.position)
 			continue
 		sprite.position += to.normalized() * step
-		if absf(to.x) > 0.01:
-			sprite.flip_h = to.x < 0.0
+		sprite.look(to.x)
+
+
+## Takes farm.digimon[index] to the food it eats, on the side it comes from, and keeps it there, looking at it. False when it
+## is not eating, or its food is not where it is.
+func _walk_to_food(index: int, sprite: DigimonSprite, delta: float) -> bool:
+	var list: Array = last_snapshot.get("digimon", [])
+	if mess == null or plots == null or index >= list.size() or not list[index].get("eating", false):
+		return false
+	var food := mess.food_of(index)
+	var cage := _cage_of(index)
+	if food == Vector3.INF or plots.outside(cage, [food]):
+		return false
+	var side := 1.0 if sprite.position.x > food.x else -1.0
+	var to := food + BESIDE * Vector3(side, 1.0, 1.0)
+	var step := TO_FOOD * delta
+	while step > 0.0 and sprite.position != to:
+		var next := plots.way(cage, sprite.position, to)
+		var far := sprite.position.distance_to(next)
+		sprite.look(next.x - sprite.position.x)
+		sprite.position = next if far <= step else sprite.position.move_toward(next, step)
+		step -= far
+	if sprite.position == to:
+		sprite.look(-side)
+	return true
 
 
 ## An egg does not walk.

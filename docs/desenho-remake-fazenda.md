@@ -81,4 +81,6 @@ ROM.
 - Cada cercado tem os seus lugares, 15 por célula. Cada coisa guarda o seu enquanto está no chão: o que fica não muda de lugar quando
   algo some, a comida estraga onde está, e nada encosta em outra coisa. O que passar dos lugares não é desenhado.
 - A sujeira de um cercado sem ninguém também aparece.
-- Fica de fora: o Digimon ir até a comida, e clicar na sujeira para limpar.
+- Quem come vai até a comida sem sair do cercado, mais depressa do que passeia, e fica ao lado dela até acabar. Num
+  cercado comprido, ou com o relógio acelerado, a primeira mordida pode vir antes de ele chegar: o andar não segue o relógio.
+- Fica de fora: clicar na sujeira para limpar.

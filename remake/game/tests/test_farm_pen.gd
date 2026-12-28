@@ -167,3 +167,28 @@ func test_one_digimon_unchanged() -> bool:
 	ok = ok and not menu.shown().has("count")
 	farm.free()
 	return ok
+
+
+## Everyone on the farm looks where it walks (the sheets face left).
+func test_they_look_where_they_walk() -> bool:
+	var farm: Node = load("res://scenes/farm.tscn").instantiate()
+	farm.source = "offline"
+	(Engine.get_main_loop() as SceneTree).root.add_child(farm)
+	await (Engine.get_main_loop() as SceneTree).process_frame
+	var director: FarmDirector = farm.get_node("FarmDirector")
+	director.wander = true
+	var s := director.last_snapshot.duplicate(true)
+	s["digimon"].append(s["digimon"][0].duplicate(true))
+	director.apply_snapshot(s)
+	var ok := true
+	var steps := 0
+	for i in 600:
+		var before := director.pen_sprites().map(func(d: DigimonSprite) -> float: return d.position.x)
+		director._process(0.05)
+		for k in 2:
+			var sprite := director.pen_sprites()[k]
+			if absf(sprite.position.x - before[k]) > 0.01:
+				steps += 1
+				ok = ok and sprite.flip_h == (sprite.position.x > before[k])
+	farm.free()
+	return ok and steps > 100

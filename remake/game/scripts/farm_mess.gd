@@ -17,6 +17,7 @@ const BONE := Color(0.95, 0.92, 0.82)
 
 var _shown := {"waste": [], "food": [], "rotten": []}
 var _held := {}  ## cage -> {thing: its place}
+var _served := {}  ## farm.digimon index -> (the number of its oldest portion, how many): the oldest is eaten first
 
 
 func _init() -> void:
@@ -31,6 +32,7 @@ func _init() -> void:
 
 ## Draws what is on the ground of `cages` and of who lives there (the snapshot's), at the places `plots` has for them.
 func apply(cages: Array, digimon: Array, plots: FarmPlots) -> void:
+	var served := {}
 	var here := {}  # where it lies -> {what it is, one key for each thing: its kind}
 	for c: Dictionary in cages:
 		var id := String(c["id"])
@@ -39,7 +41,10 @@ func apply(cages: Array, digimon: Array, plots: FarmPlots) -> void:
 			things["%s|waste|%d" % [id, i]] = "waste"
 		for d in digimon.size():
 			if digimon[d].get("home", "") == id:
-				for i in mini(int(digimon[d].get("portions", 0)), MOST):
+				var count := mini(int(digimon[d].get("portions", 0)), MOST)
+				var had: Vector2i = _served.get(d, Vector2i.ZERO)
+				served[d] = Vector2i(had.x + maxi(had.y - count, 0) if count > 0 else 0, count)
+				for i in range(served[d].x, served[d].x + count):
 					things["%d|food|%d" % [d, i]] = "rotten" if digimon[d].get("rotten", false) else "food"
 	var now := {"waste": [], "food": [], "rotten": []}
 	var held := {}
@@ -51,6 +56,7 @@ func apply(cages: Array, digimon: Array, plots: FarmPlots) -> void:
 			if held[id].has(key):
 				now[here[id][key]].append(held[id][key])
 	_held = held
+	_served = served
 	if now == _shown:
 		return
 	_shown = now
@@ -77,6 +83,15 @@ static func _settle(things: Dictionary, held: Dictionary, places: Array[Vector3]
 ## kind ("waste", "food", "rotten") -> where each one is.
 func shown() -> Dictionary:
 	return _shown
+
+
+## Where the portion farm.digimon[index] eats now lies: the one that goes next. Vector3.INF with none drawn.
+func food_of(index: int) -> Vector3:
+	var key := "%d|food|%d" % [index, _served.get(index, Vector2i.ZERO).x]
+	for id: String in _held:
+		if _held[id].has(key):
+			return _held[id][key]
+	return Vector3.INF
 
 
 static func _place(node: MultiMeshInstance3D, at: Array) -> void:

@@ -103,6 +103,38 @@ func _check(ok: bool, what: String) -> void:
 	_failed = _failed or not ok
 
 
+## Turned, each cell is the mirror of itself about the foot, however far to one side it is drawn.
+func _check_turned() -> void:
+	var image := Image.create_empty(96, 48, false, Image.FORMAT_RGBA8)
+	image.fill(Color.WHITE)
+	var cell := {"y": 0, "h": 24, "origin_y": 23}
+	_sprite.show_art({"source": "pack", "image": image, "anim": {"scale": 2, "cells": [
+		cell.merged({"x": 0, "w": 16, "origin_x": 12}), cell.merged({"x": 16, "w": 32, "origin_x": 30})],
+		"animations": [{"frames": [{"cell": 0, "duration": 8}, {"cell": 1, "duration": 8}]}]}})
+	_sprite.modulate = Color.WHITE
+	var camera := _view.get_camera_3d()
+	camera.position = Vector3(0, 0.4, 2.0)
+	camera.rotation = Vector3.ZERO
+	(_view.get_child(3) as Node3D).visible = false  # the floor
+	for frame in 2:
+		var spans := []
+		for dx: float in [-1.0, 1.0]:
+			_sprite.look(dx)
+			_sprite.frame = frame
+			for i in 4:
+				await process_frame
+			var seen := _view.get_texture().get_image()
+			var span := Vector2i(SIZE.x, 0)
+			for x in SIZE.x:
+				if seen.get_pixel(x, SIZE.y / 2).get_luminance() > 0.02:
+					span = Vector2i(mini(span.x, x), maxi(span.y, x + 1))
+			spans.append(span)
+		var a: Vector2i = spans[0]
+		var b: Vector2i = spans[1]
+		_check(a.y > a.x and absi(a.x + b.y - SIZE.x) <= 2 and absi(a.y + b.x - SIZE.x) <= 2 and a != b,
+			"cell %d turned is its own mirror: %s, %s" % [frame, a, b])
+
+
 func _run() -> void:
 	var out := OS.get_cmdline_user_args().find("--out")
 	for turned: bool in [false, true]:
@@ -128,6 +160,7 @@ func _run() -> void:
 	_check(_mean(glowing) > dark * 2.0, "the glow in the dark %.3f, without it %.3f" % [_mean(glowing), dark])
 	_check(_apart(await _drawn(null, Color.BLACK), await _drawn(null, null)) < 0.03, "a black glow changes nothing")
 	_check(_apart(await _drawn(null, Color(1, 1, 1, 0)), await _drawn(null, null)) < 0.03, "nor one that is transparent")
+	await _check_turned()
 	if out >= 0:
 		right.save_png(OS.get_cmdline_user_args()[out + 1])
 	quit(1 if _failed else 0)

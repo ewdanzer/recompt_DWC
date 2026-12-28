@@ -78,10 +78,32 @@ func outside(id: String, points: Array) -> bool:
 ## A point of the cage that a straight walk from `from` reaches without leaving it: in the same cell or in one beside it.
 func point(id: String, rng: RandomNumberGenerator, from: Vector3) -> Vector3:
 	var cells := _walk_cells(id)
-	var here := Vector2i(((Vector2(from.x, from.z) - ORIGIN) / CELL).floor())
+	var here := _cell_of(from)
 	var near := cells.filter(func(cell: Vector2i) -> bool:
 		return absi(cell.x - here.x) + absi(cell.y - here.y) <= 1)
 	return _point_in(near if cells.has(here) else cells, rng)
+
+
+## Where to walk straight to next, on the way from `from` to `to` in cage `id`: `to` itself, or the middle of the next cell.
+## `to` when there is no way (one of them is outside the cage).
+func way(id: String, from: Vector3, to: Vector3) -> Vector3:
+	var cells := _walk_cells(id)
+	var here := _cell_of(from)
+	var there := _cell_of(to)
+	var next := {there: there}  # cell -> the one after it on the way, found from the end
+	var edge: Array[Vector2i] = [there]
+	while not edge.is_empty() and not next.has(here):
+		var cell: Vector2i = edge.pop_front()
+		for side: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			if cells.has(cell + side) and not next.has(cell + side):
+				next[cell + side] = cell
+				edge.append(cell + side)
+	var after: Vector2i = next.get(here, there)
+	return to if after == there else _at(_rect(after).get_center(), to.y)
+
+
+static func _cell_of(p: Vector3) -> Vector2i:
+	return Vector2i(((Vector2(p.x, p.z) - ORIGIN) / CELL).floor())
 
 
 ## A point anywhere in the cage.

@@ -37,7 +37,7 @@ func test_each_in_its_cage() -> bool:
 	var before := mess.shown().duplicate(true)
 	list[0]["portions"] = 1
 	mess.apply(CAGES, list, plots)
-	ok = _check(_on(mess, "waste") == Array(before["waste"]) and _on(mess, "food") == Array(before["food"]).slice(0, 1), "moved") and ok
+	ok = _check(_on(mess, "waste") == Array(before["waste"]) and _on(mess, "food") == Array(before["food"]).slice(1), "moved") and ok
 	mess.apply([], [], plots)
 	ok = _check(_on(mess, "waste").is_empty() and _on(mess, "food").is_empty() and _on(mess, "rotten").is_empty(), "clean") and ok
 	plots.free()
@@ -78,10 +78,11 @@ func test_two_kinds_in_one_cage() -> bool:
 	var bad := _on(mess, "rotten")
 	list[0]["portions"] = 1
 	mess.apply(CAGES, list, plots)
-	var ok := _check(_on(mess, "food") == good.slice(0, 1) and _on(mess, "rotten") == bad, "eaten")
+	# the one it began goes first, and it stays by it when more is served
+	var ok := _check(_on(mess, "food") == good.slice(1) and mess.food_of(0) == good[1] and _on(mess, "rotten") == bad, "eaten")
 	list[0]["portions"] = 3
 	mess.apply(CAGES, list, plots)
-	ok = _check(_on(mess, "food").slice(0, 2) == good and _on(mess, "food").size() == 3 and _on(mess, "rotten") == bad, "served") and ok
+	ok = _check(_on(mess, "food")[0] == good[1] and mess.food_of(0) == good[1] and _on(mess, "food").size() == 3 and _on(mess, "rotten") == bad, "served") and ok
 	list[1]["portions"] = 0
 	var after := _on(mess, "food")
 	mess.apply(CAGES, list, plots)
@@ -156,6 +157,72 @@ func test_the_farm_shows_it() -> bool:
 	on.clean(0)
 	farm.get_node("FarmDirector").apply_snapshot(on.snapshot())
 	ok = _check(_on(mess, "waste").is_empty() and _on(mess, "food").size() == 1, mess.shown()) and ok
+	farm.queue_free()
+	await tree.process_frame
+	return ok
+
+
+## A way from any point of a cage with a corner to any other never leaves it, and arrives.
+func test_the_way_there() -> bool:
+	var plots := FarmPlots.new()
+	plots.apply([{"id": "waiting_room", "name": "Waiting Room", "cells": 4}, {"id": "gym", "name": "Gym", "cells": 7}])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var ok := true
+	for i in 60:
+		var at := plots.anywhere("gym", rng)
+		var to := plots.anywhere("gym", rng)
+		var steps := 0
+		while at != to and steps < 8:
+			var next: Vector3 = plots.way("gym", at, to)
+			for k in 11:
+				ok = ok and not plots.outside("gym", [at.lerp(next, k / 10.0)])
+			at = next
+			steps += 1
+		ok = _check(ok and at == to, [i, at, to]) and ok
+	plots.free()
+	return ok
+
+
+## Who eats goes to its food and stays by it, in its cage, and wanders again after the meal; who does not eat wanders on.
+func test_it_goes_to_its_food() -> bool:
+	var tree := Engine.get_main_loop() as SceneTree
+	var dir := Files._fresh("mess_meal")
+	Layers.core_with(dir, 2).free()
+	var farm: Node = load("res://scenes/farm.tscn").instantiate()
+	var on: FarmCore = farm.get_node("FarmCore")
+	on.species_json = dir.path_join("layers/species.json")
+	on.set_growth_json(dir.path_join("layers/evolutions.json"), dir.path_join("layers/facilities.json"),
+		dir.path_join("layers/rules.json"))
+	farm.source = "core"
+	farm.save_dir = dir
+	tree.root.add_child(farm)
+	await tree.process_frame
+	on.paused = true
+	var director: FarmDirector = farm.get_node("FarmDirector")
+	var mess: FarmMess = farm.get_node("Mess")
+	var plots: FarmPlots = farm.get_node("Plots")
+	var ok := true
+	for who in 2:
+		var s := on.snapshot()
+		s["digimon"][who].merge({"portions": 2, "eating": true}, true)
+		director.apply_snapshot(s)
+		var sprite: DigimonSprite = director.pen_sprites()[who]
+		for i in 200:
+			director._process(0.1)
+			ok = ok and not plots.outside("waiting_room", [sprite.position])
+		var food: Vector3 = mess.food_of(who)
+		var there := sprite.position
+		ok = _check(ok and there.distance_to(food) < 0.6 and sprite.flip_h == (food.x > there.x), [who, there, food]) and ok
+		for i in 50:
+			director._process(0.1)
+		ok = _check(sprite.position == there, "left its food") and ok
+		s["digimon"][who].merge({"portions": 0, "eating": false}, true)
+		director.apply_snapshot(s)
+		for i in 200:
+			director._process(0.1)
+			ok = ok and not plots.outside("waiting_room", [sprite.position])
+		ok = _check(ok and sprite.position != there and mess.food_of(who) == Vector3.INF, "stayed") and ok
 	farm.queue_free()
 	await tree.process_frame
 	return ok

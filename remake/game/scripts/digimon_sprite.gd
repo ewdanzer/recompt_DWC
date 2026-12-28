@@ -15,6 +15,8 @@ var silhouette := false
 ## The battle's poses ("idle", "walk", "attack", "special", "hurt", "down", "win") -> animation name, from anim.json's
 ## "battle" (docs/rom-facts.md, "Sprites dos Digimon", "Na luta"); empty when the art has none.
 var poses := {}
+## For _mirror, in the image's pixels: "left" and "right" of the anchor, and "cells": [atlas, the room on its left, on its right].
+var _sides := {}
 var _textures: ArtPacks.Textures  ## kept, so that the others of the species share it
 
 
@@ -97,6 +99,10 @@ func show_art(art: Dictionary) -> void:
 		material_override = material
 	pixel_size = 1.0 / TEXELS_PER_METER / scale
 	offset = Vector2(-left * scale, 0)
+	_sides = {"left": left * scale, "right": right * scale, "cells": []}
+	for atlas in regions:
+		_sides["cells"].append([atlas, atlas.margin.position.x, atlas.margin.size.x - atlas.margin.position.x])
+	_mirror()
 	sprite_base = ""
 	source = String(art.get("source", ""))
 	silhouette = false
@@ -104,6 +110,24 @@ func show_art(art: Dictionary) -> void:
 	var battle: Dictionary = anim.get("battle", {})
 	for pose in battle:
 		poses[pose] = StringName("anim_%d" % int(battle[pose]))
+
+
+## Turns it to where `dx` goes: to the right above 0, to the left below; it stays as it is for (almost) nothing. The
+## original's sheets, and so the packs', face left.
+func look(dx: float) -> void:
+	if absf(dx) > 0.001 and flip_h != (dx > 0.0):
+		flip_h = dx > 0.0
+		_mirror()
+
+
+## Swaps the room on each cell's sides, and the anchor's place with it: flip_h turns only what is inside the cell.
+func _mirror() -> void:
+	if _sides.is_empty():
+		return
+	for cell: Array in _sides["cells"]:
+		var atlas: AtlasTexture = cell[0]
+		atlas.margin = Rect2(Vector2(cell[2 if flip_h else 1], atlas.margin.position.y), atlas.margin.size)
+	offset.x = -_sides["right" if flip_h else "left"]
 
 
 ## Plays the battle's `pose` (a BattleCore snapshot's "anim"); without "battle" in the art, the farm's walk
@@ -130,6 +154,7 @@ func show_silhouette() -> void:
 	_textures = null
 	pixel_size = 1.0 / TEXELS_PER_METER
 	offset = Vector2(-image.get_width() / 2.0, 0)
+	_sides = {}
 	sprite_base = ""
 	source = "silhouette"
 	silhouette = true

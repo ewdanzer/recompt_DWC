@@ -36,6 +36,8 @@ meu_pacote/
   music/<ID>.ogg              uma música, no lugar da original
 ```
 
+O Digimon é desenhado virado para a esquerda, como nas folhas do original; o jogo o espelha quando ele vai para a direita.
+
 ## Relevo e brilho
 
 Os dois são opcionais, cada um por si, e não entram no `pack.json`: basta o arquivo estar na pasta da espécie. Têm o mesmo
@@ -101,6 +103,7 @@ O jogo monta o `albedo.png` e o `anim.json` de uma espécie a partir de imagens 
 ./dwc-remake.x86_64 --headless -- --make-art desenhos/koromon meu_pacote/species/koromon --scale 4
 ```
 
+- **Lado:** desenhe o Digimon virado para a esquerda, como as folhas do original; o jogo o espelha quando ele vai para a direita.
 - **Nome de cada imagem:** `<pose>_<número>.png`. As poses são `idle`, `walk`, `attack`, `special`, `hurt`, `down` e `win`; só a `idle` é
   obrigatória. Uma pose que falta usa a `idle`, e a `special` usa a `attack` quando ela existe. A fazenda toca a `walk`, ou a `idle` sem ela.
 - **Tempo:** cada quadro fica 8/60 s. Para outro, ponha `@` e os sessenta avos depois do número: `idle_2@20.png`.
