@@ -423,7 +423,11 @@ static func _files(dir: String) -> PackedStringArray:
 static func from_cache(sprite_base: String, cache_dir: String) -> Dictionary:
 	if sprite_base.is_empty():
 		return {"error": "no sprite set in the ROM"}
-	var dir := cache_dir.path_join("sprites").path_join(sprite_base)
+	return from_folder(cache_dir.path_join("sprites").path_join(sprite_base))
+
+
+## The same for the set in the cache's folder `dir`.
+static func from_folder(dir: String) -> Dictionary:
 	var upscaled := load_sheet(dir.path_join("sheet_hd.png"), dir.path_join("anim.json"), false)
 	if not upscaled.has("error"):
 		upscaled["source"] = "upscaled"

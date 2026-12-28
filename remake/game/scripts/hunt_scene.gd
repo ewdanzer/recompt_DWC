@@ -37,6 +37,7 @@ const ITEM_WAIT := 1.0  ## seconds between uses
 const HOLD_SECONDS := 2.0  ## a hit holds a wild one this long
 const FUSE_SECONDS := 1.0
 const BLAST_M := 3.0
+const BOOM := 0.6  ## an explosion's drawing, of its reach: whole, it hides the field
 const STATUS_SECONDS := {"sleep": 60.0, "stun": 10.0, "blind": 10.0, "poison": 10.0}
 const BITE_SECONDS := 3.0  ## between the poison's bites, as the battle's (180 frames)
 const CALLED_FROM_M := 8.0  ## a light's wild ones come from the field's edge, at least this far from the tamer
@@ -116,6 +117,7 @@ var _fuse := 0.0  ## of the lit bomb; 0 without one
 var _bomb_at := Vector2.ZERO
 var _bomb_status := ""
 var _bomb_from := Vector3.ZERO
+var _bomb_id := ""
 var _shots: Array[Dictionary] = []  ## in flight: {node, wild, from, wait, t}
 var _blast_left := 0.0
 var _blast_size := BLAST_M
@@ -130,6 +132,7 @@ var _ended := ""  ## "time" or "left" once the hunt is over
 var _aim: MeshInstance3D
 var _scan_mark: MeshInstance3D
 var _bomb: MeshInstance3D
+var _bomb_ball: Mesh
 var _blast: MeshInstance3D
 
 
@@ -144,6 +147,7 @@ func _ready() -> void:
 	_aim = _ring_mesh(Color(1, 1, 1, 0.9))
 	_scan_mark = _ring_mesh(Color(0.45, 0.9, 1.0, 0.95))
 	_bomb = _ball_mesh(0.22, Color(0.2, 0.2, 0.24))
+	_bomb_ball = _bomb.mesh
 	_blast = _ball_mesh(1.0, Color(1.0, 0.75, 0.35, 0.5))
 
 
@@ -192,6 +196,7 @@ func start(core: FarmCore, a_hunt: HuntCore, gate: Dictionary) -> void:
 	_kit = _core.kit()
 	_kit_slot = maxi(0, _next_slot(-1))
 	for i in _kit.size():
+		HuntArt.of(String(_kit[i]["id"]))  # read now, not in the middle of a throw
 		var item := Label.new()
 		item.theme_type_variation = &"Chip"
 		item.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -617,11 +622,13 @@ func use_item() -> void:
 		_bomb_status = String(used["status"])
 		_bomb_at = _place(_target)
 		_bomb_from = hand
+		_bomb_id = id
+		_dress_bomb()
 		return
 	Sound.effect("HUNT_SE_020_3")
 	var times := maxi(1, int(used["times"]))
 	for k in times:
-		_shots.append({"node": _ball_mesh(0.1, Color(1, 0.95, 0.6)), "wild": _target, "from": hand,
+		_shots.append({"node": _ball_mesh(0.1, Color(1, 0.95, 0.6)), "id": id, "wild": _target, "from": hand,
 			"wait": SHOTS_WITHIN * k / times, "t": 0.0})
 	_take_hits(used["hits"], String(used["status"]))
 
@@ -683,9 +690,12 @@ func _touch(i: int, item: Dictionary) -> void:
 				_say(tr(why))
 		return
 	if bool(done["caught"]):
+		var done_at: Vector2 = item["at"]
 		_wild[i]["caught"] = true
 		(_wild[i]["sprite"] as Node3D).visible = false
-		_flash_at(item["at"], 1.0)
+		for part: String in ["shut", "bars"]:
+			HuntArt.burst(self, item["id"], part, Vector3(done_at.x, 0.0, done_at.y))
+		_flash_at(done_at, 1.0)
 		_ground.remove(item)
 		Sound.effect("STRM_JINGLE_ME_S_002_3")
 		if _target == i:
@@ -702,11 +712,30 @@ func _touch(i: int, item: Dictionary) -> void:
 		item["left"] = float(item["hold"])
 	elif kind == "mine":
 		_wild[i]["flash"] = FLASH_SECONDS
-		_flash_at(item["at"], 1.5)
+		_go_off(item["id"], item["at"], 1.5)
 		Sound.effect("HUNT_SE_023_3")
 		_ground.remove(item)
 	else:
 		_wild[i]["flash"] = FLASH_SECONDS
+
+
+## The explosion of `id`, reaching `size` metres: the ROM's drawing, else a light.
+func _go_off(id: String, at: Vector2, size: float) -> void:
+	if not HuntArt.burst(self, id, "boom", Vector3(at.x, 0.0, at.y + 0.1), size * BOOM):
+		_flash_at(at, size)
+
+
+## The bomb in the air looks like `_bomb_id`'s drawing, when the cache has it; else a ball.
+func _dress_bomb() -> void:
+	var before := _bomb.get_node_or_null("Art")
+	if before != null:
+		before.free()
+	var art := HuntArt.stand(_bomb_id)
+	if art != null:
+		art.name = "Art"
+		art.position.y = -0.22  # the ball's middle is that high
+		_bomb.add_child(art)
+	_bomb.mesh = null if art != null else _bomb_ball
 
 
 ## The explosion's light, `size` metres wide.
@@ -752,13 +781,16 @@ func _burn_fuse(delta: float) -> void:
 	_bomb.visible = true
 	_bomb.position = _bomb_from.lerp(Vector3(_bomb_at.x, 0.22, _bomb_at.y), flown) \
 		+ Vector3(0, 1.6 * sin(PI * flown), 0)
-	(_bomb.material_override as StandardMaterial3D).albedo_color = \
-		Color(1, 0.35, 0.2) if int(done * 16.0) % 2 == 1 else Color(0.2, 0.2, 0.24)
+	var lit := int(done * 16.0) % 2 == 1
+	(_bomb.material_override as StandardMaterial3D).albedo_color = Color(1, 0.35, 0.2) if lit else Color(0.2, 0.2, 0.24)
+	var art := _bomb.get_node_or_null("Art") as DigimonSprite
+	if art != null:
+		art.play(&"anim_1" if lit else &"anim_0")
 	if _fuse > 0.0:
 		return
 	_fuse = 0.0
 	_bomb.visible = false
-	_flash_at(_bomb_at, BLAST_M)
+	_go_off(_bomb_id, _bomb_at, BLAST_M)
 	Sound.effect("HUNT_SE_023_3")
 	var near := PackedInt32Array()
 	for i in _wild.size():
@@ -799,6 +831,8 @@ func _show_items(delta: float) -> void:
 			minf(1.0, shot["t"]))
 		if float(shot["t"]) >= 1.0:
 			_wild[i]["flash"] = FLASH_SECONDS
+			for part: String in ["hit", "smoke"]:
+				HuntArt.burst(self, shot["id"], part, node.position + Vector3(0, -0.4, 0.1))
 			node.queue_free()
 			_shots.erase(shot)
 	for i in _wild.size():

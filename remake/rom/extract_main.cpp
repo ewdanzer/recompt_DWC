@@ -2,8 +2,8 @@
 // build/ or to the game's user data folder, never into the repository.
 //   remake-extract <rom> <dir> [--species <sprite_base>...]
 //       <dir>/data/{species,evolutions,facilities,rules,battle,titles,hunt,shop,letters}.json (the base layer),
-//       <dir>/icons/<shop record>.png in xBRZ 4x, and per sprite set (default: all):
-//       <dir>/sprites/<base>/{sheet.png, sheet_hd.png, anim.json}
+//       <dir>/icons/<shop record>.png in xBRZ 4x, <dir>/field/<set>/ (the hunt's items on its field) and per sprite
+//       set (default: all) <dir>/sprites/<base>/, both with {sheet.png, sheet_hd.png, anim.json}
 //   remake-extract <rom> <dir> --audio
 //       <dir>/audio/{index.json, <ID>.qoa}: the songs and effects (audio_layer.hpp), and nothing else
 //   remake-extract cells <rom> <sprite_base> <dir>
@@ -44,6 +44,11 @@ using remake::rom::Rgba8Image;
 using remake::rom::SpriteSet;
 
 constexpr int kScaleHd = 4;
+// common/e002_hunt_<set>: how each of the hunt's items looks on the field (docs/rom-facts.md, "Loja").
+constexpr const char* kFieldSets[] = {
+    "bom_flash", "bom_nomal", "bom_sleep",  "bom_stun",   "bullet_nomal", "bullet_sleep", "bullet_stun",
+    "decoy",     "decoy2",    "digicach",   "digilight",  "digilight2",   "digiprison",   "hugemine",
+    "niku_big",  "niku_nomal", "niku_poison", "niku_stun", "smallmine"};
 
 std::vector<uint8_t> file_of(const ntr::Rom& rom, const std::string& path) {
     const std::optional<ntr::NitroFile> f = rom.find_file(path);
@@ -52,9 +57,8 @@ std::vector<uint8_t> file_of(const ntr::Rom& rom, const std::string& path) {
     return {bytes.begin(), bytes.end()};
 }
 
-// digimon/<base>_<side>: the main set's characters are NCBR, the sub set's NCGR.
-SpriteSet load_set(const ntr::Rom& rom, const std::string& base, const std::string& side) {
-    const std::string stem = "digimon/" + base + "_" + side;
+// <stem>.{nclr,ncer,nanr} and its characters: NCBR in digimon/'s main sets, NCGR in the sub ones.
+SpriteSet load_set(const ntr::Rom& rom, const std::string& stem) {
     const std::string chars = rom.find_file(stem + ".ncbr") ? stem + ".ncbr" : stem + ".ncgr";
     return remake::rom::decode_sprite(file_of(rom, stem + ".nclr"), file_of(rom, chars), file_of(rom, stem + ".ncer"),
                                       file_of(rom, stem + ".nanr"));
@@ -106,9 +110,8 @@ void blit(Rgba8Image& sheet, const Rgba8Image& image, int x, int y) {
                     &sheet.rgba[(size_t(y + row) * sheet.width + x) * 4]);
 }
 
-// The cells of the main set in a grid (1 px apart), in 1x and, each cell enlarged on its own, in kScaleHd x.
-void write_sprite(const ntr::Rom& rom, const std::string& base, const fs::path& dir) {
-    const SpriteSet set = load_set(rom, base, "main");
+// The cells of `set` in a grid (1 px apart), in 1x and, each cell enlarged on its own, in kScaleHd x.
+void write_sprite(const SpriteSet& set, const fs::path& dir) {
     int cell_w = 1, cell_h = 1;
     for (const Rgba8Image& c : set.cells) {
         cell_w = std::max(cell_w, c.width);
@@ -174,7 +177,7 @@ int extract(const ntr::Rom& rom, const fs::path& out, std::vector<std::string> b
     write_text(out / "data" / "hunt.json", remake::rom::hunt_layer_json(remake::rom::read_gates(rom, species)));
     const std::vector<remake::rom::ShopRecord> shop = remake::rom::read_shop(rom);
     const std::string shop_text = remake::rom::shop_layer_json(shop);
-    // written after the icons: the same table is there only with its icons, which take longer than all the rest
+    // written after the icons and the field: the same table is there only with them, which take longer than all the rest
     const bool kept = read_text(out / "data" / "shop.json") == shop_text;
     fs::create_directories(out / "icons");
     const std::vector<Rgba8Image> icons = remake::rom::read_item_icons(rom, shop);
@@ -184,6 +187,9 @@ int extract(const ntr::Rom& rom, const fs::path& out, std::vector<std::string> b
         if (!kept || !fs::exists(out / "icons" / name))
             write_png(out / "icons" / name, remake::rom::upscale_xbrz(icons[i], kScaleHd));
     }
+    for (const std::string set : kFieldSets)
+        if (!kept || !fs::exists(out / "field" / set / "anim.json"))
+            write_sprite(load_set(rom, "common/e002_hunt_" + set), out / "field" / set);
     write_text(out / "data" / "shop.json", shop_text);
     write_text(out / "data" / "letters.json",
                remake::rom::letters_layer_json(remake::rom::read_letters(rom, species), species));
@@ -193,7 +199,7 @@ int extract(const ntr::Rom& rom, const fs::path& out, std::vector<std::string> b
         for (const auto& e : species)
             if (seen.insert(e.sprite_base).second) bases.push_back(e.sprite_base);
     }
-    for (const std::string& base : bases) write_sprite(rom, base, out / "sprites" / base);
+    for (const std::string& base : bases) write_sprite(load_set(rom, "digimon/" + base + "_main"), out / "sprites" / base);
     std::printf("%zu species, %zu sprite sets in %s\n", species.size(), bases.size(), out.c_str());
     return 0;
 }
@@ -201,7 +207,7 @@ int extract(const ntr::Rom& rom, const fs::path& out, std::vector<std::string> b
 int cells(const ntr::Rom& rom, const std::string& base, const fs::path& dir) {
     fs::create_directories(dir);
     for (const char* side : {"main", "sub"}) {
-        const SpriteSet set = load_set(rom, base, side);
+        const SpriteSet set = load_set(rom, "digimon/" + base + "_" + side);
         for (size_t i = 0; i < set.cells.size(); i++) {
             char name[32];
             std::snprintf(name, sizeof name, "%s_%03zu.png", side, i);

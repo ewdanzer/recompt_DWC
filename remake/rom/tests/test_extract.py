@@ -21,6 +21,11 @@ def check(ok, what):
     failures += not ok
 
 
+FIELD = {"bom_flash": 5, "bom_nomal": 5, "bom_sleep": 5, "bom_stun": 5, "bullet_nomal": 3, "bullet_sleep": 3, "bullet_stun": 3,
+         "decoy": 3, "decoy2": 3, "digicach": 5, "digilight": 1, "digilight2": 1, "digiprison": 8, "hugemine": 5,
+         "niku_big": 5, "niku_nomal": 5, "niku_poison": 5, "niku_stun": 5, "smallmine": 5}  # animations of each
+
+
 def main():
     extract, rom, work = sys.argv[1], pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3])
     shutil.rmtree(work, ignore_errors=True)
@@ -36,7 +41,8 @@ def main():
     layers = [a / "data" / f"{n}.json" for n in ("species", "evolutions", "facilities", "rules", "battle", "titles",
                                                          "hunt", "shop", "letters")]
     icons = sorted((a / "icons").glob("*.png"))
-    files = layers + icons + [sprite / "sheet.png", sprite / "sheet_hd.png", sprite / "anim.json"]
+    looks_of = [a / "field" / n / f for n in FIELD for f in ("sheet.png", "sheet_hd.png", "anim.json")]
+    files = layers + icons + looks_of + [sprite / "sheet.png", sprite / "sheet_hd.png", sprite / "anim.json"]
     check(all(f.is_file() for f in files),
           "data/{species,evolutions,facilities,rules,battle,titles,hunt,shop,letters}.json, sheet.png, sheet_hd.png and anim.json exist")
     check(not (a / "species.json").exists(), "no species.json of the old format at the top")
@@ -45,7 +51,7 @@ def main():
 
     layer = json.loads((a / "data" / "species.json").read_text())
     head = {k: layer.get(k) for k in ("layer", "format", "extractor")}
-    check(head == {"layer": "base", "format": 1, "extractor": 11}, f"a base layer of format 1, extractor 11 ({head})")
+    check(head == {"layer": "base", "format": 1, "extractor": 12}, f"a base layer of format 1, extractor 12 ({head})")
     species = layer.get("species", [])
     check(len(species) == 228, f"data/species.json lists the 228 entries ({len(species)})")
     botamon = {"id": "botamon", "index": 14, "name": "BOTAMON", "sprite_base": "m007_botamon", "stage": 1,
@@ -56,8 +62,8 @@ def main():
 
     heads = {n: {k: json.loads(f.read_text()).get(k) for k in ("layer", "extractor")}
              for n, f in zip(("evolutions", "facilities", "rules", "battle", "titles", "hunt", "shop", "letters"), layers[1:])}
-    check(all(h == {"layer": "base", "extractor": 11} for h in heads.values()),
-          f"evolutions, facilities, rules, battle, titles, hunt, shop and letters are base layers of extractor 11 ({heads})")
+    check(all(h == {"layer": "base", "extractor": 12} for h in heads.values()),
+          f"evolutions, facilities, rules, battle, titles, hunt, shop and letters are base layers of extractor 12 ({heads})")
     evolutions = json.loads(layers[1].read_text()).get("evolutions", [])
     from_botamon = [(e["to"], e["priority"], e["default"]) for e in evolutions if e["from"] == "botamon"]
     check(len(evolutions) == 477 and from_botamon == [("tokomon", 30, False), ("pagumon", 20, False), ("koromon", 10, True)],
@@ -94,6 +100,17 @@ def main():
     check(all(len(sizes) == 1 for sizes in groups.values()), f"the icons of a group have one size ({groups})")
     check(len({f.read_bytes() for f in icons}) == len(icons), "no two icons are the same")
     check(all(any(row[i] for row in p[3] for i in range(3, len(row), 4)) and p[2] == 4 for p in looks.values()), "none is empty")
+
+    field = {d.name: d for d in (a / "field").glob("*")}
+    check(sorted(field) == sorted(FIELD), f"what the hunt's items look like on the field ({sorted(field)})")
+    for name, d in field.items():
+        look = json.loads((d / "anim.json").read_text())
+        w, h, _, _ = read_png(d / "sheet.png")
+        size = read_png(d / "sheet_hd.png")[:2]
+        good = (len(look["animations"]) == FIELD.get(name) and size == (4 * w, 4 * h) and "battle" not in look
+                and all(c["x"] + c["w"] <= w and c["y"] + c["h"] <= h for c in look["cells"]))
+        if not good:
+            check(False, f"field/{name}")
 
     w, h, _, _ = read_png(sprite / "sheet.png")
     hw, hh, channels, rows = read_png(sprite / "sheet_hd.png")

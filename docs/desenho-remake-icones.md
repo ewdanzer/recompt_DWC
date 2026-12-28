@@ -26,4 +26,15 @@ Um cache feito antes disso guarda os ovos ruins: apague `rom_cache/sprites/e00*`
 
 ## O que ficou de fora
 
-Os itens no chão da caça, a tela de cercados e ícones trocados por pacotes de arte.
+A tela de cercados e ícones trocados por pacotes de arte.
+
+## No campo da caça
+
+Os itens de chão, as bombas e os tiros também têm o desenho do original, lido da ROM de quem joga: `remake-extract` (formato 12) grava
+`field/<conjunto>/{sheet.png, sheet_hd.png, anim.json}` no cache, no formato dos Digimon, e `HuntArt` os mostra. Sem o cache, voltam as
+formas simples.
+
+- A carne é comida em três mordidas, até o osso; a isca anda; a luz pisca (e continua iluminando); a mina e a bomba piscam.
+- Bomba e mina explodem com o desenho do jogo, a 60% do alcance: inteiro, tapava a tela. O tiro faz a faísca e a fumaça da cor do seu estado.
+- DigiCatch e DigiPrison fecham quando pegam. O DigiCatch armado aparece com as placas em pé: no original ele fica quase invisível.
+- Os fios continuam em formas simples (o original só tem um poste e um pedaço de fio de 8 pixels).

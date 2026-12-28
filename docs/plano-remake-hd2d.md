@@ -892,4 +892,5 @@ O foco começa no botão Fechar.
    - a luta da caça no terreno do portão (feito: docs/desenho-remake-clima.md);
    - um efeito próprio para cada ordem da luta (feito: docs/desenho-remake-ordens.md, "Os efeitos de cada ordem");
    - o domador da caça, com desenho próprio (feito: docs/desenho-remake-caca.md, "O domador");
+   - os itens da caça com o desenho do original no campo (feito: docs/desenho-remake-icones.md, "No campo da caça");
    - Windows, e a web se o M0 aprovar.

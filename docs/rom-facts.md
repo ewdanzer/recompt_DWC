@@ -497,6 +497,10 @@ inicial, compra mínima, máximo, nome, descrição, preço, preço da melhoria)
 Ícones: `+0x0C` aponta o nome de um desenho em `ui/` (com `_main`, NCLR/NCBR/NCER/NANR): `itemcage` no grupo 0, `itemiconL` no 1,
 `setting_obj_plug` no 2 e `cage_shop_icon` no 3. A sequência é o tipo − 1 (a única, nos grupos 0 e 3) e o quadro é o número.
 
+No campo da caça: `common/e002_hunt_<conjunto>` (NCLR/NCBR/NCER/NANR). Sequências: `bom_*`, `smallmine` e `hugemine`: 0 aceso, 1 branco,
+2 fumaça, 3 explosão, 4 explosão pequena; `bullet_*`: 0 faísca, 2 fumaça; `niku_*`: 0 inteira, 1 a 3 mordidas; `decoy` e `decoy2`: 0 anda;
+`digicach` e `digiprison`: 1 fecha, 2 as grades de luz. Lido nos desenhos, não no código que os toca.
+
 ### Cartas (`ov018`)
 
 Lido no código (decompilação e desmontagem); nada aqui foi sondado no port.

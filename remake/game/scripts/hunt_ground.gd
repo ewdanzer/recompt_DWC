@@ -18,7 +18,7 @@ const COLORS := {"normal_wire": Color(0.75, 0.75, 0.78), "magnet_wire": Color(0.
 	"yellow_light": Color(1.0, 0.85, 0.35), "blue_light": Color(0.4, 0.65, 1.0), "digicatch": Color(0.35, 0.9, 1.0),
 	"digiprison": Color(0.8, 0.45, 1.0), "huge_mine": Color(0.75, 0.2, 0.15)}
 
-## One per item on the ground: {index (HuntCore.touch's), ground, at, from and to (a wire's ends; at, for the others),
+## One per item on the ground: {id, index (HuntCore.touch's), ground, at, from and to (a wire's ends; at, for the others),
 ## reach, hold, status (what it gives), left (seconds; INF until stepped on), eaten, way (a decoy's), told (who was
 ## already refused), node}
 var items: Array[Dictionary] = []
@@ -68,7 +68,7 @@ func add(id: String, info: Dictionary, at: Vector2, facing: Vector2, way: Vector
 	node.position = Vector3(at.x, 0, at.y)
 	node.rotation.y = atan2(-facing.y, facing.x)
 	add_child(node)
-	var item := {"index": int(info["index"]), "ground": kind, "at": at, "from": e[0], "to": e[1],
+	var item := {"id": id, "index": int(info["index"]), "ground": kind, "at": at, "from": e[0], "to": e[1],
 		"reach": float(info["reach"]), "hold": float(info["hold"]), "status": String(info["status"]),
 		"eaten": false, "way": way, "told": {}, "node": node,
 		"left": float(info["seconds"]) if int(info["seconds"]) > 0 else INF}
@@ -93,6 +93,11 @@ func tick(delta: float) -> void:
 		item["left"] = float(item["left"]) - delta
 		if float(item["left"]) <= 0.0:
 			remove(item)
+		elif item["eaten"]:
+			var art := (item["node"] as Node).get_node_or_null("Art") as DigimonSprite
+			if art != null:  # bite by bite, down to the bone
+				var gone := 1.0 - float(item["left"]) / float(item["hold"])
+				art.play("anim_%d" % clampi(1 + int(gone * 3.0), 1, 3))
 		elif item["ground"] == "decoy":
 			var at: Vector2 = item["at"]
 			var way: Vector2 = item["way"]
@@ -209,10 +214,17 @@ func in_a_wire(at: Vector2) -> bool:
 	return false
 
 
-## Simple shapes, as the shots' (the design: no item art of the ROM in c3). A wire lies along the node's z.
+## The item's drawing in the ROM (HuntArt), else simple shapes, as for the wires. A wire lies along the node's z.
 func _shape(id: String, kind: String, length: float) -> Node3D:
 	var node := Node3D.new()
 	var color: Color = COLORS.get(id, COLORS.get(id.trim_suffix("_a").trim_suffix("_b"), Color(0.8, 0.8, 0.8)))
+	var art := HuntArt.stand(id)
+	if art != null:
+		art.name = "Art"
+		node.add_child(art)
+		if kind == "light":
+			node.add_child(_lamp(color))
+		return node
 	match kind:
 		"wire":
 			for end in [-0.5, 0.5]:
@@ -235,12 +247,7 @@ func _shape(id: String, kind: String, length: float) -> Node3D:
 		"light":
 			_part(node, _cylinder(0.05, 0.08, 1.1), Color(0.3, 0.3, 0.34), Vector3(0, 0.55, 0))
 			_part(node, _ball(0.2), color, Vector3(0, 1.2, 0), true)
-			var lamp := OmniLight3D.new()
-			lamp.light_color = color
-			lamp.light_energy = 3.0
-			lamp.omni_range = 7.0
-			lamp.position = Vector3(0, 1.4, 0)
-			node.add_child(lamp)
+			node.add_child(_lamp(color))
 		"mine":
 			var wide := 0.42 if id == "huge_mine" else 0.32
 			_part(node, _cylinder(wide * 0.8, wide, 0.14), Color(0.25, 0.26, 0.3), Vector3(0, 0.07, 0))
@@ -252,6 +259,15 @@ func _shape(id: String, kind: String, length: float) -> Node3D:
 			_part(node, ring, color, Vector3(0, 0.06, 0), true)
 			_part(node, _cylinder(0.12, 0.16, 0.1), color.darkened(0.4), Vector3(0, 0.05, 0))
 	return node
+
+
+static func _lamp(color: Color) -> OmniLight3D:
+	var lamp := OmniLight3D.new()
+	lamp.light_color = color
+	lamp.light_energy = 3.0
+	lamp.omni_range = 7.0
+	lamp.position = Vector3(0, 1.4, 0)
+	return lamp
 
 
 static func _cylinder(top: float, bottom: float, height: float) -> CylinderMesh:
