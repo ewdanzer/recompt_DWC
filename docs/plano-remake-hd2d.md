@@ -895,4 +895,5 @@ O foco começa no botão Fechar.
    - os itens da caça com o desenho do original no campo (feito: docs/desenho-remake-icones.md, "No campo da caça");
    - a neve que se acumula e derrete (feito: docs/desenho-remake-clima.md);
    - chão e peças em pixel art no campo da caça (feito: docs/desenho-remake-caca.md, "O chão e as peças");
+   - a arena das lutas, com bandeiras e plateia (feito: docs/desenho-remake-batalha.md, "A arena");
    - Windows, e a web se o M0 aprovar.

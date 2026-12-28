@@ -72,6 +72,7 @@ var _sprites: Array[DigimonSprite] = []
 var _bar_boxes: Array[Control] = []
 var _numbers: Array = []  ## [Label3D, seconds left]
 var _mark: Label  ## over the foe the team is told to focus on
+var _stands: ArenaStands  ## round a match; none in a practice nor in a hunt's fight
 var _bursts: Array = []  ## [CPUParticles3D, seconds left]
 var _log: Array[String] = []
 var _art: ArtPacks
@@ -130,6 +131,7 @@ func _ready() -> void:
 	_meter.add_theme_stylebox_override("fill", fill)
 	_meter.add_theme_stylebox_override("background", _pill(Color(0.05, 0.06, 0.1, 0.85)))
 	_replay_tag.add_theme_stylebox_override("normal", _pill(Color(0.05, 0.06, 0.1, 0.85)))
+	_clock.add_theme_stylebox_override("normal", _pill(Color(0.05, 0.06, 0.1, 0.7)))  # over the crowd
 	_replay_tag.add_theme_color_override("font_color", Color(1.0, 0.92, 0.55))
 
 
@@ -347,6 +349,9 @@ func _attach(a_battle: BattleCore) -> void:
 	_skip.disabled = false
 	_speed.focus_neighbor_left = _speed.get_path_to(_pause if replaying else _orders if _with_orders else _skip)
 	_moves.clear()
+	if _stands == null and _hunt == null and not battle.is_practice():
+		_stands = ArenaStands.new()
+		add_child(_stands)
 	_play_song()
 	_meter_marks()
 	(_pause if replaying else _skip).grab_focus()
@@ -548,6 +553,8 @@ func _sound_of(e: Dictionary) -> void:
 
 func _on_event(e: Dictionary) -> void:
 	_sound_of(e)
+	if _stands != null:
+		_stands.cheer("fell" if e.get("kind", "") == "fell" else "critical" if e.get("critical", false) else "")
 	var line := event_line(e)
 	if not line.is_empty():
 		_log.append(line)
@@ -575,6 +582,8 @@ func _on_event(e: Dictionary) -> void:
 
 func _on_over(_end: Dictionary) -> void:
 	_refresh()
+	if _stands != null:
+		_stands.cheer("over")
 	if battle.is_replay():  # the farm changed with the battle, not with its replay
 		_pause.disabled = true
 		_skip.disabled = true

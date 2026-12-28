@@ -168,7 +168,7 @@ static func lay(grain: StandardMaterial3D, size: Vector2) -> StandardMaterial3D:
 	return m
 
 
-static func _material(color: Color, tile: Texture2D = null) -> StandardMaterial3D:
+static func textured(color: Color, tile: Texture2D = null) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
 	if tile != null:
@@ -227,6 +227,6 @@ static func _piece(kind: String, color: Color, scale: float) -> Node3D:
 static func _add(piece: Node3D, mesh: Mesh, color: Color, at: Vector3, tile: Texture2D = null) -> void:
 	var node := MeshInstance3D.new()
 	node.mesh = mesh
-	node.material_override = _material(color, tile)
+	node.material_override = textured(color, tile)
 	node.position = at
 	piece.add_child(node)

@@ -286,3 +286,39 @@ func test_a_rematch_from_the_result() -> bool:
 
 const STRONG := {'"hp": 320,': '"hp": 9999,', '"max_hp": 320,': '"max_hp": 9999,', '"attack": 10,': '"attack": 400,',
 	'"defense": 11,': '"defense": 400,', '"speed": 11,': '"speed": 400,'}
+
+
+## A match has its arena round it, whose spectators cheer at a critical, a fall and the end; a practice and a hunt's fight have none.
+func test_the_stands() -> bool:
+	var core := _koromon("scene_stands")
+	var scene := await _scene(core)
+	var stands: ArenaStands = scene.get_node_or_null("Stands")
+	var ok: bool = stands != null
+	if ok:
+		var crowd: MultiMeshInstance3D = stands.get_node("Crowd")
+		ok = crowd.multimesh.instance_count > 40 and stands.cheering() == 0.0
+		scene._on_event({"kind": "hit", "target": 0, "actor": 1, "amount": 3, "critical": false})
+		ok = ok and stands.cheering() == 0.0
+		scene._on_event({"kind": "hit", "target": 0, "actor": 1, "amount": 3, "critical": true})
+		ok = ok and stands.cheering() > 0.0
+		stands._process(ArenaStands.CHEER["critical"] + 0.1)
+		ok = ok and stands.cheering() == 0.0
+		scene._on_event({"kind": "fell", "actor": 0, "target": -1})
+		ok = ok and stands.cheering() > 0.0
+		ok = ok and stands.seats.size() == crowd.multimesh.instance_count
+		for seat in stands.seats:  # behind the arena, for the fighters to be seen
+			ok = ok and seat.z < -3.5
+		scene._detach()
+	scene.free()
+	core.free()
+	var two := Hunt.core_with(Files._fresh("scene_stands_practice"), 2)
+	var practice := two.begin_practice(PackedInt32Array([0]), PackedInt32Array([1]), PackedStringArray(), PackedStringArray(), 0)
+	var other: BattleScene = load("res://scenes/battle.tscn").instantiate()
+	_tree().root.add_child(other)
+	await _tree().process_frame
+	other.set_process(false)
+	other.start(two, practice, {"practice": true})
+	ok = ok and practice.is_practice() and other.get_node_or_null("Stands") == null
+	other.free()
+	two.free()
+	return ok

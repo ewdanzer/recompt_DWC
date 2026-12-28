@@ -65,6 +65,7 @@ public:
                std::string offer, uint64_t token, std::vector<Label> labels, std::string& error);
     const core::BattleSetup& battle_setup() const { return setup_; }
     const std::string& offer() const { return offer_; }
+    bool is_practice() const;  // a fight between the farm's own, its replay too
     uint64_t token() const { return token_; }
     std::optional<core::BattleResult> final_result() const;
     std::vector<core::FighterView> fighter_views() const { return battle_ ? battle_->view() : std::vector<core::FighterView>{}; }

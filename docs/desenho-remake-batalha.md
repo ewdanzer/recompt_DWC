@@ -394,3 +394,10 @@ rotação diária do original. Se a rotação não sair (os times saindo), o tim
 - A geometria da arena e os números do movimento, dentro da calibração.
 - O texto exato do menu, do registro e do resultado, em pt e en, e o desenho das barras.
 - A ordem das tarefas de pesquisa, desde que cada fato "a descobrir" tenha sua sonda antes do código que o usa.
+
+## A arena
+
+As lutas do dia, dos campeonatos e com amigo acontecem numa arena (`remake/game/scripts/arena_stands.gd`): um muro baixo de pedra, a
+bandeira azul do lado do jogador e a vermelha do outro, e três degraus com plateia atrás. A plateia levanta os braços num golpe crítico
+(0,8 s), numa queda (2 s) e no fim (4 s). As pessoas são desenho do remake (`make_tamer.py`). O treino entre os seus e a luta da caça não
+têm arena nem plateia. Nada disso muda a luta.

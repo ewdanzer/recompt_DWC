@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Draws the tamer of the hunt from code: original art, versioned in remake/game/art/tamer/ (the ROM has no tamer).
-Running it again writes the same bytes. The sheet has three rows (seen from the front, from the right side and from the
+"""Draws the people from code: original art, versioned in remake/game/art/tamer/ (the ROM has none to walk about).
+Running it again writes the same bytes. crowd.png is the arena's spectators: PEOPLE seen from the front, sitting in the
+first row and with their arms up in the second. tamer.png, the tamer of the hunt, has three rows (seen from the front, from the right side and from the
 back) of three frames (standing, one step, the other step), each 160x224: 4 pixels to a texel, as the Digimon's sheets.
     python3 -I remake/tools/make_tamer.py [art folder]
 """
@@ -164,6 +165,36 @@ def side(step):
     return f
 
 
+# (skin, hair, cap or None, coat) of each spectator
+PEOPLE = (((244, 200, 160), (92, 58, 44), None, (200, 72, 72)), ((198, 140, 98), (44, 36, 40), None, (240, 190, 70)),
+          ((244, 208, 176), (214, 164, 84), None, (96, 168, 96)), ((150, 98, 66), (36, 30, 34), (72, 120, 200), (232, 232, 236)),
+          ((244, 200, 160), (150, 72, 44), (212, 76, 92), (84, 92, 160)), ((222, 172, 130), (120, 124, 136), None, (150, 100, 170)))
+
+
+def spectator(person, up):
+    skin, hair, cap, coat = person
+    f = Frame()
+    for x, out in ((12.6, -1), (27.4, 1)):
+        hand = (x + out * 5.2, 12.0) if up else (x + out * 1.2, 40)
+        f.put(oval(hand[0], hand[1] + (-1.4 if up else 1.4), 2.3, 2.3), skin)
+        f.put(limb(x, 33.5, *hand, 2.5), coat)
+    f.put(box(20, 42, 7.4, 12.0, 3.6), coat)
+    f.put(oval(20, 20.5, 10.6, 10.0), hair)
+    f.put(oval(20, 22.4, 8.8, 8.0), skin)
+    for x in (16.4, 23.6):
+        f.put(oval(x, 23.0, 1.15, 1.9), INK, line=0, shade=0)
+    if up:
+        f.put(oval(20, 27.0, 1.7, 1.5), (150, 70, 66), line=0.35, shade=0)
+    else:
+        f.put(limb(18.8, 27.0, 21.2, 27.0, 0.35), (150, 84, 74), line=0, shade=0)
+    if cap:
+        f.put(both(oval(20, 17.5, 11.0, 10.5), above(16.8)), cap)
+        f.put(oval(20, 17.0, 8.6, 2.0), tuple(int(c * 0.8) for c in cap))
+    else:
+        f.put(both(oval(20, 18.8, 10.4, 9.0), above(16.2)), hair)
+    return f
+
+
 def main():
     art = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else pathlib.Path(__file__).resolve().parents[1] / "game" / "art"
     out = art / "tamer"
@@ -175,6 +206,13 @@ def main():
             rows.append([c for f in frames for p in f[j] for c in p])
     png(out / "tamer.png", rows, WIDE * SCALE * 3, HIGH * SCALE * 3)
     print(out / "tamer.png")
+    rows = []
+    for up in (False, True):
+        frames = [spectator(p, up).pixels for p in PEOPLE]
+        for j in range(HIGH * SCALE):
+            rows.append([c for f in frames for p in f[j] for c in p])
+    png(out / "crowd.png", rows, WIDE * SCALE * len(PEOPLE), HIGH * SCALE * 2)
+    print(out / "crowd.png")
 
 
 if __name__ == "__main__":

@@ -1,5 +1,7 @@
 #include "battle_core.hpp"
 
+#include "practice.hpp"
+
 #include <algorithm>
 #include <cmath>
 
@@ -278,6 +280,10 @@ void BattleCore::_process(double delta) {
     advance(delta);
 }
 
+bool BattleCore::is_practice() const {
+    return offer_ == core::kPracticeOffer;
+}
+
 void BattleCore::_bind_methods() {
     using godot::ClassDB;
     using godot::D_METHOD;
@@ -295,6 +301,7 @@ void BattleCore::_bind_methods() {
     ClassDB::bind_method(D_METHOD("meter"), &BattleCore::meter);
     ClassDB::bind_method(D_METHOD("costs"), &BattleCore::costs);
     ClassDB::bind_method(D_METHOD("is_replay"), &BattleCore::is_replay);
+    ClassDB::bind_method(D_METHOD("is_practice"), &BattleCore::is_practice);
     ClassDB::bind_method(D_METHOD("length"), &BattleCore::length);
     ClassDB::bind_method(D_METHOD("seek", "tick"), &BattleCore::seek);
     ADD_PROPERTY(PropertyInfo(Variant::INT, "speed"), "set_speed", "get_speed");
