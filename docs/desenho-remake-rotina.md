@@ -29,6 +29,17 @@ A proposta P2 "alimentador e limpeza que se compram e melhoram; o cuidado manual
 - Loja, aba Fazenda, no fim: prateleira "Rotina da fazenda".
 - Save v11: `routine: {feeder, cleaner}`; as fazendas de antes começam sem máquinas.
 
+## Ligar e desligar
+
+Para guardar a comida ou cuidar à mão por uns dias, cada máquina comprada pode ser pausada. Na loja, na linha dela, esquerda pausa
+e direita volta a ligar (ou os botões ao lado do preço); a linha mostra "Em pausa".
+Um aperto vale para uma máquina só: segurar para o lado não pausa as outras ao descer a lista, e o analógico meio torto também não.
+
+- Em pausa ela não faz ronda nenhuma, nem a perdida durante uma luta ou caça, e nada é cobrado depois. O nível fica, e dá para
+  melhorá-la assim mesmo.
+- Com a Limpeza em pausa, o Pular volta a parar na sujeira. Com o Treinador em pausa, o painel de treino avisa; os planos ficam.
+- Save v13: `routine.off`, a lista das que estão em pausa; nas fazendas de antes, nenhuma.
+
 ## Descartado
 
 - Uma máquina por cercado: mais compras e uma tela a mais para o mesmo efeito.

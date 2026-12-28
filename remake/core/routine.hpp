@@ -19,6 +19,10 @@ inline constexpr Rounds kRounds = {8 * 60, 18 * 60, 13 * 60}, kTrainerRounds = {
 constexpr const Rounds& rounds_of(Machine m) { return m == Machine::Trainer ? kTrainerRounds : kRounds; }
 
 uint32_t machine_level(const Farm&, Machine);
+// Bought and not turned off: what does its rounds.
+bool runs(const Farm&, Machine);
+// Turns it on or off; false for one not bought. The level stays, and a round missed while off is not made up for.
+bool set_running(Farm&, Machine, bool on);
 // What the level after `level` (0..2) costs, and the rank it needs.
 uint32_t machine_price(Machine, uint32_t level);
 uint32_t machine_rank(uint32_t level);

@@ -1,5 +1,6 @@
 // The farm: the calendar, the Digimon and their care, minute by minute (docs/plano-remake-cuidado.md).
 #pragma once
+#include <array>
 #include <cstdint>
 #include <map>
 #include <optional>
@@ -120,6 +121,7 @@ struct Mail {
 // The levels of the farm's machines, 0 (none) to 3 (routine.hpp).
 struct Routine {
     uint32_t feeder = 0, cleaner = 0, trainer = 0;
+    std::array<bool, 3> off{};  // turned off by the player, in that order
     bool operator==(const Routine&) const = default;
 };
 

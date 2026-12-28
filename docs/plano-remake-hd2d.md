@@ -861,4 +861,5 @@ O foco começa no botão Fechar.
    - achar uma espécie no Database (feito: docs/notes/database.md): buscar pelo nome, e mostrar só as vistas ou as que têm caminhos
      por percorrer;
    - o Database diz em que portões da caça cada espécie vista vive (feito: docs/notes/database.md);
+   - pausar cada máquina da fazenda (feito: docs/notes/rotina.md);
    - Windows, e a web se o M0 aprovar.

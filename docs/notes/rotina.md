@@ -11,6 +11,7 @@ Desenho: docs/desenho-remake-rotina.md. O núcleo está em `remake/core/routine.
 - **Limpeza:** a sujeira e a comida estragada de todos os cercados.
 - **Fora da fazenda:** a ronda perdida durante uma luta ou caça é feita na volta, uma só.
 - **Pular** não para mais pela sujeira quando há Limpeza.
+- **Pausar:** na linha da máquina, esquerda pausa e direita liga; o nível fica (save v13, `routine.off`).
 - **Save v11**, com a migração da v10: sem máquinas.
 
 ## Como é conferido
@@ -20,4 +21,4 @@ Desenho: docs/desenho-remake-rotina.md. O núcleo está em `remake/core/routine.
 
 ## Ficou de fora
 
-Máquinas por cercado; comprar comida sozinho; desenhar as máquinas no campo; ligar e desligar cada uma.
+Máquinas por cercado; comprar comida sozinho; desenhar as máquinas no campo.

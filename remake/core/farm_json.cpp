@@ -1,6 +1,7 @@
 #include "farm_json.hpp"
 
 #include <algorithm>
+#include <iterator>
 #include <utility>
 
 #include "data_files.hpp"
@@ -12,6 +13,9 @@ namespace {
 
 constexpr const char* kAffinityIds[11] = {"virus", "vaccine", "data",  "dragon",       "beast", "aquatic",
                                           "bird",  "machine", "holy", "insect_plant", "dark"};
+
+// The machines, in Routine::off's order.
+constexpr const char* kMachineIds[3] = {"feeder", "cleaner", "trainer"};
 
 // The health's fields (health.hpp), under the names of the struct.
 constexpr std::pair<const char*, uint32_t Digimon::*> kHealth[] = {
@@ -167,6 +171,10 @@ json::Value farm_to_json(const Farm& f) {
     routine.set("feeder", int64_t(f.routine.feeder));
     routine.set("cleaner", int64_t(f.routine.cleaner));
     routine.set("trainer", int64_t(f.routine.trainer));
+    json::Value off = json::Value::array();
+    for (size_t k = 0; k < std::size(kMachineIds); k++)
+        if (f.routine.off[k]) off.push(std::string(kMachineIds[k]));
+    routine.set("off", off);
     out.set("routine", routine);
     out.set("rank", int64_t(f.rank));
     out.set("classification", int64_t(f.classification));
@@ -315,7 +323,10 @@ std::optional<Farm> farm_from_json(const json::Value& v, const SpeciesTable& tab
         f.facilities.push_back(Facility{e.find("id")->as_string(), u(e, "level"), b(e, "placed")});
     settle(f);
     f.routine = Routine{u(*v.find("routine"), "feeder"), u(*v.find("routine"), "cleaner"),
-                        u(*v.find("routine"), "trainer")};
+                        u(*v.find("routine"), "trainer"), {}};
+    for (const json::Value& id : v.find("routine")->find("off")->items())
+        for (size_t k = 0; k < std::size(kMachineIds); k++)
+            if (id.as_string() == kMachineIds[k]) f.routine.off[k] = true;
     f.rank = u(v, "rank");
     f.classification = u(v, "classification");
     f.rng = from_hex16(v.find("rng")->as_string());

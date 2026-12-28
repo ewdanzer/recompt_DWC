@@ -55,6 +55,7 @@ void train_all(Farm& f, const GrowthData& growth, std::vector<Event>& events) {
 void rounds(Farm& f, uint32_t after, uint32_t until, bool night, std::vector<Event>& events,
             const GrowthData* growth) {
     const auto due = [&](Machine m) {
+        if (!runs(f, m)) return false;
         const Rounds& all = rounds_of(m);
         return std::any_of(all.begin(), all.begin() + std::min(machine_level(f, m), kTopMachine),
                            [&](uint32_t at) { return night ? at > after || at <= until : at > after && at <= until; });
@@ -71,6 +72,14 @@ uint32_t machine_level(const Farm& f, Machine m) {
     return level_of(r, m);
 }
 
+bool runs(const Farm& f, Machine m) { return machine_level(f, m) > 0 && !f.routine.off[size_t(m)]; }
+
+bool set_running(Farm& f, Machine m, bool on) {
+    if (machine_level(f, m) == 0) return false;
+    f.routine.off[size_t(m)] = !on;
+    return true;
+}
+
 uint32_t machine_price(Machine m, uint32_t level) { return kPrices[size_t(m)][std::min(level, kTopMachine - 1)]; }
 
 uint32_t machine_rank(uint32_t level) { return kRanks[std::min(level, kTopMachine - 1)]; }
@@ -85,7 +94,7 @@ MachineRefusal can_improve(const Farm& f, Machine m) {
 MachineRefusal improve(Farm& f, Machine m) {
     if (const MachineRefusal why = can_improve(f, m); why != MachineRefusal::None) return why;
     f.money -= machine_price(m, machine_level(f, m));
-    level_of(f.routine, m)++;
+    if (level_of(f.routine, m)++ == 0) f.routine.off[size_t(m)] = false;  // a new one works
     return MachineRefusal::None;
 }
 

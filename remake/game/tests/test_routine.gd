@@ -64,6 +64,100 @@ func test_the_shop() -> bool:
 	return ok
 
 
+## Left turns a machine off and right on, in the shop; the training panel tells of a trainer that is off.
+func test_on_and_off() -> bool:
+	var core := _core("off", {'"trainer": 0': '"trainer": 1'})
+	var menu: ShopMenu = load("res://ui/shop_menu.tscn").instantiate()
+	_tree().root.add_child(menu)
+	await _tree().process_frame
+	menu.open(core)
+	menu.show_tab("farm")
+	menu.select("routine:feeder")
+	menu.change_quantity(-1)
+	var ok := _check(core.turn_routine("feeder", false) == "not_owned" and core.turn_routine("oven", true) == "no_such_machine", "not owned")
+	ok = _check("bits" in menu.shown()["total"], menu.shown()) and ok
+	menu.select("routine:trainer")
+	var less: Button = menu.get_node("%Less")
+	var more: Button = menu.get_node("%More")
+	ok = _check(menu.shown()["total"] == "Funcionando" and more.disabled and not less.disabled, menu.shown()) and ok
+	menu.change_quantity(1)
+	ok = _check(core.routine()[2]["on"], "on already") and ok
+	less.pressed.emit()
+	var s := menu.shown()
+	ok = _check(not core.routine()[2]["on"] and s["total"] == "Em pausa" and less.disabled and not more.disabled and
+		"Em pausa" in s["rows"][-1]["text"] and s["selected"] == "routine:trainer", s) and ok
+	ok = _check(JSON.parse_string(Files._read("user://test_save_routine_off/farm.json"))["farm"]["routine"]["off"] == ["trainer"], "saved") and ok
+	var panel: TrainingPanel = load("res://ui/training_panel.tscn").instantiate()
+	_tree().root.add_child(panel)
+	await _tree().process_frame
+	panel.open(core, 0)
+	ok = _check("em pausa" in panel.shown()["plan_about"] and not panel.shown()["plan_disabled"], panel.shown()) and ok
+	panel.free()
+	menu.change_quantity(1)
+	ok = _check(core.routine()[2]["on"] and menu.shown()["total"] == "Funcionando", menu.shown()) and ok
+	menu.free()
+	core.free()
+	return ok
+
+
+func _send(event: InputEvent) -> void:
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+	await _tree().process_frame
+
+
+func _pad(button: JoyButton, pressed: bool) -> void:
+	var event := InputEventJoypadButton.new()
+	event.button_index = button
+	event.pressed = pressed
+	await _send(event)
+
+
+func _stick(axis: JoyAxis, value: float) -> void:
+	var event := InputEventJoypadMotion.new()
+	event.axis = axis
+	event.axis_value = value
+	await _send(event)
+
+
+## One press, one machine: neither a direction held down the list nor a stick a little askew pauses those on the way.
+func test_only_the_one_meant() -> bool:
+	var core := _core("meant", {'"feeder": 0': '"feeder": 1', '"cleaner": 0': '"cleaner": 1', '"trainer": 0': '"trainer": 1'})
+	var menu: ShopMenu = load("res://ui/shop_menu.tscn").instantiate()
+	_tree().root.add_child(menu)
+	await _tree().process_frame
+	menu.open(core)
+	menu.show_tab("farm")
+	menu.select("routine:feeder")
+	for i in 3:
+		await _tree().process_frame
+	var wide: float = menu.get_node("%Panel").size.x
+	var on := func() -> Array: return core.routine().map(func(m: Dictionary) -> bool: return m["on"])
+	await _pad(JOY_BUTTON_DPAD_LEFT, true)
+	var ok := _check(on.call() == [false, true, true], on.call())
+	await _pad(JOY_BUTTON_DPAD_DOWN, true)
+	await _pad(JOY_BUTTON_DPAD_DOWN, false)
+	await _tree().create_timer(ShopMenu.RUN_AFTER + 0.2).timeout
+	ok = _check(menu.shown()["selected"] == "routine:cleaner" and on.call() == [false, true, true], [menu.shown()["selected"], on.call()]) and ok
+	await _pad(JOY_BUTTON_DPAD_LEFT, false)
+	ok = _check("quantidade" not in menu.get_node("%Hint").text and "pausar" in menu.get_node("%Hint").text, menu.get_node("%Hint").text) and ok
+	await _stick(JOY_AXIS_LEFT_Y, 0.8)
+	await _stick(JOY_AXIS_LEFT_X, -0.55)
+	ok = _check(on.call() == [false, true, true], ["askew", on.call()]) and ok
+	await _stick(JOY_AXIS_LEFT_X, 0.0)
+	await _stick(JOY_AXIS_LEFT_Y, 0.0)
+	menu.select("routine:cleaner")
+	await _stick(JOY_AXIS_LEFT_X, -0.9)
+	await _stick(JOY_AXIS_LEFT_X, 0.0)
+	ok = _check(on.call() == [false, false, true], ["the stick", on.call()]) and ok
+	for i in 3:
+		await _tree().process_frame
+	ok = _check(is_equal_approx(menu.get_node("%Panel").size.x, wide), ["the panel stays", wide, menu.get_node("%Panel").size.x]) and ok
+	menu.free()
+	core.free()
+	return ok
+
+
 func test_the_top_level() -> bool:
 	var core := _core("top", {'"feeder": 0': '"feeder": 3', '"rank": 0': '"rank": 9'})
 	var menu: ShopMenu = load("res://ui/shop_menu.tscn").instantiate()
@@ -73,7 +167,7 @@ func test_the_top_level() -> bool:
 	menu.show_tab("farm")
 	menu.select("routine:feeder")
 	var s := menu.shown()
-	var ok := _check(s["buy_disabled"] and s["total"] == "" and s["refusal"] == "Já está no nível máximo" and
+	var ok := _check(s["buy_disabled"] and s["total"] == "Funcionando" and s["refusal"] == "Já está no nível máximo" and
 		"08:00, 13:00, 18:00" in s["description"], s)
 	menu.free()
 	core.free()
@@ -103,8 +197,12 @@ func test_the_farm_hears_of_it() -> bool:
 
 func test_skip_leaves_the_mess_to_the_cleaner() -> bool:
 	var ok := true
-	for level in [0, 1]:
+	for how: Array in [[0, true], [1, true], [1, false]]:
+		var level: int = how[0]
+		var runs: bool = level > 0 and how[1]
 		var core := _core("skip", {'"cleaner": 0': '"cleaner": %d' % level, '"since_waste": 13': '"since_waste": 365'})
+		if level > 0:
+			core.turn_routine("cleaner", how[1])
 		var ended := []
 		core.skip_ended.connect(func(kind: String, _digimon: int) -> void: ended.append(kind))
 		core.skip()
@@ -112,7 +210,7 @@ func test_skip_leaves_the_mess_to_the_cleaner() -> bool:
 			if int(core.snapshot()["digimon"][0]["waste"]) == 0:
 				core.advance(1.0 / 60.0)
 		var soiled: bool = int(core.snapshot()["digimon"][0]["waste"]) > 0
-		ok = _check(soiled and ended.has("soiled") == (level == 0), [level, soiled, ended]) and ok
+		ok = _check(soiled and ended.has("soiled") == not runs, [how, soiled, ended]) and ok
 		core.free()
 	return ok
 

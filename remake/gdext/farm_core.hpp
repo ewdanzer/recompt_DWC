@@ -246,6 +246,8 @@ public:
     godot::Dictionary training_plan(int digimon) const;
     godot::String set_training_plan(int digimon, const godot::String& facility);
     godot::String improve_routine(const godot::String& id);
+    // Turns a machine on or off: "", "no_data", "busy", "no_such_machine" or "not_owned" (routine() says "on").
+    godot::String turn_routine(const godot::String& id, bool on);
     godot::String place_cage(const godot::String& id);
     godot::String store_cage(const godot::String& id);
     godot::String move_home(int digimon, const godot::String& id);

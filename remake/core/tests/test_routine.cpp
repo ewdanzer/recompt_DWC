@@ -313,7 +313,28 @@ void test_json() {
 
 }  // namespace
 
+// A machine turned off passes its rounds, also those missed away, and keeps its level; it can still be improved.
+void test_turned_off() {
+    Farm f = farm_at(8 * 60);
+    CHECK(!set_running(f, Machine::Feeder, false) && runs(f, Machine::Feeder) == false);  // not bought
+    f.routine = {1, 1, 0};
+    CHECK(runs(f, Machine::Feeder) && runs(f, Machine::Cleaner) && !runs(f, Machine::Trainer));
+    CHECK(set_running(f, Machine::Feeder, false) && !runs(f, Machine::Feeder) && runs(f, Machine::Cleaner));
+    const uint32_t food = f.stock.food;
+    std::vector<Event> events;
+    routine_minute(f, events, nullptr);
+    routine_missed(f, 7 * 60, false, events, growth());
+    CHECK(f.stock.food == food && f.digimon[0].food_on_floor == 0 && machine_level(f, Machine::Feeder) == 1);
+    f.rank = 2;
+    f.money = 3000;
+    CHECK(improve(f, Machine::Feeder) == MachineRefusal::None && f.routine.feeder == 2 && !runs(f, Machine::Feeder));
+    CHECK(set_running(f, Machine::Feeder, true) && runs(f, Machine::Feeder));
+    routine_minute(f, events, nullptr);
+    CHECK(f.stock.food < food);
+}
+
 int main() {
+    test_turned_off();
     test_buying();
     test_the_feeder();
     test_no_food();

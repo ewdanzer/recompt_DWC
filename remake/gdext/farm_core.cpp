@@ -1724,7 +1724,7 @@ static bool stops_skip(const core::Event& e, const core::Farm& farm, bool clean_
         case core::EventKind::RoutineTrained:
         case core::EventKind::Cleaned: return false;
         case core::EventKind::Hungry: return farm.digimon.at(size_t(e.digimon)).satiety <= kSkipSatiety;
-        case core::EventKind::Soiled: return clean_before && farm.routine.cleaner == 0;  // else the machine sees to it
+        case core::EventKind::Soiled: return clean_before && !core::runs(farm, core::Machine::Cleaner);  // else the machine sees to it
         default: return true;
     }
 }
@@ -2268,6 +2268,7 @@ godot::Array FarmCore::routine() const {
         one["id"] = id;
         one["level"] = level;
         one["max"] = core::kTopMachine;
+        one["on"] = core::runs(farm_, machine);
         one["price"] = level < core::kTopMachine ? core::machine_price(machine, level) : 0u;
         one["rank"] = core::machine_rank(level);
         one["refusal"] = machine_refusal_name(core::can_improve(farm_, machine));
@@ -2287,6 +2288,21 @@ godot::String FarmCore::improve_routine(const godot::String& id) {
         if (id != name) continue;
         if (const core::MachineRefusal r = core::improve(farm_, machine); r != core::MachineRefusal::None)
             return machine_refusal_name(r);
+        save();
+        emit_signal("snapshot_updated", snapshot());
+        return "";
+    }
+    return "no_such_machine";
+}
+
+godot::String FarmCore::turn_routine(const godot::String& id, bool on) {
+    if (!started_ || !shop_data_) return "no_data";
+    if (busy()) return "busy";
+    for (const auto& [name, machine] : kMachines) {
+        if (id != name) continue;
+        if (core::machine_level(farm_, machine) == 0) return "not_owned";
+        if (core::runs(farm_, machine) == on) return "";
+        core::set_running(farm_, machine, on);
         save();
         emit_signal("snapshot_updated", snapshot());
         return "";
@@ -2399,6 +2415,7 @@ godot::Dictionary FarmCore::training_plan(int digimon) const {
     godot::PackedInt32Array rounds;
     for (uint32_t i = 0; i < level; i++) rounds.push_back(int32_t(core::rounds_of(core::Machine::Trainer)[i]));
     out["rounds"] = rounds;
+    out["off"] = level > 0 && !core::runs(farm_, core::Machine::Trainer);
     return out;
 }
 
@@ -2641,6 +2658,7 @@ void FarmCore::_bind_methods() {
     ClassDB::bind_method(D_METHOD("training_plan", "digimon"), &FarmCore::training_plan);
     ClassDB::bind_method(D_METHOD("set_training_plan", "digimon", "facility"), &FarmCore::set_training_plan);
     ClassDB::bind_method(D_METHOD("improve_routine", "id"), &FarmCore::improve_routine);
+    ClassDB::bind_method(D_METHOD("turn_routine", "id", "on"), &FarmCore::turn_routine);
     ClassDB::bind_method(D_METHOD("place_cage", "id"), &FarmCore::place_cage);
     ClassDB::bind_method(D_METHOD("store_cage", "id"), &FarmCore::store_cage);
     ClassDB::bind_method(D_METHOD("move_home", "digimon", "id"), &FarmCore::move_home);

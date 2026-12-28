@@ -175,6 +175,8 @@ func _show_plan() -> void:
 		_plan.tooltip_text = tr("PLAN_STORED") % _cage_name(planned)
 	elif hours.is_empty():
 		_plan.tooltip_text = tr("PLAN_NO_TRAINER")
+	elif plan["off"]:
+		_plan.tooltip_text = tr("PLAN_OFF")
 	elif here and String(plan["refusal"]) != "":
 		_plan.tooltip_text = tr("PLAN_" + String(plan["refusal"]).to_upper())
 	else:

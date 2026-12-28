@@ -67,7 +67,6 @@ func open(core: FarmCore) -> void:
 	_was_paused = core.paused
 	core.paused = true
 	visible = true
-	%Hint.text = Settings.say("HINT_SHOP")
 	show_tab(_tab)
 
 
@@ -143,10 +142,41 @@ func select(id: String) -> void:
 
 func change_quantity(by: int) -> void:
 	var g := _good(_selected)
+	if _owned_machine(g):  # nothing to count: left turns it off and right on
+		_turn(g, by > 0)
+		return
 	if g.is_empty() or not bool(g["on_sale"]):
 		return
 	_quantity = clampi(_quantity + by, mini(1, int(g["most"])), int(g["most"]))
 	_show(g)
+
+
+static func _owned_machine(g: Dictionary) -> bool:
+	return g.has("machine") and int(g["held"]) > 0
+
+
+## The stick to a side on a machine, once both its axes are told: one that goes more up or down is walking the list.
+func _turn_by_stick(way: int) -> void:
+	if not visible or _held_way != way:
+		return
+	if absf(Input.get_axis("ui_left", "ui_right")) <= absf(Input.get_axis("ui_up", "ui_down")):
+		_held_way = 0
+	else:
+		change_quantity(way)
+
+
+func _turn(g: Dictionary, on: bool) -> void:
+	if g["machine"]["on"] == on:
+		return
+	var refusal := _core.turn_routine(String(g["machine"]["id"]), on)
+	if not refusal.is_empty():
+		_refusal.text = tr(REFUSALS.get(refusal, refusal))
+		Sound.ui("refuse")
+		return
+	_read()
+	for button in _buttons:
+		_write_row(button, _good(String(button.get_meta("row")["id"])))
+	_show(_good(_selected))
 
 
 func buy() -> void:
@@ -240,7 +270,10 @@ func _input(event: InputEvent) -> void:
 		elif _held_way != way:
 			_held_way = way
 			_held_for = 0.0
-			change_quantity(way)
+			if event is InputEventJoypadMotion and _owned_machine(_good(_selected)):
+				_turn_by_stick.call_deferred(way)
+			else:
+				change_quantity(way)
 	else:
 		return
 	get_viewport().set_input_as_handled()
@@ -251,6 +284,8 @@ func _process(delta: float) -> void:
 		return
 	if not Input.is_action_pressed("ui_right" if _held_way > 0 else "ui_left"):
 		_held_way = 0  # let go
+		return
+	if _owned_machine(_good(_selected)):  # one press, one machine
 		return
 	_held_for += delta
 	while _held_for >= RUN_AFTER + RUN_EVERY:
@@ -302,14 +337,20 @@ func _write_row(button: Button, g: Dictionary) -> void:
 	if g["shelf"] in LEVELLED:
 		line = String(g["name"]) if _top_level(g) else line
 		button.text = "%s · %s" % [line, tr("CAGE_LEVEL") % [int(g["held"]), int(g["max"])]]
+	var below := PackedStringArray()  # a line of its own: the panel would grow with a longer one
+	if _owned_machine(g) and not g["machine"]["on"]:
+		below.append(tr("ROUTINE_OFF"))
 	if not reason.is_empty():
-		button.text = "%s\n%s" % [button.text, reason]
+		below.append(reason)
+	if not below.is_empty():
+		button.text = "%s\n%s" % [button.text, " · ".join(below)]
 	button.modulate.a = 1.0 if reason.is_empty() else 0.55
 	button.set_meta("row", {"id": g["id"], "text": button.text, "reason": reason, "disabled": not reason.is_empty()})
 
 
 ## The chosen good on the right; {} with no goods at all.
 func _show(g: Dictionary) -> void:
+	%Hint.text = Settings.say("HINT_SHOP_MACHINE" if _owned_machine(g) else "HINT_SHOP")
 	for control: Control in [_held, _description, _total, _less, _more]:
 		control.visible = not g.is_empty()
 	if g.is_empty():
@@ -340,6 +381,10 @@ func _show(g: Dictionary) -> void:
 			else ("" if _top_level(g) else tr("SHOP_PRICE") % int(g["price"]))
 	_less.disabled = _quantity <= 1
 	_more.disabled = _quantity >= most
+	if _owned_machine(g):
+		_total.text = tr("ROUTINE_ON" if g["machine"]["on"] else "ROUTINE_OFF")
+		_less.disabled = not g["machine"]["on"]
+		_more.disabled = g["machine"]["on"]
 	_buy.disabled = most == 0
 	_refusal.text = _why_not(g)
 
