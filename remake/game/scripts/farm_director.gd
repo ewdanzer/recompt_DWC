@@ -377,7 +377,7 @@ func under(pos: Vector2) -> Array:
 	return [-1, dirt[0]]
 
 
-## A sprite's box on screen: a click inside it hits the sprite. It comes from the current frame (the billboard faces
+## A sprite's box on screen: a click inside it hits the sprite. It comes from the current frame's width and the standing height (the billboard faces
 ## the camera, which does not turn sideways, so the quad stays in the node's XY plane).
 static func _screen_rect(sprite: DigimonSprite, camera: Camera3D) -> Rect2:
 	if not sprite.visible or sprite.sprite_frames == null:
@@ -387,6 +387,8 @@ static func _screen_rect(sprite: DigimonSprite, camera: Camera3D) -> Rect2:
 		return Rect2()
 	var low := sprite.offset * sprite.pixel_size
 	var high := low + texture.get_size() * sprite.pixel_size
+	low.y = 0.0  # what an effect needs, above and below, is empty when it stands
+	high.y = sprite.tall
 	var rect := Rect2(camera.unproject_position(sprite.to_global(Vector3(low.x, low.y, 0))), Vector2.ZERO)
 	rect = rect.expand(camera.unproject_position(sprite.to_global(Vector3(high.x, high.y, 0))))
 	rect = rect.expand(camera.unproject_position(sprite.to_global(Vector3(low.x, high.y, 0))))

@@ -654,7 +654,7 @@ func _begin_party() -> void:
 	for sprite in champions:
 		if sprite.sprite_frames != null:
 			apart = maxf(apart, sprite.get_aabb().size.x * 0.85)
-			tallest = maxf(tallest, sprite.get_aabb().end.y)
+			tallest = maxf(tallest, sprite.tall)
 	for i in champions.size():
 		var from_middle := i - (champions.size() - 1) / 2.0
 		var step := MeshInstance3D.new()
@@ -853,7 +853,7 @@ func _order_sparks(fighter: int, kind: String) -> void:
 	burst.emission_ring_height = 0.0
 	burst.emission_ring_radius = 0.45
 	burst.emission_ring_inner_radius = 0.3
-	burst.position.y += _sprites[fighter].get_aabb().position.y + 0.05  # where the drawing ends
+	burst.position.y += 0.05  # on the ground
 	match kind:
 		"strong":
 			burst.initial_velocity_min = 2.0
@@ -1004,7 +1004,7 @@ func _top_of(fighter: int) -> Vector3:
 	var sprite := _sprites[fighter]
 	var top := 1.0
 	if sprite.sprite_frames != null:
-		top = maxf(0.3, sprite.get_aabb().end.y)
+		top = maxf(0.3, sprite.tall)
 	return sprite.position + Vector3(0, top, 0)
 
 

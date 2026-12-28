@@ -487,6 +487,10 @@ remake/tools/battle_probe.py anims --out build/battle/anims.json`: Toyagumon con
 O sprite de cada lutador é achado ligando os bancos de animação na RAM ao NANR da sua espécie (tabela de espécies,
 `+0x04`).
 
+**O chão:** a âncora das células é o ponto do chão. Parados, 190 dos 224 conjuntos têm os pés desenhados de 1 a 3 texels abaixo dela, 15 de 4 a 6,
+e os que pairam ficam na altura dela ou acima (Hououmon, 8 texels). Nas poses da luta nada desce mais de 9 texels, fora o golpe especial de `m503_warglaymon`
+e `m518_blackwargreymon` (17); a animação 38, de efeito, desce até 32. Por isso o remake alinha pela âncora, e não pelo maior quadro.
+
 ### Loja (`ov017`)
 
 A tabela é `arm9:0x020E1670`: 118 registros de `0x38` bytes (grupo, tipo, número, ícone, destravamento, quantidade

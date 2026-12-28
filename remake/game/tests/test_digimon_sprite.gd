@@ -62,3 +62,28 @@ func test_battle_poses() -> bool:
 	ok = ok and sprite.animation == &"anim_0"
 	sprite.free()
 	return ok
+
+
+## The anchor stands on the ground whatever the largest cell is, and "tall" is how high the standing cells go.
+func test_the_feet_on_the_ground() -> bool:
+	var sprite := DigimonSprite.new()
+	var art := _art({"idle": 0, "walk": 1, "special": 2})
+	var image := Image.create_empty(16, 64, false, Image.FORMAT_RGBA8)
+	image.fill(Color.RED)
+	art["image"] = image
+	art["anim"]["cells"] = [{"x": 0, "y": 0, "w": 16, "h": 24, "origin_x": 8, "origin_y": 21},
+			{"x": 0, "y": 0, "w": 16, "h": 64, "origin_x": 8, "origin_y": 40}]  # an effect, far above and below
+	art["anim"]["animations"] = [{"frames": [{"cell": 0, "duration": 4}]}, {"frames": [{"cell": 0, "duration": 4}]},
+			{"frames": [{"cell": 1, "duration": 4}]}]
+	sprite.show_art(art)
+	var ok := true
+	for name: StringName in [&"anim_0", &"anim_2"]:
+		var texture: AtlasTexture = sprite.sprite_frames.get_frame_texture(name, 0)
+		var origin := 21.0 if name == &"anim_0" else 40.0
+		var up := texture.get_height() - texture.margin.position.y - origin + sprite.offset.y  # the anchor's height
+		ok = ok and is_equal_approx(up, DigimonSprite.SOLE)
+	ok = ok and is_equal_approx(sprite.tall, (21.0 + DigimonSprite.SOLE) / 32.0)
+	sprite.show_silhouette()
+	ok = ok and sprite.offset.y == 0.0 and is_equal_approx(sprite.tall, 22.0 / 32.0)
+	sprite.free()
+	return ok

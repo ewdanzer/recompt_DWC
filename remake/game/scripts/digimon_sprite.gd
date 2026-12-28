@@ -1,10 +1,11 @@
 class_name DigimonSprite
 extends AnimatedSprite3D
 ## A Digimon on the farm: its cells (from an art pack or the ROM cache, as ArtPacks chooses) as the frames of a Y-axis
-## billboard with sharp pixels. One texel of the original sprite is 1/32 m. The bottom of the cells (all of them
-## aligned on their anchor) stands on the node's origin.
+## billboard with sharp pixels. One texel of the original sprite is 1/32 m. The cells' anchor, where the
+## original's stands on the ground, is just above the node's origin: some fly over it, and some effects go under.
 
 const TEXELS_PER_METER := 32.0
+const SOLE := 3.0  ## texels: how far under the anchor the feet are drawn (2 or 3 in most of the original's)
 const RELIEF := preload("res://shaders/digimon_relief.gdshader")
 
 var sprite_base := ""  ## the ROM cache's sprite set shown by load_species; "" otherwise
@@ -17,6 +18,7 @@ var silhouette := false
 var poses := {}
 ## For _mirror, in the image's pixels: "left" and "right" of the anchor, and "cells": [atlas, the room on its left, on its right].
 var _sides := {}
+var tall := 1.0  ## metres from the ground to the top of its standing cells
 var _textures: ArtPacks.Textures  ## kept, so that the others of the species share it
 
 
@@ -98,7 +100,7 @@ func show_art(art: Dictionary) -> void:
 			material.set_shader_parameter("glow", textures.glow)
 		material_override = material
 	pixel_size = 1.0 / TEXELS_PER_METER / scale
-	offset = Vector2(-left * scale, 0)
+	offset = Vector2(-left * scale, (SOLE - bottom) * scale)
 	_sides = {"left": left * scale, "right": right * scale, "cells": []}
 	for atlas in regions:
 		_sides["cells"].append([atlas, atlas.margin.position.x, atlas.margin.size.x - atlas.margin.position.x])
@@ -108,6 +110,11 @@ func show_art(art: Dictionary) -> void:
 	silhouette = false
 	poses.clear()
 	var battle: Dictionary = anim.get("battle", {})
+	var high := 0
+	if not animations.is_empty():
+		for f in animations[mini(int(battle.get("idle", 0)), animations.size() - 1)]["frames"]:
+			high = maxi(high, int(cells[int(f["cell"])]["origin_y"]))
+	tall = (high + SOLE) / TEXELS_PER_METER
 	for pose in battle:
 		poses[pose] = StringName("anim_%d" % int(battle[pose]))
 
@@ -154,6 +161,7 @@ func show_silhouette() -> void:
 	_textures = null
 	pixel_size = 1.0 / TEXELS_PER_METER
 	offset = Vector2(-image.get_width() / 2.0, 0)
+	tall = image.get_height() / TEXELS_PER_METER
 	_sides = {}
 	sprite_base = ""
 	source = "silhouette"
